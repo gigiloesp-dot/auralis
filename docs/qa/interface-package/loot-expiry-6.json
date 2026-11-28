@@ -1,0 +1,282 @@
+{
+  "physicalAndroid": false,
+  "scope": "Prepared death timestamps and inventory; actual marker taps and panel pickup, six locale/landscape combinations",
+  "records": [
+    {
+      "language": "ru",
+      "viewport": {
+        "width": 640,
+        "height": 360
+      },
+      "fixtureAt": 1795897259056,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    },
+    {
+      "language": "en",
+      "viewport": {
+        "width": 640,
+        "height": 360
+      },
+      "fixtureAt": 1795897268337,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    },
+    {
+      "language": "es",
+      "viewport": {
+        "width": 640,
+        "height": 360
+      },
+      "fixtureAt": 1795897276951,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    },
+    {
+      "language": "ru",
+      "viewport": {
+        "width": 740,
+        "height": 320
+      },
+      "fixtureAt": 1795897285538,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    },
+    {
+      "language": "en",
+      "viewport": {
+        "width": 740,
+        "height": 320
+      },
+      "fixtureAt": 1795897293950,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    },
+    {
+      "language": "es",
+      "viewport": {
+        "width": 740,
+        "height": 320
+      },
+      "fixtureAt": 1795897302033,
+      "before": {
+        "drops": 4,
+        "pending": 1,
+        "markers": 4
+      },
+      "expired": {
+        "drops": 0,
+        "pending": 0,
+        "markers": 0,
+        "inventory": 0,
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        },
+        "opened": false
+      },
+      "offline": {
+        "drops": 0,
+        "pending": 0,
+        "inventory": 0,
+        "replay": "duplicate",
+        "pickup": "missing"
+      },
+      "owned": {
+        "drops": 0,
+        "inventory": [
+          {
+            "id": "wolfFang",
+            "rarity": "common",
+            "quantity": 3
+          }
+        ],
+        "potions": {
+          "hp": 0,
+          "mp": 0
+        }
+      },
+      "errors": []
+    }
+  ]
+}

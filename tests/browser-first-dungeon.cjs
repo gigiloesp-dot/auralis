@@ -1,4 +1,4 @@
-const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
+const {openPausePanel,learnAndSaveSelectedSkill,selectSkillIcon,resumeGame}=require('./panelNavigation.cjs');
 const {startServer,launchOptions,root,openNpc,collectNearbyLoot,pulseJoystick}=require('./browserHarness.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -153,10 +153,10 @@ const path=require('node:path');
    while((await read()).attributePoints>0){const h=await read(),attribute=h.stats.endurance<=h.stats.strength?'Выносливость':'Сила';await page.getByRole('button',{name:'Увеличить '+attribute,exact:true}).click();}
    await page.locator('.character-heading button').click();await resumeGame(page);
    await openPausePanel(page,'skills');await page.locator('.skill-select').first().click();
-   while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_0||0)<2){await page.getByRole('button',{name:'Изучить / улучшить (+1)',exact:true}).click();await page.locator('.skill-save').click();}
+   while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_0||0)<2){await learnAndSaveSelectedSkill(page);}
    await page.locator('.skill-slot-choices button').first().click();
    if((await read()).level>=5&&(await read()).skillPoints>0){
-    await page.locator('.skill-select').nth(1).click();while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_1||0)<5){await page.getByRole('button',{name:'Изучить / улучшить (+1)',exact:true}).click();await page.locator('.skill-save').click();}await page.locator('.skill-slot-choices button').nth(1).click();
+    await selectSkillIcon(page,'warrior_1');while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_1||0)<5){await learnAndSaveSelectedSkill(page);}await page.locator('.skill-slot-choices button').nth(1).click();
    }
    await page.locator('.skill-heading button').click();await resumeGame(page);
   };

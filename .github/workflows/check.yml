@@ -681,4 +681,5 @@ jobs:
           name: browser-interface-${{ matrix.group }}
           path: |
             work/browser/interface-*/
+            work/interface-package/loot-expiry/
           if-no-files-found: ignore

@@ -1,0 +1,20 @@
+✔ all six classes, thirty skills and every defined item have English and Spanish names (6.342956ms)
+✔ every static UI label used by the three panels is translated (2.645216ms)
+✔ English and Spanish panels render translated text and keep stat/skill actions functional (30.227643ms)
+✔ release21 migration baseline: expanded boundaries preserve every existing camp, spawn, boss, road, portal and quest (7107.47772ms)
+✔ expanded edge chunks are finite, decorated, uniquely owned and remain streamed (10.23811ms)
+✔ equipment catalogue, layers, weapon art and existing skill definitions are untouched (74.320823ms)
+✔ the reference set uses seven existing IDs, real requirements and warrior-only appearance mapping (2.382468ms)
+✔ all seven runtime PNGs are distinct transparent images with nonempty bounded atlas frames (195.330815ms)
+✔ all32 native socket sets register to actual opaque body pixels within five native pixels (106.972341ms)
+✔ grips, articulated boot pivots, eight depth profiles and all six existing states have valid coverage (0.562761ms)
+✔ normal equip, unequip and saved reload preserve the real catalogue stats without injecting any items (1.261683ms)
+✔ release17 assets and gameplay remain byte-identical with only the exact task7 home sizing delta (317.282654ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8383.794518

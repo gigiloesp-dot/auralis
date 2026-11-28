@@ -58,6 +58,10 @@ const {assertTouchTarget}=require('./touchGeometry.cjs');
    assert.equal(materialPlan.registeredIds.length,expectedTotalCount);
    assert.deepEqual(materialPlan.groups.map(g=>g.expectedCount),sizes[materialStage]);
    const allIds=materialPlan.groups.flatMap(g=>g.ids);assert.equal(allIds.length,expectedTotalCount);assert.equal(new Set(allIds).size,expectedTotalCount,'Groups cannot duplicate material IDs');assert.deepEqual(allIds.slice().sort(),materialPlan.registeredIds.slice().sort(),'Every registered material must be tested exactly once per viewport');
+   // Preserve deterministic capacity/icon/reload scenarios even on slow runners.
+   // The real boar death above used normal time; prepared groups use a fixed
+   // Date across reload. Separate expiry tests assert the exact60s deadline.
+   await page.clock.setFixedTime(new Date());
    const views=[];
    for(const group of materialPlan.groups){
     const expectedCount=group.expectedCount;assert.equal(group.ids.length,expectedCount);assert.ok(expectedCount>=10,'Every group keeps the internal scrolling check');

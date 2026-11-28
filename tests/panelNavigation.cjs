@@ -12,6 +12,7 @@ async function resumeGame(page){
  await page.waitForFunction(()=>Auralis.game.scene.isActive('world')&&!Auralis.game.scene.isPaused('world'));
 }
 async function closeToGame(page){
+ const skillDescription=page.locator('.skill-popup-close');if(await skillDescription.isVisible())await skillDescription.click();
  await page.keyboard.press('Escape');
  await resumeGame(page);
 }
@@ -19,4 +20,18 @@ async function openMap(page){
  await page.locator('#minimap').click();
  await page.locator('.world-map').waitFor({state:'visible'});
 }
-module.exports={openPausePanel,resumeGame,closeToGame,openMap};
+// Node-local allocation and the explicit footer save are separate from slot
+// assignment. Closing a description never spends points or opens another UI.
+async function selectSkillIcon(page,id){
+ const description=page.locator('.skill-popup-close');if(await description.isVisible())await description.click();
+ await page.locator('[data-skill-id="'+id+'"]').click();
+}
+async function learnAndSaveSelectedSkill(page){
+ const icon=page.locator('.skill-select[aria-pressed="true"]');
+ const id=await icon.getAttribute('data-skill-id');if(!id)throw Error('Select a skill icon first');
+ const close=page.locator('.skill-popup-close');if(await close.isVisible())await close.click();
+ await page.locator('[data-skill-node="'+id+'"] .skill-node-plus').click();
+ await page.locator('.skill-save').click();
+ await page.locator('[data-skill-id="'+id+'"]').click();
+}
+module.exports={openPausePanel,resumeGame,closeToGame,openMap,learnAndSaveSelectedSkill,selectSkillIcon};

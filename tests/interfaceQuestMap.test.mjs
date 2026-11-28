@@ -53,11 +53,12 @@ test('journal selector is an accessible radio with one selected quest and never 
   let first=tracker.createButton('forestWolves',()=>changed++),second=tracker.createButton('forest_message',()=>changed++);
   assert.equal(first.attributes.role,'radio');assert.equal(first.attributes['aria-checked'],'true');
   assert.equal(second.attributes['aria-checked'],'false');assert.equal(first.textContent,undefined,'no oversized text action');
-  second.onclick();assert.equal(hero.quests.__trackingV1.id,'forest_message');assert.equal(changed,1);
+  first.onclick();assert.equal(hero.quests.__trackingV1.id,'forestWolves','tapping the implicit initial selection creates explicit durable metadata');assert.equal(saved,1);
+  second.onclick();assert.equal(hero.quests.__trackingV1.id,'forest_message');assert.equal(changed,2);
   first=tracker.createButton('forestWolves');second=tracker.createButton('forest_message');
   assert.equal(first.attributes['aria-checked'],'false');assert.equal(second.attributes['aria-checked'],'true');
   second.onclick();assert.equal(hero.quests.__trackingV1.id,'forest_message');assert.equal(hero.quests.__trackingV1.disabled,false);
-  assert.equal(saved,2);hero.quests.forest_message.state='claimed';assert.equal(tracker.createButton('forest_message'),null);
+  assert.equal(saved,3);hero.quests.forest_message.state='claimed';assert.equal(tracker.createButton('forest_message'),null);
  }finally{globalThis.document=old;}
 });
 

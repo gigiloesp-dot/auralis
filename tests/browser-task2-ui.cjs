@@ -1,5 +1,5 @@
 const {assertTouchTarget}=require('./touchGeometry.cjs');
-const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
+const {openPausePanel,learnAndSaveSelectedSkill,selectSkillIcon,resumeGame}=require('./panelNavigation.cjs');
 // Explicit level/skill-point fixtures unlock coverage. Learning, assignments,
 // casting, pause panels, locale changes and save restoration use real UI.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
@@ -18,8 +18,8 @@ assert.ok(languages.length&&languages.every(l=>Object.hasOwn(words,l)));assert.o
   assert.equal(await p.locator('#active-effects').isVisible(),false,'permanent passives and cooldowns must not create timed badges');
   await openPausePanel(p,'skills');await p.locator('#skills-tab-active').click();assert.equal(await p.locator('.skill-select').count(),5);
   const assigned=[0,1,3,4];
-  for(let slot=0;slot<4;slot++){await p.locator('[data-skill-id="'+classId+'_'+assigned[slot]+'"]').click();await p.locator('.skill-learn').click();await p.locator('.skill-save').click();await p.locator('.skill-slot-choices button').nth(slot).click();}
-  await p.locator('[data-skill-id="'+classId+'_0"]').click();await p.locator('.skill-remove').click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.skillSlots[0]),null);await p.locator('.skill-slot-choices button').first().click();
+  for(let slot=0;slot<4;slot++){await selectSkillIcon(p,classId+'_'+assigned[slot]);await learnAndSaveSelectedSkill(p);await p.locator('.skill-slot-choices button').nth(slot).click();}
+  await selectSkillIcon(p,classId+'_0');await p.locator('.skill-remove').click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.skillSlots[0]),null);await p.locator('.skill-slot-choices button').first().click();
   await p.locator('#skills-tab-passive').click();assert.equal(await p.locator('.skill-select').count(),2);await p.locator('.skill-select').first().click();assert.equal(await p.locator('.skill-learn,.skill-slot-choices,.skill-remove').count(),0,'automatic properties must not spend points or occupy active slots');
   const skillText=await p.locator('#skills-panel').innerText();if(language!=='ru')assert.doesNotMatch(skillText,/[А-Яа-яЁё]/);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.skillPoints),21);
   await p.locator('.skill-heading button').click();await resumeGame(p);
@@ -42,7 +42,7 @@ assert.ok(languages.length&&languages.every(l=>Object.hasOwn(words,l)));assert.o
   if(language==='ru'&&classId==='warrior')for(const [width,height]of [[640,360],[740,320],[915,412]]){await p.setViewportSize({width,height});const r=await p.locator('.menu-panel').boundingBox();assert.ok(r.y>=0&&r.y+r.height<=height);await p.getByRole('button',{name:w.resume,exact:true}).waitFor({state:'visible'});}
   await p.setViewportSize({width:844,height:390});await p.waitForTimeout(150);await stable();if(language==='ru'&&classId==='warrior')await p.screenshot({path:root+'/work/browser/task2-pause.png'});
   for(const [action,selector]of [['inventory','#inventory-panel'],['skills','#skills-panel'],['character','#character-panel'],['quests','.pause-panel'],['backups','.save-panel']]){
-   if(action==='backups'){await p.locator('[data-pause-action=settings]').click();await p.locator('[data-settings-action=backups]').click();}else await p.locator('[data-pause-action='+action+']').click();await p.locator(selector).waitFor({state:'visible'});assert.equal(await p.evaluate(()=>Auralis.game.scene.isPaused('world')),true);await p.waitForTimeout(80);await stable();const content=await p.locator(selector).innerText();if(language!=='ru')assert.doesNotMatch(content,/[А-Яа-яЁё]/);await p.locator(selector+(action==='character'?' .character-heading button':' header button')).last().click();await p.locator('.pause-grid').waitFor({state:'visible'});
+   if(action==='backups'){await p.locator('[data-pause-action=settings]').click();await p.locator('[data-settings-action=backups]').click();}else await p.locator('[data-pause-action='+action+']').click();await p.locator(selector).waitFor({state:'visible'});assert.equal(await p.evaluate(()=>Auralis.game.scene.isPaused('world')),true);await p.waitForTimeout(80);await stable();const content=await p.locator(selector).innerText();if(language!=='ru')assert.doesNotMatch(content,/[А-Яа-яЁё]/);await p.locator(selector+(action==='character'?' .character-heading button':action==='skills'?' .skill-heading button':' header button')).last().click();await p.locator('.pause-grid').waitFor({state:'visible'});
   }
   // Switch language in place: no actor restart or simulation-time advancement.
   await p.locator('[data-pause-action=settings]').click();assert.ok((await p.locator('#menu select').boundingBox()).height>=44);await assertTouchTarget(p.getByRole('button',{name:w.back,exact:true}));const changed=language==='en'?'es':'en';await p.locator('#menu select').selectOption(changed);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').language),changed);
