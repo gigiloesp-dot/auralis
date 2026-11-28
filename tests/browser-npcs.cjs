@@ -7,7 +7,15 @@ for(const npc of npcs){await p.evaluate(npc=>{const s=Auralis.game.scene.getScen
 if(npc.roles.includes('storage')){await p.getByRole('button',{name:'Открыть хранилище',exact:true}).click();assert.equal(await p.locator('.storage-panel').isVisible(),true);await p.locator('.storage-panel header button').click();}
 else if(npc.roles.some(r=>['merchant','specialMerchant'].includes(r))){await p.getByRole('button',{name:'Торговля',exact:true}).click();const before=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp);await p.locator('.npc-panel').getByRole('button',{name:'Купить',exact:true}).first().click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp),before+1);await p.locator('.npc-heading button').click();}
 else if(npc.roles.includes('resident')){await p.getByRole('button',{name:'Сведения',exact:true}).click();assert.ok((await p.locator('.npc-panel').innerText()).includes('Дороги ведут'));await p.locator('.npc-heading button').click();}
-else {assert.ok(await p.locator('.npc-quest').count()>0);await p.locator('.npc-heading button').click();}
+else {
+ // AUR-119/123: an unopened story chain must produce an empty dialog, never
+ // locked cards merely to satisfy a nonempty-list expectation.
+ const expected=await p.evaluate(async id=>{const {QUESTS,questProgress}=await import('/js/quests/quests.js'),h=Auralis.game.scene.getScene('world').hero;const owned=QUESTS.filter(q=>q.npcId===id||q.turnInNpcId===id);return {visible:owned.filter(q=>{const state=questProgress(h,q.id).state;return state!=='locked'&&(state!=='claimed'||q.daily)&&(q.npcId===id||['active','completed','queued'].includes(state));}).map(q=>q.id).sort(),forbidden:owned.filter(q=>{const state=questProgress(h,q.id).state;return state==='locked'||state==='claimed'&&!q.daily;}).map(q=>q.id),empty:Auralis.game.scene.getScene('world').npcPanel.t.empty};},npc.id);
+ assert.deepEqual(await p.locator('.npc-quest[data-quest-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.questId).sort()),expected.visible);
+ for(const id of expected.forbidden)assert.equal(await p.locator('.npc-quest[data-quest-id="'+id+'"]').count(),0,'locked or claimed one-time quest cannot be offered');
+ if(!expected.visible.length)assert.ok((await p.locator('.npc-panel').innerText()).includes(expected.empty));
+ await p.locator('.npc-heading button').click();
+}
 console.log('PASS NPC',npc.id,npc.roles.join(','));}
 assert.deepEqual(errors,[]);console.log('PASS all21 regional NPC interactions without page errors');await p.screenshot({path:require('node:path').join(__dirname,'../work/browser/npc-audit.png')});
 }finally{if(b)await b.close();await hosting.close();}})().catch(e=>{console.error(e);process.exitCode=1});
