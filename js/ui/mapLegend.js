@@ -1,0 +1,20 @@
+import {mapPlaces} from '../world/mapPresentation.js';
+import {regionRoads} from '../world/chunkGeometry.js';
+
+const TEXT={
+ ru:{legend:'Легенда',player:'Ваш персонаж',town:'Поселение',portal:'Межрегиональный переход',teleporter:'NPC-телепортер',receiver:'Пункт прибытия',road:'Дорога или тропа',dungeon:'Подземелье',exit:'Выход',landmark:'Ориентир',river:'Река',area:'Название области',floor:'Доступный проход'},
+ en:{legend:'Legend',player:'Your character',town:'Settlement',portal:'Region passage',teleporter:'Teleporter NPC',receiver:'Arrival point',road:'Road or trail',dungeon:'Dungeon',exit:'Exit',landmark:'Landmark',river:'River',area:'Area name',floor:'Accessible floor'},
+ es:{legend:'Leyenda',player:'Tu personaje',town:'Poblado',portal:'Paso entre regiones',teleporter:'NPC teletransportador',receiver:'Punto de llegada',road:'Camino o sendero',dungeon:'Mazmorra',exit:'Salida',landmark:'Lugar de interés',river:'Río',area:'Nombre de la zona',floor:'Paso accesible'}
+};
+export const mapLegendText=language=>TEXT[language]||TEXT.ru;
+// Only categories which the real map renderer draws are described. Quest,
+// monster and camp descriptors never enter the region-map legend.
+export function mapLegendEntries(content,language='ru'){
+ const text=mapLegendText(language),types=new Set(mapPlaces(content).map(p=>p.mapKind));
+ types.add('player');
+ if(regionRoads(content).length)types.add('road');
+ if(content.dungeon){if(content.walkableRects?.length)types.add('floor');}
+ else{types.add('area');if(content.river!==false)types.add('river');}
+ const icons={player:'➤',town:'⌂',portal:'◇',teleporter:'◇',receiver:'↧',road:'━',dungeon:'∩',exit:'∩',landmark:'●',river:'≈',area:'Aa',floor:'▱'};
+ return Object.entries(icons).filter(([kind])=>types.has(kind)).map(([kind,icon])=>({kind,icon,label:text[kind]}));
+}

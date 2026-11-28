@@ -65,7 +65,15 @@ export function questProgress(hero,id='forestWolves'){
  if(frontValid?inFront:questSlotOrder(hero).indexOf(id)<MAX_ACTIVE_QUESTS)return p;
  return {...p,state:'queued',progress:Math.max(0,Math.min(p.required,Math.trunc(Number(hero.quests?.[id]?.progress)||0)))};
 }
-export function questsForNpc(hero,npcId){return QUESTS.filter(q=>(!q.daily||questProgress(hero,q.id).state!=='locked')&&(q.npcId===npcId||q.turnInNpcId===npcId&&['active','completed','queued'].includes(questProgress(hero,q.id).state)));}
+export function questsForNpc(hero,npcId){return QUESTS.filter(q=>{
+ if(q.npcId!==npcId&&q.turnInNpcId!==npcId)return false;
+ const state=questProgress(hero,q.id).state;
+ // Prerequisites and level gates use the same authoritative state as accepting
+ // the contract. Claimed one-time records stay saved, never become offers.
+ // Keep today's completed daily status; the existing daily epoch reopens it.
+ if(state==='locked'||state==='claimed'&&!q.daily)return false;
+ return q.npcId===npcId||q.turnInNpcId===npcId&&['active','completed','queued'].includes(state);
+});}
 export const activeQuestCount=hero=>QUESTS.filter(q=>['active','completed'].includes(questProgress(hero,q.id)?.state)).length;
 export function acceptQuestResult(hero,id='forestWolves',npcId){
  const q=questDefinition(id);if(!q||npcId&&q.npcId!==npcId||questProgress(hero,id)?.state!=='available')return {ok:false,reason:'state'};

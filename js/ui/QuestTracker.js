@@ -1,6 +1,6 @@
 import {questNavigation,trackedQuest,setTrackedQuest,synchronizeTrackedQuest,QUEST_NAV_TEXT} from '../quests/questNavigation.js';
 import {projectSurface} from '../world/surface.js';
-import {questDefinition,questTitle} from '../quests/quests.js';
+import {questDefinition,questTitle,questProgress} from '../quests/quests.js';
 // Reuses NpcPanel's one existing HUD target. No independent animation loop,
 // world marker, texture or gameplay object is created by quest navigation.
 export class QuestTracker{
@@ -13,7 +13,10 @@ export class QuestTracker{
  get hud(){return this.scene.npcPanel?.journal||null;}
  select(id){const result=setTrackedQuest(this.scene.hero,id,{persist:()=>this.scene.save()});if(!result.ok)this.scene.notify?.(QUEST_NAV_TEXT[this.scene.language]?.storage||QUEST_NAV_TEXT.ru.storage);this.update(true);return result;}
  createButton(id,onChange){
-  const t=QUEST_NAV_TEXT[this.scene.language]||QUEST_NAV_TEXT.ru,selected=trackedQuest(this.scene.hero)?.id===id,button=document.createElement('button');button.type='button';button.className='quest-track-button';button.dataset.trackQuest=id;button.setAttribute('aria-pressed',String(selected));button.textContent=selected?t.tracked:t.track;button.setAttribute('aria-label',(selected?t.untrack:t.track)+': '+(this.scene.hero?this.questTitle(id):id));button.onclick=()=>{if(this.select(selected?null:id).ok)onChange?.();};return button;
+  // Only accepted live journal entries can expose a selector. A selected radio
+  // stays selected when tapped again; selecting another replaces it atomically.
+  if(!['active','completed'].includes(questProgress(this.scene.hero,id)?.state))return null;
+  const t=QUEST_NAV_TEXT[this.scene.language]||QUEST_NAV_TEXT.ru,selected=trackedQuest(this.scene.hero)?.id===id,button=document.createElement('button');button.type='button';button.className='quest-track-button quest-track-dot';button.dataset.trackQuest=id;button.setAttribute('role','radio');button.setAttribute('aria-checked',String(selected));button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',t.track+': '+this.questTitle(id));button.title=selected?t.tracked:t.track;button.onclick=()=>{if(this.select(id).ok)onChange?.();};return button;
  }
  questTitle(id){return questTitle(questDefinition(id)||{id},this.scene.language);}
  blocked(){const s=this.scene;return this.closed||!s.hero||s.hero.hp<=0||s.closed||document.hidden||innerHeight>innerWidth||window.Auralis?.pauseInterface?.active||s.panelsOpen?.()||document.body.classList.contains('menu-open');}

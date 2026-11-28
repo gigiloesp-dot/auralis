@@ -10,6 +10,9 @@
 .quest-navigation-arrow>span{display:none;width:24px;height:24px;border:1px solid #efd48d;border-radius:50%;background:#2c4834e8;color:#ccffa2;text-align:center;font:bold 18px/22px system-ui;box-sizing:border-box}
 .quest-navigation-arrow[data-arrived=true] svg{display:none}.quest-navigation-arrow[data-arrived=true]>span{display:block}
 .quest-navigation-arrow[hidden],.pause-open .quest-navigation-arrow,.menu-open .quest-navigation-arrow{display:none!important}
-.quest-track-button[aria-pressed=true]{border-color:#f3d58b!important;background:#72502e!important;color:#ffedb8!important}
-.pause-panel button.quest-track-button,.npc-panel button.quest-track-button{min-height:44px!important;padding:4px 9px!important;margin:3px 0!important;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:11px!important}
+.pause-panel .quest-journal-entry{display:flex;align-items:flex-start;gap:6px}
+.quest-journal-content{min-width:0;flex:1}
+.pause-panel button.quest-track-dot{position:relative;flex:0 0 44px;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;touch-action:manipulation}
+.quest-track-dot:before{content:'';display:block;position:absolute;inset:14px;border:1.5px solid #d3b77d;border-radius:50%;background:#1e160dd9;box-sizing:border-box}
+.quest-track-dot[aria-checked=true]:after{content:'';display:block;position:absolute;inset:18px;border-radius:50%;background:#f3d58b;box-shadow:0 0 4px #eec87588}
 @media(max-height:340px){.quest-tracker[data-quest-id]{max-height:44px;padding:4px 6px}.quest-tracker-title,.quest-tracker-detail,.quest-tracker-progress{font-size:10.5px}}

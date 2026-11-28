@@ -1,7 +1,6 @@
-import {questMapTargets} from '../quests/questTargets.js';
-import {questDefinition} from '../quests/quests.js';
+import {mapLegendEntries,mapLegendText} from './mapLegend.js';
 import {regionRoads,riverX} from '../world/chunkGeometry.js';
-import {mapPlaces,mapName,mapAreaLabels,visibleQuestMapTargets} from '../world/mapPresentation.js';
+import {mapPlaces,mapName,mapAreaLabels} from '../world/mapPresentation.js';
 import {RegionMapArt,mapPoint} from './RegionMapArt.js';
 const labels={ru:{title:'Карта региона',open:'Карта',close:'Закрыть',town:'Поселение',portal:'Переход',arrival:'Прибытие',hidden:'Место охоты не отмечается на карте'},en:{title:'Region map',open:'Map',close:'Close',town:'Settlement',portal:'Passage',arrival:'Arrival',hidden:'Hunting locations are not marked on the map'},es:{title:'Mapa de la región',open:'Mapa',close:'Cerrar',town:'Poblado',portal:'Paso',arrival:'Llegada',hidden:'Las zonas de caza no se marcan en el mapa'}};
 const ns='http://www.w3.org/2000/svg';
@@ -10,7 +9,7 @@ export class MapPanel{
  constructor(scene){this.scene=scene;this.opened=false;this.button=document.createElement('button');this.button.className='map-open';this.button.type='button';this.button.textContent=(labels[scene.language]||labels.ru).open;this.button.onclick=()=>this.opened?this.close():this.show();document.querySelector('.rpg-toolbar').append(this.button);this.root=document.createElement('section');this.root.className='world-map';this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');document.body.append(this.root);this.escape=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.escape);
   this.onUpdate=now=>{if(!this.opened||now-(this.lastUpdate||-Infinity)<100)return;this.lastUpdate=now;if(this.stateKey()!==this.renderedKey)this.render();else this.updatePlayer();};scene.events.on('update',this.onUpdate);
  }
- stateKey(){const s=this.scene,v=visualViewport;return s.regionContent.id+'|'+s.language+'|'+Math.round(v?.width||innerWidth)+'x'+Math.round(v?.height||innerHeight)+'|'+JSON.stringify(s.hero.quests||{});}
+ stateKey(){const s=this.scene,v=visualViewport;return s.regionContent.id+'|'+s.language+'|'+Math.round(v?.width||innerWidth)+'x'+Math.round(v?.height||innerHeight);}
  show(){this.scene.closePanels(this);this.opened=true;this.root.hidden=false;this.render();}
  render(){
   this.art?.destroy();const s=this.scene,c=s.regionContent,t=labels[s.language]||labels.ru;this.renderedKey=this.stateKey();this.root.replaceChildren();this.root.setAttribute('aria-label',t.title+' · '+mapName(c,s.language));
@@ -22,8 +21,8 @@ export class MapPanel{
   if(!c.dungeon&&c.river!==false){const points=[];for(let y=0;y<=c.height;y+=100)points.push(riverX(c,y)+','+y);create('polyline',{points:points.join(' '),fill:'none',stroke:'#8ed7de','stroke-width':Math.max((c.river?.halfWidth||24)*2,1/sx),opacity:.48,'data-map-kind':'river'},geography);}
   for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(r.width,.65/sx),opacity:.5,'data-map-kind':'road','data-map-id':r.id},geography);
   const marker=(p,kind)=>{
-   const color=kind==='town'?'#eacf91':kind==='objective'?'#ffe766':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';
-   const anchor=create('circle',{cx:p.x,cy:p.y,r:(kind==='objective'?6:4)/sx,fill:color,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);
+   const color=kind==='town'?'#eacf91':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';
+   const anchor=create('circle',{cx:p.x,cy:p.y,r:4/sx,fill:color,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);
    const at=mapPoint(c,p,W,H),icon=create('g',{transform:`translate(${at.x} ${at.y})`,'pointer-events':'none'},svg);
    if(kind==='town'){create('path',{d:'M-7 1L0-6L7 1V8H-7ZM-2 8V3H2V8',fill:'#cba873',stroke:'#30291b','stroke-width':1.2},icon);create('path',{d:'M-9 1L0-8L9 1',fill:'none',stroke:'#fff0c0','stroke-width':2},icon);}
    else if(['portal','teleporter'].includes(kind)){create('path',{d:'M0-9L6 0L0 9L-6 0Z',fill:'#5be6ff',stroke:'#d5fbff','stroke-width':1.5},icon);create('path',{d:'M-9 7Q0 12 9 7',fill:'none',stroke:'#61d6ed','stroke-width':2},icon);}
@@ -33,10 +32,8 @@ export class MapPanel{
   };
   const areas=mapAreaLabels(c),lettering=[];for(const p of mapPlaces(c)){marker(p,p.mapKind);const duplicateArea=areas.some(a=>mapName(a,s.language)===mapName(p,s.language)&&Math.hypot(a.x-p.x,a.y-p.y)<80);if(['town','portal','receiver','teleporter'].includes(p.mapKind)&&!duplicateArea)lettering.push({...p,kind:'place-label'});}
   for(const a of areas)lettering.push({...a,kind:'area'});
-  const objectives=questMapTargets(s.hero,c,s.language),visible=visibleQuestMapTargets(objectives,questDefinition,c),visibleIds=new Set(visible.map(p=>p.id));for(const p of visible)marker(p,'objective');
-  if(objectives.length){const journal=document.createElement('p');journal.className='map-quest-objectives';for(const p of objectives){const row=document.createElement('span'),shown=visibleIds.has(p.id);row.dataset.questId=p.id;row.dataset.targetHidden=String(!shown);row.textContent=(journal.childNodes.length?' | ':'')+p.name+' '+p.progress+'/'+p.required+' · '+(shown?'X '+Math.round(p.x)+' / Y '+Math.round(p.y):t.hidden);journal.append(row);}this.root.append(journal);}
   this.playerLayer=create('g',{transform:`scale(${sx} ${sy})`},svg);this.player=create('g',{'data-map-kind':'player'},this.playerLayer);create('circle',{r:11,fill:'#152929bb',stroke:'#f5eac9','stroke-width':1.3},this.player);create('path',{d:'M11 0L-7-6L-4 0L-7 6Z',fill:'#34edeb',stroke:'#072e3c','stroke-width':1.5},this.player);
-  const legend=document.createElement('p');legend.className='map-key';legend.textContent=`⌂ ${t.town}   ◇ ${t.portal}   ↧ ${t.arrival}`;this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);this.layoutLabels(lettering);svg.append(this.playerLayer);this.updatePlayer();
+  const legend=document.createElement('details');legend.className='map-legend';const summary=document.createElement('summary');summary.textContent='?';summary.setAttribute('aria-label',mapLegendText(s.language).legend);summary.title=mapLegendText(s.language).legend;const legendItems=document.createElement('ul');for(const entry of mapLegendEntries(c,s.language)){const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('span');row.dataset.legendKind=entry.kind;icon.textContent=entry.icon;icon.setAttribute('aria-hidden','true');label.textContent=entry.label;row.append(icon,label);legendItems.append(row);}legend.append(summary,legendItems);this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);this.layoutLabels(lettering);svg.append(this.playerLayer);this.updatePlayer();
  }
  layoutLabels(points){
   const svg=this.svg,c=this.scene.regionContent,W=this.width,H=this.height,hero=mapPoint(c,this.scene.hero,W,H),occupied=[{x:hero.x-15,y:hero.y-15,width:30,height:30},{x:(W-Math.min(W-110,300))/2,y:0,width:Math.min(W-110,300),height:32},{x:W-59,y:0,width:59,height:55},{x:0,y:H-55,width:W*.68,height:55},{x:W-140,y:H-24,width:140,height:24}];
