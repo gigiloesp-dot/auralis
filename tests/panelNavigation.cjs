@@ -2,7 +2,8 @@
 const panelSelectors={inventory:'#inventory-panel',skills:'#skills-panel',character:'#character-panel',backups:'.save-panel'};
 async function openPausePanel(page,action){
  if(!(await page.locator('#menu[data-page="pause"]').isVisible()))await page.locator('#pause-btn').click();
- await page.locator('[data-pause-action="'+action+'"]').click();
+ if(action==='backups'){await page.locator('[data-pause-action="settings"]').click();await page.locator('[data-settings-action="backups"]').click();}
+ else await page.locator('[data-pause-action="'+action+'"]').click();
  await page.locator(panelSelectors[action]).waitFor({state:'visible'});
 }
 async function resumeGame(page){

@@ -110,8 +110,6 @@ export class InventoryPanel{
    for(const [k,v] of [[this.t('Физическая атака'),derived.physicalAttack+stats.attack],[this.t('Магическая атака'),derived.magicAttack+stats.attack],[this.t('Защита'),derived.defense+stats.defense],[this.t('Шанс критического удара'),derived.criticalChance+'%'],[this.t('Двойной удар'),derived.doubleHitChance+'%'],[this.t('Скорость атаки'),'+'+Math.round(derived.attackSpeedBonus*100)+'%'],[this.t('Бонус добычи'),derived.lootBonus+'%']]){const row=el('div',undefined,'stat-line');row.append(el('span',k),el('strong',String(v)));summary.append(row);}columns.append(summary);
   }else{
    content.append(el('h2',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')));
-   const sorting=el('nav',undefined,'inventory-tabs');sorting.setAttribute('aria-label',this.t('Сортировка'));
-   for(const [mode,label]of [['type','По типу'],['rarity','По редкости'],['level','По уровню']])sorting.append(btn(this.t(label),()=>this.sort(mode)));content.append(sorting);
    const grid=el('div',undefined,'inventory-grid');content.append(grid);
    for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(art(item));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
   }
