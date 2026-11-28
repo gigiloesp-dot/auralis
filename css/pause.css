@@ -16,10 +16,13 @@
 body.pause-open #menu[data-page=pause],body.pause-open #menu[data-page=settings][data-from-pause=true]{background:linear-gradient(#150e08a8,#150e08c4);background-image:linear-gradient(#150e08a8,#150e08c4);padding:0;height:var(--ui-view-height,100dvh);min-height:0;overflow:hidden}
 body.pause-open #menu[data-page=pause] .menu-panel{box-sizing:border-box;width:100%;height:100%;max-height:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;border:0;border-radius:0;box-shadow:none;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow:auto}
 body.pause-open #menu[data-page=pause] .menu-content{width:min(540px,100%);gap:8px;flex:none;align-items:center}
-body.pause-open #menu[data-page=pause] .pause-grid{--pause-tile:clamp(72px,22dvh,96px);grid-template-columns:repeat(3,var(--pause-tile));width:100%;justify-content:center;gap:8px}
+body.pause-open #menu[data-page=pause] .pause-grid{--pause-tile:clamp(96px,24dvh,108px);grid-template-columns:repeat(3,var(--pause-tile));width:100%;justify-content:center;gap:8px}
 body.pause-open #menu[data-page=pause] .pause-grid button{width:100%;height:var(--pause-tile);min-width:44px;min-height:44px;aspect-ratio:auto;padding:6px;gap:5px;font-size:12px;line-height:1.15}
 body.pause-open #menu[data-page=pause] .pause-grid svg{width:27px;height:27px}
 body.pause-open #menu[data-page=pause] .pause-grid span{overflow-wrap:anywhere;min-height:28px;display:flex;align-items:center;justify-content:center}
 body.pause-open #menu[data-page=pause] .menu-content>button{min-height:44px;width:180px}
 body.pause-open #menu[data-page=pause] .menu-content>h2{font-size:18px;margin:0}
 @media(max-height:300px){body.pause-open #menu[data-page=pause] .pause-grid button{height:60px;font-size:11px;gap:2px}body.pause-open #menu[data-page=pause] .pause-grid svg{width:21px;height:21px}body.pause-open #menu[data-page=pause] .menu-content{gap:4px}}
+
+body.pause-open #menu[data-page=pause] .pause-grid span{overflow-wrap:normal;word-break:normal}
+body.pause-open #menu[data-page=pause] [data-pause-action=character] span{font-size:11px;white-space:nowrap}
