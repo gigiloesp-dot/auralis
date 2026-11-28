@@ -1,5 +1,5 @@
 import {LootPanel} from '../ui/LootPanel.js';
-import {createGroundDrops,materializeGroundDrops,groundLootState,lootCategory,pickupGroundDrop,nearbyGroundDrops,pickupNearbyGroundDrops} from './groundLoot.js';
+import {createGroundDrops,materializeGroundDrops,groundLootState,expireGroundLoot,lootCategory,pickupGroundDrop,nearbyGroundDrops,pickupNearbyGroundDrops} from './groundLoot.js';
 import {groundDropName} from './groundConsumables.js';
 import {worldWalkable} from '../world/chunkGeometry.js';
 const labels={ru:{picked:'Подобрано',full:'Инвентарь заполнен',potionCapacity:'Можно нести не более 99 зелий каждого вида',save:'Не удалось сохранить подбор',common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'},en:{picked:'Picked up',full:'Inventory full',potionCapacity:'You can carry up to 99 potions of each kind',save:'Could not save pickup',common:'Common',uncommon:'Uncommon',rare:'Rare',epic:'Epic',legendary:'Legendary'},es:{picked:'Recogido',full:'Inventario lleno',potionCapacity:'Puedes llevar hasta 99 pociones de cada tipo',save:'No se pudo guardar la recogida',common:'Común',uncommon:'Inusual',rare:'Raro',epic:'Épico',legendary:'Legendario'}};
@@ -35,7 +35,9 @@ export class GroundLootSystem{
   this.markers.set(drop.id,{root,category,x:drop.x,y:drop.y});return root;
  }
  update(force=false){
-  if(this.destroyed)return;const now=this.scene.playNow||0;if(!force&&now<this.nextUpdate)return;this.nextUpdate=now+150;this.panel?.update();
+  if(this.destroyed)return;const now=this.scene.playNow||0;if(!force&&now<this.nextUpdate)return;this.nextUpdate=now+150;
+  const expired=expireGroundLoot(this.hero);if(expired.drops.length||expired.pending.length)this.scene.save();
+  this.panel?.update();
   const state=groundLootState(this.hero),needed=new Set(),camera=this.scene.cameras?.main,view=camera?.worldView;
   for(const d of Object.values(state.drops)){
    if(d.region!==this.hero.region)continue;const p=this.scene.project(d.x,d.y);
@@ -44,12 +46,12 @@ export class GroundLootSystem{
    const marker=this.markers.get(d.id);marker.root.setVisible(!this.blocked());if(marker.root.input)marker.root.input.enabled=!this.blocked();
   }
   for(const [id,m]of this.markers)if(!needed.has(id)){m.root.destroy();this.markers.delete(id);}
-  // A pathological obstructed death never discards its rolled rewards. Retry
-  // while the source region is loaded; ordinary saves retain successful drops.
+  // Retry obstructed placements only inside the original sixty-second life.
+  // Expiry above also prunes unloaded regions without resetting their clocks.
   if(now>=this.nextPendingRetry){
    const jobs=Object.entries(state.pending).filter(([,d])=>d.region===this.hero.region&&Math.hypot(d.x-this.hero.x,d.y-this.hero.y)<650),job=jobs.length?jobs[this.pendingCursor++%jobs.length]:null;
    this.nextPendingRetry=now+2000;
-   if(job){const [id,d]=job,r=materializeGroundDrops(this.hero,d,{project:(x,y)=>this.scene.project(x,y),walkable:(x,y,r)=>this.walkable(x,y,r)});if(r.ok){delete state.pending[id];this.scene.save();}}
+   if(job){const [id,d]=job,r=materializeGroundDrops(this.hero,d,{project:(x,y)=>this.scene.project(x,y),walkable:(x,y,r)=>this.walkable(x,y,r)});if(r.ok||r.reason==='expired'){delete state.pending[id];this.scene.save();}}
   }
  }
  visibleDrops(){return [...this.markers].map(([id,m])=>({id,x:m.x,y:m.y,category:m.category}));}

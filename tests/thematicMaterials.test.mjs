@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -63,3 +63,7 @@ test('all one hundred materials render distinct original transparent PNG icons a
  assert.equal(seen.size,100);const icons=[];for(const[id,def]of Object.entries(ITEM_DEFS)){if(Object.hasOwn(MONSTER_MATERIALS,id))continue;for(const rarity of ['common','uncommon','rare','epic','legendary'])icons.push(itemIcon({id,rarity},def));}for(const id of ['hpPotion','mpPotion'])icons.push(itemIcon({id},undefined));assert.equal(hash(JSON.stringify(icons)),'284936a999ed4ac9e7655e5613b81700b394d0503f9f9cfe08f2b3c59a504e15');
  for(const url of ['javascript:alert(1)','assets/icons/monster-materials/x.png" onload="alert(1)','assets/icons/monster-materials/../x.png','https://outside.example/icon.png'])assert.ok(!itemIcon({id:'unsafe'},{monsterMaterial:true,iconURL:url}).includes('href='));assert.ok(!itemIcon({id:'x" onload="bad'},{...MONSTER_MATERIALS.boarTusk}).includes('onload='));
 });
+
+// Historical synthetic death timestamps are tested under their matching clock.
+// Real lifetime boundaries and reload expiry are covered in groundLootExpiry.test.mjs.
+const originalNow=Date.now;before(()=>{Date.now=()=>1000;});after(()=>{Date.now=originalNow;});

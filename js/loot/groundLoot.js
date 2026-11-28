@@ -2,12 +2,22 @@ import {insertStack} from '../equipment/stacking.js';
 import {addItem,itemDefinition,INVENTORY_CAPACITY} from '../equipment/items.js';
 import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
 export const LOOT_PICKUP_RADIUS=180;
+export const GROUND_LOOT_LIFETIME_MS=60000;
 const rarities=new Set(['common','uncommon','rare','epic','legendary']);
 const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;
 export function lootCategory(item){const slot=itemDefinition(item)?.slot;return slot==='weapon'?'weapon':['helmet','chest','gloves','pants','boots','shield'].includes(slot)?'armor':'chest';}
-export function normalizeGroundLoot(value){
+const expired=(createdAt,now)=>timestamp(createdAt)&&now-createdAt>=GROUND_LOOT_LIFETIME_MS;
+// Never reset source timestamps: expiry applies to every region and pending
+// placement. Death-event tombstones remain, so reload cannot reroll a reward.
+function expireState(state,now){
+ const removed={drops:[],pending:[]};
+ for(const [id,d]of Object.entries(state.drops))if(expired(d.createdAt,now)){delete state.drops[id];removed.drops.push(id);}
+ for(const [id,d]of Object.entries(state.pending))if(expired(d.deathAt,now)){delete state.pending[id];removed.pending.push(id);}
+ return removed;
+}
+export function normalizeGroundLoot(value,{now=Date.now()}={}){
  const state={nextId:Number.isSafeInteger(value?.nextId)&&value.nextId>0?value.nextId:1,drops:{},events:{},pending:{}};
  if(plain(value?.drops))for(const [id,d]of Object.entries(value.drops)){
   if(!safeKey(id)||!plain(d)||!safeKey(d.region)||!Number.isFinite(d.x)||!Number.isFinite(d.y)||d.x<0||d.y<0||d.x>100000||d.y>100000||!plain(d.item)||!groundDropDefinition(d.item)||!timestamp(d.createdAt))continue;
@@ -21,9 +31,11 @@ export function normalizeGroundLoot(value){
   const items=job.items.filter(item=>plain(item)&&groundDropDefinition(item)).map(item=>({id:item.id,rarity:rarities.has(item.rarity)?item.rarity:'common',quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1))}));
   state.pending[key]={region:job.region,x:job.x,y:job.y,deathAt:job.deathAt,items};
  }
+ expireState(state,now);
  return state;
 }
 export function groundLootState(hero){hero.worldState??={monsters:{}};const s=hero.worldState.groundLoot??=normalizeGroundLoot(null);s.drops??={};s.events??={};s.pending??={};s.nextId??=1;return s;}
+export function expireGroundLoot(hero,now=Date.now()){return expireState(groundLootState(hero),now);}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // Deterministic irregular positions, checked in projected space too: the
 // isometric vertical compression must not stack independent pickup targets.
@@ -38,7 +50,9 @@ export function lootPosition(origin,records,{project=(x,y)=>({x,y}),walkable=()=
  }
  return null;
 }
-export function materializeGroundDrops(hero,job,{project,walkable}={}){
+export function materializeGroundDrops(hero,job,{project,walkable,now=Date.now()}={}){
+ if(expired(job.deathAt,now))return {ok:false,reason:'expired',ids:[]};
+ expireGroundLoot(hero,now);
  const state=groundLootState(hero),{region,deathAt}=job,records=Object.values(state.drops).filter(d=>d.region===region),created=[];
  for(const raw of job.items){
   if(!groundDropDefinition(raw))continue;
@@ -49,29 +63,32 @@ export function materializeGroundDrops(hero,job,{project,walkable}={}){
  }
  return {ok:true,ids:created.map(d=>d.id)};
 }
-export function createGroundDrops(hero,monster,items,deathAt,{region=hero.region,project,walkable}={}){
+export function createGroundDrops(hero,monster,items,deathAt,{region=hero.region,project,walkable,now=Date.now()}={}){
  const state=groundLootState(hero),eventKey=monster.key||region+':'+monster.id;
  if(!safeKey(eventKey)||!timestamp(deathAt))return {ok:false,reason:'invalid',ids:[]};
  if(Object.hasOwn(state.events,eventKey)&&state.events[eventKey]>=deathAt)return {ok:false,reason:'duplicate',ids:[]};
  const job={region,x:monster.x,y:monster.y,deathAt,items:items.map(i=>({...i}))};
- const result=materializeGroundDrops(hero,job,{project,walkable});
+ const result=materializeGroundDrops(hero,job,{project,walkable,now});
  state.events[eventKey]=deathAt;
- if(!result.ok)state.pending['pending-'+state.nextId++]=job;
+ if(!result.ok&&result.reason!=='expired')state.pending['pending-'+state.nextId++]=job;
  return result;
 }
 // Query persistent world coordinates, independently of streamed marker visibility.
-export function nearbyGroundDrops(hero,radius=LOOT_PICKUP_RADIUS){
+export function nearbyGroundDrops(hero,radius=LOOT_PICKUP_RADIUS,{now=Date.now()}={}){
  if(!hero||hero.hp<=0||!Number.isFinite(hero.x)||!Number.isFinite(hero.y))return [];
+ expireGroundLoot(hero,now);
  const limit=Math.max(0,Math.min(LOOT_PICKUP_RADIUS,Number(radius)||0));
  return Object.values(groundLootState(hero).drops).filter(d=>d.region===hero.region&&distance(hero,d)<=limit).sort((a,b)=>distance(hero,a)-distance(hero,b)||a.id.localeCompare(b.id));
 }
 const transactions=new WeakSet();
 // Inventory and persistent removal/remainder share one synchronous durable save.
 // Copies keep failed stack merges and quota failures from consuming ground loot.
-export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIUS,allowPartial=false}={}){
+export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIUS,allowPartial=false,now=Date.now()}={}){
  if(transactions.has(hero))return {ok:false,reason:'busy'};
  const state=groundLootState(hero),drop=state.drops[id];
  if(!drop)return {ok:false,reason:'missing'};
+ expireGroundLoot(hero,now);
+ if(!state.drops[id])return {ok:false,reason:'expired'};
  const limit=Math.max(0,Math.min(LOOT_PICKUP_RADIUS,Number(radius)||0));
  if(hero.hp<=0||hero.region!==drop.region||!Number.isFinite(hero.x)||!Number.isFinite(hero.y)||distance(hero,drop)>limit)return {ok:false,reason:'distance'};
  const consumable=groundConsumableDefinition(drop.item);
@@ -104,10 +121,10 @@ export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIU
   return {ok:true,item:{...drop.item,quantity},remaining:remainder};
  }finally{transactions.delete(hero);}
 }
-export function pickupNearbyGroundDrops(hero,{save=()=>true}={}){
+export function pickupNearbyGroundDrops(hero,{save=()=>true,now}={}){
  const picked=[],failed=[];
- for(const {id}of nearbyGroundDrops(hero)){
-  const result=pickupGroundDrop(hero,id,{save,allowPartial:true});
+ for(const {id}of nearbyGroundDrops(hero,LOOT_PICKUP_RADIUS,{now:now??Date.now()})){
+  const result=pickupGroundDrop(hero,id,{save,allowPartial:true,now:now??Date.now()});
   if(result.ok)picked.push({id,item:result.item,remaining:result.remaining});else failed.push({id,reason:result.reason});
   if(result.reason==='save'||result.reason==='busy')break;
  }

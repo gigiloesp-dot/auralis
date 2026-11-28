@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
@@ -106,3 +106,7 @@ test('partial take-all rolls back exactly on quota failure and rejects reentrant
 test('an open-window snapshot cannot authorize take-all after movement or region change',()=>{
  const h=hero(),id=drop(h).ids[0];assert.equal(nearbyGroundDrops(h).length,1);h.x+=500;assert.equal(pickupNearbyGroundDrops(h).picked.length,0);assert.equal(pickupGroundDrop(h,id).reason,'distance');h.x-=500;h.region='north';assert.equal(pickupNearbyGroundDrops(h).picked.length,0);assert.ok(groundLootState(h).drops[id]);
 });
+
+// Historical synthetic death timestamps are tested under their matching clock.
+// Real lifetime boundaries and reload expiry are covered in groundLootExpiry.test.mjs.
+const originalNow=Date.now;before(()=>{Date.now=()=>1000;});after(()=>{Date.now=originalNow;});

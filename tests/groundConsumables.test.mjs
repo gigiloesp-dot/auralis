@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
@@ -82,3 +82,7 @@ test('unknown records stay rejected and pickup still requires living same-region
  const h=hero({potions:{hp:98,mp:7}}),[id]=drop(h,[{...hp,quantity:4}]).ids,record=groundLootState(h).drops[id],potions=h.potions,inventory=h.inventory;
  assert.equal(pickupGroundDrop(h,id,{allowPartial:true,save:()=>false}).reason,'save');assert.equal(groundLootState(h).drops[id],record);assert.equal(record.item.quantity,4);assert.equal(h.potions,potions);assert.deepEqual(h.potions,{hp:98,mp:7});assert.equal(h.inventory,inventory);
  });
+
+// Historical synthetic death timestamps are tested under their matching clock.
+// Real lifetime boundaries and reload expiry are covered in groundLootExpiry.test.mjs.
+const originalNow=Date.now;before(()=>{Date.now=()=>1000;});after(()=>{Date.now=originalNow;});
