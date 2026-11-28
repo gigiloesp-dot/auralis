@@ -24,3 +24,39 @@ export function skillDescription(skill,rank,effect,language='ru'){
  const duration=['guard','aura','evade','rage','focus','root','slow','poison','burn'].includes(effect)?` · ${t.duration}: ${3+r} ${t.seconds}`:'';
  return `${t.rank} ${r}: ${line}${duration}`;
 }
+
+// Additional figures come from the existing MonsterSystem/classEffects rules;
+// this presentation helper does not change a cast or any combat parameter.
+const DETAILS={
+ ru:{radius:'Радиус',units:'ед.',periodic:'Периодический урон в секунду',speed:'Снижение скорости',armor:'Снижение физической защиты цели',counter:'Ответный урон',nearbySlow:'Замедление ближайших врагов',auraDamage:'Урон ауры в секунду',heal:'Восстановление HP',critical:'Гарантированный критический удар',execute:'Двойной множитель урона, если HP цели ниже 35%',poisonFinish:'Оставшийся урон яда наносится сразу',targets:'Максимум целей',range:'Дальность выбора цели',powder:'Взрыв: 25% урона по соседним врагам',stun:'Оглушение',push:'Отбрасывание',behind:'Перемещение за спину цели',after:'После',s:'сек.',ms:'мс',wave:'Интервал волн'},
+ en:{radius:'Radius',units:'units',periodic:'Periodic damage per second',speed:'Movement speed reduction',armor:'Target physical defense reduction',counter:'Retaliation damage',nearbySlow:'Nearby enemies slowed',auraDamage:'Aura damage per second',heal:'HP restored',critical:'Guaranteed critical hit',execute:'Double damage multiplier below 35% target HP',poisonFinish:'Remaining poison damage is dealt immediately',targets:'Maximum targets',range:'Targeting range',powder:'Blast: 25% damage to nearby enemies',stun:'Stun',push:'Knockback',behind:'Move behind the target',after:'After',s:'sec.',ms:'ms',wave:'Wave interval'},
+ es:{radius:'Radio',units:'unidades',periodic:'Daño periódico por segundo',speed:'Reducción de velocidad',armor:'Reducción de defensa física del objetivo',counter:'Daño de represalia',nearbySlow:'Enemigos cercanos ralentizados',auraDamage:'Daño de aura por segundo',heal:'HP recuperados',critical:'Golpe crítico garantizado',execute:'Multiplicador doble con menos del 35% de HP del objetivo',poisonFinish:'El daño de veneno restante se aplica de inmediato',targets:'Objetivos máximos',range:'Alcance de selección',powder:'Explosión: 25% de daño a enemigos cercanos',stun:'Aturdimiento',push:'Empuje',behind:'Desplazamiento detrás del objetivo',after:'Tras',s:'seg.',ms:'ms',wave:'Intervalo de oleadas'}
+};
+export function skillAdditionalDetails(skill,rank,hero,language='ru'){
+ const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
+ const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(index===0&&classId==='warrior')lines.push(`${t.armor}: 50% · ${3+r} ${t.s}`);
+ if(index===1&&classId==='warrior')lines.push(`${t.counter}: ${r*2+Math.max(1,Math.round((hero.stats?.endurance||5)*.2))} · ${radius(80)}`);
+ if(index===1&&classId==='mage')lines.push(`${t.nearbySlow}: 55% · 1.5 ${t.s} · ${radius(100)}`);
+ if(index===1&&classId==='cannoneer')lines.push(`${t.nearbySlow}: 55% · ${Number((.7+r*.1).toFixed(1))} ${t.s} · ${radius(80)}`);
+ if(index===3&&classId==='paladin')lines.push(`${t.auraDamage}: ${Math.max(1,Math.round((hero.stats?.intelligence||5)*.3+r*2))} · ${radius(110)}`);
+ if(index===2&&classId==='paladin')lines.push(`${t.heal}: ${Math.round(hero.maxHp*(.2+r*.04))} HP`);
+ if((classId==='mage'&&index===0)||(classId==='assassin'&&index===2))lines.push(`${t.periodic}: ${Math.max(2,r*3)} · ${3+r} ${t.s}`);
+ if(classId==='mage'&&index===2)lines.push(`${t.speed}: 55%`);
+ if(classId==='archer'&&index===1)lines.push(radius(45));
+ if(classId==='archer'&&index===2)lines.push(`${t.targets}: 3`);
+ if((classId==='archer'&&index===0)||(classId==='assassin'&&index===0)||(['warrior','assassin'].includes(classId)&&index===4))lines.push(t.critical);
+ if(['warrior','assassin'].includes(classId)&&index===4)lines.push(t.execute);
+ if(classId==='assassin'&&index===4)lines.push(t.poisonFinish);
+ if(classId==='assassin'&&index===0)lines.push(`${t.behind}: 35 ${t.units}`);
+ if(classId==='assassin'&&index===3)lines.push(`${t.range}: 240 ${t.units}`);
+ if(classId==='paladin'&&[0,4].includes(index))lines.push(`${t.heal}: ${r*(index===0?4:8)} HP`);
+ if(classId==='cannoneer'&&index===3)lines.push(`${t.powder} · ${radius(55)}`);
+ if(classId==='cannoneer'&&index===0)lines.push(`${radius(65)} · ${t.push}: 60 ${t.units}`);
+ if(classId==='warrior'&&index===2)lines.push(`${radius(125)} · ${t.wave}: 250 ${t.ms}`);
+ if(classId==='archer'&&index===4)lines.push(`${radius(120)} · ${t.wave}: 350 ${t.ms}`);
+ if((classId==='mage'&&index===3)||(classId==='paladin'&&index===4))lines.push(radius(110));
+ if(classId==='mage'&&index===4)lines.push(`${radius(145)} · ${t.periodic}: ${r*4} · 3 ${t.s}`);
+ if(classId==='cannoneer'&&index===4)lines.push(`${radius(165)} · ${t.stun}: 800 ${t.ms}`);
+ return lines;
+}
