@@ -5,8 +5,9 @@ import {createHash} from 'node:crypto';
 const baseline='2a881090e1bb65f02d4020b2f34596b3059dd3fc';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const manifest=JSON.parse(readFileSync('docs/art/WARRIOR_REFERENCE_PRESERVED.json'));
+const protectedItems=JSON.parse(readFileSync('docs/qa/task9/protected-items-and-art.json'));
 const files={};
-for(const path of Object.keys(manifest.hashes)){
+for(const path of [...new Set([...Object.keys(manifest.hashes),...Object.keys(protectedItems)])].sort()){
  const before=execFileSync('git',['show',baseline+':'+path],{maxBuffer:16*1024*1024});const current=readFileSync(path);
  if(sha(before)!==sha(current))files[path]={before:sha(before),after:sha(current),beforeSourceBase64:before.toString('base64')};
 }
