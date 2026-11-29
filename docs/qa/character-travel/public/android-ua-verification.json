@@ -1,0 +1,40 @@
+{
+  "url": "https://auralis-master-test.alertpine18.chatgpt.site",
+  "sourceCommit": "12f769e2453b8faa6babb27680f9bc77dc0634c5",
+  "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  "viewport": {
+    "width": 740,
+    "height": 320
+  },
+  "loadedExistingCharacter": true,
+  "progressPreserved": {
+    "name": "ExistingSlot1",
+    "classId": "warrior",
+    "level": 24,
+    "xp": 0,
+    "stats": {
+      "strength": 5,
+      "endurance": 5,
+      "agility": 5,
+      "luck": 5,
+      "intelligence": 5
+    },
+    "attributePoints": 0,
+    "skillPoints": 9,
+    "learnedSkills": {
+      "warrior_0": 2
+    },
+    "inventory": [
+      {
+        "id": "wolfFang",
+        "count": 7,
+        "rarity": "common",
+        "quantity": 1
+      }
+    ],
+    "equipment": {},
+    "gold": 346
+  },
+  "errors": [],
+  "physicalAndroid": false
+}

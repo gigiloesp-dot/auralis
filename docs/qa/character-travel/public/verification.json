@@ -1,0 +1,167 @@
+{
+  "url": "https://auralis-master-test.alertpine18.chatgpt.site",
+  "sourceCommit": "12f769e2453b8faa6babb27680f9bc77dc0634c5",
+  "upgradeFrom": "848178353c7a910a8419a598ee538c1e944ca606",
+  "verifiedExactFiles": [
+    "css/equipment-panel.css",
+    "css/npc.css",
+    "css/pause.css",
+    "css/skills.css",
+    "index.html",
+    "js/quests/npcQuestIndicator.js",
+    "js/quests/questNavigation.js",
+    "js/quests/questReturnNpc.js",
+    "js/quests/questTargets.js",
+    "js/quests/quests.js",
+    "js/ui/CharacterPanel.js",
+    "js/ui/EquipmentPanel.js",
+    "js/ui/EquipmentPreview.js",
+    "js/ui/InventoryPanel.js",
+    "js/ui/Minimap.js",
+    "js/ui/NpcPanel.js",
+    "js/ui/PauseInterface.js",
+    "js/ui/SavePanel.js",
+    "js/ui/SkillsPanel.js",
+    "js/ui/equipmentText.js",
+    "js/ui/equipmentUiActions.js",
+    "js/ui/mapLegend.js",
+    "js/ui/npcText.js",
+    "js/ui/pauseText.js",
+    "js/world/ChunkWorld.js",
+    "js/world/WorldRuntime.js",
+    "js/world/WorldScene.js",
+    "js/world/arrivalAppearance.js",
+    "js/world/mapPresentation.js",
+    "js/world/npcTravel.js",
+    "warrior-equipment-lab.html"
+  ],
+  "geometry": {
+    "popup": {
+      "x": 246,
+      "y": 72,
+      "right": 494,
+      "bottom": 248,
+      "width": 248,
+      "height": 176
+    },
+    "body": {
+      "x": 247,
+      "y": 118,
+      "right": 493,
+      "bottom": 196,
+      "width": 246,
+      "height": 78
+    },
+    "actions": {
+      "x": 247,
+      "y": 196,
+      "right": 493,
+      "bottom": 247,
+      "width": 246,
+      "height": 51
+    },
+    "slots": [
+      {
+        "x": 279,
+        "y": 200,
+        "right": 323,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 325,
+        "y": 200,
+        "right": 369,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 371,
+        "y": 200,
+        "right": 415,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 417,
+        "y": 200,
+        "right": 461,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      }
+    ]
+  },
+  "trip": {
+    "npc": {
+      "id": "forest-teleporter",
+      "townId": "riverhaven",
+      "region": "forest",
+      "x": 5155,
+      "y": 5265,
+      "role": "teleporter",
+      "roles": [
+        "teleporter"
+      ],
+      "roleNames": {
+        "ru": "Региональные переходы",
+        "en": "Regional travel",
+        "es": "Viajes entre regiones"
+      },
+      "name": "Нарен",
+      "names": {
+        "ru": "Нарен",
+        "en": "Naren",
+        "es": "Naren"
+      },
+      "dialogue": {
+        "ru": "Речная гавань помнит дороги, которые давно скрылись под листвой. Мой камень ведёт в Северные земли и к караванам Пустыни. Выбирай путь, когда закончишь приготовления.",
+        "en": "Riverhaven remembers roads long hidden beneath the leaves. My waystone reaches the Northern Lands and the desert caravans. Choose a route once your preparations are complete.",
+        "es": "Puerto del río recuerda caminos que el follaje ocultó hace tiempo. Mi piedra enlaza las Tierras del Norte y las caravanas del desierto. Elige una ruta cuando termines los preparativos."
+      },
+      "appearanceId": "orion",
+      "level": 1,
+      "minLevel": 1,
+      "maxLevel": 25
+    },
+    "receiver": {
+      "id": "receiver-north-frostford",
+      "region": "north",
+      "x": 1500,
+      "y": 1800,
+      "names": {
+        "ru": "Морозный брод",
+        "en": "Frostford",
+        "es": "Vado helado"
+      },
+      "arrivalOnly": true,
+      "home": true
+    }
+  },
+  "current": {
+    "region": "north",
+    "x": 1500,
+    "y": 1800,
+    "inventory": [
+      {
+        "id": "wolfFang",
+        "count": 7,
+        "rarity": "common",
+        "quantity": 1
+      }
+    ],
+    "equipment": {},
+    "skills": {
+      "warrior_0": 2
+    },
+    "gold": 346,
+    "tracked": "forestWolves",
+    "walkable": true
+  },
+  "oldSlots": 3,
+  "errors": [],
+  "physicalAndroid": false
+}
