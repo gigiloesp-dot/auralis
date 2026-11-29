@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const bytes=readFileSync('docs/qa/character-travel/approved-source-deltas.json');
-assert.equal(sha(bytes),'f27017b42684c7aac3346e43e5cdf0ded98153ccd0ee63627f66d67472cfce7d');
+assert.equal(sha(bytes),'91cc6743dce392605583cfe4170a0f96382bc975e8838d8f205d05fedfa19f65');
 const approved=JSON.parse(bytes);
 assert.equal(approved.baseline,'848178353c7a910a8419a598ee538c1e944ca606');
 export function readBeforeCharacterTravel(path,encoding){
