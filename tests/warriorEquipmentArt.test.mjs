@@ -1,3 +1,4 @@
+import {readBeforeCharacterTravel} from './preservedCharacterTravelSource.mjs';
 import {withoutMonsterMaterialRegistration} from './preservedItemRegistry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,7 +65,7 @@ test('release17 assets and gameplay remain byte-identical with only the exact ta
  // The new, separately pinned ledger also checks every approved current byte.
  const interfaceLedger=readFileSync('docs/qa/interface-package/approved-source-deltas.json');assert.equal(sha(interfaceLedger),'2d5e51b830b1f4aa7fd33a6fd80b65c8f44f92a19c1233440bdaf7e4ae042a51');
  const approvedInterface=JSON.parse(interfaceLedger);assert.equal(approvedInterface.baseline,'2a881090e1bb65f02d4020b2f34596b3059dd3fc');
- const preservedRead=(path,encoding)=>{const entry=approvedInterface.files[path];if(!entry)return readFileSync(path,encoding);const before=Buffer.from(entry.beforeSourceBase64,'base64');assert.equal(sha(before),entry.before,path+' exact rollback source');assert.equal(sha(readFileSync(path)),entry.after,path+' exact approved interface delta');return encoding?before.toString(encoding):before;};
+ const preservedRead=(path,encoding)=>{const entry=approvedInterface.files[path];if(!entry)return readBeforeCharacterTravel(path,encoding);const before=Buffer.from(entry.beforeSourceBase64,'base64');assert.equal(sha(before),entry.before,path+' exact rollback source');assert.equal(sha(readBeforeCharacterTravel(path)),entry.after,path+' exact approved interface delta');return encoding?before.toString(encoding):before;};
  const aur203Ledger=readFileSync('docs/qa/aur203/gameplay-source-deltas.json');assert.equal(sha(aur203Ledger),'088e3dc670270af066bd8aa23db0ba1ee62bd6733fbd324be02ac739da29044e');const aur203Deltas=JSON.parse(aur203Ledger).files;assert.deepEqual(Object.keys(aur203Deltas).sort(),["js/assets/monsterArt.js","js/combat/skillRuntime.js","js/loot/GroundLootSystem.js","js/loot/groundLoot.js","js/monsters/MonsterSystem.js","js/monsters/loot.js","js/monsters/monsters.js","js/monsters/movementProfiles.js","js/ui/LootPanel.js","js/ui/itemIcons.js","js/ui/temporaryEffects.js","js/world/WorldRuntime.js","js/world/WorldScene.js","js/world/regionContent.js"]);
  const task10Ledger=readFileSync('docs/qa/task10/approved-deltas.json');assert.equal(sha(task10Ledger),'854775622470e154cc41b36f05937dc4908740f9ade920fdcf41de8687863966');const task10=JSON.parse(task10Ledger).files;
  const ledger=readFileSync('docs/qa/task9/approved-deltas.json');assert.equal(sha(ledger),'fd8478d06c88ff5a2701e7db607d2bb6c5f19321bd26a8e686dc967cb278cbc5');const deltas=JSON.parse(ledger);

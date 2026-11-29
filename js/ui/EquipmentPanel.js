@@ -1,0 +1,36 @@
+import {InventoryPanel} from './InventoryPanel.js';
+import {EquipmentPreview} from './EquipmentPreview.js';
+import {equipmentSummary,equipmentCandidateReason} from './equipmentUiActions.js';
+import {equipmentText,equipmentSlotName} from './equipmentText.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
+import {itemName,itemDefinition} from '../equipment/items.js';
+import {itemArt,itemSummary} from './itemPresentation.js';
+import {className} from '../characters/classes.js';
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+const button=(text,fn,cls)=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;};
+const COLORS={common:'#ded9c8',uncommon:'#6ed68b',rare:'#75b8ff',epic:'#d89aff',legendary:'#ffce62'};
+export class EquipmentPanel extends InventoryPanel{
+ constructor(scene){const root=node('section',undefined,'equipment-panel');root.hidden=true;root.id='equipment-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');document.body.append(root);super(scene,{root,bindButton:false});this.preview=null;}
+ get copy(){return equipmentText(this.language);}
+ show(){this.scene.closePanels?.(this);this.scene.controls?.reset?.();this.opened=true;this.root.hidden=false;this.selected=null;this.anchor=null;this.render();}
+ close(){super.close();this.preview?.destroy();this.preview=null;}
+ notice(message){super.notice(message);let status=this.root.querySelector('.equipment-detail-status');if(!status){status=node('p',undefined,'equipment-detail-status');status.setAttribute('role','alert');this.root.querySelector('.item-detail-body')?.prepend(status);}status.textContent=message;}
+ extraDetailActions(actions){if(this.selected?.source==='equip'){const slot=this.selected.key;const change=button(this.copy.change,()=>this.chooseReplacement(slot),'equipment-change');change.dataset.equipmentAction='change';actions.append(change);}}
+ openSlot(slot,anchor){this.closeDetail();this.slotAnchor=anchor;if(this.scene.hero.equipment[slot])this.select('equip',slot,anchor);else this.chooseReplacement(slot);}
+ chooseReplacement(slot){this.closeDetail();const h=this.scene.hero,anchor=this.root.querySelector('[data-equipment-slot="'+slot+'"]');if(!anchor)return;this.slotAnchor=anchor;
+  const popup=node('section',undefined,'equipment-choice-popup');popup.setAttribute('role','dialog');popup.setAttribute('aria-label',this.copy.choose+' · '+equipmentSlotName(slot,this.language));const header=node('header');header.append(node('h3',this.copy.choose+' · '+equipmentSlotName(slot,this.language)),button('✕',()=>this.closeDetail(),'equipment-choice-close'));popup.append(header);const list=node('div',undefined,'equipment-choice-list');popup.append(list);let count=0;
+  h.inventory.forEach((item,index)=>{if(itemDefinition(item)?.slot!==slot)return;count++;const reason=equipmentCandidateReason(h,item,slot);const row=button('',()=>{this.closeDetail();this.select('bag',index,anchor);},'equipment-candidate');row.dataset.equipmentCandidate=String(index);row.append(itemSummary(item,{language:this.language}));if(reason){row.append(node('small',this.copy[reason]||this.copy.invalid));row.disabled=true;}list.append(row);});
+  if(!count)list.append(node('p',this.copy.noCandidates));this.root.append(popup);
+ }
+ render(){
+  this.preview?.destroy();this.preview=null;const r=this.root,h=this.scene.hero,t=this.copy;r.replaceChildren();r.setAttribute('aria-label',t.title);
+  const header=node('header',undefined,'equipment-heading');header.append(node('h2',t.title+' · '+(h.name||className(h.classId,this.language))),node('span',className(h.classId,this.language)+' · Lv '+h.level),button('✕',()=>this.close(),'equipment-close'));r.append(header);
+  const layout=node('main',undefined,'equipment-character-layout'),figure=node('section',undefined,'equipment-figure');layout.append(figure);
+  const avatar=node('img',undefined,'equipment-avatar');avatar.alt=(h.name||className(h.classId,this.language))+' · '+className(h.classId,this.language);avatar.width=320;avatar.height=260;avatar.dataset.previewClass=h.classId;const status=node('p',t.loading,'equipment-preview-status');figure.append(avatar,status);
+  for(const slot of EQUIPMENT_SLOTS){const item=h.equipment[slot],label=equipmentSlotName(slot,this.language),b=button('',()=>this.openSlot(slot,b),'equipment-cell equipment-slot-'+slot);b.dataset.equipmentSlot=slot;b.setAttribute('aria-label',label+': '+(item?itemName(item,this.language):t.empty));b.title=label+': '+(item?itemName(item,this.language):t.empty);b.append(item?itemArt(item):node('span','+','empty-slot-icon'),node('small',label));if(item)b.style.borderColor=COLORS[item.rarity]||COLORS.common;if(slot==='shield'&&!['warrior','paladin'].includes(h.classId)&&!item){b.disabled=true;b.title=t.unsupported;b.setAttribute('aria-label',label+': '+t.unsupported);}figure.append(b);}
+  const summary=node('aside',undefined,'equipment-summary'),stats=equipmentSummary(h);summary.append(node('h3',this.t('Характеристики персонажа')));
+  for(const [key,label,value]of [['hp',t.hp,h.hp+' / '+h.maxHp],['mp',t.mp,h.mp+' / '+h.maxMp],['physicalAttack',t.attack,stats.physicalAttack],['magicAttack',t.magic,stats.magicAttack],['defense',t.defense,stats.defense],['criticalChance',t.critical,stats.criticalChance+'%'],['doubleHitChance',t.double,stats.doubleHitChance+'%'],['attackSpeedBonus',t.speed,'+'+Math.round(stats.attackSpeedBonus*100)+'%'],['lootBonus',t.loot,stats.lootBonus+'%']]){const row=node('div',undefined,'stat-line');row.dataset.equipmentStat=key;row.append(node('span',label),node('strong',String(value)));summary.append(row);}layout.append(summary);r.append(layout);const foot=node('p','','inventory-message equipment-notice');foot.setAttribute('role','status');r.append(foot);
+  this.preview=new EquipmentPreview(this.scene,avatar,status);this.preview.refresh(h).then(ok=>{if(!ok&&this.opened&&this.preview?.image===avatar){status.hidden=false;status.textContent=t.unavailable;}});
+ }
+ destroy(){this.preview?.destroy();super.destroy();this.root.remove();}
+}

@@ -18,7 +18,7 @@ export class SavePanel{
   this.onEscape=event=>{if(event.key==='Escape'&&this.opened)this.close();};document.addEventListener('keydown',this.onEscape);
  }
  show(){
-  for(const name of ['inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','mapPanel','travelPanel','dungeonPanel'])this.scene[name]?.close();
+  for(const name of ['equipmentPanel','inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','mapPanel','travelPanel','dungeonPanel'])this.scene[name]?.close();
   this.scene.controls?.reset();this.opened=true;this.root.hidden=false;this.pending=null;this.render();
  }
  close(){this.opened=false;this.pending=null;this.root.hidden=true;}

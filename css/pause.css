@@ -26,3 +26,6 @@ body.pause-open #menu[data-page=pause] .menu-content>h2{font-size:18px;margin:0}
 
 body.pause-open #menu[data-page=pause] .pause-grid span{overflow-wrap:normal;word-break:normal}
 body.pause-open #menu[data-page=pause] [data-pause-action=character] span{font-size:11px;white-space:nowrap}
+
+/* Seven independent services: two rows keep the landscape hub within320px. */
+body.pause-open #menu[data-page=pause] .pause-grid{grid-template-columns:repeat(4,var(--pause-tile))}
