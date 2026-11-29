@@ -683,3 +683,34 @@ jobs:
             work/browser/interface-*/
             work/interface-package/loot-expiry/
           if-no-files-found: ignore
+
+  character_travel_package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [character-equipment, compact-skill-description, npc-only-travel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify runner Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          test -x "$chrome_path"
+          "$chrome_path" --version
+          echo "CHROMIUM_PATH=$chrome_path" >> "$GITHUB_ENV"
+      - name: Character, compact skill description and NPC-only travel acceptance
+        run: npm run test:browser:${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-character-travel-${{ matrix.group }}
+          path: |
+            work/browser/character-equipment/
+            work/character-travel/
+          if-no-files-found: ignore

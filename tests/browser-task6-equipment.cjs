@@ -10,7 +10,7 @@ try{browser=await chromium.launch(launchOptions);const context=await browser.new
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',e.stack);});await p.goto(host.url+'/warrior-equipment-lab.html');await p.waitForFunction(()=>window.AuralisWarriorLab,undefined,{timeout:60000});
  assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.name),'WarriorSetQA');assert.equal(await p.evaluate(()=>Object.keys(Auralis.game.scene.getScene('world').hero.equipment).length),0);const items=await p.evaluate(()=>[...AuralisWarriorLab.items]);assert.equal(items.length,7);
  await p.locator('[data-lab-action=hide]').tap();
- const closeInventory=async()=>{await p.locator('.inventory-heading button').tap();await resumeGame(p);};
+ const closeInventory=async()=>{if(await p.locator('.equipment-close').isVisible())await p.locator('.equipment-close').tap();else await p.locator('.inventory-heading button').tap();await resumeGame(p);};
  async function visualMatrix(expectedSlots){return p.evaluate(async expectedSlots=>{
   const s=Auralis.game.scene.getScene('world'),a=s.rig.painted,ref=a.layers.reference,{WARRIOR_NATIVE_SOCKETS}=await import('/js/characters/warriorCalibration.js');const records=[],heroBefore=JSON.stringify(s.hero);
   const near=(x,y)=>Math.hypot(x.x-y.x,x.y-y.y)<.001;
@@ -30,9 +30,9 @@ try{browser=await chromium.launch(launchOptions);const context=await browser.new
  const records=[];
  for(const id of items){
   const info=await p.evaluate(async id=>{const {itemName,ITEM_DEFS}=await import('/js/equipment/items.js'),{EQUIPMENT_SLOTS}=await import('/js/equipment/armor.js');return {name:itemName({id,rarity:'common'}),slot:ITEM_DEFS[id].slot,index:EQUIPMENT_SLOTS.indexOf(ITEM_DEFS[id].slot)};},id);
-  await openPausePanel(p,'inventory');await p.locator('.inventory-tabs button').nth(1).tap();await p.getByRole('button',{name:info.name,exact:true}).tap();await p.locator('.item-actions .primary').tap();await closeInventory();await p.waitForFunction(slot=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.replaces(slot),info.slot);
+  await openPausePanel(p,'inventory');await p.getByRole('button',{name:info.name,exact:true}).tap();await p.locator('.item-actions .primary').tap();await closeInventory();await p.waitForFunction(slot=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.replaces(slot),info.slot);
   const matrix=await visualMatrix([info.slot]);assert.equal(matrix.length,56);records.push({item:id,matrix});await p.screenshot({path:path.join(out,'single-'+info.slot+'.png')});
-  await openPausePanel(p,'inventory');await p.locator('.inventory-tabs button').nth(0).tap();await p.locator('.equipment-cell').nth(info.index).tap();await p.locator('.item-actions .primary').tap();await closeInventory();await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.active.size===0);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').rig.painted.equipmentCommandCount),0);
+  await openPausePanel(p,'equipment');await p.locator('.equipment-cell').nth(info.index).tap();await p.locator('.item-actions .primary').tap();await closeInventory();await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.active.size===0);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').rig.painted.equipmentCommandCount),0);
   assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').equipmentTextures.entries.size),0,'removing last item releases its image');console.log('PASS task6 real inventory equip/unequip,56 state/facing/stride transforms and texture release',id);
  }
  await p.locator('#warrior-lab-open').tap();await p.locator('[data-lab-action=all]').tap();await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.active.size===7);records.push({item:'full-set',matrix:await visualMatrix(['weapon','helmet','chest','gloves','pants','boots','shield'])});

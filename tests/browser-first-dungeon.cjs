@@ -208,7 +208,7 @@ const path=require('node:path');
   await walkTo({x:1000,y:1120},25);
   const eligible=(await read()).inventory.filter(item=>item.slot&&item.level<=(5)&&(!item.allowedClasses||item.allowedClasses.includes('warrior')));
   if(eligible.length){
-   await openPausePanel(page,'inventory');await page.getByRole('button',{name:'II · Рюкзак',exact:true}).click();
+   await openPausePanel(page,'inventory');
    for(const item of eligible){await page.locator('.inventory-grid').getByRole('button',{name:item.name,exact:true}).first().click();await page.getByRole('button',{name:'Надеть',exact:true}).click();}
    await page.locator('.inventory-heading button').click();await resumeGame(page);
   }
@@ -220,7 +220,7 @@ const path=require('node:path');
   while((await read()).potions.hp<12&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
   await page.locator('.npc-heading button').click();
   const sword=(await read()).inventory.find(i=>i.id==='weapon_warrior_1');
-  if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'II · Рюкзак',exact:true}).click();await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}
+  if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}
   console.log('PASS earned gold spent on dungeon supplies',JSON.stringify({gear:(await read()).equipment,goldAfterGear,potions:(await read()).potions}));
   await recoverBeforeAdvance('first dungeon approach');
   for(const target of [{x:1530,y:1220},{x:1770,y:1600},{x:1820,y:1780}])await walkTo(target,35);

@@ -2,6 +2,7 @@
 // streaming, world collision routes, transitions and rewards, not a manual run.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {startServer,launchOptions,root}=require('./browserHarness.cjs');
+const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{const {EXPECTED_LIVE_COUNTS,expectedCampIds}=await import('./worldExpansionScope.mjs');const hosting=await startServer();let browser;try{browser=await chromium.launch(launchOptions);const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(hosting.url);await p.getByRole('button',{name:'Продолжить',exact:true}).click();await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().click();await p.locator('input').fill('WorldQA');await p.getByRole('button',{name:'Начать приключение',exact:true}).click();await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.world);
  const art=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return {frames:s.textures.get('paintedEnvironment').getFrameNames().sort(),painted:s.world.chunkWorld.paintedArt,objects:[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.texture?.key==='paintedEnvironment').length};});assert.deepEqual(art.frames,['cypress','house','oak','pine','rock','ruin']);assert.ok(art.painted&&art.objects>0);console.log('PASS real painted environment atlas and streamed props',JSON.stringify(art));
@@ -24,11 +25,11 @@ const fs=require('node:fs'),path=require('node:path');
  }
  // Task10 preserves the18 legacy outdoor bosses and adds11 in the desert.
  assert.deepEqual(totals,{normal:3751,bosses:29,camps:341,towns:8,npcs:40});
+ let directedJourneys=0;
  for(const region of ['forest','north','ancient','desert']){
-  const transitions=await p.evaluate(region=>{const s=Auralis.game.scene.getScene('world');s.world.load({region,x:1030,y:1140});return s.regionContent.portals.filter(p=>p.toRegion!=='arena');},region);
-  for(const portal of transitions){await p.evaluate(({region,portal})=>{const s=Auralis.game.scene.getScene('world');s.world.load({region,x:portal.x,y:portal.y});s.world.update();},{region,portal});await p.locator('.world-travel').click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.region),portal.toRegion);}
+  for(const journey of await regionalNpcJourneys(p,region)){await travelByNpcDialog(p,journey);directedJourneys++;}
  }
- console.log('PASS linked region travel buttons');
+ assert.equal(directedJourneys,8);console.log('PASS eight directed NPC-dialog region journeys and safe arrival coordinates');
  await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.world.load({region:'forest',x:2280,y:1140});s.world.update();});await p.locator('.world-travel').click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.region),'arena');await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.hero.returnLocation={region:'toString',x:10,y:10};s.save();});await p.reload();await p.getByRole('button',{name:'Продолжить',exact:true}).click();await p.getByRole('button',{name:'Продолжить',exact:true}).first().click();await p.waitForFunction(()=>Auralis.game.scene.getScene('world')?.regionContent?.arena);await p.locator('.world-travel').click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.region),'forest');console.log('PASS arena enter, reload, exit');
  await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.world.load({region:'north',x:10300,y:10600});s.save();});await p.reload();await p.getByRole('button',{name:'Продолжить',exact:true}).click();await p.getByRole('button',{name:'Продолжить',exact:true}).first().click();await p.waitForFunction(()=>Auralis.game.scene.getScene('world')?.hero?.region==='north');assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.x),10300);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').regionContent.width),21000);assert.deepEqual(errors,[]);await p.screenshot({path:path.join(root,'work/browser/master-world.png')});console.log('PASS far coordinates survive reload; no JavaScript errors');
  }finally{if(browser)await browser.close();await hosting.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

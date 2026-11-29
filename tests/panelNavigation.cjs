@@ -1,5 +1,5 @@
 // Exercise the public pause hub; toolbar controls stay hidden in the game HUD.
-const panelSelectors={inventory:'#inventory-panel',skills:'#skills-panel',character:'#character-panel',backups:'.save-panel'};
+const panelSelectors={equipment:'#equipment-panel',inventory:'#inventory-panel',skills:'#skills-panel',character:'#character-panel',backups:'.save-panel'};
 async function openPausePanel(page,action){
  if(!(await page.locator('#menu[data-page="pause"]').isVisible()))await page.locator('#pause-btn').click();
  if(action==='backups'){await page.locator('[data-pause-action="settings"]').click();await page.locator('[data-settings-action="backups"]').click();}
@@ -13,6 +13,7 @@ async function resumeGame(page){
 }
 async function closeToGame(page){
  const skillDescription=page.locator('.skill-popup-close');if(await skillDescription.isVisible())await skillDescription.click();
+ const nestedItem=page.locator('#inventory-panel .item-detail,#equipment-panel .item-detail,#equipment-panel .equipment-choice-popup');if(await nestedItem.count())await page.keyboard.press('Escape');
  await page.keyboard.press('Escape');
  await resumeGame(page);
 }
