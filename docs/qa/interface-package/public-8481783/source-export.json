@@ -1,0 +1,1076 @@
+{
+  "sourceCommit": "848178353c7a910a8419a598ee538c1e944ca606",
+  "previousSource": "88cedeb65929cfac0174cb685f90521615e6a731",
+  "changedRuntimeFiles": [
+    "css/pause.css",
+    "css/quest-tracker.css",
+    "css/region-map.css",
+    "css/skills.css",
+    "js/i18n/messages.js",
+    "js/loot/GroundLootSystem.js",
+    "js/loot/groundLoot.js",
+    "js/quests/quests.js",
+    "js/skills/skillDraft.js",
+    "js/skills/skillSlots.js",
+    "js/skills/skillTree.js",
+    "js/ui/InventoryPanel.js",
+    "js/ui/LootPanel.js",
+    "js/ui/MapPanel.js",
+    "js/ui/Menu.js",
+    "js/ui/NpcPanel.js",
+    "js/ui/PauseInterface.js",
+    "js/ui/QuestTracker.js",
+    "js/ui/SkillsPanel.js",
+    "js/ui/mapLegend.js",
+    "js/ui/pauseText.js",
+    "js/ui/skillDescriptions.js"
+  ],
+  "verifiedSourceFiles": [
+    {
+      "file": "css/character.css",
+      "sha256": "994daf74db296c98f5b48ae5c62eb3e41693dd01ea26718726882ac9f81e716b"
+    },
+    {
+      "file": "css/dungeon.css",
+      "sha256": "bbbf0c2d8cf4b0c39ae29c2f22526fe4ccb2c37eda98240cd1ca0d7fc9d62601"
+    },
+    {
+      "file": "css/game.css",
+      "sha256": "44b8cbaa88a9fd29cbf20d6a787bae333edd4351e79e260421be87297f29a022"
+    },
+    {
+      "file": "css/hud-compact.css",
+      "sha256": "ef670b4fa1ce34823acbeff2700c2d6ab87e69c78f289e2eb1b6df68878d9012"
+    },
+    {
+      "file": "css/inventory.css",
+      "sha256": "34fe657607d0937b73b34af6be1886380d828b15a32c7f74435bd70f9997aa39"
+    },
+    {
+      "file": "css/loot.css",
+      "sha256": "665b6917a9f65d533c35d27ee8f7aad9b345d2abd50a0c57fcbcd68174730a9a"
+    },
+    {
+      "file": "css/medieval-theme.css",
+      "sha256": "3021458612c7129dbe6703fae1a025f08990119e2d10f182b780ac3ec54665eb"
+    },
+    {
+      "file": "css/menu.css",
+      "sha256": "49b3fbaf38369718da718ab3c1044a5da684e126afb59036866248821330e5ee"
+    },
+    {
+      "file": "css/mobile-panels.css",
+      "sha256": "7973fb9b122b2a17ccfef8f80cf6a10f6f49d139d6fcece9cdad637230da96bc"
+    },
+    {
+      "file": "css/npc.css",
+      "sha256": "38ab45d476addf3e6ebba97d32c849eca2baa2243f0ada76624a10ba3d1c5d09"
+    },
+    {
+      "file": "css/pause.css",
+      "sha256": "e31d946d414aede1f5f3b2440622de8b5d98882f3ebbae608b97cf0824e62b5e"
+    },
+    {
+      "file": "css/quest-tracker.css",
+      "sha256": "de8c9d1bb10b8083517fc16cfecaeef76e4885fa3441e1f004feebd192cc6039"
+    },
+    {
+      "file": "css/region-map.css",
+      "sha256": "f8fed97427f59afd82e1615d3429916f32ce95f6c8e47969c6693d7c42b507bf"
+    },
+    {
+      "file": "css/save.css",
+      "sha256": "2910dbe977cb613c63a9d1968091fb4ed5df3ba1ca0adb7a026e20e854c2f976"
+    },
+    {
+      "file": "css/skills.css",
+      "sha256": "fd0aba23bb618af0d10f2ad878282246eb29555ff98c1cf4936614445f3c0182"
+    },
+    {
+      "file": "css/storage.css",
+      "sha256": "43a8fb1765ad009ed65d04a3c6a131294e89f284e47fd0ac636a6d4ed4782083"
+    },
+    {
+      "file": "css/target.css",
+      "sha256": "72cd62e643b4c7fa1a3f2dc3a08894341e959eaa45edcfb7048ac83bc4f65e23"
+    },
+    {
+      "file": "css/ui-scale.css",
+      "sha256": "bf4905e670652008ab7ca9a215c753ba90803cdaf530049f91ed3c18a7bcaa81"
+    },
+    {
+      "file": "css/warrior-lab.css",
+      "sha256": "ff91a88654059b2b08f2b4db8c31e52e2aed70d53c55235a498f2274b0baf774"
+    },
+    {
+      "file": "css/world.css",
+      "sha256": "3a1622ab18ce644039ba64f631781064e45bc48b87d2be909e4d2df4a147b2a3"
+    },
+    {
+      "file": "index.html",
+      "sha256": "d711d99ca9b940f524cd24b6d1a2450ec5b7b84f77d3d0741981dd65c95a17e5"
+    },
+    {
+      "file": "js/assets/ActorTextureCache.js",
+      "sha256": "4387ce05c604ce7503bd933fa43cf26da2f8bb41c7f34cc9eb66f0edd71de6f1"
+    },
+    {
+      "file": "js/assets/AssetLoader.js",
+      "sha256": "57f2e76fc8f4001fa09bbd3cb680075e9b0dd69d21296372ccb1830d3a173760"
+    },
+    {
+      "file": "js/assets/SpriteAnimator.js",
+      "sha256": "7fd4ad27a48db03e47b069c94c7b2a44f4f2f29573b556768487d1a8fea5eca9"
+    },
+    {
+      "file": "js/assets/actorArt.js",
+      "sha256": "2ff4d7948ba4fbe18def5e3139112b654aa599f3aee55df7d88ff92e1c7abd4d"
+    },
+    {
+      "file": "js/assets/ancientExpansion2Art.js",
+      "sha256": "68b713f3dd5aed7aff10fe6d66148ec013b6d432c871e5604c2b01c6443704f5"
+    },
+    {
+      "file": "js/assets/ancientExpansion3Art.js",
+      "sha256": "545ebab534f781e2a271267e089b214e2abbbd8a3cde14e93d858861760717da"
+    },
+    {
+      "file": "js/assets/ancientExpansion4Art.js",
+      "sha256": "be8a14c3ad45fdda73a7a3e24e95cdbe0803681630607f511480f2ebf572e04d"
+    },
+    {
+      "file": "js/assets/ancientExpansionArt.js",
+      "sha256": "fd401d5e93e4007afc982e8082d8a1abaf8ffd63d8933e440ba068c067de9b18"
+    },
+    {
+      "file": "js/assets/aur203AncientAArt.js",
+      "sha256": "e629515e7b4445cd4568db0d3f7dc92b7ebe1548d8bd77bd5f21db0f7da85f25"
+    },
+    {
+      "file": "js/assets/aur203AncientBArt.js",
+      "sha256": "6e939fedca79ec7758d2d3ff6d8d5cb9a8767e9edee922311aea022bcff7e5f9"
+    },
+    {
+      "file": "js/assets/aur203AncientCArt.js",
+      "sha256": "e7f08261a864e8f6cc6f6016387c128ddd19116d50c595529d9a779f20ffd833"
+    },
+    {
+      "file": "js/assets/aur203AncientDArt.js",
+      "sha256": "7a0f9f92f5d9b543ba42cb5f5ad378f5544aa5559c63ece072530e894cf01274"
+    },
+    {
+      "file": "js/assets/aur203AncientEArt.js",
+      "sha256": "2eb9ca6c6caf2baf9a9851f85eadc6f4af23dd88fc942dd462ae2844bd2b857e"
+    },
+    {
+      "file": "js/assets/aur203DesertAArt.js",
+      "sha256": "95b6d20aa580d5b98fdb32a0fb457996123276b5020eeaeac4d66e9147404762"
+    },
+    {
+      "file": "js/assets/aur203DesertBArt.js",
+      "sha256": "715c9ef34c4cb8a0f55fba6bad60e5000ae0b556d76bd5bcfcc7d22d9a9fcd4b"
+    },
+    {
+      "file": "js/assets/aur203DesertCArt.js",
+      "sha256": "3dbbbe2bbf269d98880056376a3710924cc124ad4006455811c3d8e441d68b1d"
+    },
+    {
+      "file": "js/assets/aur203DesertDArt.js",
+      "sha256": "0f132e9d727cfb8461054b8d40dae41d8eff87b9d79541c23f0601e421c91a0a"
+    },
+    {
+      "file": "js/assets/aur203DesertEArt.js",
+      "sha256": "fe2b007e25392005f7f4548005ebb8b17a9b740d10b217718f4759d8a7f2b776"
+    },
+    {
+      "file": "js/assets/aur203DesertFArt.js",
+      "sha256": "d7d2aaeaef732ed48d90d99c63b702af0a3426302e11492fe623dbedae84cef0"
+    },
+    {
+      "file": "js/assets/aur203DesertGArt.js",
+      "sha256": "c2480ae41f80d61962026a123a26cc87a0f5f855f78a8c40a574861768a9a180"
+    },
+    {
+      "file": "js/assets/aur203DesertHArt.js",
+      "sha256": "94c1f02cfbf2982d9cb0ba8c25bea5ec7586bb4040d861e54be72cec0ab4c0f8"
+    },
+    {
+      "file": "js/assets/aur203ForestAArt.js",
+      "sha256": "200f751820bb3eb5a25cff533f29c6d6d00f3eaaed992653526f352f464e6ddb"
+    },
+    {
+      "file": "js/assets/aur203ForestBArt.js",
+      "sha256": "7795f1ac9992e1f5b41b64988b7a71afc06821aa94ca84bedd39493163047936"
+    },
+    {
+      "file": "js/assets/aur203ForestCArt.js",
+      "sha256": "709565e9d3ae8a14802ebb66b9f1292673763e64d0272fb577fa5a6b325e12b3"
+    },
+    {
+      "file": "js/assets/aur203ForestDArt.js",
+      "sha256": "d6ece1acd884afb8d85ed80c7d1c2586f42f21fb2febd0e0dd9939a39ec9cdbf"
+    },
+    {
+      "file": "js/assets/aur203ForestEArt.js",
+      "sha256": "5861d86a0b3ac0789b68aa2caaccff2ceeb7bdb8118b1e5b14e569a61fa3947a"
+    },
+    {
+      "file": "js/assets/aur203NorthAArt.js",
+      "sha256": "9d7618aacfbae8e6813c6680c9794ba9a8fcc76d2a99263b879a010868bf5f1a"
+    },
+    {
+      "file": "js/assets/aur203NorthBArt.js",
+      "sha256": "df352cf40ab257daacfeac14267c56dea9bf8e8b0e92493377c46489c452f636"
+    },
+    {
+      "file": "js/assets/aur203NorthCArt.js",
+      "sha256": "aa85e2b4c50dc74cdda0163ef522e941e2b944c042f96376f5e17d139cc42325"
+    },
+    {
+      "file": "js/assets/aur203NorthDArt.js",
+      "sha256": "5dfc44afd359e1e2a818f9419e439837f553c32d463fa2fc03a10aa3ef58dbbd"
+    },
+    {
+      "file": "js/assets/aur203NorthEArt.js",
+      "sha256": "dab0b4ad355303c360d2149b838b09ac0446a8be5035d98edb4afc805d46bec6"
+    },
+    {
+      "file": "js/assets/bakeTexture.js",
+      "sha256": "9471fcf79e3cab526a4fc849adc21aeb909fe402c3fc5528fab92146b5c4ef02"
+    },
+    {
+      "file": "js/assets/bossArt.js",
+      "sha256": "b469159181cfecf04827f903aefd3ff70f671dac31e75a06ceda410657caff72"
+    },
+    {
+      "file": "js/assets/climateArt.js",
+      "sha256": "1518e58774d53fe4781eafe2605b8a47ac8b5144a6421a584719b19140558c72"
+    },
+    {
+      "file": "js/assets/desertArt.js",
+      "sha256": "61fabbf6896a721e2ef9ac2ec181950c4818e2cec345c328541d55275bd36c82"
+    },
+    {
+      "file": "js/assets/desertExpansion2Art.js",
+      "sha256": "17b26b94c1c2f68abb8b7d7f2dc6b8c335a18182eb657e4acb5b48e039cd093d"
+    },
+    {
+      "file": "js/assets/desertExpansion3Art.js",
+      "sha256": "dfbbfdeb7e5599045e4d8fe95abc2adb5511f9f157efbb49ab29a7e103f1d72f"
+    },
+    {
+      "file": "js/assets/desertExpansion4Art.js",
+      "sha256": "29412e7da57ba847ac2684783cd9f8845252cbf7af74e1615638791a87c21f41"
+    },
+    {
+      "file": "js/assets/desertExpansion5aArt.js",
+      "sha256": "841fff635fd24680024570418dd12c7757404b3fd017469150b50a5da94746ed"
+    },
+    {
+      "file": "js/assets/desertExpansion5bArt.js",
+      "sha256": "d2e47ff7f494b1b2a09c8fa5d09ea3b8aeffdfe0ab4e32333511cf7ee14a31b4"
+    },
+    {
+      "file": "js/assets/desertExpansionArt.js",
+      "sha256": "6746db42c08eb2fabebebec7d5be10de11b0c13d4653a9aeba5fcf4c440957d2"
+    },
+    {
+      "file": "js/assets/environmentArt.js",
+      "sha256": "278b9d825056c9455761166f5e5acc5da1f79795adf391c7a4f221ddae346aab"
+    },
+    {
+      "file": "js/assets/externalActorDelivery.js",
+      "sha256": "40c0ce837231c175a1c62e910dcb57457b356fcc6cb6794ed3c06a3fbfb887de"
+    },
+    {
+      "file": "js/assets/finalSpeciesArt.js",
+      "sha256": "6f9ca95225d444b005ede5fc633d4076615060610585a3ed335d0da8226048f6"
+    },
+    {
+      "file": "js/assets/forestExpansion2Art.js",
+      "sha256": "bf9bcd7fbf94896597c7fb0aed1d104f41a9549464d48e8a65e34a20a7ce5af5"
+    },
+    {
+      "file": "js/assets/forestExpansion3aArt.js",
+      "sha256": "2ff2be631be0bdefe454a49050fd58c83e266154a518407c90be321f697b55d3"
+    },
+    {
+      "file": "js/assets/forestExpansion3bArt.js",
+      "sha256": "50ed5f7d71fff463c353480d700b395dd22010f4da2d8b0c330e1f209de32b2b"
+    },
+    {
+      "file": "js/assets/forestExpansion4aArt.js",
+      "sha256": "c4e834bd797858ff0c24221a7907b56f30eee8ec3ad587bb97f8e96e1be7a091"
+    },
+    {
+      "file": "js/assets/forestExpansion4bArt.js",
+      "sha256": "e09815673c66748b50640fcd22d154b7f2b2e5f8c15dfdcc68b84ea5c3cf499a"
+    },
+    {
+      "file": "js/assets/forestExpansion5aArt.js",
+      "sha256": "c09a0fd132e12ff271e53efeb4a6fe19e4d47e6439f903faae4a55e5df58db08"
+    },
+    {
+      "file": "js/assets/forestExpansion5bArt.js",
+      "sha256": "3fc672f2190ba833d6a4038bd1cbdfdae7ac39cbf0a8f6fa4bc9d43e259cca93"
+    },
+    {
+      "file": "js/assets/forestExpansionArt.js",
+      "sha256": "0ca163122bebcc9346325de6612c0718440d6e39bff03cbf9062060acb6bc253"
+    },
+    {
+      "file": "js/assets/furtherBestiaryArt.js",
+      "sha256": "908705844b09a73e1be5d26084607333e3729bac89b7894cea31d85598a94303"
+    },
+    {
+      "file": "js/assets/heroBodies.js",
+      "sha256": "291e8c586d99eaaa22529bd3d7958fa6686466d124e1a6c1edcf8df9476c98a4"
+    },
+    {
+      "file": "js/assets/legacyUpgradeAArt.js",
+      "sha256": "5a3ae0a4461b1fff182c3df84d66b6882acf08f25efdd981746d31d1299df9eb"
+    },
+    {
+      "file": "js/assets/legacyUpgradeBArt.js",
+      "sha256": "d3bb0c03884ded5b929674d07f9a02e6f0771de2816a3787c1b0ee1f064bd086"
+    },
+    {
+      "file": "js/assets/legacyUpgradeCArt.js",
+      "sha256": "fc8a849a358c4da9d973a4fd7e1b7caf3b574b899cf405e5eaa52445668fde29"
+    },
+    {
+      "file": "js/assets/losslessTextureDelivery.js",
+      "sha256": "10647e97268366fe9f4e1c1bba3ae5db7c682ff33700e0a201e690eb0844ce55"
+    },
+    {
+      "file": "js/assets/manifest.js",
+      "sha256": "f0e466db3d878eb89302f6e9bfad244bdde3ecf1cff5eb936915f9fc1554af35"
+    },
+    {
+      "file": "js/assets/monsterArt.js",
+      "sha256": "0a975597979de26b1b61333f9bfa1493967ee28fab569a7e601cf5f0e27ff956"
+    },
+    {
+      "file": "js/assets/nextBestiaryArt.js",
+      "sha256": "97730f4ecc8f3dd1edf4a63036d81ccc04e147bd2d185c42eebc9c681a51984e"
+    },
+    {
+      "file": "js/assets/northExpansion2Art.js",
+      "sha256": "49e5e1ff631eb8920b582748cf0400a258e9ba8ef715ac21168fbfdfb985a9d1"
+    },
+    {
+      "file": "js/assets/northExpansion3aArt.js",
+      "sha256": "915793478314e58a883c8bc19244769e6fcd95067dda44cbb0086e543de2e5e3"
+    },
+    {
+      "file": "js/assets/northExpansion3bArt.js",
+      "sha256": "5c37b961f31381f8d0064d5419fdfbc966313964d9130b0d461bf82fb9502d91"
+    },
+    {
+      "file": "js/assets/northExpansion4aArt.js",
+      "sha256": "3b41b9b8f2f4c35cea4f7829d33c3efd7511ecca4384daf9b9adc7e08cc2c0c7"
+    },
+    {
+      "file": "js/assets/northExpansion4bArt.js",
+      "sha256": "c0c5a50d11c1bc31881cf5326698ee327b69b14592c9f574d6e40d9153588bbe"
+    },
+    {
+      "file": "js/assets/northExpansion5aArt.js",
+      "sha256": "743f5e386d5e8fd6eaa35ce1fb6480166cba57aa303e5838027695f73c19280b"
+    },
+    {
+      "file": "js/assets/northExpansion5bArt.js",
+      "sha256": "573e120ca31aec961026f9700f3a6abee8ed4bb8fea1f797bed5535c2a18f301"
+    },
+    {
+      "file": "js/assets/northExpansionArt.js",
+      "sha256": "9c22c3862d1fe615fe6883d7dcb83d2ba885708089d884c53d8d59181593dad0"
+    },
+    {
+      "file": "js/assets/npcArt.js",
+      "sha256": "5df0a26f010d0e915c5ab0a38a3399e65596271c743a84a3878b9d478c67a32b"
+    },
+    {
+      "file": "js/assets/portraits.js",
+      "sha256": "3935a77a4870f0917a0cdc75be1ffa3656e274fb3ef7cdd5ef8f4508f59a3f69"
+    },
+    {
+      "file": "js/assets/skillIcons.js",
+      "sha256": "dee4987dc25f9845a8c4e16e33d7d29e08392ca55a8396b20de4d57cc9057750"
+    },
+    {
+      "file": "js/assets/speciesArtRegistry.js",
+      "sha256": "639e8dd381433cd3aee4412ac1de3b909c0ffab988fd5b011a51be381d5eb365"
+    },
+    {
+      "file": "js/assets/speciesAssets.js",
+      "sha256": "4aae7a2ef7095d6ac5a497d26606a867b53208ff31129e45203a53021da3320c"
+    },
+    {
+      "file": "js/assets/task10DungeonBossArt.js",
+      "sha256": "d8516d5174a235e8abe4330ae85f17cbc7b86a38e63ab276f3c5633c98a21dcd"
+    },
+    {
+      "file": "js/assets/task10MonsterArt.js",
+      "sha256": "5a94d129c411f98442500b4600e0fea1923e2614292888d1a1cd76c289f62060"
+    },
+    {
+      "file": "js/assets/task10NextSpeciesArt.js",
+      "sha256": "a0482c0676f2ffd6831a343aa439bd5272e26491ce9c91cc7b28636b9c35c324"
+    },
+    {
+      "file": "js/assets/task10OutdoorBossArt.js",
+      "sha256": "21d7dc6cae459271d42b14e15f4d7117aacf05d379b1eca1da83cb916c96f333"
+    },
+    {
+      "file": "js/assets/warriorEquipmentArt.js",
+      "sha256": "6674df535aa3c6363d8f10df597c13e6a398af323e7e43a782ce07a1d5e1a267"
+    },
+    {
+      "file": "js/assets/wildBestiaryArt.js",
+      "sha256": "49f9bbb0bf2a613ad3ce13c6ab6dbcda62ab31184706f4d9da41fbf466b5522b"
+    },
+    {
+      "file": "js/characters/Character.js",
+      "sha256": "23b17c6289bbaaf5924d92e58d633e63c27a0a83eb808fd0f345bbafc44dd186"
+    },
+    {
+      "file": "js/characters/CharacterEquipmentLayers.js",
+      "sha256": "3edf3f8629f547ae9b117771bcbfc0d1fc97110fd897c7c91263f308526f1ce3"
+    },
+    {
+      "file": "js/characters/HeroRig.js",
+      "sha256": "ee626fe69def2df06689e6ebd412fe5665a4b3638316e20813003c50103f256a"
+    },
+    {
+      "file": "js/characters/NpcQuestIndicator.js",
+      "sha256": "9eeb2274b1d96cf8da53f4677e05cc343df27dbfb07cb792976fd8466209657f"
+    },
+    {
+      "file": "js/characters/PaintedActor.js",
+      "sha256": "351428b5f260e5d38a33839d5fca284a721c37c3c84e4f6fe06a7d5a9d01e8a2"
+    },
+    {
+      "file": "js/characters/PaintedNpc.js",
+      "sha256": "533b796c359cf8228d58649489ff576b846f3f93eaf484bbb2f8af7536367163"
+    },
+    {
+      "file": "js/characters/WarriorReferenceLayers.js",
+      "sha256": "d81b3c99fa2450af779737b31046f8f691167858cf14451f43978ba7430e9974"
+    },
+    {
+      "file": "js/characters/animations.js",
+      "sha256": "81f71fe6b26fb20a102bda025bde0d6543587c9b4e51addf55122ddff0bd34c5"
+    },
+    {
+      "file": "js/characters/animations/gait.js",
+      "sha256": "7ee446881fa4e8a6f655436509783058b19a11282cb10a069bb5e3315d309896"
+    },
+    {
+      "file": "js/characters/bodyAttachments.js",
+      "sha256": "3e50054cc7da4c36967f3b14b466fa47edd0cda71b771e5b75671f422c63712c"
+    },
+    {
+      "file": "js/characters/classes.js",
+      "sha256": "80de6eedc08a46a9910de54a67917d8ab4a9feba131f49207d749c1f1e7b2a50"
+    },
+    {
+      "file": "js/characters/classes/README.md",
+      "sha256": "e2da3aa26fe13739c5e559a2d9ce4ab6e5ec322a58467e67667bc4307bff4fc4"
+    },
+    {
+      "file": "js/characters/warriorBootPivots.js",
+      "sha256": "bd410c157208dfd4a621b8570e4c54762c0272233798dda6be45adff9e7a9de0"
+    },
+    {
+      "file": "js/characters/warriorCalibration.js",
+      "sha256": "310158c6f9abf261c8d270ec0f471c0c60028fd031601d320336ed83d17971b4"
+    },
+    {
+      "file": "js/characters/warriorSwordPivots.js",
+      "sha256": "c30c20e1801e3d751bf4b8eb3bf8d86d8e857e3faae72a463f89a61c02d3ad20"
+    },
+    {
+      "file": "js/combat/attackTiming.js",
+      "sha256": "12f2edc6f87c5615301b91203b80fc6c4fd50dda513efa9dca31cc2bc940ba57"
+    },
+    {
+      "file": "js/combat/classEffects.js",
+      "sha256": "5b2f004a757d4eee34b4db3e3b57c93d71cdd21f6be5982688e664b173078215"
+    },
+    {
+      "file": "js/combat/combat.js",
+      "sha256": "dd365ac80b2f10c57479f166702e3370e88430766709495c8d81877b286c4c69"
+    },
+    {
+      "file": "js/combat/geometry.js",
+      "sha256": "085be5267d3db050b24f4fbf32d7ed872a6f29e28e0f5b07e963751ef2c82f25"
+    },
+    {
+      "file": "js/combat/monsterStun.js",
+      "sha256": "b895961a419a11b09c3cae4abf70a9e5fc899ba915ecb278264e6a65951d182c"
+    },
+    {
+      "file": "js/combat/projectiles.js",
+      "sha256": "a6b09902fb063b092d204741a740029e3b242a0bf49c97c3d5fc9fddcae1362f"
+    },
+    {
+      "file": "js/combat/skillRuntime.js",
+      "sha256": "3f8c688527ba5718a591b16f8fdce6c12ba43976be465ca2c7bffac766d28a3b"
+    },
+    {
+      "file": "js/combat/targetState.js",
+      "sha256": "37001e0412c40db4701db7de456a0dccbbbb3aef23b47e8ca823ff76bbbb7695"
+    },
+    {
+      "file": "js/combat/targeting.js",
+      "sha256": "e54e6a612ade2cd6a2d7a8b135de1668610c15f695f86f69352ccf60e9b94f10"
+    },
+    {
+      "file": "js/config/gameConfig.js",
+      "sha256": "86046b0c85d4cebee18497a0c1ae0652f73500655fb4692ab2f5e450addcaa3b"
+    },
+    {
+      "file": "js/dungeons/DungeonExitPortal.js",
+      "sha256": "60b15d0343856de0794e809d5fdf63fb7bd2883c0b322f8b983864653c469d74"
+    },
+    {
+      "file": "js/dungeons/desertDungeonLayouts.js",
+      "sha256": "d5c731db3f6026279a3d0dae8b5dab85862fec3babbc2262b697f8004fc87c56"
+    },
+    {
+      "file": "js/dungeons/desertDungeons.js",
+      "sha256": "2275d0dddbe990c2b1a173219391fcec6344ec8ba6e4e1c4e224c427c8cd4360"
+    },
+    {
+      "file": "js/dungeons/dungeonData.js",
+      "sha256": "afbb46b2a24f11db48a7ee1f2b55afb3e95371af3442af32051f2c8959e6a20c"
+    },
+    {
+      "file": "js/dungeons/dungeonSession.js",
+      "sha256": "4427f875988b5392bb0d056b479a7325c2b732c2ac25857b1ca25a6e259771b7"
+    },
+    {
+      "file": "js/dungeons/dungeonSystem.js",
+      "sha256": "d5ad950c518fadb763e06d67d05b11293077070699beda70ef24745195ef71ba"
+    },
+    {
+      "file": "js/equipment/armor.js",
+      "sha256": "2fc197ca185514cca709aae0e72ed44839fd31cd4533db53b0b8ddd9348dbf26"
+    },
+    {
+      "file": "js/equipment/aur203ExpansionMaterials.js",
+      "sha256": "e09bca3cec9f392e63c756d4f598cae2c0721a5694addaba4db60690518f6ce6"
+    },
+    {
+      "file": "js/equipment/aur203Materials.js",
+      "sha256": "fe317e33ba5a243d248a0bb62bbf02e01a00224bb2748db62a109b2cf19ae289"
+    },
+    {
+      "file": "js/equipment/catalog.js",
+      "sha256": "13b68d2af409be3bca4da484a3786f021aeb196c1a5cf541ccad82595e790d76"
+    },
+    {
+      "file": "js/equipment/endgameMaterials.js",
+      "sha256": "2118bdbdbe6d087d5af7cb3b467060d50f5e4cc5580c84efb9a7b213bddcbe15"
+    },
+    {
+      "file": "js/equipment/items.js",
+      "sha256": "f02486e634d01fb1994fd8240ef82b6be5d3d2fa5ae023565414f4c795aa6e32"
+    },
+    {
+      "file": "js/equipment/items/README.md",
+      "sha256": "bca0439bdb4c3092f98d6563b1b2c4f078ec7981e289b12f5a81ed23faf3c9b8"
+    },
+    {
+      "file": "js/equipment/monsterMaterials.js",
+      "sha256": "fb0ea1dab9979b9d37b5deb6cb62ed193808f852df5a899d99e87398e0098374"
+    },
+    {
+      "file": "js/equipment/questMaterials.js",
+      "sha256": "e796d55fb35f60ba21d924ae7786266d9e5f9da0127f5ec2135313eb913a02ca"
+    },
+    {
+      "file": "js/equipment/rarity.js",
+      "sha256": "e95bd90be1fe4095b37fd061db106be6a7786abb93846c6cfe2b994289107335"
+    },
+    {
+      "file": "js/equipment/stacking.js",
+      "sha256": "4cd113b7ed1d85b539567b02eb9224625d9a431cc129101df6921a7422b1e650"
+    },
+    {
+      "file": "js/equipment/weapons.js",
+      "sha256": "3bce3e150cd5dcb496926098e86748ac1f9d24097a2c09085693ba280b4b997e"
+    },
+    {
+      "file": "js/i18n/entityNames.js",
+      "sha256": "d3616c6395db5ddeafccb6a6a8179872814d1b91da985407d676ba6ca66e3dda"
+    },
+    {
+      "file": "js/i18n/messages.js",
+      "sha256": "63e203be16b74f36e2d00a679c595122fcf73e137c52c4a19353546db7a51465"
+    },
+    {
+      "file": "js/i18n/skillNames.js",
+      "sha256": "15f6c0269f2c2a74419379d3d38351fca0ac9f72829c5793de9599e8bc16e847"
+    },
+    {
+      "file": "js/i18n/targetText.js",
+      "sha256": "3bff1d373244215f4c335b971a707a5194e57d8dc534b85f4d9fa15e15649df7"
+    },
+    {
+      "file": "js/i18n/uiText.js",
+      "sha256": "099901bfd4532d662e40b97afed02de7c84e826827915cd52e722040c9b917e2"
+    },
+    {
+      "file": "js/input/TouchControls.js",
+      "sha256": "ed4bb4d86efe7ed9653573377c46c6082f1e31600ee2499705a0c4ff8067ad23"
+    },
+    {
+      "file": "js/input/bindTouchAction.js",
+      "sha256": "42f751a1d9c9c755afdc1a78cbc0f8539fe16b22e6950622b9461e5fe61153a9"
+    },
+    {
+      "file": "js/lab/warriorEquipmentLab.js",
+      "sha256": "4f14cfc66b5336c6a994733d0c66eaac128f9bcf02ca855af42d143e06acaa87"
+    },
+    {
+      "file": "js/loot/GroundLootSystem.js",
+      "sha256": "e05b8b58b9be36ebd1b75b752156f83d21f3f81663921e9ce9698dc16dc9a85e"
+    },
+    {
+      "file": "js/loot/groundConsumables.js",
+      "sha256": "44f7d309cb3633afee51f4407625eef301eb3686a29dae8a61571a50693f4433"
+    },
+    {
+      "file": "js/loot/groundLoot.js",
+      "sha256": "6f86e0bae1767e9f210a30a4cc5244adbbe85c21b486a12a083f04711ccf7afc"
+    },
+    {
+      "file": "js/main.js",
+      "sha256": "680a1b09cd7ba4d6c85e5b0d4a67a3dd6fef6e66a4b00ac7b172155a2a33c438"
+    },
+    {
+      "file": "js/monsters/MonsterStream.js",
+      "sha256": "7cd08c2f214493ddb59fbec0ec5429bca0f4a213d4fd77c26e32650cd51349ee"
+    },
+    {
+      "file": "js/monsters/MonsterSystem.js",
+      "sha256": "fb11ff981a4a62804cbf2c583dc9b710cfe51b0278b369279e41b0bfefb1bab8"
+    },
+    {
+      "file": "js/monsters/aur203ExpansionSpecies.js",
+      "sha256": "1e5ec10df2c7a4ab181003362a8e195cffbb151f0ccd68f1ed1d26fd47ccdad3"
+    },
+    {
+      "file": "js/monsters/aur203Species.js",
+      "sha256": "613b7d987e0a16725568280b4a930d8a06e8b280d43747965051555032972098"
+    },
+    {
+      "file": "js/monsters/aur203Tactics.js",
+      "sha256": "34a033cde33e7a942343bca903f9666368799806037b8173da131c8d41e3ad9b"
+    },
+    {
+      "file": "js/monsters/desertBossData.js",
+      "sha256": "516d834af7fa9f0f6b1b5f7a7dea3f92f72aed09b701ac10292431743ad0d540"
+    },
+    {
+      "file": "js/monsters/encounterLoot.js",
+      "sha256": "40b8b966fac2aefa7ea1edd7a2aa365a5fc7c1125046d94f284fd7c418d62301"
+    },
+    {
+      "file": "js/monsters/health.js",
+      "sha256": "abdf992af94fc3a23415b40ef5e04da050d58e252d1d2362521077bc09645aac"
+    },
+    {
+      "file": "js/monsters/loot.js",
+      "sha256": "06d22ae22cd051730df911b941836cca8b86ff9a4851239f0a373d41ca7cb510"
+    },
+    {
+      "file": "js/monsters/monsterBehavior.js",
+      "sha256": "d031cd877d357995a44539e939de68d7243075ad9212a621798af5b4a8fcc29b"
+    },
+    {
+      "file": "js/monsters/monsterVisuals.js",
+      "sha256": "b5b7755c8d50ca0f05a52edab2eb5e572c159ccc3e2dff77f300c61d68e5ec14"
+    },
+    {
+      "file": "js/monsters/monsters.js",
+      "sha256": "ec1e69afc195bcb5b4fdce435936412b56aec01a56518be8f11736b0c210655d"
+    },
+    {
+      "file": "js/monsters/movementProfiles.js",
+      "sha256": "f80395479431f5f55c1f73fff15409938101d218d11413b7a245f028dfd70de3"
+    },
+    {
+      "file": "js/monsters/speciesRuntime.js",
+      "sha256": "d7550cf2518f555a10c3a6084d8d111e62901158d789adea2ee88e0644d827b7"
+    },
+    {
+      "file": "js/monsters/stoneGiantEncounter.js",
+      "sha256": "c48777ca5fca2ed29393a7d8a4b8f6db80cf87a6c5f7ae122857e414876f8bca"
+    },
+    {
+      "file": "js/monsters/stoneGiantVisuals.js",
+      "sha256": "4a745d3228761ca06736f542f62527b177da7c0d16d1f98d0103aa3aa0bdc0e3"
+    },
+    {
+      "file": "js/npc/npcData.js",
+      "sha256": "49d2d7f3a82c4f384ae1d9fcb1172d7789173cf876a18f47ee7d7931f2ada5f4"
+    },
+    {
+      "file": "js/npc/task10NpcData.js",
+      "sha256": "eb3089517f5975581dc2f665fc5a792e559f1a664b66a5e71422070d7533baed"
+    },
+    {
+      "file": "js/quests/dailyQuests.js",
+      "sha256": "c84dcf3934fe315285cf27a7935b3b7235e414b8e39116807baef79256fce7db"
+    },
+    {
+      "file": "js/quests/gatheringQuestData.js",
+      "sha256": "6e11c7947586963a3488c065663bdee835dc771696a2c2b47b0831aff7cdb1f2"
+    },
+    {
+      "file": "js/quests/journal.js",
+      "sha256": "3fc4ec9caaf011e640a66f1bd79d4d8be7d9123f298b79a667737bf921d7a7cb"
+    },
+    {
+      "file": "js/quests/npcQuestIndicator.js",
+      "sha256": "69350f216d21b16bc6fdb91748a361c229c1336986704d5c540b5556bfb27892"
+    },
+    {
+      "file": "js/quests/questCatalog.js",
+      "sha256": "596809146410f45d4c371ea4b02a1700fab2d9774da9c8dc7ccac371984ef5e5"
+    },
+    {
+      "file": "js/quests/questContracts.js",
+      "sha256": "c24d9b08f78d77a6eb5793eb6cc74db2ec2fe5ba039762232f9dcb58dc9c71fc"
+    },
+    {
+      "file": "js/quests/questNavigation.js",
+      "sha256": "71fc6c991b28bc9bc72d39e4f9e6fc1df61d821630e2b6f18ba887178937b8e8"
+    },
+    {
+      "file": "js/quests/questTargets.js",
+      "sha256": "a13bc32eb94535324cb4e5056a6fadc58792cba0daa38c5a60f69b9daa6ff8fd"
+    },
+    {
+      "file": "js/quests/quests.js",
+      "sha256": "c9eb40aff0abb5f5553f0ebab195e00676a0f563b72d720a171b2e2e913b5378"
+    },
+    {
+      "file": "js/quests/release21QuestData.js",
+      "sha256": "63ae9e440820ac7efec382c109437afa23a52cc4eae1de2d1b53476afd758652"
+    },
+    {
+      "file": "js/quests/remapWorldObjectives.js",
+      "sha256": "310e8e557952831aa73ca51466f4bba2ba6dbd60a630cc98abaaf8a50ad38808"
+    },
+    {
+      "file": "js/quests/task10QuestData.js",
+      "sha256": "98efd0607268459676f94fbe54d34b817a264c0700f77c26692bc25d54666378"
+    },
+    {
+      "file": "js/quests/task10QuestStrings.js",
+      "sha256": "2746f10c12453b01e423b9008f17af1800c600fce0d59f1ba20646e153164fe0"
+    },
+    {
+      "file": "js/skills/passiveSkills.js",
+      "sha256": "120523b0b467b39dcb5c35b382c6635698bd617d766c5dcd72874f4b23ecb99f"
+    },
+    {
+      "file": "js/skills/skillData.js",
+      "sha256": "d58ddc821679ce936d923247c1dff15312a3c9da0a1d9944bcf09321a7203e9d"
+    },
+    {
+      "file": "js/skills/skillDraft.js",
+      "sha256": "1c5bd11c8d9766082a72f90f102a1c36dccb9aa55b0b1efb2b6603594f16d890"
+    },
+    {
+      "file": "js/skills/skillSlots.js",
+      "sha256": "6532f6ac2476b2fe62d3869767832491e35e48eab39711b938040af1120d99a8"
+    },
+    {
+      "file": "js/skills/skillTree.js",
+      "sha256": "6e724ebafc73b3ca987da084905498c8c3a003bcac2642393de63c8b6258ad06"
+    },
+    {
+      "file": "js/systems/attributes.js",
+      "sha256": "745bc0cf2cd4ef9218c99fa5a17b869dc8f39eedde36744f928d9b7c41207045"
+    },
+    {
+      "file": "js/systems/gathering.js",
+      "sha256": "c06e40c101b6e228feb9ddbbbc501236443fa80a69eddceadacebd1ded9ec233"
+    },
+    {
+      "file": "js/systems/potions.js",
+      "sha256": "83d087906ad54f5fce156b512e812a44544f544a8d745f8767d0ef65fb98960b"
+    },
+    {
+      "file": "js/systems/progressState.js",
+      "sha256": "a2e5657d2c9e8cbee2d2f76e5f9264f58294f88fdd524c6f10980200962f02bf"
+    },
+    {
+      "file": "js/systems/progression.js",
+      "sha256": "cc23747c01b16a7854ba664685d97b68c2317756807831361efb41efcdad942b"
+    },
+    {
+      "file": "js/systems/progressionPolicy.js",
+      "sha256": "758e47912e7d6ec94e695cf7fdcdc207ac51304a30c27e1214704438c3305a76"
+    },
+    {
+      "file": "js/systems/save.js",
+      "sha256": "e1f28bef48e4d2ad09bfa9635a5de52425fb1e47d6279390277ba2201efb31e2"
+    },
+    {
+      "file": "js/systems/storage.js",
+      "sha256": "91f656e6b2b24a4f2df2f40f3b1c0de74e0a4378c7d524a546fef33d7fb719f6"
+    },
+    {
+      "file": "js/systems/storageKeys.js",
+      "sha256": "94fc0bb2bea3c288e6995d2f0be29edc1347fbc46b73d4e81032d9b7ad69944e"
+    },
+    {
+      "file": "js/systems/trading.js",
+      "sha256": "1fa8f3d6225dc2e3c9c13b86a295e2ab01779d4a23ef66e5d531f5284ed033be"
+    },
+    {
+      "file": "js/systems/worldLayoutMigration.js",
+      "sha256": "b50ffaeb4f17d5438c6df807ad998071562a52d9365285cafcba5279523732b0"
+    },
+    {
+      "file": "js/ui/BattleHud.js",
+      "sha256": "cdec86f48ef2c4961eaae2f39155b2a0123e8356ffe884f6eda0f41ac78cce19"
+    },
+    {
+      "file": "js/ui/CharacterPanel.js",
+      "sha256": "b6dfc9bdaca5ee4301fc25210ed144ce3d888a34c9c06f1f2bc77d1e06ed5f92"
+    },
+    {
+      "file": "js/ui/DungeonPanel.js",
+      "sha256": "2b54d8ca2c4fd106ea054c30de2cbeee4d5b3ef65cc1098f5718a6295f3c4aa8"
+    },
+    {
+      "file": "js/ui/EffectsHud.js",
+      "sha256": "c1c8d83a690d95c1f08f7095deaf3736dea14e90e6484b61e86f2f8f2a570637"
+    },
+    {
+      "file": "js/ui/InventoryPanel.js",
+      "sha256": "766d50d0374c27e71b8fead7e2a62957b9b9e942211139aee802c541df46c279"
+    },
+    {
+      "file": "js/ui/LootPanel.js",
+      "sha256": "f8f1a5270bd4d2a87c2ac9706c388435f0f1c8d544afd4cf8ef4d94c90d61207"
+    },
+    {
+      "file": "js/ui/MapPanel.js",
+      "sha256": "f870e068390703b98d803fa94fa8aaaf185b9e412e679ecd16c873720a70620a"
+    },
+    {
+      "file": "js/ui/Menu.js",
+      "sha256": "1317547597b8a4518c7f6e76764b82db8b4ae70747c38a2d6dc9ccf8a9c76786"
+    },
+    {
+      "file": "js/ui/Minimap.js",
+      "sha256": "cdc1654b035ad8c214d34324c511d7d67d21ff159df98c81bc1aa782cd193bd3"
+    },
+    {
+      "file": "js/ui/NpcPanel.js",
+      "sha256": "cb3c68c76f684257b3f5da0400009cfe6d2b985589986b36a0a7efcb917686ae"
+    },
+    {
+      "file": "js/ui/PauseInterface.js",
+      "sha256": "38117b72fbc1614f4602b9e5df5e7490466f739298f0f636099ad1e48f1142f2"
+    },
+    {
+      "file": "js/ui/Portrait.js",
+      "sha256": "2d269e83216c51ee9b21de78ed8de0a04d1f6f409016cd0cb2a6bbe8152163d2"
+    },
+    {
+      "file": "js/ui/QuestTracker.js",
+      "sha256": "016964601421c35bd82b3c0f75deed42ee0353d524b15852e6ccaf5d7854c31d"
+    },
+    {
+      "file": "js/ui/RegionMapArt.js",
+      "sha256": "014c1e5fa9c79c7b1d4d6b586d1f564fd279c0e99bc9c19fba4bc0c77534450d"
+    },
+    {
+      "file": "js/ui/SavePanel.js",
+      "sha256": "a79da3f12acc7f7d3941e51be3314bae92318103e1e40eca691458023f3e1782"
+    },
+    {
+      "file": "js/ui/SkillsPanel.js",
+      "sha256": "72be8d5f83c652cbbd9605816c38aaaf5f47bbd16ed34790eeb9e464f23b0f73"
+    },
+    {
+      "file": "js/ui/StoragePanel.js",
+      "sha256": "b28924ee6e7552bfaf263474887457550271974dcd998ce6ebcf636219c69fd6"
+    },
+    {
+      "file": "js/ui/TargetPanel.js",
+      "sha256": "32d6fbfecf4225255a2140ee7e6c38c9f6739e3ba8bd333a661318efb48068dd"
+    },
+    {
+      "file": "js/ui/hud.js",
+      "sha256": "78a665cfe125850a2815db5e55e0984e3b67941cb6fd2cc167498e5aec9b39e0"
+    },
+    {
+      "file": "js/ui/itemIcons.js",
+      "sha256": "835cba38da30bb6f20ec13e19033c3c7b9f860e29f7e29db1fcd40c7b545a5dc"
+    },
+    {
+      "file": "js/ui/itemPresentation.js",
+      "sha256": "ee12258188868166484d06d45750e00632dfaa6ec9fb453fecc2bdb29e7ff221"
+    },
+    {
+      "file": "js/ui/mapLegend.js",
+      "sha256": "6c6c9bbaa6701b19431faae2654ec71ef8d3af54cba03149f70c8e128844dc5e"
+    },
+    {
+      "file": "js/ui/menuTheme.js",
+      "sha256": "1dea9704878e2136c13dead12fc203e0dcf6801ccc716e286a5fb7551d9c02dd"
+    },
+    {
+      "file": "js/ui/npcText.js",
+      "sha256": "dd5c8328877e51b9c53402925ea769e96df917b48e4875f2b7c1fba60d6a9529"
+    },
+    {
+      "file": "js/ui/pauseText.js",
+      "sha256": "9489c506a6e0ce30d7b9e11089800ad5953181d8d223af2e441d8eaa4516dd8d"
+    },
+    {
+      "file": "js/ui/skillDescriptions.js",
+      "sha256": "343f99c20ed5714a4658e36d15de86ec533379f19eb04c61b4e31a3db86a09c7"
+    },
+    {
+      "file": "js/ui/temporaryEffects.js",
+      "sha256": "10eedc4c3a639c725b5c429ddec84397e946111c8c9afe7ccbb71290bd9a632c"
+    },
+    {
+      "file": "js/world/ChunkWorld.js",
+      "sha256": "be2d10df98e05151265a3bc5c65096982332b8d825fba844c44b04c9aaa3ec5c"
+    },
+    {
+      "file": "js/world/GatheringSystem.js",
+      "sha256": "963707616f000f45fc77223840a95356963a13e28ff49351b7ecbeb2a41a4bd1"
+    },
+    {
+      "file": "js/world/InteractionController.js",
+      "sha256": "5fee9a5949c8b5029a49d4ee1e6edb735175baf75a776ffa399feb7e8147494a"
+    },
+    {
+      "file": "js/world/WorldRuntime.js",
+      "sha256": "a5713d90616bad82edba8117390275bf3d367af3825ff6a0599fea930de08167"
+    },
+    {
+      "file": "js/world/WorldScene.js",
+      "sha256": "f798ddff5e2814cfd1193486afd065bf17e9dfeabf8bdd27e96ef410569eff61"
+    },
+    {
+      "file": "js/world/arena.js",
+      "sha256": "a69d42e3c44963d177a1db680194fa1ec9493045064c3f421d8c4bdd58f700ef"
+    },
+    {
+      "file": "js/world/aur203Layout.js",
+      "sha256": "99f20d3638f750100193097a36c1e44209233b92d69371e0422b41c543c9729c"
+    },
+    {
+      "file": "js/world/aur203Placements.js",
+      "sha256": "cc0868faba946925fad6db8297f3698b213390768f1c38b2ebb20b0e923eddef"
+    },
+    {
+      "file": "js/world/biomes.js",
+      "sha256": "0173880594a61f1d94f16f20be81defd1ab2e4e646f1186f974a7ecc6b6ff35f"
+    },
+    {
+      "file": "js/world/campAliases.js",
+      "sha256": "7595aefb93f1a002e7b807942d83e8bfa7ffe8cf0e4e55a714f40ecec518dbd9"
+    },
+    {
+      "file": "js/world/chunkGeometry.js",
+      "sha256": "a74910a9f3b9f1bd2fef37b258f52aef113731dacdeeee0b9d49e6ec2c36fcc1"
+    },
+    {
+      "file": "js/world/climate.js",
+      "sha256": "d82076e4a0599d0a9e9480ccb9908702dbfbc1b27a56a63d8d42fefc1f76e440"
+    },
+    {
+      "file": "js/world/climateRoads.js",
+      "sha256": "47b6f518b476aaeacf59b44b6474e6f0798b19d744985c095aa3dbae72575bc8"
+    },
+    {
+      "file": "js/world/desertContent.js",
+      "sha256": "7583e4268fa00a8f91520f048868de6d519375cf2f9c026e0a2a58e668600272"
+    },
+    {
+      "file": "js/world/gatheringData.js",
+      "sha256": "eb8e4ba22210bbbe49b867a759e064c5b282e7f7711cf58c2de2ca09f02c7068"
+    },
+    {
+      "file": "js/world/mapPresentation.js",
+      "sha256": "0a53da832e525f16394bc9070aa37b84f31ee94a74b3416cfc9f4bd886dc9023"
+    },
+    {
+      "file": "js/world/npcTravel.js",
+      "sha256": "c02d4d5fece4739b4e1b59747e4a6521e02841d497c5788d96b3e8bc2f126bb1"
+    },
+    {
+      "file": "js/world/npcTravelData.js",
+      "sha256": "dfd6acfefd6994712eb877494f41cfb41106629b2edde443b3b6af63f1cec360"
+    },
+    {
+      "file": "js/world/projection.js",
+      "sha256": "97de467e44a8445defc1cc0ad029bfdfce84f1b0b08644b210ea034afe28facb"
+    },
+    {
+      "file": "js/world/regionContent.js",
+      "sha256": "7ce2729a8724e52f8420e93ed0320727e4025c5b689dcdb5c4a2d613065b8342"
+    },
+    {
+      "file": "js/world/render/Landmarks.js",
+      "sha256": "38a522012dbe6d8e40d8662531caa2881fb7976f43d86bf2ff9e9a7d09dc7764"
+    },
+    {
+      "file": "js/world/render/Terrain.js",
+      "sha256": "9450d94304633f91fb101312b8f4b0b13ea34e55bf096060dcf4878007383101"
+    },
+    {
+      "file": "js/world/roadPaths.js",
+      "sha256": "6180cb826673459cecb10318062e65e9fadb7c5553d09a182dbc36fcd76ba4d6"
+    },
+    {
+      "file": "js/world/settlementExpansion.js",
+      "sha256": "0215a622c9780ac9308b24366fc0a008fa49d83688988ff357472d8576c35794"
+    },
+    {
+      "file": "js/world/surface.js",
+      "sha256": "a269fc182db370a71bada246ab806e07ad24439fe4787b1a55dd49fd4b7ed918"
+    },
+    {
+      "file": "js/world/task10Layout.js",
+      "sha256": "b77972f432c1bc1adaabf5c4dd7437f7a1c5f3218b63b4dcb60d068f67ca786b"
+    },
+    {
+      "file": "js/world/terrainEffects.js",
+      "sha256": "dc6e5bfd77b98c8c7c6e7760d278309693a88a10d227278bc55ad1daa962fd14"
+    },
+    {
+      "file": "js/world/towns.js",
+      "sha256": "bf7f4cf63f90aadbf4d9ac3119636f2607530370c78113ec554f926cc200331f"
+    },
+    {
+      "file": "js/world/worldData.js",
+      "sha256": "0aff3a33bdd63f1244ec7a8488ed1158977026121088bbb130f217257c580927"
+    },
+    {
+      "file": "js/world/worldExpansion.js",
+      "sha256": "9980a5a709c45a633a990a04160d59b4392b3ee160e698616a498d6d3df60439"
+    },
+    {
+      "file": "warrior-equipment-lab.html",
+      "sha256": "b15791fba65c1854cc2f0145cff9e7d6728d7940929c01cccd90d93aad4a3376"
+    }
+  ],
+  "assetsUnchanged": true,
+  "method": "exact git-show incremental export; existing lossless/external assets unchanged between pinned source commits"
+}
