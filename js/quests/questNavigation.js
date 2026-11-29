@@ -93,7 +93,7 @@ export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],now=Da
  return null;
 }
 function candidates(region){
- const c=getRegionContent(region),portals=(c.portals||[]).filter(p=>REGIONS.includes(p.toRegion)).map(p=>({...p,region,kind:'portal',nextRegion:p.toRegion}));
+ const portals=[]; // Only actual NPC senders are departure candidates.
  for(const n of NPCS.filter(n=>n.region===region&&(n.roles||[n.role]).includes('teleporter')))for(const target of NPC_TRAVEL_LINKS[region]||[])portals.push({...n,region,kind:'teleporter',nextRegion:target});
  return portals;
 }

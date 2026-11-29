@@ -1,3 +1,4 @@
+import {activeGroundPassages} from './mapPresentation.js';
 import {cancelMonsterStun} from '../combat/monsterStun.js';
 import {TerrainEffects} from './terrainEffects.js';
 import {regionRoads} from './chunkGeometry.js';
@@ -40,13 +41,20 @@ export class WorldRuntime{
   s.attackCycle&&(s.attackCycle.startedAt=-Infinity);s.controls?.reset();s.refreshHud();s.battleHud?.update();s.mapPanel?.close();s.save();
  }
  tickTerrain(dt){this.terrainEffects.update(dt,this.content.terrainRoads);}
- update(){const s=this.scene;this.chunkWorld.update(s.hero,s.cameras.main);s.obstacles=this.chunkWorld.obstacles;this.gathering?.update();this.portal=this.content.portals.find(p=>Math.hypot(p.x-s.hero.x,p.y-s.hero.y)<140);this.button.hidden=!this.portal||s.panelsOpen();if(this.portal){const t=names[s.language]||names.ru;this.button.textContent=t.travel+' · '+(this.portal.names?.[s.language]||REGIONS[this.portal.toRegion]?.names?.[s.language]||this.portal.toRegion);}}
+ update(){const s=this.scene;this.chunkWorld.update(s.hero,s.cameras.main);s.obstacles=this.chunkWorld.obstacles;this.gathering?.update();this.portal=activeGroundPassages(this.content).find(p=>Math.hypot(p.x-s.hero.x,p.y-s.hero.y)<140);this.button.hidden=!this.portal||s.panelsOpen();if(this.portal){const t=names[s.language]||names.ru;this.button.textContent=t.travel+' · '+(this.portal.names?.[s.language]||REGIONS[this.portal.toRegion]?.names?.[s.language]||this.portal.toRegion);}}
  occludes(target){return this.chunkWorld.occludes(target);}
  isFlightWalkable(x,y,r=12){return this.chunkWorld.isFlightWalkable(x,y,r);}
  isWalkable(x,y,r=12){return this.chunkWorld.isWalkable(x,y,r);}
  move(axis,speed,dt){const dir=screenDirection(axis.x,axis.y),h=this.scene.hero,dx=dir.x*speed*dt,dy=dir.y*speed*dt;if(this.isWalkable(h.x+dx,h.y))h.x+=dx;if(this.isWalkable(h.x,h.y+dy))h.y+=dy;return Math.atan2(dir.y,dir.x);}
- travel(){if(!this.portal||this.scene.panelsOpen())return false;const p=this.portal;if(p.toRegion==='arena')this.scene.hero.returnLocation={region:this.scene.hero.region,x:p.x,y:p.y+80};else if(this.content.arena)this.scene.hero.returnLocation=null;this.load({region:p.toRegion,x:p.toX,y:p.toY});return true;}
- travelFromNpc(npcId,receiverId){const s=this.scene,result=commitNpcTravel(s.hero,npcId,receiverId,()=>s.save());if(!result.ok)return result;this.load();return result;}
+ travel(){const p=activeGroundPassages(this.content).find(p=>p.id===this.portal?.id);if(!p||this.scene.panelsOpen()||this.scene.hero.hp<=0||Math.hypot(p.x-this.scene.hero.x,p.y-this.scene.hero.y)>=140)return false;if(p.toRegion==='arena')this.scene.hero.returnLocation={region:this.scene.hero.region,x:p.x,y:p.y+80};else if(this.content.arena)this.scene.hero.returnLocation=null;this.load({region:p.toRegion,x:p.toX,y:p.toY});return true;}
+ travelFromNpc(npcId,receiverId){
+  const s=this.scene,h=s.hero;s.monsters?.persistCooldowns?.(s.playNow);
+  const stagedLoad=()=>{const save=s.save;s.save=()=>true;try{this.load();}finally{s.save=save;}};
+  const occupied=r=>r.region===h.region&&(s.monsters?.monsters||[]).some(m=>m.alive&&m.hp>0&&Math.hypot(m.x-r.x,m.y-r.y)<54);
+  const result=commitNpcTravel(h,npcId,receiverId,()=>s.save(),{occupied,transition:stagedLoad,rollbackTransition:stagedLoad});
+  if(!result.ok){s.controls?.reset();s.questTracker?.update(true);}
+  return result;
+ }
  enterDungeon(id,difficulty){const result=enterDungeon(this.scene.hero,id,difficulty);if(result.ok)this.load(result.destination,result.content);return result;}
  leaveDungeon(){const result=leaveDungeon(this.scene.hero);if(result.ok)this.load(result.destination);return result;}
  onKill(m){const h=this.scene.hero,session=h.dungeonSession;if(!session||!m.kind?.boss)return;const at=m.deathAt??Date.now(),result=recordDungeonBossKill(h,session.dungeonId,session.difficulty,m.id,at,{deathRecordedAt:at});if(result.completed)recordEvent(h,'dungeon',{id:session.dungeonId,region:this.content.region});}

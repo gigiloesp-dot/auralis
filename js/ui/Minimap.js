@@ -14,7 +14,12 @@ export class Minimap{
   else if(content.river!==false){c.strokeStyle='#4b8cad';c.lineWidth=(content.river?.halfWidth||24)*2/15;c.beginPath();for(let y=h.y-900;y<=h.y+900;y+=40){const p=xy({x:riverX(content,y),y});if(y===h.y-900)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);}c.stroke();}
   c.strokeStyle='#a89569';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.lineWidth=Math.max(1,road.width/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}
   const point=(p,r,color)=>{const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>61+r)return;c.fillStyle=color;c.beginPath();c.arc(at.x,at.y,r,0,Math.PI*2);c.fill();};
-  const places=mapPlaces(content);for(const p of places)point(p,p.mapKind==='landmark'?3:4,colors[p.mapKind]);
+  const places=mapPlaces(content);for(const p of places){
+   if(!['teleporter','receiver'].includes(p.mapKind)){point(p,p.mapKind==='landmark'?3:4,colors[p.mapKind]);continue;}
+   const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>64)continue;c.save();c.translate(at.x,at.y);c.strokeStyle=colors[p.mapKind];c.lineWidth=1.7;
+   c.beginPath();if(p.mapKind==='teleporter'){c.moveTo(0,-5);c.lineTo(4,0);c.lineTo(0,5);c.lineTo(-4,0);c.closePath();c.fillStyle='#234954';c.fill();}else{c.moveTo(-4,-3);c.lineTo(0,2);c.lineTo(4,-3);c.moveTo(-4,5);c.lineTo(4,5);}c.stroke();c.restore();
+  }
+  this.canvas.dataset.senderIds=JSON.stringify(places.filter(p=>p.mapKind==='teleporter').map(p=>p.id));this.canvas.dataset.receiverIds=JSON.stringify(places.filter(p=>p.mapKind==='receiver').map(p=>p.id));
   const enemies=nearbyMapMonsters(h,s.monsters?.monsters);for(const m of enemies)point(m,m.kind?.boss?3:2,'#e17d65');
   // Expose the exact drawn identifiers for accessibility and automated QA;
   // neither camps nor unloaded descriptors are discoverable on either map.
