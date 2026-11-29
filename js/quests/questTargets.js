@@ -1,3 +1,4 @@
+import {questTurnInNpcId} from './questReturnNpc.js';
 import {QUESTS,questProgress,questTitle} from './quests.js';
 import {NPCS} from '../npc/npcData.js';
 // Resolve active objectives and completed hand-ins to real positions, including
@@ -7,7 +8,7 @@ export function questMapTargets(hero,content,language='ru'){
  for(const q of QUESTS){
   const progress=questProgress(hero,q.id);if(!['active','completed'].includes(progress.state))continue;
   const ready=progress.state==='completed';
-  let position=ready?NPCS.find(n=>n.id===(q.turnInNpcId||q.npcId)):q.location;
+  let position=ready?NPCS.find(n=>n.id===questTurnInNpcId(q)):q.location;
   if(!position&&!ready)position=NPCS.find(n=>n.id===q.target);
   if(!position&&!ready&&q.type==='kill')position=(content.camps||[]).find(c=>c.id===q.targetCampId||!q.targetCampId&&(c.type===q.target||q.target==='wolf'&&c.type==='forestWolf'));
   if(!position||position.region!==content.id)continue;

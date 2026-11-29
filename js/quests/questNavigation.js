@@ -1,3 +1,4 @@
+import {questTurnInNpcId} from './questReturnNpc.js';
 // Read-only navigation queries plus explicit, reversible tracking selection.
 // World-space objectives are for the in-world quest arrow, never map markers.
 import {QUESTS,questDefinition,questProgress,questTitle} from './quests.js';
@@ -63,7 +64,7 @@ export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],now=Da
  if(!hero||typeof hero!=='object')return null;
  const q=typeof quest==='string'?questDefinition(quest):quest;if(!q||!active(hero,q))return null;
  const progress=questProgress(hero,q.id),c=contentForHero(hero,content),ready=progress.state==='completed';
- if(ready){const n=NPCS.find(n=>n.id===(q.turnInNpcId||q.npcId));return point(n,n?.region,'npc',140);}
+ if(ready){const n=NPCS.find(n=>n.id===questTurnInNpcId(q));return point(n,n?.region,'npc',140);}
  if(q.type==='talk'||q.type==='deliver'){const n=NPCS.find(n=>n.id===(q.target||q.turnInNpcId));if(n)return point(n,n.region,'npc',140);}
  if(q.type==='dungeon'){
   const d=DUNGEONS.find(d=>d.id===q.target);if(!d)return null;

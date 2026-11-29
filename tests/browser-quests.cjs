@@ -6,8 +6,8 @@ await p.evaluate(async()=>{const {createCharacter}=await import('/js/characters/
 const ids=await p.evaluate(async task10=>{const {QUESTS,LEGACY_RUNTIME_QUESTS}=await import('/js/quests/quests.js');return (task10?QUESTS.filter(q=>q.id.startsWith('task10-')):LEGACY_RUNTIME_QUESTS).map(q=>q.id)},task10Scope);assert.equal(ids.length,task10Scope?45:104);
 if(task10Scope)await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.hero.level=56;window.questQaClock={base:Date.now(),offset:0,realNow:Date.now};Date.now=()=>questQaClock.base+questQaClock.offset;});
 for(const id of ids){const result=await p.evaluate(async id=>{
- const {questDefinition,questProgress}=await import('/js/quests/quests.js'),{NPCS}=await import('/js/npc/npcData.js'),{getRegionContent}=await import('/js/world/regionContent.js'),{addItem,itemDefinition}=await import('/js/equipment/items.js');
- const s=Auralis.game.scene.getScene('world'),h=s.hero,q=questDefinition(id),giver=NPCS.find(n=>n.id===q.npcId),receiver=NPCS.find(n=>n.id===(q.turnInNpcId||q.npcId));
+ const {questDefinition,questProgress,questTurnInNpcId}=await import('/js/quests/quests.js'),{NPCS}=await import('/js/npc/npcData.js'),{getRegionContent}=await import('/js/world/regionContent.js'),{addItem,itemDefinition}=await import('/js/equipment/items.js');
+ const s=Auralis.game.scene.getScene('world'),h=s.hero,q=questDefinition(id),giver=NPCS.find(n=>n.id===q.npcId),receiver=NPCS.find(n=>n.id===questTurnInNpcId(q));
  const load=(region,x,y)=>{s.closePanels();s.world.load({region,x,y});h.hp=h.maxHp;};
  h.inventory=h.inventory.filter(item=>!itemDefinition(item)?.slot);h.worldState.monsters={};if(q.id.startsWith('task10-')){h.level=q.daily?q.level:56;h.potions={hp:3,mp:3};if(q.daily)window.questQaClock.offset+=86400000;}
  load(giver.region,giver.x,giver.y);s.npcPanel.show(giver);if(s.npcPanel.tab!=='quest')s.npcPanel.root.querySelector('[data-npc-tab=quest]')?.click();let card=s.npcPanel.root.querySelector(`[data-quest-id="${id}"]`),button=card?.querySelector('button:not([data-track-quest])');if(!button)throw Error('No accept UI '+id+' state '+questProgress(h,id).state);button.click();s.npcPanel.close();

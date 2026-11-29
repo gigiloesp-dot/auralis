@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {QUESTS,questDefinition,questProgress,acceptQuest,recordKill,recordEvent,updateQuestProgress,claimQuest,questsForNpc} from '../js/quests/quests.js';
+import {questTurnInNpcId,QUESTS,questDefinition,questProgress,acceptQuest,recordKill,recordEvent,updateQuestProgress,claimQuest,questsForNpc} from '../js/quests/quests.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {NPCS} from '../js/npc/npcData.js';
@@ -29,7 +29,7 @@ test('every listed quest can be accepted, completed through its real event type 
   if(q.type==='explore'){hero.region=q.location.region;hero.x=q.location.x;hero.y=q.location.y;updateQuestProgress({hero});}
   if(q.type==='dungeon')recordEvent(hero,'dungeon',{id:q.target,region:q.region});
   assert.equal(questProgress(hero,q.id).state,'completed',q.id);
-  assert.equal(claimQuest(hero,q.id,'wrong-npc').ok,false,q.id);assert.equal(claimQuest(hero,q.id,q.turnInNpcId||q.npcId).ok,true,q.id);
+  assert.equal(claimQuest(hero,q.id,'wrong-npc').ok,false,q.id);assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true,q.id);
   const snapshot=JSON.stringify(hero);assert.equal(claimQuest(hero,q.id).ok,false,q.id);assert.equal(JSON.stringify(hero),snapshot,q.id);
   if(['deliver','collect'].includes(q.type))assert.ok(!hero.inventory.some(item=>item.id===q.itemId),q.id);
  }

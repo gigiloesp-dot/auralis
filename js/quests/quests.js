@@ -1,3 +1,5 @@
+import {questTurnInNpcId,questReturnDescription} from './questReturnNpc.js';
+export {questTurnInNpcId} from './questReturnNpc.js';
 import {REGIONS} from '../world/worldData.js';
 import {getRegionContent} from '../world/regionContent.js';
 import {RELEASE21_QUESTS} from './release21QuestData.js';
@@ -32,7 +34,7 @@ const required=q=>Math.max(1,q.required||1);
 const hasItems=(hero,id)=>hero.inventory?.filter(i=>i.id===id).reduce((sum,i)=>sum+itemCount(i),0)||0;
 const matchesType=(a,b)=>a===b||({forestWolf:'wolf',wildBoar:'boar',forestRaider:'raider'}[a]||a)===({forestWolf:'wolf',wildBoar:'boar',forestRaider:'raider'}[b]||b);
 export const questTitle=(q,lang='ru')=>q.title?.[lang]||q.title?.ru||q.id;
-export const questDescription=(q,lang='ru')=>q.description?.[lang]||q.description?.ru||'';
+export const questDescription=(q,lang='ru')=>questReturnDescription(q,lang)||q.description?.[lang]||q.description?.ru||'';
 function baseQuestProgress(hero,id='forestWolves'){
  const q=questDefinition(id);if(!q)return null;
  const daily=q.daily?dailySnapshot(hero,q,TASK10_DAILY_QUESTS):null,saved=daily?daily.record:hero.quests?.[id];
@@ -66,13 +68,13 @@ export function questProgress(hero,id='forestWolves'){
  return {...p,state:'queued',progress:Math.max(0,Math.min(p.required,Math.trunc(Number(hero.quests?.[id]?.progress)||0)))};
 }
 export function questsForNpc(hero,npcId){return QUESTS.filter(q=>{
- if(q.npcId!==npcId&&q.turnInNpcId!==npcId)return false;
+ if(q.npcId!==npcId&&questTurnInNpcId(q)!==npcId)return false;
  const state=questProgress(hero,q.id).state;
  // Prerequisites and level gates use the same authoritative state as accepting
  // the contract. Claimed one-time records stay saved, never become offers.
  // Keep today's completed daily status; the existing daily epoch reopens it.
  if(state==='locked'||state==='claimed'&&!q.daily)return false;
- return q.npcId===npcId||q.turnInNpcId===npcId&&['active','completed','queued'].includes(state);
+ return q.npcId===npcId||questTurnInNpcId(q)===npcId&&['active','completed','queued'].includes(state);
 });}
 export const activeQuestCount=hero=>QUESTS.filter(q=>['active','completed'].includes(questProgress(hero,q.id)?.state)).length;
 export function acceptQuestResult(hero,id='forestWolves',npcId){
@@ -109,7 +111,7 @@ export function updateQuestProgress(scene){
  return changed;
 }
 export function claimQuest(hero,id='forestWolves',npcId){
- const q=questDefinition(id);if(!q||questProgress(hero,id).state!=='completed'||npcId&&(q.turnInNpcId||q.npcId)!==npcId)return {ok:false,reason:'state'};
+ const q=questDefinition(id);if(!q||questProgress(hero,id).state!=='completed'||npcId&&questTurnInNpcId(q)!==npcId)return {ok:false,reason:'state'};
  const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
  if(q.type==='deliver'||q.type==='collect'){
   let left=q.type==='collect'?required(q):q.quantity||1;if(hasItems(hero,q.itemId)<left)return {ok:false,reason:'items'};

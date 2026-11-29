@@ -155,7 +155,7 @@
     "test:browser:interface-loot": "node tests/browser-interface-loot-expiry.cjs",
     "test:browser:character-equipment": "node tests/browser-character-equipment.cjs",
     "test:browser:compact-skill-description": "node tests/browser-character-travel-skills.cjs",
-    "test:browser:npc-only-travel": "node tests/browser-npc-only-travel.cjs"
+    "test:browser:npc-only-travel": "node tests/browser-npc-only-travel.cjs && node tests/browser-npc-quest-compatibility.cjs"
   },
   "devDependencies": {
     "playwright": "^1.65.0"
