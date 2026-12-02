@@ -1,10 +1,11 @@
+import {npcDisplayName,isTeleportService,TELEPORT_SERVICE_NAMES} from '../npc/npcNames.js';
 import {TASK10_LAYOUT} from './task10Layout.js';
 import {biomeZones} from './biomes.js';
 import {climateAt} from './climate.js';
 // The minimap covers a900-unit radius, but only350 units disclose enemies.
 // This is a world-distance rule independent of screen size and streaming margin.
 export const MINIMAP_MONSTER_RADIUS=350;
-export const mapName=(point,language='ru')=>point.names?.[language]||point.names?.ru||point.name||point.id||'';
+export const mapName=(point,language='ru')=>isTeleportService(point)?npcDisplayName(point,language):point.names?.[language]||point.names?.ru||point.name||point.id||'';
 // Regional ground gateways retain their save coordinates, but are no longer
 // senders. Arena/dungeon passages are separate combat-instance mechanics.
 export const isRegionalGroundGate=(content,point)=>!content.dungeon&&Object.hasOwn(TASK10_LAYOUT,content.id)&&Object.hasOwn(TASK10_LAYOUT,point.toRegion);
@@ -23,7 +24,7 @@ export function regionMapArrivals(content,regions=portalRegions){
  return points;
 }
 export function mapPlaces(content){
- const result=[],append=(kind,list)=>{for(const p of list||[]){const point=p.spawn&&kind==='town'?{...p,x:p.spawn.x,y:p.spawn.y}:p;if(Number.isFinite(point.x)&&Number.isFinite(point.y)){const target=kind==='portal'&&TASK10_LAYOUT[point.toRegion],names=point.names||(target?{ru:`В ${target.names.ru}`,en:`To ${target.names.en}`,es:`A ${target.names.es}`}:undefined);result.push({...point,...(names?{names}:{}),mapKind:kind});}}};
+ const result=[],append=(kind,list)=>{for(const p of list||[]){const point=p.spawn&&kind==='town'?{...p,x:p.spawn.x,y:p.spawn.y}:p;if(Number.isFinite(point.x)&&Number.isFinite(point.y)){const target=kind==='portal'&&TASK10_LAYOUT[point.toRegion],names=isTeleportService(point)?TELEPORT_SERVICE_NAMES:point.names||(target?{ru:`В ${target.names.ru}`,en:`To ${target.names.en}`,es:`A ${target.names.es}`}:undefined);result.push({...point,...(names?{names}:{}),mapKind:kind});}}};
  append('town',content.towns);append('landmark',content.landmarks);append('portal',activeGroundPassages(content));append('dungeon',content.dungeons);append('receiver',content.receivers);append('teleporter',(content.npcs||[]).filter(p=>p.role==='teleporter'||p.roles?.includes('teleporter')));if(content.exit)append('exit',[content.exit]);return result;
 }
 export const mapAreaLabels=content=>biomeZones(content);

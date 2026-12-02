@@ -1,3 +1,4 @@
+import {SETTLEMENT_TELEPORTERS} from './settlementTeleporters.js';
 import {TOWNS} from '../world/towns.js';
 import {TASK10_NPCS} from './task10NpcData.js';
 export const NPC_ROLES=Object.freeze(['merchant','questGiver','storage','resident','specialMerchant','teleporter','dailyGiver','story']);
@@ -28,6 +29,7 @@ export const LEGACY_NPCS=Object.freeze([
  npc('orion','elderSanctum',-80,-45,['specialMerchant'],{ru:'Орион',en:'Orion',es:'Orión'},39,42),
  npc('nyx','elderSanctum',85,25,['questGiver'],{ru:'Никс',en:'Nyx',es:'Nyx'},39,42)
 ]);
-export const NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
+export const RELEASE29_NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
+export const NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS]);
 export const STARTER_NPCS=Object.freeze(NPCS.filter(npc=>npc.townId==='forestVillage'));
 export const getRegionNpcs=region=>NPCS.filter(npc=>npc.region===region);

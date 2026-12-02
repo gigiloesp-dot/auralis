@@ -1,3 +1,4 @@
+import {AUR205_TRAILS} from './aur205TrailData.js';
 import {buildReadyAur203Camps} from '../monsters/aur203Species.js';
 import {INTEGRATED_SPECIES_ART} from '../assets/speciesArtRegistry.js';
 import {ITEM_DEFS} from '../equipment/items.js';
@@ -118,7 +119,10 @@ const expandedActiveCache=new Map();
 export function getRegionContent(id='forest'){
  if(!expandedActiveCache.has(id)){
   const original=getTask10RegionContent(id),added=buildReadyAur203Camps(id,{registeredTypes:MONSTER_TYPES,registeredArt:INTEGRATED_SPECIES_ART,materials:ITEM_DEFS,materialByLoot:MONSTER_MATERIAL_BY_LOOT});
-  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added]});
+  // Attach authored routes only after encounters have finished generation.
+  // Earlier attachment would alter geometry-based spawn placement.
+  const access=AUR205_TRAILS[id];
+  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,accessPaths:access?.paths||[],accessApproaches:access?.approaches||[]});
  }
  return expandedActiveCache.get(id);
 }

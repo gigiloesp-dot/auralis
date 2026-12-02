@@ -6,7 +6,17 @@ export const UNLOAD_DISTANCE=700;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const distanceToSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy,t=d?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/d,0,1):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);};
 const emptyRoads=Object.freeze([]),roadSegmentCache=new WeakMap();
-export function regionRoads(content){const main=content.roads||emptyRoads,side=biomeSidePaths(content),cached=roadSegmentCache.get(content);if(cached&&cached.main===main&&cached.side===side)return cached.segments;const segments=[...main,...side].flatMap((r,i)=>{const points=r.points||[r.from,r.to];return points.slice(1).map((b,j)=>({id:r.id||`road-${i}-${j}`,from:points[j],to:b,width:r.width||70,secondary:r.secondary===true}));}).filter(r=>r.from&&r.to);roadSegmentCache.set(content,{main,side,segments});return segments;}
+export function regionRoads(content){
+ const main=content.roads||emptyRoads,side=biomeSidePaths(content),access=content.accessPaths||emptyRoads,cached=roadSegmentCache.get(content);
+ if(cached&&cached.main===main&&cached.side===side&&cached.access===access)return cached.segments;
+ const segments=[...main,...side,...access].flatMap((r,i)=>{const points=r.points||[r.from,r.to];return points.slice(1).map((b,j)=>({id:r.id||`road-${i}-${j}`,from:points[j],to:b,width:r.width||70,secondary:r.secondary===true,...(r.accessTrail?{accessTrail:true,goalId:r.goalId,goalKind:r.goalKind}:{})}));}).filter(r=>r.from&&r.to);
+ roadSegmentCache.set(content,{main,side,access,segments});return segments;
+}
+// Access trails weave through existing decoration; reserving their corridor
+// would remove trees and change later decoration choices in the same chunk.
+const decorationRoadCache=new WeakMap();
+const decorationRoads=content=>{const roads=regionRoads(content),cached=decorationRoadCache.get(roads);if(cached)return cached;const original=roads.filter(r=>!r.accessTrail);decorationRoadCache.set(roads,original);return original;};
+
 export function roadsForChunk(content,chunk){return regionRoads(content).filter(r=>{const pad=r.width;return Math.max(r.from.x,r.to.x)+pad>=chunk.x&&Math.min(r.from.x,r.to.x)-pad<=chunk.x+chunk.width&&Math.max(r.from.y,r.to.y)+pad>=chunk.y&&Math.min(r.from.y,r.to.y)-pad<=chunk.y+chunk.height;});}
 export const riverX=(content,y)=>(content.river?.baseX??content.width*.58)+Math.sin(y/(content.river?.wavelength||850))*(content.river?.amplitude??48);
 export function riverBlocked(content,x,y,radius=12){if(content.dungeon||content.river===false)return false;const half=content.river?.halfWidth??24;if(Math.abs(x-riverX(content,y))>=half+radius)return false;return !regionRoads(content).some(road=>distanceToSegment({x,y},road.from,road.to)<=Math.max(10,road.width/2-radius));}
@@ -17,7 +27,7 @@ function randomFor(region,cx,cy){let seed=2166136261;for(const char of `${region
 const owned=(p,cx,cy)=>Math.floor(p.x/CHUNK_SIZE)===cx&&Math.floor(p.y/CHUNK_SIZE)===cy;
 function reserved(content,p,clearance=0){
  if(p.x<65||p.y<65||p.x>content.width-65||p.y>content.height-65)return true;
- if(regionRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+45+clearance))return true;
+ if(decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+45+clearance))return true;
  if((content.towns||[]).some(t=>Math.hypot(p.x-(t.x??t.spawn.x),p.y-(t.y??t.spawn.y))<(t.footprintRadius||235)+clearance))return true;
  if((content.npcs||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<80+clearance))return true;
  if((content.dungeons||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<160+clearance))return true;
@@ -27,10 +37,12 @@ function reserved(content,p,clearance=0){
  if(content.river!==false&&Math.abs(p.x-riverX(content,p.y))<80+clearance)return true;
  return false;
 }
+const bridgeCache=new WeakMap();
 export function bridgeDescriptors(content){
  if(content.dungeon||content.river===false)return [];
+ const roads=regionRoads(content),cached=bridgeCache.get(content);if(cached?.roads===roads&&cached.river===content.river)return cached.bridges;
  const bridges=[];
- for(const road of regionRoads(content)){
+ for(const road of roads){
   const length=Math.hypot(road.to.x-road.from.x,road.to.y-road.from.y),steps=Math.max(1,Math.ceil(length/40));
   for(let i=1;i<=steps;i++){
    const at=t=>({x:road.from.x+(road.to.x-road.from.x)*t,y:road.from.y+(road.to.y-road.from.y)*t});let lo=(i-1)/steps,hi=i/steps,a=at(lo),b=at(hi);
@@ -39,7 +51,7 @@ export function bridgeDescriptors(content){
    const p=at((lo+hi)/2);if(!bridges.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<100))bridges.push({...p,kind:'bridge',angle:Math.atan2(road.to.y-road.from.y,road.to.x-road.from.x),width:road.width});
   }
  }
- return bridges;
+ bridgeCache.set(content,{roads,river:content.river,bridges});return bridges;
 }
 export function describeChunk(content,cx,cy){
  const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[];
@@ -56,7 +68,7 @@ export function describeChunk(content,cx,cy){
   for(const town of content.towns||[]){
    const center=town.spawn||town,positions=town.id==='forestVillage'?[{x:865,y:885},{x:990,y:885},{x:865,y:1010}]:[[-170,-150],[150,-170],[-170,150],[155,145]].map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
    for(const p of positions){if(!owned(p,cx,cy)||p.x<70||p.y<100||p.x>content.width-70||p.y>content.height-70)continue;
-    if((content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||regionRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;
+    if((content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;
     decorations.push({...p,kind:'house',scale:1,r:55});obstacles.push({x:p.x,y:p.y-14,r:55,kind:'house',flightBlocked:true});
    }
   }
