@@ -1,12 +1,12 @@
 import {originalTask10Camps,assertActiveExpansion} from './worldExpansionScope.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,existsSync} from 'node:fs';
 import {TASK10_NPCS,TASK10_DESERT_OASIS_SAFE_RADIUS} from '../js/npc/task10NpcData.js';
-import {NPCS} from '../js/npc/npcData.js';import {NPC_ART} from '../js/assets/npcArt.js';
+import {NPCS,RELEASE29_NPCS} from '../js/npc/npcData.js';import {NPC_ART} from '../js/assets/npcArt.js';
 import {getRegionContent,getRelease21RegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {worldWalkable,regionRoads,distanceToSegment,describeChunk} from '../js/world/chunkGeometry.js';
 const regions=['forest','north','ancient','desert'],newIds=new Set(TASK10_NPCS.map(n=>n.id)),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const legacyNpcs=()=>NPCS.filter(n=>!newIds.has(n.id));
+const legacyNpcs=()=>RELEASE29_NPCS.filter(n=>!newIds.has(n.id));
 function contentFor(region,added){const c=getRegionContent(region);return {...c,npcs:added?[...legacyNpcs().filter(n=>n.region===region),...TASK10_NPCS.filter(n=>n.region===region)]:legacyNpcs().filter(n=>n.region===region),dungeons:DUNGEONS.filter(d=>d.region===region),towns:c.towns.map(t=>({...t,safeRadius:t.id==='caravanOasis'?TASK10_DESERT_OASIS_SAFE_RADIUS:t.safeRadius}))};}
 function houses(c,t){const result=[];for(let cy=Math.floor((t.y-400)/512);cy<=Math.floor((t.y+400)/512);cy++)for(let cx=Math.floor((t.x-400)/512);cx<=Math.floor((t.x+400)/512);cx++)result.push(...describeChunk(c,cx,cy).decorations.filter(d=>d.kind==='house'));return result.sort((a,b)=>a.x-b.x||a.y-b.y);}
 test('nineteen immutable additional residents extend the21 existing identities to40 and distribute every required role across all four regions',()=>{

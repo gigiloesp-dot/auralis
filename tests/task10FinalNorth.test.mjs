@@ -35,7 +35,7 @@ test('final north integration retains all eleven authored residents and every no
  for(const key of Object.keys(authored).filter(k=>!['camps','npcs','palette'].includes(k)))assert.deepEqual(live[key],authored[key],'north/'+key);
  assert.equal(createHash('sha256').update(readFileSync('js/world/task10Layout.js')).digest('hex'),'b77972f432c1bc1adaabf5c4dd7437f7a1c5f3218b63b4dcb60d068f67ca786b','frozen world layout');
  for(const npc of authored.npcs)assert.deepEqual(live.npcs.find(n=>n.id===npc.id),npc);
- assert.deepEqual(live.npcs.filter(n=>!authored.npcs.some(a=>a.id===n.id)).map(n=>n.id),['north-teleporter','north-daily','north-weaponsmith','north-armorsmith']);
+ assert.deepEqual(live.npcs.filter(n=>!authored.npcs.some(a=>a.id===n.id)).map(n=>n.id),['north-teleporter','north-daily','north-weaponsmith','north-armorsmith','north-highpass-teleporter']);
  for(const id of Object.keys(FINAL_NORTH_ART)){
   const original=authored.camps.find(c=>c.plannedSpeciesId===id),camp=live.camps.find(c=>c.speciesId===id);
   assert.equal(camp.spawns.length,11,id);

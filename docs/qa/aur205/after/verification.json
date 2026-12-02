@@ -36,7 +36,7 @@
       "y": 19600,
       "loadedChunks": 30,
       "instances": 8,
-      "textures": 45
+      "textures": 46
     },
     {
       "id": "ancient-crossroads",
@@ -64,6 +64,42 @@
       "loadedChunks": 34,
       "instances": 3,
       "textures": 47
+    },
+    {
+      "id": "forest-access-trail",
+      "region": "forest",
+      "x": 16863.84,
+      "y": 12391.68,
+      "loadedChunks": 34,
+      "instances": 11,
+      "textures": 51
+    },
+    {
+      "id": "north-access-trail",
+      "region": "north",
+      "x": 19153.51,
+      "y": 11952.1,
+      "loadedChunks": 25,
+      "instances": 11,
+      "textures": 43
+    },
+    {
+      "id": "ancient-access-trail",
+      "region": "ancient",
+      "x": 10240.82,
+      "y": 11419.76,
+      "loadedChunks": 30,
+      "instances": 11,
+      "textures": 60
+    },
+    {
+      "id": "desert-access-trail",
+      "region": "desert",
+      "x": 17498.38,
+      "y": 17496.08,
+      "loadedChunks": 33,
+      "instances": 11,
+      "textures": 53
     }
   ],
   "errors": [],

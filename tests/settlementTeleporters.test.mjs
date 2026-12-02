@@ -28,7 +28,7 @@ test('each of the eight real settlements has one additive or preserved pure tele
 test('teleporter display names are service-only in RU EN ES across map and navigation, while saved NPC names remain intact',()=>{
  for(const language of ['ru','en','es'])for(const n of senders){assert.equal(npcDisplayName(n,language),TELEPORT_SERVICE_NAMES[language]);assert.equal(mapName(n,language),TELEPORT_SERVICE_NAMES[language]);const place=mapPlaces(getRegionContent(n.region)).find(p=>p.id===n.id);assert.ok(place);assert.equal(place.mapKind,'teleporter');assert.equal(mapName(place,language),TELEPORT_SERVICE_NAMES[language]);
  const to=NPC_TRAVEL_LINKS[n.region][0],q=QUESTS.find(q=>q.type==='explore'&&q.location?.region===to),hero=heroAt(n);hero.quests={[q.id]:{state:'active',progress:0},__trackingV1:{version:1,id:q.id,disabled:false}};const nav=questNavigation(hero,{language});assert.equal(nav.waypoint.id,n.id,'nearest sender is the one under the player');assert.equal(nav.waypoint.names[language],TELEPORT_SERVICE_NAMES[language]);}
- assert.equal(NPCS.find(n=>n.id==='forest-teleporter').name,'Нарен','display labels do not rewrite old quest/data names');
+ assert.equal(NPCS.find(n=>n.id==='forest-teleporter').name,'Телепорт','preserve the ECF AUR-144 service label; stable identity remains forest-teleporter');
  const q=QUESTS.find(q=>q.id==='task10-waystone-introduction');for(const language of ['ru','en','es']){assert.ok(questDescription(q,language).includes(TELEPORT_SERVICE_NAMES[language]));assert.doesNotMatch(questDescription(q,language),/Ним|Nima/);}
 });
 test('new residents occupy walkable safe clearings outside roads, buildings and other NPCs using real existing artwork',()=>{

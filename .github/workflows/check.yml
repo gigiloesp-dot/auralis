@@ -50,6 +50,9 @@ jobs:
       - name: Task8 home scale and streamed NPC quest indicators
         if: matrix.group == 'ui'
         run: npm run test:browser:task8
+      - name: AUR144 quest arrival marker and travel NPC labels
+        if: matrix.group == 'quests'
+        run: npm run test:browser:aur144
       - name: Quest journal claim and reload in three languages
         if: matrix.group == 'quests'
         run: npm run test:browser:task5-journal

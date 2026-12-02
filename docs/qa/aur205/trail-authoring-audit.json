@@ -15,6 +15,7 @@
     "treeRemovals": 0,
     "walkingRadius": 23,
     "cliffIceCenterlineClearance": 60,
+    "bossArenaCenterlineClearance": 210,
     "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
     "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
     "intentionalDeadEnds": [
@@ -38,6 +39,7 @@
     "treeRemovals": 0,
     "walkingRadius": 23,
     "cliffIceCenterlineClearance": 60,
+    "bossArenaCenterlineClearance": 210,
     "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
     "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
     "intentionalDeadEnds": []
@@ -54,6 +56,7 @@
     "treeRemovals": 0,
     "walkingRadius": 23,
     "cliffIceCenterlineClearance": 60,
+    "bossArenaCenterlineClearance": 210,
     "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
     "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
     "intentionalDeadEnds": []
@@ -65,11 +68,12 @@
     "camps": 88,
     "dungeons": 5,
     "trails": 93,
-    "points": 1264,
-    "length": 109840,
+    "points": 1271,
+    "length": 109945,
     "treeRemovals": 0,
     "walkingRadius": 23,
     "cliffIceCenterlineClearance": 60,
+    "bossArenaCenterlineClearance": 340,
     "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
     "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
     "intentionalDeadEnds": []

@@ -5,7 +5,9 @@ test('AUR205 leaves all341camp and3751spawn descriptors, bosses, towns, houses, 
  let camps=0,spawns=0,originalNpcs=0,newNpcs=0;
  for(const row of baseline.regions){const c=getRegionContent(row.id);assert.equal(c.width,row.width);assert.equal(c.height,row.height);
   for(const key of ['camps','bosses','towns','portals','receivers','landmarks','settlementHouses'])assert.deepEqual(plain(c[key]),row.world[key],row.id+'/'+key+' unchanged');
-  assert.deepEqual(plain(c.npcs.slice(0,row.world.npcs.length)),row.world.npcs,row.id+' preserved residents');assert.equal(new Set(c.npcs.map(n=>n.id)).size,c.npcs.length);
+  const renamed=new Set(['forest-teleporter','north-teleporter','ancient-teleporter','desert-teleporter']);
+  const expectedNpcs=row.world.npcs.map(n=>renamed.has(n.id)?{...n,name:'Телепорт',names:{ru:'Телепорт',en:'Teleport',es:'Teletransporte'}}:n);
+  assert.deepEqual(plain(c.npcs.slice(0,row.world.npcs.length)),expectedNpcs,row.id+' preserved residents except four ECF service-label changes');assert.equal(new Set(c.npcs.map(n=>n.id)).size,c.npcs.length);
   const actual=plain(regionRoads(c).filter(r=>!r.accessTrail));assert.deepEqual(actual,row.roads,row.id+' all original road geometry');
   for(const sample of row.geometrySamples){const chunk=describeChunk(c,sample.cx,sample.cy);assert.deepEqual(plain(chunk.decorations),sample.decorations,row.id+' exact existing landscape');assert.deepEqual(plain(chunk.obstacles),sample.obstacles,row.id+' exact trunk/house collisions');}
   camps+=c.camps.length;spawns+=c.camps.reduce((n,x)=>n+x.spawns.length,0);originalNpcs+=row.world.npcs.length;newNpcs+=c.npcs.length-row.world.npcs.length;

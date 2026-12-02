@@ -52,7 +52,8 @@ for(const region of regions){
  assert.equal(r.outside.hidden,false,region);
  for(const a of [r.outside,r.exited])assert.deepEqual([a.arrived,a.glyph,a.mark,a.d,a.color,a.pointer],['false','block','none','M24 14L5 5L10 14L5 23Z','rgb(242, 207, 112)','none']);
  assert.deepEqual([r.inside.arrived,r.inside.glyph,r.inside.mark,r.inside.markSize,r.inside.title],['true','none','block',18,'Вы на месте']);
- assert.deepEqual(r.names,[{ru:'Телепорт',en:'Teleport',es:'Teletransporte'}]);
+ assert.equal(r.names.length,region==='forest'?3:region==='desert'?1:2);
+ for(const names of r.names)assert.deepEqual(names,{ru:'Телепорт',en:'Teleport',es:'Teletransporte'});
  assert.deepEqual([r.waypoint.kind,r.waypoint.arrived,r.waypoint.glyph],['teleporter','false','block']);
  cases.push(region);
 }

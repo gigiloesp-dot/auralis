@@ -9,7 +9,7 @@
       "y": 1140,
       "loadedChunks": 25,
       "instances": 11,
-      "textures": 56
+      "textures": 59
     },
     {
       "id": "forest-grove",
@@ -27,7 +27,7 @@
       "y": 1800,
       "loadedChunks": 30,
       "instances": 0,
-      "textures": 50
+      "textures": 52
     },
     {
       "id": "north-ash",
@@ -36,7 +36,7 @@
       "y": 19600,
       "loadedChunks": 30,
       "instances": 8,
-      "textures": 49
+      "textures": 46
     },
     {
       "id": "ancient-crossroads",
@@ -54,7 +54,7 @@
       "y": 1800,
       "loadedChunks": 30,
       "instances": 2,
-      "textures": 61
+      "textures": 62
     },
     {
       "id": "desert-caravan",
@@ -64,6 +64,42 @@
       "loadedChunks": 34,
       "instances": 3,
       "textures": 47
+    },
+    {
+      "id": "forest-access-trail",
+      "region": "forest",
+      "x": 16863.84,
+      "y": 12391.68,
+      "loadedChunks": 34,
+      "instances": 11,
+      "textures": 51
+    },
+    {
+      "id": "north-access-trail",
+      "region": "north",
+      "x": 19153.51,
+      "y": 11952.1,
+      "loadedChunks": 25,
+      "instances": 11,
+      "textures": 43
+    },
+    {
+      "id": "ancient-access-trail",
+      "region": "ancient",
+      "x": 10240.82,
+      "y": 11419.76,
+      "loadedChunks": 30,
+      "instances": 11,
+      "textures": 58
+    },
+    {
+      "id": "desert-access-trail",
+      "region": "desert",
+      "x": 17498.38,
+      "y": 17496.08,
+      "loadedChunks": 33,
+      "instances": 11,
+      "textures": 53
     }
   ],
   "errors": [],
