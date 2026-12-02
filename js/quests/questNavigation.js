@@ -17,9 +17,9 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const name=(p,l)=>p?.names?.[l]||p?.names?.ru||p?.name||'';
 const active=(hero,q)=>q&&['active','completed'].includes(questProgress(hero,q.id)?.state);
 export const QUEST_NAV_TEXT=Object.freeze({
- ru:{wait:'Следующее растение через',kill:'Победить',boss:'Победить босса',talk:'Поговорить',deliver:'Доставить припасы',collect:'Собрать припасы',explore:'Исследовать',dungeon:'Пройти подземелье',returnTo:'Получить награду у',travel:'Переход в',exit:'Выйти из подземелья',arrived:'Цель рядом',track:'Отслеживать',tracked:'Отслеживается',untrack:'Снять отслеживание',storage:'Не удалось сохранить выбор задания'},
- en:{wait:'Next plant in',kill:'Defeat',boss:'Defeat the boss',talk:'Speak with',deliver:'Deliver supplies',collect:'Gather supplies',explore:'Explore',dungeon:'Clear the dungeon',returnTo:'Claim reward from',travel:'Travel to',exit:'Leave the dungeon',arrived:'Objective nearby',track:'Track',tracked:'Tracked',untrack:'Stop tracking',storage:'Could not save quest selection'},
- es:{wait:'La próxima planta en',kill:'Derrotar',boss:'Derrotar al jefe',talk:'Hablar con',deliver:'Entregar provisiones',collect:'Reunir provisiones',explore:'Explorar',dungeon:'Completar la mazmorra',returnTo:'Recibir recompensa de',travel:'Viajar a',exit:'Salir de la mazmorra',arrived:'Objetivo cercano',track:'Seguir',tracked:'En seguimiento',untrack:'Dejar de seguir',storage:'No se pudo guardar el seguimiento'}
+ ru:{wait:'Следующее растение через',kill:'Победить',boss:'Победить босса',talk:'Поговорить',deliver:'Доставить припасы',collect:'Собрать припасы',explore:'Исследовать',dungeon:'Пройти подземелье',returnTo:'Получить награду у',travel:'Переход в',exit:'Выйти из подземелья',arrived:'Вы на месте',track:'Отслеживать',tracked:'Отслеживается',untrack:'Снять отслеживание',storage:'Не удалось сохранить выбор задания'},
+ en:{wait:'Next plant in',kill:'Defeat',boss:'Defeat the boss',talk:'Speak with',deliver:'Deliver supplies',collect:'Gather supplies',explore:'Explore',dungeon:'Clear the dungeon',returnTo:'Claim reward from',travel:'Travel to',exit:'Leave the dungeon',arrived:'You have arrived',track:'Track',tracked:'Tracked',untrack:'Stop tracking',storage:'Could not save quest selection'},
+ es:{wait:'La próxima planta en',kill:'Derrotar',boss:'Derrotar al jefe',talk:'Hablar con',deliver:'Entregar provisiones',collect:'Reunir provisiones',explore:'Explorar',dungeon:'Completar la mazmorra',returnTo:'Recibir recompensa de',travel:'Viajar a',exit:'Salir de la mazmorra',arrived:'Has llegado',track:'Seguir',tracked:'En seguimiento',untrack:'Dejar de seguir',storage:'No se pudo guardar el seguimiento'}
 });
 export function trackedQuest(hero){
  if(!hero||typeof hero!=='object')return null;
@@ -103,6 +103,9 @@ export function regionRoute(from,to){
  for(let i=0;i<queue.length;i++){const path=queue[i],last=path.at(-1);if(last===to)return path;for(const p of candidates(last)){if(seen.has(p.nextRegion))continue;seen.add(p.nextRegion);queue.push([...path,p.nextRegion]);}}
  return null;
 }
+export function isQuestObjectiveReached(waypoint,objective,worldDistance){
+ return !!objective&&waypoint===objective&&worldDistance<=objective.radius&&!objective.waitingUntil;
+}
 export function questNavigation(hero,{content,language='ru',liveMonsters=[],now=Date.now()}={}){
  const q=trackedQuest(hero);if(!q||!finite(hero))return null;const c=contentForHero(hero,content),objective=resolveQuestObjective(hero,q,{content:c,liveMonsters,now});if(!objective||!c)return null;
  const t=QUEST_NAV_TEXT[language]||QUEST_NAV_TEXT.ru,p=questProgress(hero,q.id),ready=p.state==='completed';let waypoint=objective,routeRegions=[hero.region],routeText='';
@@ -111,7 +114,7 @@ export function questNavigation(hero,{content,language='ru',liveMonsters=[],now=
   const route=regionRoute(hero.region,objective.region);if(!route)return null;const options=candidates(hero.region).filter(candidate=>{const rest=regionRoute(candidate.nextRegion,objective.region);return rest&&rest.length===route.length-1;}).sort((a,b)=>distance(hero,a)-distance(hero,b)||a.id.localeCompare(b.id));
   const chosen=options[0];if(!chosen)return null;waypoint={...point(chosen,hero.region,chosen.kind,140),nextRegion:chosen.nextRegion};routeRegions=[hero.region,...regionRoute(chosen.nextRegion,objective.region)];routeText=t.travel+' '+name(getRegionContent(chosen.nextRegion),language);
  }
- const a=projectSurface(hero.x,hero.y,c),b=projectSurface(waypoint.x,waypoint.y,c),worldDistance=distance(hero,waypoint),arrived=waypoint===objective&&worldDistance<=objective.radius&&!objective.waitingUntil;
+ const a=projectSurface(hero.x,hero.y,c),b=projectSurface(waypoint.x,waypoint.y,c),worldDistance=distance(hero,waypoint),arrived=isQuestObjectiveReached(waypoint,objective,worldDistance);
  const targetName=name(objective,language)||questTitle(q,language),objectiveText=objective.waitingUntil?t.wait+' '+Math.ceil((objective.waitingUntil-now)/1000)+'s · '+targetName:(ready?t.returnTo:t[q.type]||t.explore)+' '+targetName;
  return {questId:q.id,title:questTitle(q,language),objectiveText,progress:p.progress,required:p.required,ready,objective,waypoint,routeRegions,routeText,worldDistance,arrived,waypointArrived:worldDistance<=waypoint.radius,angle:Math.atan2(b.y-a.y,b.x-a.x),arrivalText:arrived?t.arrived:''};
 }

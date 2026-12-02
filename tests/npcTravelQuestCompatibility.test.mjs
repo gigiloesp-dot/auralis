@@ -14,7 +14,7 @@ test('travel-only service reroutes exactly one legacy hand-in while preserving a
  assert.deepEqual(QUESTS.filter(q=>questTurnInNpcId(q)!==(q.turnInNpcId||q.npcId)).map(q=>q.id),[id]);
  assert.equal(q.npcId,giver.id);assert.equal(q.turnInNpcId,target.id);assert.equal(q.target,target.id);assert.equal(questTurnInNpcId(q),giver.id);
  assert.equal(QUESTS.length,149);assert.equal(NPCS.length,40);
- for(const [language,nima,rashid]of [['ru','Нимой','Рашиду'],['en','Nima','Rashid'],['es','Nima','Rashid']]){assert.ok(questDescription(q,language).includes(nima));assert.ok(questDescription(q,language).includes(rashid));}
+ for(const [language,rashid]of [['ru','Рашиду'],['en','Rashid'],['es','Rashid']]){assert.ok(questDescription(q,language).includes(target.names[language]));assert.ok(questDescription(q,language).includes(rashid));}
 });
 test('accepted introduction still requires the original Nima talk and directs only the completed return to Rashid',()=>{
  const h=hero(),catalog=structuredClone(q);assert.equal(acceptQuest(h,id,giver.id),true);assert.equal(setTrackedQuest(h,id).ok,true);

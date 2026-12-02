@@ -12,6 +12,7 @@ const services={
  story:{roles:['questGiver','story'], roleNames:local('Караванные вести','Caravan news','Noticias de las caravanas')}
 };
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
+const TELEPORT_NAME=Object.freeze(local('Телепорт','Teleport','Teletransporte'));
 const npc=(id, townId, region, x, y, service, appearanceId, minLevel, maxLevel, names, dialogue)=>{
  const type=services[service];return {id, townId, region, x, y, role:type.roles[0], roles:[...type.roles], roleNames:{...type.roleNames},...(type.shopCategories?{shopCategories:[...type.shopCategories]}:{}), name:names.ru, names, dialogue, appearanceId, level:minLevel, minLevel, maxLevel};
 };
@@ -22,7 +23,7 @@ const npc=(id, townId, region, x, y, service, appearanceId, minLevel, maxLevel, 
 export const TASK10_DESERT_OASIS_SAFE_RADIUS=250;
 export const TASK10_NPCS=freeze([
  npc('forest-teleporter','riverhaven','forest',5155,5265,'teleporter','orion',1,25,
-  local('Нарен','Naren','Naren'),
+  TELEPORT_NAME,
   local('Речная гавань помнит дороги, которые давно скрылись под листвой. Мой камень ведёт в Северные земли и к караванам Пустыни. Выбирай путь, когда закончишь приготовления.',
    'Riverhaven remembers roads long hidden beneath the leaves. My waystone reaches the Northern Lands and the desert caravans. Choose a route once your preparations are complete.',
    'Puerto del río recuerda caminos que el follaje ocultó hace tiempo. Mi piedra enlaza las Tierras del Norte y las caravanas del desierto. Elige una ruta cuando termines los preparativos.')),
@@ -42,7 +43,7 @@ export const TASK10_NPCS=freeze([
    'The Oakwatch patrol never leaves with a cracked breastplate. You can choose armor here before a long journey. Check the fit, weight and maker’s marks before paying.',
    'La patrulla del robledal no sale con una coraza agrietada. Aquí puedes elegir armadura antes de un viaje largo. Revisa el ajuste, el peso y las marcas del artesano antes de pagar.')),
  npc('north-teleporter','frostford','north',1395,1860,'teleporter','lyra',22,38,
-  local('Эйдис','Eydis','Eydis'),
+  TELEPORT_NAME,
   local('Снежная буря не сбивает путь, высеченный в камне. Отсюда можно вернуться в Лесную долину или отправиться в Древние земли. Сначала согрейся и проверь дорожную сумку.',
    'A snowstorm cannot erase a route carved in stone. From here you can return to the Forest Valley or travel to the Ancient Lands. Warm yourself and check your pack first.',
    'Una ventisca no borra una ruta grabada en piedra. Desde aquí puedes volver al Valle del Bosque o viajar a las Tierras Antiguas. Caliéntate y revisa tu equipaje primero.')),
@@ -62,7 +63,7 @@ export const TASK10_NPCS=freeze([
    'A weak strap is more dangerous than a cold wind. I sell armor for travelers crossing the high passes. Take your time: heavy protection must suit its wearer.',
    'Una correa débil es más peligrosa que el viento helado. Vendo armaduras para quienes cruzan los pasos altos. Tómate tu tiempo: la protección pesada debe adaptarse a quien la lleva.')),
  npc('ancient-teleporter','dawncamp','ancient',1525,1900,'teleporter','oren',35,42,
-  local('Севрин','Sevrin','Sevrin'),
+  TELEPORT_NAME,
   local('Камни Лагеря рассвета ещё отзываются на старые знаки. Они связывают Северные земли с Пустынными, но не ведут прямо в Лесную долину. Назови нужное направление, когда будешь готов.',
    'The Dawn Camp stones still answer the old signs. They connect the Northern and Desert Lands, but offer no direct route to the Forest Valley. Choose your direction when ready.',
    'Las piedras del Campamento del Alba aún responden a los signos antiguos. Conectan las Tierras del Norte y del Desierto, pero no llevan directamente al Valle del Bosque. Elige tu destino cuando estés listo.')),
@@ -107,7 +108,7 @@ export const TASK10_NPCS=freeze([
    'Water cannot replace a healing potion, and courage cannot restore spent mana. Check your supplies before a long journey. I sell potions so travelers can return to the oasis alive.',
    'El agua no sustituye una poción curativa, y el valor no devuelve el maná gastado. Revisa tus provisiones antes de un viaje largo. Vendo pociones para que los viajeros regresen vivos al oasis.')),
  npc('desert-teleporter','caravanOasis','desert',1695,1705,'teleporter','sera',42,56,
-  local('Нима','Nima','Nima'),
+  TELEPORT_NAME,
   local('Между песками и камнем ещё тянутся древние нити дорог. Мой камень ведёт в Древние земли и Лесную долину. Прямого перехода на Север отсюда нет: сначала выбери соседний край.',
    'Ancient threads of travel still stretch between sand and stone. My waystone reaches the Ancient Lands and the Forest Valley. There is no direct northern route: choose a neighboring realm first.',
    'Aún quedan antiguos hilos de viaje entre la arena y la piedra. Mi piedra lleva a las Tierras Antiguas y al Valle del Bosque. No hay una ruta directa al norte: elige primero una región vecina.')),

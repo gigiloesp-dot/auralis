@@ -74,7 +74,12 @@ test('existing geographic anchors, roads and arrival points stay frozen while ne
  for(const [id,previous] of Object.entries(baseline.regions)){
   const runtime=getRegionContent(id);
   for(const key of ['width','height','minLevel','maxLevel','spawn'])assert.deepEqual(runtime[key],previous[key],id+'/'+key);
-  for(const key of ['bosses','towns','npcs','portals','roads','landmarks','futureSettlements'])assertPreservedPrefix(runtime[key]||[],previous[key],id+'/'+key);
+  for(const key of ['bosses','towns','portals','roads','landmarks','futureSettlements'])assertPreservedPrefix(runtime[key]||[],previous[key],id+'/'+key);
+  // Only the four explicitly renamed senders may change display fields.
+  // Stable IDs, positions, ordering, roles and all other fields remain frozen.
+  const renamed=new Set(['forest-teleporter','north-teleporter','ancient-teleporter','desert-teleporter']);
+  const expectedNpcs=previous.npcs.map(n=>renamed.has(n.id)?{...n,name:'Телепорт',names:{ru:'Телепорт',en:'Teleport',es:'Teletransporte'}}:n);
+  assertPreservedPrefix(runtime.npcs||[],expectedNpcs,id+'/npcs');
  }
 });
 
