@@ -13,11 +13,13 @@ async function regionalNpcJourneys(page,region){
    import('/js/npc/npcData.js'),import('/js/world/npcTravelData.js')
   ]);
   const senders=NPCS.filter(n=>n.region===region&&n.roles.includes('teleporter'));
-  if(senders.length!==1)throw Error('Expected one regional NPC sender: '+region);
+  if(!senders.length)throw Error('Expected regional NPC senders: '+region);
+  const sender=senders.find(n=>n.id===region+'-teleporter');
+  if(!sender)throw Error('Missing preserved regional NPC sender: '+region);
   return destinations.map(toRegion=>{
    const receivers=NPC_TRAVEL_RECEIVERS.filter(r=>r.region===toRegion&&r.home);
    if(receivers.length!==1)throw Error('Expected one regional arrival receiver: '+toRegion);
-   return {sender:senders[0],receiver:receivers[0]};
+   return {sender,receiver:receivers[0]};
   });
  },{region,destinations:REGION_DESTINATIONS[region]});
  assert.deepEqual(journeys.map(j=>j.receiver.region),REGION_DESTINATIONS[region]);
