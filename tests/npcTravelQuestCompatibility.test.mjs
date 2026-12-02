@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
-import {NPCS} from '../js/npc/npcData.js';
+import {NPCS,RELEASE29_NPCS} from '../js/npc/npcData.js';
 import {QUESTS,questDefinition,questProgress,questDescription,questTurnInNpcId,questsForNpc,acceptQuest,recordEvent,claimQuest} from '../js/quests/quests.js';
 import {questNavigation,setTrackedQuest} from '../js/quests/questNavigation.js';
 import {npcQuestIndicator} from '../js/quests/npcQuestIndicator.js';
@@ -13,8 +13,8 @@ const hero=()=>createCharacter({level:56,region:'desert',x:giver.x,y:giver.y});
 test('travel-only service reroutes exactly one legacy hand-in while preserving all authored contracts and objective IDs',()=>{
  assert.deepEqual(QUESTS.filter(q=>questTurnInNpcId(q)!==(q.turnInNpcId||q.npcId)).map(q=>q.id),[id]);
  assert.equal(q.npcId,giver.id);assert.equal(q.turnInNpcId,target.id);assert.equal(q.target,target.id);assert.equal(questTurnInNpcId(q),giver.id);
- assert.equal(QUESTS.length,149);assert.equal(NPCS.length,40);
- for(const [language,nima,rashid]of [['ru','Нимой','Рашиду'],['en','Nima','Rashid'],['es','Nima','Rashid']]){assert.ok(questDescription(q,language).includes(nima));assert.ok(questDescription(q,language).includes(rashid));}
+ assert.equal(QUESTS.length,149);assert.equal(NPCS.length,44);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS);
+ for(const [language,nima,rashid]of [['ru','Телепорт','Рашиду'],['en','Teleport','Rashid'],['es','Teletransporte','Rashid']]){assert.ok(questDescription(q,language).includes(nima));assert.ok(questDescription(q,language).includes(rashid));}
 });
 test('accepted introduction still requires the original Nima talk and directs only the completed return to Rashid',()=>{
  const h=hero(),catalog=structuredClone(q);assert.equal(acceptQuest(h,id,giver.id),true);assert.equal(setTrackedQuest(h,id).ok,true);

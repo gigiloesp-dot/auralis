@@ -1,3 +1,4 @@
+import {npcDisplayName,isTeleportService,TELEPORT_SERVICE_NAMES} from '../npc/npcNames.js';
 import {questTurnInNpcId} from './questReturnNpc.js';
 // Read-only navigation queries plus explicit, reversible tracking selection.
 // World-space objectives are for the in-world quest arrow, never map markers.
@@ -14,7 +15,7 @@ import {gatheringReadyAt} from '../systems/gathering.js';
 const REGIONS=['forest','north','ancient','desert'],META='__trackingV1';
 const finite=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const name=(p,l)=>p?.names?.[l]||p?.names?.ru||p?.name||'';
+const name=(p,l)=>isTeleportService(p)?npcDisplayName(p,l):p?.names?.[l]||p?.names?.ru||p?.name||'';
 const active=(hero,q)=>q&&['active','completed'].includes(questProgress(hero,q.id)?.state);
 export const QUEST_NAV_TEXT=Object.freeze({
  ru:{wait:'Следующее растение через',kill:'Победить',boss:'Победить босса',talk:'Поговорить',deliver:'Доставить припасы',collect:'Собрать припасы',explore:'Исследовать',dungeon:'Пройти подземелье',returnTo:'Получить награду у',travel:'Переход в',exit:'Выйти из подземелья',arrived:'Цель рядом',track:'Отслеживать',tracked:'Отслеживается',untrack:'Снять отслеживание',storage:'Не удалось сохранить выбор задания'},
@@ -55,7 +56,7 @@ function contentForHero(hero,content){
  const s=hero.dungeonSession;if(s?.dungeonId&&DUNGEONS.some(d=>d.id===s.dungeonId))return createDungeonContent(s.dungeonId,s.difficulty||'easy');
  return null;
 }
-const point=(p,region,kind,radius=100)=>finite(p)?{id:p.id||null,x:p.x,y:p.y,region:p.region&&REGIONS.includes(p.region)?p.region:region,kind,radius:p.radius||radius,names:p.names||null}:null;
+const point=(p,region,kind,radius=100)=>finite(p)?{id:p.id||null,x:p.x,y:p.y,region:p.region&&REGIONS.includes(p.region)?p.region:region,kind,radius:p.radius||radius,names:isTeleportService(p)?TELEPORT_SERVICE_NAMES:p.names||null}:null;
 function matchingCamp(q){
  for(const region of REGIONS)for(const c of getRegionContent(region).camps)if(q.targetSpeciesId?c.speciesId===q.targetSpeciesId:q.targetCampId?c.id===q.targetCampId:c.type===q.target||q.target==='wolf'&&c.type==='forestWolf')return {c,region};
  return null;

@@ -19,7 +19,7 @@ export class MapPanel{
   if(c.dungeon){create('rect',{width:c.width,height:c.height,fill:'#211d21'},geography);for(const floor of c.walkableRects||[])create('rect',{...floor,fill:'#74705a','data-map-kind':'floor'},geography);}
   // The raster and every vector share this exact affine world projection.
   if(!c.dungeon&&c.river!==false){const points=[];for(let y=0;y<=c.height;y+=100)points.push(riverX(c,y)+','+y);create('polyline',{points:points.join(' '),fill:'none',stroke:'#8ed7de','stroke-width':Math.max((c.river?.halfWidth||24)*2,1/sx),opacity:.48,'data-map-kind':'river'},geography);}
-  for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(r.width,.65/sx),opacity:.5,'data-map-kind':'road','data-map-id':r.id},geography);
+  for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(r.width,.65/sx),opacity:.5,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},geography);
   const marker=(p,kind)=>{
    const color=kind==='town'?'#eacf91':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';
    const anchor=create('circle',{cx:p.x,cy:p.y,r:4/sx,fill:color,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);

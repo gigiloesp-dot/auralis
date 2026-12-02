@@ -1,3 +1,4 @@
+import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from '../quests/questReturnNpc.js';
 import {itemSummary} from './itemPresentation.js';
 import {text as message} from '../i18n/messages.js';
@@ -33,7 +34,7 @@ export class NpcPanel{
   document.body.append(this.button,this.journal,this.root);
   this.onKey=e=>{if(e.key==='Escape'&&this.opened)this.close();};document.addEventListener('keydown',this.onKey);
  }
- name(npc){return npc.names?.[this.language]||npc.name||npc.id;}
+ name(npc){return npcDisplayName(npc,this.language);}
  residents(){return (this.scene.regionContent?.npcs||NPCS).filter(n=>(!n.region||n.region===(this.scene.hero.region||'forest'))&&Math.hypot(this.scene.hero.x-n.x,this.scene.hero.y-n.y)<=150).sort((a,b)=>Math.hypot(this.scene.hero.x-a.x,this.scene.hero.y-a.y)-Math.hypot(this.scene.hero.x-b.x,this.scene.hero.y-b.y));}
  nearest(){return this.residents()[0];}
  nearby(){return !!this.nearest()&&this.scene.hero.hp>0;}
