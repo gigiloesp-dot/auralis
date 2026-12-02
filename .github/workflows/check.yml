@@ -714,3 +714,91 @@ jobs:
             work/browser/character-equipment/
             work/character-travel/
           if-no-files-found: ignore
+
+  aur205_touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        region: [forest, north, ancient, desert]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify runner Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          test -x "$chrome_path"
+          echo "CHROMIUM_PATH=$chrome_path" >> "$GITHUB_ENV"
+      - name: Normal-speed touch joystick in both directions on camp, town and bridge approaches
+        env:
+          AURALIS_ROAD_REGIONS: ${{ matrix.region }}
+        run: npm run test:browser:aur205-touch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aur205-touch-${{ matrix.region }}
+          path: work/aur205/touch/
+          if-no-files-found: ignore
+
+  aur205_comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify runner Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          test -x "$chrome_path"
+          echo "CHROMIUM_PATH=$chrome_path" >> "$GITHUB_ENV"
+      - name: Same real coordinates before and after the road package
+        run: npm run test:browser:aur205-comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aur205-road-comparison
+          path: |
+            work/aur205/before/
+            work/aur205/after/
+          if-no-files-found: ignore
+
+  settlement_teleporters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ru, en, es]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify runner Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          test -x "$chrome_path"
+          echo "CHROMIUM_PATH=$chrome_path" >> "$GITHUB_ENV"
+      - name: Eight settlement senders, all32routes, reload and service labels
+        env:
+          AURALIS_SETTLEMENT_LANGS: ${{ matrix.language }}
+        run: npm run test:browser:settlement-teleporters
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settlement-teleporters-${{ matrix.language }}
+          path: work/aur205/teleports/
+          if-no-files-found: ignore

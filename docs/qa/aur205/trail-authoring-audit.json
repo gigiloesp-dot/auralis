@@ -1,0 +1,77 @@
+{
+  "forest": {
+    "oldMainComponents": 1,
+    "oldAllComponents": 2,
+    "unjoinedIntentionalSideComponents": [
+      [
+        "forest-city-avenue-1-3"
+      ]
+    ],
+    "camps": 97,
+    "dungeons": 3,
+    "trails": 99,
+    "points": 2536,
+    "length": 93457,
+    "treeRemovals": 0,
+    "walkingRadius": 23,
+    "cliffIceCenterlineClearance": 60,
+    "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
+    "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
+    "intentionalDeadEnds": [
+      {
+        "roads": [
+          "forest-city-avenue-1-3"
+        ],
+        "reason": "Existing local city avenue is retained as authored; the camp and dungeon approach network joins the main connected roads."
+      }
+    ]
+  },
+  "north": {
+    "oldMainComponents": 1,
+    "oldAllComponents": 1,
+    "unjoinedIntentionalSideComponents": [],
+    "camps": 94,
+    "dungeons": 4,
+    "trails": 98,
+    "points": 2113,
+    "length": 117207,
+    "treeRemovals": 0,
+    "walkingRadius": 23,
+    "cliffIceCenterlineClearance": 60,
+    "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
+    "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
+    "intentionalDeadEnds": []
+  },
+  "ancient": {
+    "oldMainComponents": 1,
+    "oldAllComponents": 1,
+    "unjoinedIntentionalSideComponents": [],
+    "camps": 62,
+    "dungeons": 5,
+    "trails": 67,
+    "points": 1367,
+    "length": 83052,
+    "treeRemovals": 0,
+    "walkingRadius": 23,
+    "cliffIceCenterlineClearance": 60,
+    "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
+    "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
+    "intentionalDeadEnds": []
+  },
+  "desert": {
+    "oldMainComponents": 1,
+    "oldAllComponents": 1,
+    "unjoinedIntentionalSideComponents": [],
+    "camps": 88,
+    "dungeons": 5,
+    "trails": 93,
+    "points": 1264,
+    "length": 109840,
+    "treeRemovals": 0,
+    "walkingRadius": 23,
+    "cliffIceCenterlineClearance": 60,
+    "visibleSpawnClearance": "18px trail half-width + monster body radius + 10px",
+    "onwardProof": "8px samples at radius23 from the visible trail endpoint to the camp center",
+    "intentionalDeadEnds": []
+  }
+}
