@@ -64,6 +64,41 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
    assert.ok(duringSearch>=1,'at least one steering input must follow the actual live preview');
    console.log('PASS Oakheart '+x+'/'+y+' safe steering and 3 real joystick moves; first in '+first.elapsed+'ms; '+duringSearch+'/3 moves during active preview; progression '+(first.remaining-moved.remaining).toFixed(1)+' world units');
   }
+  for(const [x,y] of [[16897,5963],[17173,5318],[16483,4918],[15956,5424]]){
+   await p.evaluate(([x,y])=>{
+    const s=Auralis.game.scene.getScene('world');s.hero.level=32;
+    s.hero.quests={forest_bounty_4:{state:'active',progress:0}};
+    s.world.load({region:'forest',x,y});s.questTracker.select('forest_bounty_4');
+   },[x,y]);
+   await p.waitForFunction(()=>Auralis.game.scene.getScene('world').questTracker.arrow.dataset.routeState==='direction',null,{timeout:15000});
+   const joy=await p.locator('#joy').boundingBox(), cdp=await p.context().newCDPSession(p);
+   const cx=joy.x+joy.width/2,cy=joy.y+joy.height/2;
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy}]});
+   const before=Date.now(), stats={direction:0,waiting:0,compass:0,unsafe:0,hidden:0,badCompass:0};
+   let heading=0, moved=0;
+   while(Date.now()-before<11000){
+    const sample=await p.evaluate(()=>{
+     const s=Auralis.game.scene.getScene('world'),t=s.questTracker,a=t.arrow;
+     const aim={x:+a.dataset.steerX,y:+a.dataset.steerY},angle=+a.dataset.steeringAngle;
+     return {state:a.dataset.routeState,angle,hidden:a.hidden,badCompass:a.dataset.routeState==='compass'&&(Number.isFinite(angle)||getComputedStyle(t.glyph).visibility!=='visible'||getComputedStyle(t.glyph.querySelector('path')).fill!=='none'||!a.title),unsafe:Number.isFinite(aim.x)&&!t.routeGuide.probe.clear(s.hero,aim),remaining:Math.hypot(s.hero.x-555,s.hero.y-6667)};
+    });
+    if(sample.hidden)stats.hidden++;
+    if(sample.unsafe)stats.unsafe++;
+    if(sample.badCompass)stats.badCompass++;
+    stats[sample.state]=(stats[sample.state]||0)+1;
+    if(Number.isFinite(sample.angle))heading=sample.angle;
+    if(!moved)moved=sample.remaining;
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx+Math.cos(heading)*25,y:cy+Math.sin(heading)*25}]});
+    await p.waitForTimeout(95);
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await cdp.detach();
+   const remaining=await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return Math.hypot(h.x-555,h.y-6667);});
+   console.log('Oakheart sustained '+x+'/'+y+' '+JSON.stringify(stats)+' progression '+(moved-remaining).toFixed(1));
+   assert.equal(stats.waiting+stats.unsafe+stats.hidden+stats.badCompass,0,'no neutral flicker, unsafe steering or compass masquerading as a route after first verified heading');
+   assert.ok(stats.direction>=12&&stats.direction>stats.compass,'verified route, not a compass-only mask');
+   assert.ok(moved-remaining>250,'sustained joystick input makes progress toward the actual objective');
+  }
   await p.evaluate(()=>Auralis.game.scene.getScene('world').save());await p.reload();await resume();
   await p.waitForFunction(()=>{const a=Auralis.game.scene.getScene('world').questTracker.arrow;return a.dataset.questId==='forest_bounty_4'&&a.dataset.routeState==='direction';},null,{timeout:10000});
   console.log('PASS Oakheart objective restored and routes after save/reload');

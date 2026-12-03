@@ -143,3 +143,23 @@ test('Oakheart bounty gets a verified preview before all-route processing at all
   assert.equal(guide.job,old,'following a preview does not restart the work');
  }
 });
+
+test('long navigation appends a collision-checked continuation without clearing the active route',()=>{
+ const c={id:'fixture',arena:true,river:false,width:3000,height:1000,roads:[]};
+ const g=new QuestRouteGuide(),start={x:100,y:100},goal={x:1700,y:100,radius:36};
+ g.reset(c);while(!g.roads.ready)g.roads.build().next();
+ const route=[{x:140,y:100},{x:800,y:100}];
+ g.key='bounty';g.start=start;g.goal=goal;g.route=route;
+ // The current waypoint remains usable while the tail is worked on.
+ assert.deepEqual(g.aim(c,start,goal,'bounty',0),route[0]);
+ assert.equal(g.route,route);
+ for(let i=0;i<200&&route.length===2;i++)g.extend(start,goal);
+ assert.equal(g.route,route);
+ assert.ok(route.length>2);
+ assert.deepEqual(route.at(-1),goal);
+ for(let i=2;i<route.length;i++)assert.equal(g.probe.clear(route[i-1],route[i]),true);
+ g.startSearch(start,{...goal,y:200},'turn-in');
+ assert.equal(g.route,null);
+ assert.equal(g.continuation,null);
+ assert.equal(g.hasSteered,false);
+});

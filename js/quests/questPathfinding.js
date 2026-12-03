@@ -157,12 +157,12 @@ export class QuestRouteGuide{
  reset(content){
   this.content=content;this.probe=content?questCollisionProbe(content):null;this.roads=content?new RoadIndex(content):null;this.clear();
  }
- clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.preview=null;this.previewIndex=0;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.lastSafe=null;this.failed=false;}
+ clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.preview=null;this.previewIndex=0;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.lastSafe=null;this.hasSteered=false;this.continuation=null;this.failed=false;}
  startSearch(hero,goal,key){
   // A replan within the same objective may keep a recently checked segment.
   // Never reuse an arrow from another stage, destination or map.
-  if(this.key!==key||!this.goal||distance(this.goal,goal)>46)this.lastSafe=null;
-  this.key=key;this.start=point(hero.x,hero.y);this.goal={...goal};this.route=null;this.preview=null;this.previewIndex=0;this.index=0;this.sample=null;this.sampleAt=null;this.failed=false;
+  if(this.key!==key||!this.goal||distance(this.goal,goal)>46){this.lastSafe=null;this.hasSteered=false;}
+  this.key=key;this.start=point(hero.x,hero.y);this.goal={...goal};this.route=null;this.continuation=null;this.preview=null;this.previewIndex=0;this.index=0;this.sample=null;this.sampleAt=null;this.failed=false;
   // A quest switch can interrupt road indexing. Start as a clean rebuild
   // until the first index completes instead of appending duplicate entries.
   if(!this.roads.ready&&this.job)this.roads=new RoadIndex(this.content);
@@ -177,13 +177,31 @@ export class QuestRouteGuide{
   }
   return null;
  }
- remember(aim,now){this.lastSafe={aim,until:now+650};return aim;}
+ remember(aim,now){this.hasSteered=true;this.lastSafe={aim,until:now+650};return aim;}
  pendingAim(hero,now){
   const prior=this.lastSafe;
   if(!prior||now>=prior.until)return null;
   const span=distance(hero,prior.aim);
   if(span<8||span>116||!this.probe.clear(hero,prior.aim)){this.lastSafe=null;return null;}
   return prior.aim;
+ }
+ // Compute the next road segment before the hero runs off the current one.
+ // Do not discard the usable part of the path while the tail is calculated.
+ extend(hero,goal){
+  const tail=this.route.at(-1);
+  if(distance(tail,goal)<Math.max(32,(goal.radius||32)-2)||distance(hero,tail)>850)return;
+  if(!this.continuation)this.continuation=search(this.probe,this.roads,tail,goal,{segmentLongRoutes:true});
+  if(this.continuation===true)return;
+  const until=clock()+1.8;
+  for(let i=0;i<100;i++){
+   const step=this.continuation.next();
+   if(step.done){
+    if(step.value?.length)this.route.push(...step.value);
+    this.continuation=step.value?.length?null:true;
+    break;
+   }
+   if(clock()>=until)break;
+  }
  }
  aim(content,hero,goal,key,now=clock()){
   if(content!==this.content)this.reset(content);
@@ -217,6 +235,7 @@ export class QuestRouteGuide{
    if(next){this.previewIndex=next.index;return this.remember(next.node,now);}
    return this.pendingAim(hero,now);
   }
+  this.extend(hero,goal);
   if(this.sampleAt&&distance(hero,this.sampleAt)<9&&(!this.sample||distance(hero,this.sample)>=4&&this.probe.clear(hero,this.sample)))return this.sample?this.remember(this.sample,now):null;
   while(this.index<this.route.length-1&&distance(hero,this.route[this.index])<24)this.index++;
   let aim=null,which=this.index;
@@ -231,6 +250,13 @@ export class QuestRouteGuide{
   const last=this.route.at(-1);
   if(distance(hero,last)<20&&distance(hero,goal)<Math.min(32,(goal.radius||32)-2)){
    this.sampleAt=point(hero.x,hero.y);this.sample=null;return null;
+  }
+  // If a player cuts a corner, reconnect to the active route where there
+  // is a checked local join before tearing down the entire long search.
+  const joined=this.nextClearStep(hero,this.route,this.index);
+  if(joined){
+   this.index=joined.index;this.sampleAt=point(hero.x,hero.y);this.sample=joined.node;
+   return this.remember(joined.node,now);
   }
   this.startSearch(hero,goal,key);return this.pendingAim(hero,now);
  }

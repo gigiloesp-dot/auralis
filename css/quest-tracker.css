@@ -18,3 +18,5 @@
 .quest-track-dot:before{content:'';display:block;position:absolute;inset:14px;border:1.5px solid #d3b77d;border-radius:50%;background:#1e160dd9;box-sizing:border-box}
 .quest-track-dot[aria-checked=true]:after{content:'';display:block;position:absolute;inset:18px;border-radius:50%;background:#f3d58b;box-shadow:0 0 4px #eec87588}
 @media(max-height:340px){.quest-tracker-title,.quest-tracker-detail,.quest-tracker-progress{font-size:10.5px}}
+
+.quest-navigation-arrow[data-route-state=compass] path{fill:none;stroke:#e6d3a3;stroke-width:1.75;stroke-dasharray:3 2}

@@ -38,10 +38,13 @@ export class QuestTracker{
   const wp=nav.waypoint,routeKey=[nav.questId,nav.ready,wp.kind,wp.region,wp.id,wp.nextRegion,nav.objective.waitingUntil??''].join('|');
   const aim=!blocked&&!arrived?this.routeGuide.aim(c,s.hero,wp,routeKey,now):null;
   this.arrow.dataset.arrived=String(arrived);this.arrival.title=arrived?(QUEST_NAV_TEXT[s.language]||QUEST_NAV_TEXT.ru).arrived:'';
-  // Keep the quest marker visible while replanning, but never render stale
-  // steering (or point straight through an obstacle) without a checked step.
-  this.arrow.dataset.routeState=arrived?'arrived':aim?'direction':'waiting';
-  this.glyph.style.visibility=!arrived&&!aim?'hidden':'';
+  // A hollow compass on long outdoor journeys is only a bearing, never
+  // a walkable step. A filled arrow still requires a checked corridor.
+  const compass=!blocked&&!arrived&&!aim&&distance>1700&&!c.dungeon&&this.routeGuide.hasSteered;
+  this.arrow.dataset.routeState=arrived?'arrived':aim?'direction':compass?'compass':'waiting';
+  this.glyph.style.visibility=!arrived&&!aim&&!compass?'hidden':'';
+  this.arrow.title=compass?({ru:'Цель в этом направлении; маршрут уточняется',en:'Objective bearing only; calculating route',es:'Dirección del objetivo; calculando la ruta'}[s.language]||''):'';
+  if(compass)this.glyph.style.transform=`rotate(${Math.atan2(target.y-hero.y,target.x-hero.x)}rad)`;
   if(aim){
    const next=projectSurface(aim.x,aim.y,c),angle=Math.atan2(next.y-hero.y,next.x-hero.x);
    this.glyph.style.transform=`rotate(${angle}rad)`;

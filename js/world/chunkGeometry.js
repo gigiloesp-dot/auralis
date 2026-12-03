@@ -168,7 +168,10 @@ export function describeChunk(content,cx,cy){
   // Only afterwards replace the art scale and footprint on the same anchor.
   for(const i of cityPlots){
    const old=decorations[i];
-   if(old.kind==='ivyWall')continue;
+   if(old.kind==='ivyWall'){
+    decorations[i]={...old,contactDepth:cityBuildingDrawDepth(content,obstacles[i])};
+    continue;
+   }
    const decoration={...old,scale:old.scale*.5,cityGroundContact:true};
    const final=placeBuilding(
     content,decoration,obstacles[i],cx,cy,placement(),true,

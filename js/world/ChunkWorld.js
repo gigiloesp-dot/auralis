@@ -1,3 +1,4 @@
+import {ruinCoversHero} from './cityRuinVisibility.js';
 import {snowRockDrawDepth} from './snowRockFootprints.js';
 import {blocksPoint} from '../combat/geometry.js';
 import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurfaceArt.js';
@@ -20,7 +21,7 @@ import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForC
 import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief} from './surface.js';
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
 export class ChunkWorld{
- constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();}
+ constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();}
  makeArt(){
   const scene=this.scene;this.paintedArt=scene.textures.exists(ENVIRONMENT_ART.key);const atlasKey='world-art-atlas-2',kinds=['oak','pine','cypress','rock','ruin','ruin1','ruin2','house','cliff','ice'];
   if(scene.textures.exists(atlasKey)){this.artTexture=atlasKey;return;}
@@ -67,9 +68,27 @@ export class ChunkWorld{
    const target=onDeck?.22:1,mix=Math.min(1,dt*12);
    for(const crown of this.bridgeCanopies){const difference=target-crown.alpha;crown.setAlpha(Math.abs(difference)<.015?target:crown.alpha+difference*mix);}
   }
-  const area=this.area(hero,camera),stamp=[area.x,area.y,area.width,area.height].map(n=>Math.round(n/64)).join(',');if(stamp===this.lastArea)return;this.lastArea=stamp;
-  for(const [key,c]of this.chunks)if(chunkDistance(c.data.cx,c.data.cy,area)>700)this.unload(key);
-  for(const coord of visibleChunkCoordinates(this.content,area,500))if(!this.chunks.has(coord.key))this.load(coord.cx,coord.cy);
+  const area=this.area(hero,camera),stamp=[area.x,area.y,area.width,area.height].map(n=>Math.round(n/64)).join(',');
+  if(stamp!==this.lastArea){
+   this.lastArea=stamp;
+   for(const [key,c]of this.chunks)if(chunkDistance(c.data.cx,c.data.cy,area)>700)this.unload(key);
+   for(const coord of visibleChunkCoordinates(this.content,area,500))if(!this.chunks.has(coord.key))this.load(coord.cx,coord.cy);
+  }
+  this.updateCityRuins(hero,dt);
+ }
+ updateCityRuins(hero,dt){
+  if(!this.cityRuins.size)return;
+  const feet=project(hero.x,hero.y,this.content),actorDepth=surfaceDepth(this.content,hero.x,hero.y)+2;
+  for(const ruin of this.cityRuins){
+   if(ruinCoversHero(ruin,feet,actorDepth)){
+    if(!this.transparentCityRuins.has(ruin)||ruin.image.alpha!==.24)ruin.image.setAlpha(.24);
+    this.transparentCityRuins.add(ruin);
+   }else if(this.transparentCityRuins.has(ruin)){
+    const alpha=ruin.image.alpha+(1-ruin.image.alpha)*Math.min(1,dt*17);
+    ruin.image.setAlpha(alpha>.985?1:alpha);
+    if(alpha>.985)this.transparentCityRuins.delete(ruin);
+   }
+  }
  }
  load(cx,cy){
   const s=this.scene,c=this.content,data=describeChunk(c,cx,cy),key=`chunk-${c.id}-${cx}-${cy}-${this.serial++}`,g=s.make.graphics({add:false}),palette=c.palette||{ground:0x323b3a,road:0x777264,water:0x486e86};
@@ -94,7 +113,7 @@ export class ChunkWorld{
   }else bakeTexture(g,sourceKey,data.width,data.height);
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const objects=[ground],occluders=[],npcActors=[],npcIndicators=[];
-  for(const d of data.decorations){const p=project(d.x,d.y,c),depth=d.contactDepth??snowRockDrawDepth(c,d),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(this.forestCrossing&&isForestCrossingCanopy(d))this.bridgeCanopies.add(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds)occluders.push({decoration:d,depth,bounds:image.getBounds()});}
+  for(const d of data.decorations){const p=project(d.x,d.y,c),depth=d.contactDepth??snowRockDrawDepth(c,d),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(this.forestCrossing&&isForestCrossingCanopy(d))this.bridgeCanopies.add(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of data.npcs){const p=project(npc.x,npc.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,npc.x,npc.y)),torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5)]);const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);npcIndicators.push(new NpcQuestIndicator(s,b,npc));objects.push(b);}
@@ -108,7 +127,7 @@ export class ChunkWorld{
   }
   this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators});this.obstacleCache=null;
  }
- unload(key){const chunk=this.chunks.get(key);if(!chunk)return;for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const o of chunk.objects){this.bridgeCanopies.delete(o);o.destroy();}this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
+ unload(key){const chunk=this.chunks.get(key);if(!chunk)return;for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders){this.cityRuins.delete(prop);this.transparentCityRuins.delete(prop);}for(const o of chunk.objects){this.bridgeCanopies.delete(o);o.destroy();}this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
  occludes(target){const p=project(target.x,target.y,this.content),targetDepth=surfaceDepth(this.content,target.x,target.y);for(const chunk of this.chunks.values())for(const {decoration:d,depth,bounds:b}of chunk.occluders||[]){if((depth??snowRockDrawDepth(this.content,d))<=targetDepth+10)continue;const inset=d.kind==='cypress'?.36:d.kind==='pine'?.24:.12,x=p.x,y=p.y-28;if(x>b.x+b.width*inset&&x<b.x+b.width*(1-inset)&&y>b.y+b.height*.08&&y<b.y+b.height*(d.kind==='house'?.96:.78))return true;}return false;}
  get obstacles(){return this.obstacleCache??= [...this.chunks.values()].flatMap(c=>c.data.obstacles);}
  isWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius)||riverBlocked(c,x,y,radius))return false;return !this.obstacles.some(o=>blocksPoint(o,x,y,radius));}
