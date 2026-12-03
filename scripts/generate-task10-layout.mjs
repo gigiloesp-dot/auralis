@@ -7,7 +7,7 @@ import {MONSTER_TYPES} from '../js/monsters/monsters.js';
 import {movementProfile} from '../js/monsters/movementProfiles.js';
 import {RELEASE21_DUNGEONS as DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {biomeSidePaths} from '../js/world/biomes.js';
-import {regionRoads,distanceToSegment,riverX,worldWalkable} from '../js/world/chunkGeometry.js';
+import {regionRoads,distanceToSegment,riverX,worldWalkable} from '../js/world/aur203AuthoringGeometry.js'; // Preserve historical layout and migration bytes.
 const check=process.argv.includes('--check'),output=(file,text)=>{if(check){if(readFileSync(file,'utf8')!==text)throw Error('Non-reproducible layout artifact: '+file);}else writeFileSync(file,text);};
 const COUNTS={forest:80,north:76,ancient:45,desert:56},TYPES={forest:['forestWolf','forestBat','wildBoar','forestRaider','thornSnake','bear','spider','forestOrc','skeleton'],north:['iceWolf','iceBat','snowRaider','snowBear','frostGolem','iceElemental','wraith'],ancient:['desertSnake','scarab','ancientSentinel','fallenKnight','arcaneWisp','ancientGargoyle','voidElemental'],desert:['desertSnake','scarab','ancientSentinel','arcaneWisp']};
 const prior=quests.LEGACY_QUESTS||quests.QUESTS,world={},aliases={camps:{},monsters:{}},questTargets={},distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),baseType=t=>({wolf:'forestWolf',boar:'wildBoar',raider:'forestRaider'}[t]||t),hash=s=>{let n=2166136261;for(const ch of s)n=Math.imul(n^ch.charCodeAt(0),16777619);return n>>>0;},randomFor=s=>{let n=hash(s);return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};};

@@ -11,7 +11,7 @@ for(const [id,count] of [['forest',2],['north',4],['ancient',2],['desert',1]])te
  const c=getRegionContent(id),bs=bridgeLayout(c);assert.equal(bs.length,count);
  const chunks=new Map(),world={content:c,get obstacles(){return [...chunks.values()].flatMap(r=>r.obstacles);}};
  for(const b of bs){
-  assert.equal(bridgeLayout(c),bs);assert.equal(channelHalfWidth(c,b.y),id==='desert'?72:24);
+  assert.equal(bridgeLayout(c),bs);assert.equal(channelHalfWidth(c,b.y),72);
   for(let cy=Math.floor((b.y-240)/512);cy<=Math.floor((b.y+240)/512);cy++)for(let cx=Math.floor((b.x-240)/512);cx<=Math.floor((b.x+240)/512);cx++)chunks.set(cx+','+cy,describeChunk(c,cx,cy));
   assert.equal([...chunks.values()].flatMap(r=>r.bridges).filter(q=>q.id===b.id).length,1,'owned by exactly one chunk');
   for(const direction of [1,-1]){

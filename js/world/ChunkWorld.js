@@ -1,3 +1,4 @@
+import {blocksPoint} from '../combat/geometry.js';
 import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurfaceArt.js';
 import {paintRoadSurface} from './render/RoadSurface.js';
 import {paintRegionalWater} from './regionalBridges.js';
@@ -103,8 +104,8 @@ export class ChunkWorld{
  unload(key){const chunk=this.chunks.get(key);if(!chunk)return;for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const o of chunk.objects)o.destroy();this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
  occludes(target){const p=project(target.x,target.y,this.content);for(const chunk of this.chunks.values())for(const {decoration:d,bounds:b}of chunk.occluders||[]){if(surfaceDepth(this.content,d.x,d.y)<=surfaceDepth(this.content,target.x,target.y)+10)continue;const inset=d.kind==='cypress'?.36:d.kind==='pine'?.24:.12,x=p.x,y=p.y-28;if(x>b.x+b.width*inset&&x<b.x+b.width*(1-inset)&&y>b.y+b.height*.08&&y<b.y+b.height*(d.kind==='house'?.96:.78))return true;}return false;}
  get obstacles(){return this.obstacleCache??= [...this.chunks.values()].flatMap(c=>c.data.obstacles);}
- isWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius)||riverBlocked(c,x,y,radius))return false;return !this.obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<o.r+radius);}
- isFlightWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius))return false;return !blockingObstacles(this.obstacles,{movementProfile:'bat'}).some(o=>Math.hypot(x-o.x,y-o.y)<o.r+radius);}
+ isWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius)||riverBlocked(c,x,y,radius))return false;return !this.obstacles.some(o=>blocksPoint(o,x,y,radius));}
+ isFlightWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius))return false;return !blockingObstacles(this.obstacles,{movementProfile:'bat'}).some(o=>blocksPoint(o,x,y,radius));}
  get diagnostics(){return {loadedChunks:this.chunks.size,chunkTextures:this.chunks.size,objects:[...this.chunks.values()].reduce((n,c)=>n+c.objects.length,0)};}
  destroy(){for(const key of [...this.chunks.keys()])this.unload(key);}
 }

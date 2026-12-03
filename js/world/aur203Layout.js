@@ -1,6 +1,6 @@
 // Offline additive placement preparation only. No runtime module imports this
 // builder: a complete species/AI/loot record must exist before activation.
-import {regionRoads,distanceToSegment,riverX,worldWalkable,describeChunk,CHUNK_SIZE} from './chunkGeometry.js';
+import {regionRoads,distanceToSegment,riverX,worldWalkable,describeChunk,CHUNK_SIZE} from './aur203AuthoringGeometry.js';
 import {lineClear} from '../combat/geometry.js';
 import {climateAt} from './climate.js';
 import {regionGatheringNodes} from './gatheringData.js';

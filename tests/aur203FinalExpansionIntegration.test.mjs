@@ -1,3 +1,4 @@
+import {blocksPoint} from '../js/combat/geometry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -84,7 +85,7 @@ test('actual final world contains341 camps/3751 residents and84 camps use the cu
     assert.equal(spawn.x,reserved.spawns[index].x);assert.equal(spawn.y,reserved.spawns[index].y);assert.equal(spawn.type,row.type);assert.equal(spawn.speciesId,row.id);
     const radius=movementProfile(MONSTER_TYPES[row.type]).collisionRadius;assert.ok(radius<=24);assert.ok(worldWalkable(content,spawn.x,spawn.y,radius),spawn.id+' terrain');
     const cx=Math.floor(spawn.x/CHUNK_SIZE),cy=Math.floor(spawn.y/CHUNK_SIZE),key=region+':'+cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
-    for(const obstacle of chunks.get(key).obstacles)assert.ok(Math.hypot(spawn.x-obstacle.x,spawn.y-obstacle.y)>=radius+obstacle.r,spawn.id+' collider');newResidents++;
+    for(const obstacle of chunks.get(key).obstacles)assert.ok(!blocksPoint(spawn,obstacle,radius),spawn.id+' collider');newResidents++;
    }
   }
  }assert.equal(totalCamps,341);assert.equal(totalResidents,3751);assert.equal(newCamps,84);assert.equal(newResidents,924);

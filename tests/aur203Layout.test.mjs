@@ -12,6 +12,7 @@ import {MOVEMENT_PROFILES} from '../js/monsters/movementProfiles.js';
 import {climateAt} from '../js/world/climate.js';
 import {regionRoads,distanceToSegment,worldWalkable,describeChunk,CHUNK_SIZE} from '../js/world/chunkGeometry.js';
 import {lineClear} from '../js/combat/geometry.js';
+import {BUILDING_CHUNK_REACH} from '../js/world/buildingFootprints.js';
 import {regionGatheringNodes} from '../js/world/gatheringData.js';
 const ids=Object.keys(AUR203_REGIONS),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),radius=AUR203_PLACEMENT.collisionRadius;
 const reach=camp=>Math.max(...camp.spawns.map(s=>distance(s,camp)))+MONSTER_LEASH_RADIUS;
@@ -49,8 +50,10 @@ test('all84 frozen candidate positions survive independently from the exact firs
 test('all924 staged residents avoid actual current roads, safe towns, NPCs, receivers, portals and17 dungeon entrances',()=>{
  assert.equal(DUNGEONS.length,17);
  for(const id of ids){
-  const original=getRegionContent(id),geometry={...original,dungeons:DUNGEONS.filter(d=>d.region===id)},roads=regionRoads(geometry);
+  const original=getRegionContent(id),live=getLiveRegionContent(id),geometry={...live,dungeons:DUNGEONS.filter(d=>d.region===id)},roads=regionRoads(geometry);
   for(const camp of AUR203_PLACEMENTS[id].camps){
+   const active=live.camps.find(c=>c.id===camp.id);assert.ok(active,camp.id+' is integrated');
+   assert.deepEqual(active.spawns.map(({id,x,y})=>({id,x,y})),camp.spawns.map(({id,x,y})=>({id,x,y})),camp.id+' exact live resident positions');
    assert.ok(camp.x>=650&&camp.y>=650&&camp.x<=original.width-650&&camp.y<=original.height-650);
    assert.ok(original.towns.every(t=>distance(camp,t)>=(t.footprintRadius||335)+500));
    assert.ok(original.portals.every(t=>distance(camp,t)>=650));assert.ok(original.receivers.every(t=>distance(camp,t)>=650));
@@ -80,7 +83,7 @@ test('old and staged camps retain disjoint pursuit envelopes and1400 center spac
 
 test('each staged resident has two real collision-clear local patrol alternatives',()=>{
  for(const id of ids){
-  const content={...getRegionContent(id),dungeons:DUNGEONS.filter(d=>d.region===id)},chunks=new Map();
+  const content={...getLiveRegionContent(id),dungeons:DUNGEONS.filter(d=>d.region===id)},chunks=new Map();
   const chunk=(cx,cy)=>{const key=cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));return chunks.get(key);};
   for(const camp of AUR203_PLACEMENTS[id].camps)for(const spawn of camp.spawns){
    let choices=0;
@@ -88,7 +91,7 @@ test('each staged resident has two real collision-clear local patrol alternative
     const angle=direction*Math.PI/4,target={x:spawn.x+Math.cos(angle)*56,y:spawn.y+Math.sin(angle)*56};
     if(distance(target,camp)>camp.radius-8||!worldWalkable(content,target.x,target.y,radius))continue;
     if(regionRoads(content).some(r=>distanceToSegment(target,r.from,r.to)<=r.width/2+radius+12))continue;
-    const margin=radius+60,obstacles=[];
+    const margin=radius+BUILDING_CHUNK_REACH,obstacles=[];
     for(let cy=Math.max(0,Math.floor((Math.min(spawn.y,target.y)-margin)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((Math.max(spawn.y,target.y)+margin)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((Math.min(spawn.x,target.x)-margin)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((Math.max(spawn.x,target.x)+margin)/CHUNK_SIZE));cx++)obstacles.push(...chunk(cx,cy).obstacles);
     if(!lineClear(spawn,target,obstacles,radius))continue;
     const midpoint={x:(spawn.x+target.x)/2,y:(spawn.y+target.y)/2};if(!worldWalkable(content,midpoint.x,midpoint.y,radius))continue;

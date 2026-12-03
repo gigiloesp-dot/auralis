@@ -1,3 +1,4 @@
+import {blocksPoint} from '../js/combat/geometry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -109,7 +110,7 @@ test('every selected resident occupies the actual terrain and clear collider foo
   const content={...getRegionContent(region),dungeons:DUNGEONS.filter(d=>d.region===region)},chunks=new Map();
   for(const camp of buildReadyAur203Camps(region,registries))for(const spawn of camp.spawns){const radius=movementProfile(types[spawn.type]).collisionRadius;assert.ok(worldWalkable(content,spawn.x,spawn.y,radius),spawn.id+' terrain');
    const cx=Math.floor(spawn.x/CHUNK_SIZE),cy=Math.floor(spawn.y/CHUNK_SIZE),key=cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
-   for(const obstacle of chunks.get(key).obstacles)assert.ok(Math.hypot(spawn.x-obstacle.x,spawn.y-obstacle.y)>=radius+obstacle.r,spawn.id+' obstacle');
+   for(const obstacle of chunks.get(key).obstacles)assert.ok(!blocksPoint(spawn,obstacle,radius),spawn.id+' obstacle');
   }
  }
 });

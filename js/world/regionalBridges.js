@@ -72,7 +72,8 @@ export function channelHalfWidth(c,y){
  const base=c.river?.halfWidth??24;
  if(oasisBridge(c))return 3*base*smooth(clamp((378-Math.abs(y-DESERT.y))/190));
  if(c.river===false)return 0;
- return base; // Global width/reprofiling is tracked separately in AUR-194.
+ const distance=bridgeLayout(c).reduce((d,b)=>Math.min(d,Math.abs(y-b.y)),Infinity);
+ return base*(3-2*smooth(clamp((distance-147)/177))); // Carry the existing v32 local widths forward. Global AUR-194 is separate.
 }
 export function channelOutline(c,start=0,end=c.height,step=40,minHalf=0){
  if(c.dungeon||c.arena)return [];

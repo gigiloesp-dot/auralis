@@ -14,8 +14,18 @@ const terrainBytes=readFileSync('docs/qa/aur210/terrain-art-source.json');
 assert.equal(sha(terrainBytes),'21162b332fd5cc03416bb15aad828d97a9477212237b8c72151e6b89ab9e94a9');
 const terrain=JSON.parse(terrainBytes);
 assert.equal(terrain.baseline,'6f31b34e0abcef61381d4898ca45784cb9796e67');
+const restorationBytes=readFileSync('docs/qa/aur210/restore-v32-source.json');
+assert.equal(sha(restorationBytes),'2c6140b473a21a98312d36fbd891f03d70bea23b2a33baa40013d6bfda8afdb9');
+const restoration=JSON.parse(restorationBytes);
+assert.equal(restoration.baseline,'53ac3d9353746ea008411e8b229eb1a15f701386');
+function readBeforeV32Restoration(path){
+ const current=readFileSync(path),entry=restoration.files[path];if(!entry)return current;
+ assert.equal(sha(current),entry.after,path+' exact shared-branch v32 restoration');
+ const before=Buffer.from(entry.beforeSourceBase64,'base64');
+ assert.equal(sha(before),entry.before,path+' exact pre-restoration source');return before;
+}
 function readBeforeTerrain(path){
- const current=readFileSync(path),entry=terrain.files[path];if(!entry)return current;
+ const current=readBeforeV32Restoration(path),entry=terrain.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact AUR210 terrain delta');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact pre-AUR210 source');return before;
