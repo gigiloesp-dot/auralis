@@ -1,5 +1,6 @@
 import {actorPose} from '../assets/actorArt.js';
 import {CharacterEquipmentLayers} from './CharacterEquipmentLayers.js';
+import {advanceArcherStride,archerStrideStep,ArcherStrideAtlas} from './animations/archerStride.js';
 // Legacy actors retain four painted banks and transformed hurt/death. New
 // species may provide actual hurt/death frames; neither path changes hero gear.
 export class PaintedActor{
@@ -10,6 +11,7 @@ export class PaintedActor{
    if(!loaded||this.destroyed||!root.scene)return false;
    this.sprite=scene.add.image(0,0,entry.key,'idle/s').setOrigin(.5,(entry.footlines?.['idle/s']??entry.baselines?.idle??225)/(entry.frameHeight||256)).setScale(entry.scale);
    root.add(this.sprite);
+   if(hero?.classId==='archer'&&entry.baseBody){this.stride=new ArcherStrideAtlas(scene.textures,scene.textures?.get?.(entry.key));this.stridePhase=0;}
    if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
    else this.gear=entry.equipment?scene.add.graphics():null;
    if(this.gear)root.add(this.gear);return true;
@@ -18,13 +20,28 @@ export class PaintedActor{
  update(state,angle,dt,pose={}){
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
   const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
-  this.sprite.setFrame(p.frame).setOrigin(.5,(this.entry.footlines?.[p.frame]??this.entry.baselines?.[p.bank]??225)/(this.entry.frameHeight||256));
+  if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
+  const drawn=state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase));
+  if(drawn){
+   if(this.sprite.texture.key!==drawn.key)this.sprite.setTexture(drawn.key,drawn.frame);
+   else if(this.sprite.frame.name!==drawn.frame)this.sprite.setFrame(drawn.frame);
+   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=drawn.frame;
+   p.bank=drawn.sourceBank;p.frame=p.bank+'/'+p.direction;this.poseBank=p.bank;
+  }else{
+   if(this.sprite.texture.key!==this.entry.key)this.sprite.setTexture(this.entry.key,p.frame);
+   else if(this.sprite.frame.name!==p.frame)this.sprite.setFrame(p.frame);
+   this.sprite.setOrigin(.5,(this.entry.footlines?.[p.frame]??this.entry.baselines?.[p.bank]??225)/(this.entry.frameHeight||256));
+   this.strideFrame=null;
+  }
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,basic=state==='attack'?pose.basic:null;
-  this.sprite.setScale(this.entry.scale,this.entry.scale*(1+breath));this.sprite.y=state==='run'?-Math.abs(Math.sin(this.elapsed*9*Math.PI))*1.6:0;
+  const scale=this.entry.scale*(drawn?.pixelScale||1);
+  this.sprite.setScale(scale,scale*(1+breath));
+  this.sprite.y=state==='run'&&!this.stride?-Math.abs(Math.sin(this.elapsed*9*Math.PI))*1.6:0;
   if(state==='death'){this.deathTime+=dt;this.sprite.rotation=this.entry.drawnDeath?0:Math.min(1,this.deathTime/.5)*1.2;this.sprite.alpha=1-Math.min(1,this.deathTime/.5)*.35;}
   else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:basic?.lean||0;this.sprite.alpha=1;}
   if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special')this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
-  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
+  const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
+  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,runAnchors},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
  }
  drawEquipment(direction,state){
@@ -52,5 +69,5 @@ export class PaintedActor{
  }
  get equipmentCommandCount(){return this.layers?this.layers.commandCount:this.gear?.commandBuffer?.length||0;}
  weaponMuzzleScreen(){if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.sprite?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.sprite?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
 }

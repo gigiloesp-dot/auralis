@@ -41,6 +41,7 @@ export function bodyAttachments(entry={},frame='idle/s',direction=frame.split('/
  if(overrides)for(const [key,value]of Object.entries(overrides)){
   if(value&&typeof value==='object'&&Number.isFinite(value.x)&&Number.isFinite(value.y))anchors[key]={...value};
  }
+ if(run&&pose.runAnchors)Object.assign(anchors,pose.runAnchors);
  return anchors;
 }
 export default bodyAttachments;

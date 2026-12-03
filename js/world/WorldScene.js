@@ -67,7 +67,7 @@ export class WorldScene extends Phaser.Scene{
   this.playNow+=dt*1000;this.world.tickTerrain(dt);
   const oldX=h.x,oldY=h.y;
   if(h.hp>0&&Math.hypot(this.axis.x,this.axis.y)>.08)this.facing=this.world.move(this.axis,h.speed*heroMovementMultiplier(h,this.playNow),dt);
-  this.heroMovedThisFrame=Math.hypot(h.x-oldX,h.y-oldY)>.001;
+  const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
   const cast=h.castAnimation,isCasting=cast?.until>this.playNow;
@@ -91,7 +91,7 @@ export class WorldScene extends Phaser.Scene{
    this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
   }
   const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index}:basicPose(swing);
-  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing));this.monsters.update(this.playNow,dt);this.updateTargetPanel();
+  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel();
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
    h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();

@@ -74,13 +74,14 @@ export class HeroRig{
   this.gearSignature='';
   const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){for(const child of fallback)child.destroy();this.paintedActive=true;}});}
  }
- update(dt,axis,attacking,angle){
+ update(dt,axis,attacking,angle,travelDistance){
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
   const dead=this.hero?.hp<=0,hurt=!dead&&(this.hero?.hurtUntil||0)>now;
-  this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):Math.hypot(axis.x,axis.y)>.08?'run':'idle';
+  const moving=this.classId==='archer'&&Number.isFinite(travelDistance)?travelDistance>.001:Math.hypot(axis.x,axis.y)>.08;
+  this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
   const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
   this.basicAttackMove=basic?.move.id||null;
-  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,basic?{...attacking,basic}:attacking);this.renderBasic(basic,angle);return;}
+  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance});this.renderBasic(basic,angle);return;}
   if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
