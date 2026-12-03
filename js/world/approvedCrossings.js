@@ -7,11 +7,11 @@ const path=(id,width,coordinates)=>({
 const FOREST=[
  path('aur218-forest-deck',92,[[6805,9736],[7029,9764]]),
  path('aur218-forest-west',42,[[6645,9790],[6725,9710],[6805,9736]]),
- path('aur218-forest-east',42,[[7029,9764],[7109,9630],[7309,9470],[7429,9310],[7509,9110],[7829,8790]])
+ path('aur218-forest-east',42,[[7029,9764],[7079,9674],[7329,9444],[7659,9104],[7839,9034],[7859,9004],[7889,8854],[7829,8790]])
 ];
 const ANCIENT=[
  path('aur218-ancient-deck',92,[[8608,2300],[8832,2300]]),
- path('aur218-ancient-west',42,[[7728,3060],[8528,2420],[8608,2300]]),
+ path('aur218-ancient-west',42,[[7728,3060],[7688,2940],[7688,2850],[7738,2750],[7878,2630],[8208,2530],[8568,2370],[8608,2300]]),
  path('aur218-ancient-east',42,[[8832,2300],[9032,2140],[9072,2140]])
 ];
 export const approvedCrossingPaths=region=>region==='forest'?FOREST:region==='ancient'?ANCIENT:[];
