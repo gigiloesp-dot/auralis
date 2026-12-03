@@ -24,12 +24,30 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    },{region,x,y,kind});
    assert.deepEqual(result,{blocked:true,camera:true,rendered:true},region);
   }
+  for(const [x,y] of [[16161,4445],[16208,4341]]){
+   const report=await p.evaluate(async ([x,y])=>{
+    const s=Auralis.game.scene.getScene('world'),c=s.world.content;
+    const {blocksPoint}=await import('/js/combat/geometry.js');
+    s.world.load({region:'forest',x,y});
+    const chunks=[...s.world.chunkWorld.chunks.values()];
+    const city=chunks.flatMap(ch=>ch.occluders).filter(o=>o.decoration.cityGroundContact);
+    const props=chunks.flatMap(ch=>ch.data.obstacles).filter(o=>o.kind==='ruinHouse'&&o.polygons);
+    const nearest=props.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+    const poly=nearest.polygons[0],cx=poly.reduce((n,p)=>n+p.x,0)/poly.length,cy=poly.reduce((n,p)=>n+p.y,0)/poly.length;
+    return {reportWalkable:s.world.isWalkable(x,y),position:[s.hero.x,s.hero.y],nearbyWallSolid:!s.world.isWalkable(cx,cy)&&blocksPoint(nearest,cx,cy),drawn:city.length,exact:city.every(o=>o.decoration.scale<1.2)};
+   },[x,y]);
+   assert.equal(report.reportWalkable,true);
+   assert.deepEqual(report.position,[x,y]);
+   assert.equal(report.nearbyWallSolid,true);
+   assert.ok(report.drawn>0&&report.exact);
+   console.log('PASS city screenshot coordinates preserved beside solid ruined walls',x,y);
+  }
   const old=await p.evaluate(async()=>{
    const s=Auralis.game.scene.getScene('world'),{blocksPoint}=await import('/js/combat/geometry.js');
    s.world.load({region:'forest',x:15000,y:10000});
    const roofs=s.world.chunkWorld.obstacles.filter(o=>o.kind==='ruinHouse'&&o.polygons);
    for(const o of roofs)for(let y=o.minY+8;y<o.maxY-8;y+=8)for(let x=o.minX+8;x<o.maxX-8;x+=8){
-    if(Math.hypot(x-o.x,y-o.y)<80||!blocksPoint(o,x,y)||s.world.isWalkable(x,y)||s.world.chunkWorld.obstacles.some(other=>other!==o&&blocksPoint(other,x,y,16)))continue;
+    if(!blocksPoint(o,x,y)||s.world.isWalkable(x,y)||s.world.chunkWorld.obstacles.some(other=>other!==o&&blocksPoint(other,x,y,16)))continue;
     s.hero.x=x;s.hero.y=y;s.hero.gold=391;s.save();
     return {x,y,gold:s.hero.gold,level:s.hero.level,inventory:structuredClone(s.hero.inventory),quests:structuredClone(s.hero.quests)};
    }

@@ -43,8 +43,8 @@ test('all four maps retain road lanes and accessible quest/travel targets',()=>{
    for(const d of chunk.decorations){
     if(d.kind==='house')assert.equal(d.scale,1);
     if(id==='forest'&&['ruinHouse','ruinTower'].includes(d.kind)){
-     if(d.scaleConstrained){assert.ok(d.scale>=.75&&d.scale<2.4);constrained++;}
-     else assert.ok(d.scale>=1.5&&d.scale<2.4);
+     if(d.scaleConstrained){assert.ok(d.scale>=.375&&d.scale<1.2);constrained++;}
+     else assert.ok(d.scale>=.75&&d.scale<1.2);
     }
    }
    for(const o of chunk.obstacles)if(o.polygons){assert.ok(o.r<BUILDING_CHUNK_REACH);foundations.push(o);}

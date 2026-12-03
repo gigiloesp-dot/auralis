@@ -84,7 +84,7 @@ class RoadIndex{
  onRoad(p){return (this.laneBins.get(bucket(p.x,p.y,JOIN))||[]).some(l=>distanceToSegment(p,l.from,l.to)<=l.pad);}
 }
 
-function* search(probe,ways,from,target,{preferRoads=true,maxSearch=MAX_SEARCH,segmentLongRoutes=false}={}){
+function* search(probe,ways,from,target,{preferRoads=true,maxSearch=MAX_SEARCH,segmentLongRoutes=false,previewSteps=false}={}){
  const safeGoalRadius=Math.min(32,Math.max(3,(target.radius||32)-2));
  // A short, freely walkable connection is preferable to a meaningless
  // detour to the road and back (including inside dungeons).
@@ -134,7 +134,10 @@ function* search(probe,ways,from,target,{preferRoads=true,maxSearch=MAX_SEARCH,s
    for(const [di,dj] of OFFSETS){const q=node(p.i+di,p.j+dj);connect(cur,q,distance(p,q)*(roadEdge(p,q)?ROAD_COST:1));}
    if(hasRoads)for(const q of ways.nodesNear(p,JOIN,6))connect(cur,q,distance(p,q)*(roadEdge(p,q)?ROAD_COST:1));
   }
-  yield;
+  // A long search can safely show an explored route prefix before it reaches
+  // a complete plan. This is a traversed chain, not a straight-line guess.
+  if(previewSteps&&startingDistance>1700&&visited>=90&&visited%90===0&&best?.cur.previous&&startingDistance-best.score>125)yield {preview:path(best.cur)};
+  else yield;
  }
  // A bounded pass can still supply an entirely tested prefix on long
  // journeys. Only use a substantial gain, never oscillate at a dead end.
@@ -154,16 +157,25 @@ export class QuestRouteGuide{
  reset(content){
   this.content=content;this.probe=content?questCollisionProbe(content):null;this.roads=content?new RoadIndex(content):null;this.clear();
  }
- clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.lastSafe=null;this.failed=false;}
+ clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.preview=null;this.previewIndex=0;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.lastSafe=null;this.failed=false;}
  startSearch(hero,goal,key){
   // A replan within the same objective may keep a recently checked segment.
   // Never reuse an arrow from another stage, destination or map.
   if(this.key!==key||!this.goal||distance(this.goal,goal)>46)this.lastSafe=null;
-  this.key=key;this.start=point(hero.x,hero.y);this.goal={...goal};this.route=null;this.index=0;this.sample=null;this.sampleAt=null;this.failed=false;
+  this.key=key;this.start=point(hero.x,hero.y);this.goal={...goal};this.route=null;this.preview=null;this.previewIndex=0;this.index=0;this.sample=null;this.sampleAt=null;this.failed=false;
   // A quest switch can interrupt road indexing. Start as a clean rebuild
   // until the first index completes instead of appending duplicate entries.
   if(!this.roads.ready&&this.job)this.roads=new RoadIndex(this.content);
-  this.job=search(this.probe,this.roads,this.start,this.goal,{segmentLongRoutes:true});this.nextTry=0;
+  this.job=search(this.probe,this.roads,this.start,this.goal,{segmentLongRoutes:true,previewSteps:true});this.nextTry=0;
+ }
+ nextClearStep(hero,route,from=0){
+  // During a long search the player may already have followed its preview.
+  // Rejoin a nearby, clear waypoint rather than insisting on the old start.
+  for(let i=route.length-1;i>=from;i--){
+   const node=route[i],span=distance(hero,node);
+   if(span>=8&&span<=90&&this.probe.clear(hero,node))return {node,index:i};
+  }
+  return null;
  }
  remember(aim,now){this.lastSafe={aim,until:now+650};return aim;}
  pendingAim(hero,now){
@@ -182,11 +194,29 @@ export class QuestRouteGuide{
    const until=clock()+2.1;
    for(let i=0;i<120;i++){
     const step=this.job.next();
-    if(step.done){this.job=null;this.route=step.value;this.failed=!this.route;this.nextTry=now+400;break;}
+    if(step.done){
+     this.job=null;this.route=step.value;this.failed=!this.route;this.nextTry=now+400;
+     if(this.route?.length&&this.preview&&distance(hero,this.start)>60){
+      const joined=this.nextClearStep(hero,this.route);
+      if(joined)this.index=joined.index;
+     }
+     this.preview=null;break;
+    }
+    const candidate=step.value?.preview;
+    // Once steering has been shown, do not flip between two competing
+    // frontier branches. Accept updates only if they keep the used prefix.
+    if(candidate&&(!this.preview||candidate.length>this.previewIndex&&this.preview.slice(0,this.previewIndex+1).every((node,i)=>node===candidate[i])))this.preview=candidate;
     if(clock()>=until)break;
    }
   }
-  if(!this.route?.length)return this.pendingAim(hero,now);
+  if(!this.route?.length){
+   if(!this.preview)return this.pendingAim(hero,now);
+   let from=this.previewIndex;
+   if(distance(hero,this.preview[from])<13)from++;
+   const next=this.nextClearStep(hero,this.preview,from);
+   if(next){this.previewIndex=next.index;return this.remember(next.node,now);}
+   return this.pendingAim(hero,now);
+  }
   if(this.sampleAt&&distance(hero,this.sampleAt)<9&&(!this.sample||distance(hero,this.sample)>=4&&this.probe.clear(hero,this.sample)))return this.sample?this.remember(this.sample,now):null;
   while(this.index<this.route.length-1&&distance(hero,this.route[this.index])<24)this.index++;
   let aim=null,which=this.index;

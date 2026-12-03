@@ -123,3 +123,23 @@ test('AUR-217 moving past the old restart threshold does not starve a sliced pla
  assert.equal(g.aim(c,{x:7140,y:6900},target,'hunt',16),null);
  assert.equal(g.job,original,'index/search survives motion and can reconnect to the current position when ready');
 });
+
+test('Oakheart bounty gets a verified preview before all-route processing at all three reported forest points',async()=>{
+ const {questNavigation}=await import('../js/quests/questNavigation.js');
+ const c=getRegionContent('forest'),probe=questCollisionProbe(c);
+ for(const [x,y] of [[8931,8794],[16208,4341],[16161,4445]]){
+  const hero={x,y,level:32,region:'forest',quests:{forest_bounty_4:{state:'active',progress:0}}};
+  if(!worldWalkable(c,x,y))Object.assign(hero,recoverPosition(hero,(x,y)=>worldWalkable(c,x,y),c.spawn));
+  const n=questNavigation(hero,{content:c}),goal=n.waypoint;
+  assert.equal(n.title,'Награда за голову: Сердце дубравы');
+  assert.deepEqual([goal.kind,goal.id,goal.x,goal.y],['boss','forest-world-4',555,6667]);
+  const guide=new QuestRouteGuide(),first=guideAim(guide,c,hero,goal,n.questId);
+  assert.ok(first&&guide.job,'route stays in active planning when the first indication is shown');
+  assert.ok(guide.preview?.length&&probe.clear(hero,first)&&dist(hero,first)<=90);
+  assert.equal(probe.clear(hero,goal),false);
+  const old=guide.job;Object.assign(hero,{x:first.x,y:first.y});
+  const next=guide.aim(c,hero,goal,n.questId,33);
+  if(next)assert.equal(probe.clear(hero,next),true);
+  assert.equal(guide.job,old,'following a preview does not restart the work');
+ }
+});

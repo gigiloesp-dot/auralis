@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
 
-const targets=[['forest',15000,10000,'ruinHouse'],['north',2456,2452,'snowRock'],['ancient',750,10780,'ruin'],['desert',14280,1030,'wall']];
+const targets=[['forest',16161,4445,'ruinHouse'],['forest',16208,4341,'ruinTower'],['north',2456,2452,'snowRock'],['ancient',750,10780,'ruin'],['desert',14280,1030,'wall']];
 const rockReports=[[2456,2452,false],[2609,2511,true],[3000,4629,false],[5403,5876,false]];
 
 (async()=>{

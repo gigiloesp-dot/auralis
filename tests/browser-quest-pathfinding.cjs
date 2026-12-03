@@ -31,6 +31,43 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
   await p.waitForFunction(()=>{const a=Auralis.game.scene.getScene('world').questTracker;return a.arrow.dataset.routeState==='direction'&&!!a.arrow.dataset.steerX&&getComputedStyle(a.wait).display==='none';},null,{timeout:15000});
   assert.equal(await p.evaluate(async()=>{const f=Auralis.game.scene.getScene('world').questTracker,{questCollisionProbe}=await import('/js/quests/questPathfinding.js');return questCollisionProbe(f.scene.regionContent).clear(f.scene.hero,{x:+f.arrow.dataset.steerX,y:+f.arrow.dataset.steerY});}),true);
   console.log('PASS AUR-217 forest bridge 7019/6900: visible neutral marker until a real clear route supplies direction');
+  for(const [x,y] of [[8931,8794],[16208,4341],[16161,4445]]){
+   await p.evaluate(([x,y])=>{
+    const s=Auralis.game.scene.getScene('world');
+    s.hero.level=32;s.hero.quests={forest_bounty_4:{state:'active',progress:0}};
+    s.world.load({region:'forest',x,y});s.questTracker.select('forest_bounty_4');s.save();
+    window.oakheartQA={started:performance.now()};
+   },[x,y]);
+   await p.waitForFunction(()=>{const t=Auralis.game.scene.getScene('world').questTracker;return t.arrow.dataset.questId==='forest_bounty_4'&&t.arrow.dataset.routeState==='direction';},null,{timeout:10000});
+   const read=()=>p.evaluate(async()=>{
+    const s=Auralis.game.scene.getScene('world'),t=s.questTracker,a=t.arrow,{questCollisionProbe}=await import('/js/quests/questPathfinding.js');
+    const before={x:s.hero.x,y:s.hero.y},aim={x:+a.dataset.steerX,y:+a.dataset.steerY},goal=t.navigation.waypoint;
+    return {angle:+a.dataset.steeringAngle,safe:Number.isFinite(aim.x)&&questCollisionProbe(s.regionContent).clear(before,aim),before,goal:[goal.kind,goal.id,goal.x,goal.y],remaining:Math.hypot(before.x-555,before.y-6667),preview:!!(t.routeGuide.job&&t.routeGuide.preview),elapsed:Math.round(performance.now()-window.oakheartQA.started)};
+   });
+   const first=await read();
+   assert.equal(first.safe,true);
+   assert.deepEqual(first.goal,['boss','forest-world-4',555,6667]);
+   const joy=await p.locator('#joy').boundingBox(), cdp=await p.context().newCDPSession(p);
+   const cx=joy.x+joy.width/2,cy=joy.y+joy.height/2;
+   let duringSearch=0;
+   for(let i=0;i<3;i++){
+    const result=await read();assert.equal(result.safe,true);
+    if(result.preview)duringSearch++;
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx+Math.cos(result.angle)*25,y:cy+Math.sin(result.angle)*25}]});
+    await p.waitForFunction(before=>{const h=Auralis.game.scene.getScene('world').hero;return Math.hypot(h.x-before.x,h.y-before.y)>5;},result.before,{timeout:4000});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await p.waitForFunction(()=>Auralis.game.scene.getScene('world').questTracker.arrow.dataset.routeState==='direction');
+   }
+   await cdp.detach();
+   const moved=await read();
+   assert.ok(duringSearch>=1,'at least one steering input must follow the actual live preview');
+   console.log('PASS Oakheart '+x+'/'+y+' safe steering and 3 real joystick moves; first in '+first.elapsed+'ms; '+duringSearch+'/3 moves during active preview; progression '+(first.remaining-moved.remaining).toFixed(1)+' world units');
+  }
+  await p.evaluate(()=>Auralis.game.scene.getScene('world').save());await p.reload();await resume();
+  await p.waitForFunction(()=>{const a=Auralis.game.scene.getScene('world').questTracker.arrow;return a.dataset.questId==='forest_bounty_4'&&a.dataset.routeState==='direction';},null,{timeout:10000});
+  console.log('PASS Oakheart objective restored and routes after save/reload');
+
   for(const region of ['forest','north','ancient','desert']){
    const fixture=await p.evaluate(async region=>{
     const s=Auralis.game.scene.getScene('world'),{QUESTS}=await import('/js/quests/quests.js'),{getRegionContent}=await import('/js/world/regionContent.js'),{questCollisionProbe}=await import('/js/quests/questPathfinding.js');

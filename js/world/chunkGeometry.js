@@ -1,5 +1,5 @@
 import {reportedSnowRockObstacle} from './snowRockFootprints.js';
-import {BUILDING_CHUNK_REACH,buildingObstacle} from './buildingFootprints.js';
+import {BUILDING_CHUNK_REACH,buildingObstacle,cityBuildingDrawDepth} from './buildingFootprints.js';
 import {blocksPoint,lineClear} from '../combat/geometry.js';
 import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge} from './regionalBridges.js';
 import {biomeSidePaths,biomeDecoration,biomeAt} from './biomes.js';
@@ -93,6 +93,7 @@ function safeBuildingObstacle(content,decoration,legacy,nearby,o=buildingObstacl
 const CITY_BUILDINGS=['ruinHouse','ivyWall','ruinTower'];
 const shifts=Array.from({length:16},(_,i)=>(i+1)*32).flatMap(distance=>Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8)*distance,Math.sin(i*Math.PI/8)*distance]));
 const nearbyPlots=Array.from({length:32},(_,i)=>(i+1)*16).flatMap(distance=>Array.from({length:32},(_,i)=>[Math.cos(i*Math.PI/16)*distance,Math.sin(i*Math.PI/16)*distance]));
+const smallPlotShifts=Array.from({length:8},(_,i)=>(i+1)*8).flatMap(distance=>Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8)*distance,Math.sin(i*Math.PI/8)*distance]));
 function placeBuilding(content,decoration,legacy,cx,cy,nearby,city=false,neighbors=[],minimumScale=decoration.scale){
  const initial=buildingObstacle(content,decoration,legacy);
  if(!initial.polygons)return {decoration,obstacle:initial};
@@ -102,10 +103,10 @@ function placeBuilding(content,decoration,legacy,cx,cy,nearby,city=false,neighbo
  const safe=o=>!nearby.roads.some(r=>o.x+(o.r+r.width)<Math.min(r.from.x,r.to.x)||o.x-(o.r+r.width)>Math.max(r.from.x,r.to.x)||o.y+(o.r+r.width)<Math.min(r.from.y,r.to.y)||o.y-(o.r+r.width)>Math.max(r.from.y,r.to.y)?false:!lineClear(r.from,r.to,[o],Math.max(18,r.width/2)))&&
   !nearby.points.some(p=>blocksPoint(o,p.x,p.y,city?28:17));
  if(safe(initial))return {decoration,obstacle:initial};
- for(const candidates of [shifts,nearbyPlots])for(const [dx,dy] of candidates){
+ for(const candidates of decoration.cityGroundContact?[smallPlotShifts,shifts,nearbyPlots]:[shifts,nearbyPlots])for(const [dx,dy] of candidates){
   const next={...decoration,x:decoration.x+dx,y:decoration.y+dy};
   if(!owned(next,cx,cy)||next.x<65||next.y<65||next.x>content.width-65||next.y>content.height-65||city&&biomeAt(content,next.x,next.y)?.type!=='abandonedCity')continue;
-  const spacing=candidates===shifts?1:.6;
+  const spacing=candidates===nearbyPlots?.6:1;
   if(neighbors.some(d=>Math.hypot(d.x-next.x,d.y-next.y)<(d.r+decoration.r+16)*spacing))continue;
   const obstacle=buildingObstacle(content,next,legacy);
   if(safe(obstacle))return {decoration:next,obstacle};
@@ -142,7 +143,7 @@ export function bridgeDescriptors(content){
  bridgeCache.set(content,{roads,river:content.river,bridges});return bridges;
 }
 export function describeChunk(content,cx,cy){
- const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[],legacyDecorations=[];
+ const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[],legacyDecorations=[],cityPlots=[];
  let nearby;const placement=()=>nearby??=buildingPlacementContext(content,cx,cy);
  if(!content.dungeon){
   const count=content.id==='forest'?20:content.id==='north'?13:11;
@@ -157,7 +158,28 @@ export function describeChunk(content,cx,cy){
    const legacy={...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)};
    const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:reportedSnowRockObstacle(content,decoration,buildingObstacle(content,decoration,legacy))};
    if(placed&&!city&&placed.obstacle.polygons)placed.obstacle=safeBuildingObstacle(content,decoration,legacy,placement(),placed.obstacle);
-   if(placed){decorations.push(placed.decoration);obstacles.push(placed.obstacle);}
+   if(placed){
+    if(city)cityPlots.push(decorations.length);
+    decorations.push(placed.decoration);obstacles.push(placed.obstacle);
+   }
+
+  }
+  // First reserve the exact pre-update plots in the same generation order.
+  // Only afterwards replace the art scale and footprint on the same anchor.
+  for(const i of cityPlots){
+   const old=decorations[i];
+   if(old.kind==='ivyWall')continue;
+   const decoration={...old,scale:old.scale*.5,cityGroundContact:true};
+   const final=placeBuilding(
+    content,decoration,obstacles[i],cx,cy,placement(),true,
+    decorations.filter((_,index)=>index!==i),decoration.scale
+   );
+   // The shipped registry has a safe plot for each ruin. Keep an exact
+   // visual/physical pair rather than losing a chunk if given custom data.
+   const grounded=final?.decoration||decoration;
+   const contact=final?.obstacle||buildingObstacle(content,grounded,obstacles[i]);
+   decorations[i]={...grounded,contactDepth:cityBuildingDrawDepth(content,contact)};
+   obstacles[i]=contact;
   }
   for(const town of content.towns||[]){
    const center=town.spawn||town,positions=town.id==='forestVillage'?[{x:865,y:885},{x:990,y:885},{x:865,y:1010}]:[[-170,-150],[150,-170],[-170,150],[155,145]].map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
