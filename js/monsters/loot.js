@@ -1,5 +1,6 @@
 import {MONSTER_MATERIAL_BY_LOOT} from '../equipment/monsterMaterials.js';
 import {itemDefinition} from '../equipment/items.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {GENERATED_ITEMS} from '../equipment/catalog.js';
 
 // Equipment probabilities are exact, separate from materials and character luck.
@@ -7,7 +8,7 @@ export const NORMAL_EQUIPMENT_RATES=Object.freeze({common:.008,uncommon:.003,rar
 // Original bases were wolfFang .35 and wolfPelt .20. Luck still modifies only materials.
 export const MATERIAL_DROP_RATES=Object.freeze({wolfFang:.175,wolfPelt:.10});
 const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
-const SLOTS=['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield'];
+const SLOTS=EQUIPMENT_SLOTS;
 const catalog=Object.entries(GENERATED_ITEMS);
 const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
 const enemyLevel=value=>Math.max(1,Math.min(42,Math.trunc(Number(value)||1)));
@@ -53,7 +54,7 @@ export const BOSS_LOOT_TABLES=Object.freeze({
  world:Object.freeze({groups:Object.freeze([...groups,group('legendary',.0001,1)])}),
  // Preserve these encounters' existing ordinary check and guaranteed source roll.
  // Newly dropped legendary equipment is now restricted to world bosses.
- dungeon:Object.freeze({epic:.35,legendary:0,slots:Object.freeze(['weapon','helmet','pants','gloves','shield','weapon'])}),
+ dungeon:Object.freeze({epic:.35,legendary:0,slots:Object.freeze(['weapon','chest','pants','gloves','shield','weapon'])}),
  arena:Object.freeze({epic:0,legendary:0,slots:Object.freeze(['weapon'])})
 });
 function groupedBossEquipment(hero,level,table,rng){

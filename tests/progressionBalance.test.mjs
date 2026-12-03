@@ -19,7 +19,7 @@ test('all six classes can reach42 using actual XP, gear, allocations and ordinar
   try{while(hero.level<42){
    const level=hero.level;
    if(level>1){for(const stat of ['endurance','agility',classId==='mage'?'intelligence':'strength'])assert.equal(allocateAttribute(hero,stat),true);}
-   for(const slot of ['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield']){
+   for(const slot of ['weapon','chest','gloves','pants','boots','ring','amulet','shield']){
     const id=equipmentForLevel(level,slot,classId).find(id=>!itemDefinition({id}).allowedClasses||itemDefinition({id}).allowedClasses.includes(classId));
     if(id&&hero.equipment[slot]?.id!==id){assert.equal(addItem(hero,{id,rarity:'common'}),true);assert.equal(equipItem(hero,hero.inventory.length-1).ok,true);hero.inventory=[];}
    }
@@ -37,7 +37,7 @@ test('boss health extends the modeled fight and telegraphed attacks can be letha
  const metrics=[];let lethalHits=0;
  for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer'])for(const level of [5,22,35,42]){
   const hero=createCharacter({classId,level,x:4000,y:4000,stats:{strength:classId==='mage'?5:5+level-1,intelligence:classId==='mage'?5+level-1:5,endurance:5+level-1,agility:5+level-1,luck:5}}),system=new MonsterSystem(fakeScene(),hero,()=>{});
-  for(const slot of ['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield']){const id=equipmentForLevel(level,slot,classId).find(id=>!itemDefinition({id}).allowedClasses||itemDefinition({id}).allowedClasses.includes(classId));if(id){addItem(hero,{id,rarity:'common'});equipItem(hero,hero.inventory.length-1);hero.inventory=[];}}
+  for(const slot of ['weapon','chest','gloves','pants','boots','ring','amulet','shield']){const id=equipmentForLevel(level,slot,classId).find(id=>!itemDefinition({id}).allowedClasses||itemDefinition({id}).allowedClasses.includes(classId));if(id){addItem(hero,{id,rarity:'common'});equipItem(hero,hero.inventory.length-1);hero.inventory=[];}}
   const type=level<22?'forestGuardian':level<35?'frostGolem':'ancientSentinel',kind=monsterKind({type,level,bossType:'world'});const random=Math.random;Math.random=()=>.5;
   try{const damage=Math.max(1,system.damage(1,false,0).damage-Math.round(kind.defense*.45)),attacks=Math.ceil(kind.hp/damage),seconds=attacks*attackIntervalMs(hero)/1000;
    assert.ok(seconds<2400,`${classId} lvl${level}: ${seconds}s worldboss kill`);const before=hero.hp;system.hurtHero(kind.attack*2,100);const received=before-hero.hp;assert.ok(received>0&&received<=hero.maxHp,`${classId} lvl${level} boss hits ${received}/${hero.maxHp}`);if(hero.hp===0)lethalHits++;metrics.push(seconds);

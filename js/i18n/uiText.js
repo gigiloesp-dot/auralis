@@ -1,5 +1,7 @@
 // Russian source labels are stable lookup keys for the existing UI.
 export const UI_TRANSLATIONS={
+ 'Старый шлем: надеть нельзя. Его можно продать.':['Legacy helmet: cannot be equipped. You can sell it.','Casco antiguo: no se puede equipar. Puedes venderlo.'],
+ 'Старый шлем сохранён. Освободи ячейку и перезайди в игру.':['Your old helmet is safe. Free a backpack slot and reload.','Tu casco antiguo está a salvo. Libera una ranura de la mochila y vuelve a entrar.'],
  'Сортировка':['Sort','Ordenar'],'По типу':['By type','Por tipo'],'По редкости':['By rarity','Por rareza'],'По уровню':['By level','Por nivel'],
  ' · Ур. ':[' · Lv. ',' · Nv. '],'Не удалось сохранить персонажа':['Could not save character','No se pudo guardar el personaje'],'ФЭНТЕЗИЙНЫЙ ЭКШЕН-РПГ':['FANTASY ACTION RPG','RPG DE ACCIÓN FANTÁSTICA'],
  'Герой':['Hero','Héroe'],'Ур. ':['Lv. ','Nv. '],'Уровень ':['Level ','Nivel '],'Уровень':['Level','Nivel'],'Свободных очков характеристик: ':['Unspent attribute points: ','Puntos de atributo libres: '],'Увеличить ':['Increase ','Aumentar '],

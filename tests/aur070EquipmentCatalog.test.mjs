@@ -9,13 +9,14 @@ import {rollLoot} from '../js/monsters/loot.js';
 
 const classes={warrior:'sword',archer:'bow',mage:'staff',paladin:'sword',assassin:'daggers',cannoneer:'cannon'};
 const weapons=[1,4,8,15,22,27,33,38,42],armor=[1,5,9,14,21,28,32,37,42];
-const gear=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot);
+const gear=Object.entries(ITEM_DEFS).filter(([,d])=>EQUIPMENT_SLOTS.includes(d.slot));
 const protectedClasses=['warrior','paladin'];
 const unrestricted=EQUIPMENT_SLOTS.filter(s=>s!=='weapon'&&s!=='shield');
 
 test('AUR-070: the current approved catalog has all nine weapon tiers for six classes and all armor and accessory tiers',()=>{
  assert.equal(Object.keys(GENERATED_ITEMS).length,125);
- assert.equal(gear.length,132);
+ assert.equal(gear.length,123);
+ assert.equal(Object.values(ITEM_DEFS).filter(d=>d.slot==='helmet').length,9,'legacy definitions for old saves');
  for(const [classId,kind] of Object.entries(classes))for(const [i,level] of weapons.entries()){
   const id='weapon_'+classId+'_'+i,d=ITEM_DEFS[id];
   assert.strictEqual(d,GENERATED_ITEMS[id]);assert.equal(d.slot,'weapon');assert.equal(d.level,level);
@@ -69,8 +70,8 @@ test('AUR-070: every current gear ID has RU/EN/ES name and correct icon, and equ
 
 test('AUR-070: every generated gear ID is reachable from a regular monster at its tier',()=>{
  // Exercise the real weighted selection, not just the input catalogue. The
- // second roll enumerates nine slots, and the third one traverses the tier band.
- for(const [id,d] of Object.entries(GENERATED_ITEMS)){
+ // second roll enumerates the active slots, and the third one traverses the tier band.
+ for(const [id,d] of Object.entries(GENERATED_ITEMS).filter(([,d])=>EQUIPMENT_SLOTS.includes(d.slot))){
   const classId=d.allowedClasses?.[0]||'warrior',slot=EQUIPMENT_SLOTS.indexOf(d.slot);
   const scope=Object.entries(GENERATED_ITEMS).filter(([,candidate])=>candidate.slot===d.slot&&Math.abs(candidate.level-d.level)<=5&&(!candidate.allowedClasses||candidate.allowedClasses.includes(classId)));
   const index=scope.findIndex(([candidate])=>candidate===id);

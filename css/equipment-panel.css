@@ -16,7 +16,6 @@
 #equipment-panel .equipment-cell .item-art-wrap{display:block;flex:none;width:26px;height:26px}
 #equipment-panel .equipment-cell .item-art{width:26px;height:26px;max-width:26px;max-height:26px}
 #equipment-panel .equipment-cell .empty-slot-icon{display:grid;place-items:center;flex:none;width:26px;font-size:19px;color:#9a8058}
-#equipment-panel .equipment-slot-helmet{left:0;top:0}
 #equipment-panel .equipment-slot-chest{left:0;top:calc((100% - 94px)/2)}
 #equipment-panel .equipment-slot-weapon{left:0;bottom:50px}
 #equipment-panel .equipment-slot-amulet{right:0;top:0}

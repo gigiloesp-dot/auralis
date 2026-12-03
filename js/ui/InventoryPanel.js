@@ -61,7 +61,7 @@ export class InventoryPanel{
  renderDetail(){
   this.root.querySelector('.item-detail')?.remove();
   const item=this.item();if(!item||!this.anchor?.isConnected)return;
-  const def=itemDefinition(item);if(!def)return;
+  const def=itemDefinition(item);if(!def)return;const wearable=EQUIPMENT_SLOTS.includes(def.slot);
   const box=el('section',undefined,'item-detail');box.setAttribute('role','dialog');box.setAttribute('aria-label',this.t('Сведения о предмете'));this.root.append(box);
   box.append(el('div',this.selected.source==='equip'?this.t('ЭКИПИРОВАНО'):this.t('В РЮКЗАКЕ'),'detail-status'));
   const head=el('div',undefined,'detail-heading');head.append(art(item),el('h3',itemName(item,this.language)));box.append(head);
@@ -70,14 +70,15 @@ export class InventoryPanel{
   const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / 100']);
   const multiplier={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;
-  if(def.attack)props.push([this.t('Атака'),'+'+Math.round(def.attack*multiplier)]);
-  if(def.defense)props.push([this.t('Защита'),'+'+Math.round(def.defense*multiplier)]);
+  if(def.slot==='helmet')box.append(el('p',this.t('Старый шлем: надеть нельзя. Его можно продать.')));
+  if(wearable&&def.attack)props.push([this.t('Атака'),'+'+Math.round(def.attack*multiplier)]);
+  if(wearable&&def.defense)props.push([this.t('Защита'),'+'+Math.round(def.defense*multiplier)]);
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
   for(const [k,v] of props)box.append(el('p',k+': '+v));
-  if(this.selected.source==='bag'&&def.slot){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(art(equipped),el('strong',itemName(equipped,this.language)));comparison.append(row);const old=itemDefinition(equipped),oldMult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[equipped.rarity]||1;for(const [label,key] of [[this.t('Атака'),'attack'],[this.t('Защита'),'defense']]){const oldVal=Math.round((old?.[key]||0)*oldMult),newVal=Math.round((def[key]||0)*multiplier);if(oldVal||newVal){const diff=newVal-oldVal;const line=el('p',label+': '+oldVal+' → '+newVal+' ('+(diff>0?'+':'')+diff+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
+  if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(art(equipped),el('strong',itemName(equipped,this.language)));comparison.append(row);const old=itemDefinition(equipped),oldMult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[equipped.rarity]||1;for(const [label,key] of [[this.t('Атака'),'attack'],[this.t('Защита'),'defense']]){const oldVal=Math.round((old?.[key]||0)*oldMult),newVal=Math.round((def[key]||0)*multiplier);if(oldVal||newVal){const diff=newVal-oldVal;const line=el('p',label+': '+oldVal+' → '+newVal+' ('+(diff>0?'+':'')+diff+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
   const actions=el('div',undefined,'item-actions');box.append(actions);
   const h=this.scene.hero;
-  if(this.selected.source==='bag'&&def.slot)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
+  if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='bag')actions.append(btn(this.t('Выкинуть'),()=>this.confirmDiscard(),'danger'));
   this.extraDetailActions?.(actions,item);
@@ -102,7 +103,7 @@ export class InventoryPanel{
   const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
   const grid=el('div',undefined,'inventory-grid');content.append(grid);
   for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(art(item));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
-  r.append(el('p',undefined,'inventory-message'));
+  r.append(el('p',h.retiredHeadgear?.length?this.t('Старый шлем сохранён. Освободи ячейку и перезайди в игру.'):undefined,'inventory-message'));
  }
  destroy(){this.button?.removeEventListener('click',this.onButton);document.removeEventListener('keydown',this.onEscape);window.removeEventListener('resize',this.onResize);this.close();}
 }

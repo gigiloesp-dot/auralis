@@ -38,11 +38,7 @@ export class CharacterEquipmentLayers{
    if(slot==='weapon')continue;
    node.clear();const item=valid(slot);node.setVisible(!!item);if(!item)continue;if(this.reference?.replaces(slot)){node.setVisible(false);continue;}
    const color=item.color;
-   if(slot==='helmet'){
-    plate(node,color,a.head.x,a.head.y-h*.025,w*(light?.53:.66),h*.15);
-    line(node,EDGE,1.3,[[a.head.x-w*.24,a.head.y],[a.head.x+w*.24,a.head.y]]);
-    if(!light)line(node,color,2,[[a.head.x,a.head.y-h*.1],[a.head.x,a.head.y+h*.07]]);
-   }else if(slot==='chest'){
+   if(slot==='chest'){
     polygon(node,color,[[a.chest.x-w*.4,a.neck.y],[a.chest.x+w*.4,a.neck.y],[a.hips.x+w*.29,a.hips.y-h*.035],[a.hips.x-w*.29,a.hips.y-h*.035]]);
     if(!light)for(const sign of [-1,1])plate(node,color,a.chest.x+sign*w*.36,a.neck.y+h*.05,w*.25,h*.1);
     line(node,EDGE,1,[[a.chest.x,a.neck.y+h*.025],[a.hips.x,a.hips.y-h*.045]]);

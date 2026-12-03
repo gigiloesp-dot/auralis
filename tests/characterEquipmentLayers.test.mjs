@@ -30,11 +30,11 @@ function sceneFixture(){
 }
 const update=layers=>layers.update('idle/s','s','idle',{},{});
 
-test('real inventory equip and unequip creates and clears all nine independent visual slots',()=>{
+test('real inventory equip and unequip creates and clears all eight active visual slots',()=>{
  const scene=sceneFixture(),hero=createCharacter({classId:'paladin',level:42});
  const layers=new CharacterEquipmentLayers(scene,hero,ACTOR_ART.paladin);
  update(layers);assert.equal(layers.commandCount,0);
- assert.equal(new Set(Object.values(layers.slots)).size,9);
+ assert.equal(new Set(Object.values(layers.slots)).size,8);
  for(const slot of EQUIPMENT_SLOTS){
   const id=slot==='weapon'?'weapon_paladin_3':slot+'_1';
   hero.inventory.push({id,rarity:'rare'});

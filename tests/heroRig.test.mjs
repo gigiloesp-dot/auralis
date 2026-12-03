@@ -10,9 +10,9 @@ test('all six rigs remain finite through idle, directional gait and every attack
  }
 });
 test('equipment visuals follow real equipped items and clear when unequipped',()=>{
- const {hero,rig}=makeRig('warrior');rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet.visible,false);assert.equal(rig.chestArmor.visible,false);
- hero.equipment={helmet:{id:'helmet',rarity:'rare'},chest:{id:'chest',rarity:'epic'},boots:{id:'boots',rarity:'rare'}};rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet.visible,true);assert.equal(rig.chestArmor.visible,true);assert.equal(rig.leftBoot.fillColor,0x547ba4);
- hero.equipment={};rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet.visible,false);assert.equal(rig.chestArmor.visible,false);assert.equal(rig.leftBoot.fillColor,0x302b27);
+ const {hero,rig}=makeRig('warrior');rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet,undefined);assert.equal(rig.chestArmor.visible,false);
+ hero.equipment={helmet:{id:'helmet',rarity:'rare'},chest:{id:'chest',rarity:'epic'},boots:{id:'boots',rarity:'rare'}};rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet,undefined);assert.equal(rig.chestArmor.visible,true);assert.equal(rig.leftBoot.fillColor,0x547ba4);
+ hero.equipment={};rig.update(0,{x:0,y:0},null,0);assert.equal(rig.helmet,undefined);assert.equal(rig.chestArmor.visible,false);assert.equal(rig.leftBoot.fillColor,0x302b27);
 });
 test('paladin third swing advances the shield and restores the guard afterward',()=>{
  const {rig}=makeRig('paladin');rig.update(.016,{x:0,y:0},{active:true,progress:.5,index:2},0);assert.ok(rig.shield.y>12);assert.equal(rig.rightArm.rotation,.4);rig.update(.016,{x:0,y:0},null,0);assert.equal(rig.shield.y,12);

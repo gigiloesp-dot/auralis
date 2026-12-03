@@ -21,6 +21,18 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...MONSTER_MATERIALS
 });
 export const itemDefinition=item=>ITEM_DEFS[item?.id]||null;
+export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
+// Retain old IDs, rarities and ownership. If the bag is full, an inactive
+// per-character reserve keeps the item until a later save/load has space.
+export function retireEquippedHeadgear(equipment,inventory,reserve){
+ const gear=equipment&&typeof equipment==='object'&&!Array.isArray(equipment)?{...equipment}:{};
+ const bag=Array.isArray(inventory)?[...inventory]:[];
+ const retired=Array.isArray(reserve)?reserve.filter(isRetiredHeadgear):[];
+ if(isRetiredHeadgear(gear.helmet))retired.push(gear.helmet);
+ delete gear.helmet;
+ while(retired.length&&bag.length<INVENTORY_CAPACITY)bag.push(retired.shift());
+ return {equipment:gear,inventory:bag,...(retired.length?{retiredHeadgear:retired}:{})};
+}
 export const itemName=(item,language='ru')=>localizedItemName(item,itemDefinition(item),language);
 export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item))return false;return insertStack(hero.inventory,{...item,rarity:item.rarity||'common'},itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
 export function normalizeInventory(items){return compactStacks(items,itemDefinition,INVENTORY_CAPACITY);}
@@ -40,4 +52,4 @@ export function unequipItem(hero,slot){
  if(hero.inventory.length>=INVENTORY_CAPACITY)return false;
  hero.inventory.push(hero.equipment[slot]);delete hero.equipment[slot];return true;
 }
-export function equipmentStats(hero){let attack=0,defense=0;for(const item of Object.values(hero.equipment||{})){const def=itemDefinition(item);if(!def)continue;const mult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;attack+=Math.round((def.attack||0)*mult);defense+=Math.round((def.defense||0)*mult);}return {attack,defense};}
+export function equipmentStats(hero){let attack=0,defense=0;for(const [slot,item] of Object.entries(hero.equipment||{})){const def=itemDefinition(item);if(!def||slot==='helmet'||def.slot==='helmet')continue;const mult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;attack+=Math.round((def.attack||0)*mult);defense+=Math.round((def.defense||0)*mult);}return {attack,defense};}

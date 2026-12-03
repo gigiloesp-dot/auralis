@@ -1,4 +1,5 @@
 import {itemDefinition,itemCount,ITEM_DEFS,addItem} from '../equipment/items.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
 export const merchantSellsPotions=npc=>!npc?.shopCategories||npc.shopCategories.includes('consumables');
@@ -33,7 +34,7 @@ export function equipmentPrice(item){
 export function merchantStock(hero,npc){
  const roles=npc?.roles||[npc?.role];if(!roles.some(role=>['merchant','specialMerchant'].includes(role)))return [];
  const special=roles.includes('specialMerchant'),cap=Math.min(42,npc.maxLevel||42,Math.max(npc.minLevel||1,(hero.level||1)+3));
- const slots=['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield'];
+ const slots=EQUIPMENT_SLOTS;
  const stock=[];
  for(const slot of slots){
   if(npc.shopCategories&&!npc.shopCategories.includes(slot==='weapon'?'weapon':'armor'))continue;

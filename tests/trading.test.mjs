@@ -73,8 +73,9 @@ test('AUR-072: quoted, charged and resale prices agree at representative levels 
  const {getRegionContent}=await import('../js/world/regionContent.js');
  const cases=[['forest',[1,13,25]],['north',[22,30,38]],['ancient',[35,39,42]],['desert',[42,49,56]]];
  const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
- let transactions=0;
+ const transactions={};
  for(const [region,levels]of cases){
+  transactions[region]=0;
   const npcs=getRegionContent(region).npcs;
   for(const npc of npcs)for(const level of levels)for(const classId of classes){
    for(const offer of merchantStock({level,classId},npc)){
@@ -89,11 +90,12 @@ test('AUR-072: quoted, charged and resale prices agree at representative levels 
     assert.deepEqual(sellItem(player,0),{ok:true,gold:payout});
     assert.equal(player.gold,payout);
     assert.deepEqual(player.inventory,[]);
-    transactions++;
+    transactions[region]++;
    }
   }
  }
- assert.ok(transactions>4000,'the checks must exercise real stock across all four maps');
+ assert.equal(Object.keys(transactions).length,4);
+ for(const [region,count] of Object.entries(transactions))assert.ok(count>100,region+' should exercise real stock');
 });
 
 test('AUR-150: Dalia sells potions, never equipment (even with special rarity privileges)',async()=>{

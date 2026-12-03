@@ -3,7 +3,7 @@ import {ActorTextureCache} from '../assets/ActorTextureCache.js';
 import {warriorEquipmentArt} from '../assets/warriorEquipmentArt.js';
 import {WARRIOR_NATIVE_SOCKETS,warriorSockets,WARRIOR_DEPTH} from './warriorCalibration.js';
 import {WARRIOR_SWORD_PIVOTS} from './warriorSwordPivots.js';
-const SLOTS=['weapon','helmet','chest','gloves','pants','boots','shield'];
+const SLOTS=['weapon','chest','gloves','pants','boots','shield'];
 const TINT={common:0xffffff,uncommon:0xe5ffe9,rare:0xdeecff,epic:0xf5e2ff,legendary:0xffe0a8};
 const idleAngles={e:.28,se:.30,s:.60,sw:.72,w:.72,nw:.70,n:.40,ne:.30};
 const hypot=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -95,7 +95,6 @@ export class WarriorReferenceLayers{
    const hand=a[side+'Hand'],elbow=a[side+'Elbow'],half=native[side+'Hand'].x<native[(side==='left'?'right':'left')+'Hand'].x?'left':'right',n=this.image('glove-'+side,'gloves',half+'/'+direction);
    n.setOrigin(.5,.65).setPosition(hand.x,hand.y).setDisplaySize(23*scale,29*scale).setRotation(Math.atan2(hand.y-elbow.y,hand.x-elbow.x)-Math.PI/2);
   }
-  if(available('helmet')){const n=this.image('helmet','helmet',frame);n.setOrigin(.5,.5).setPosition(a.head.x,a.head.y-3*scale).setDisplaySize(57*scale,57*scale);}
  }
  weaponMuzzleScreen(){if(!this.weaponImage?.visible)return null;const n=this.weaponImage;return n.getWorldTransformMatrix().transformPoint(this.weaponTip[0]-n.displayOriginX,this.weaponTip[1]-n.displayOriginY,{});}
  destroy(){if(this.destroyed)return;this.destroyed=true;for(const r of Object.values(this.records))r.lease.release();this.records={};this.armLease?.release();this.armLease=null;this.front.destroy();this.back.destroy();this.bodyWrapper.destroy();}

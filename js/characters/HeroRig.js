@@ -1,5 +1,6 @@
 import {PaintedActor} from './PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {itemDefinition} from '../equipment/items.js';
 import {SpriteAnimator} from '../assets/SpriteAnimator.js';
 import { swingPose } from '../combat/attackTiming.js';
@@ -35,7 +36,6 @@ export class HeroRig{
   this.farEye=scene.add.circle(4,-3,1.5,0x302820);this.face.add(this.farEye);
   this.backHair=scene.add.ellipse(0,-10,24,25,0x503927);
   this.neck.add(this.backHair);this.backHair.setVisible(false);
-  this.helmet=scene.add.ellipse(0,-19,28,16,0x84919a).setVisible(false);this.neck.add(this.helmet);
   if(this.classId==='cannoneer'){this.neck.add(scene.add.ellipse(0,2,21,16,0xa36d3d));this.hips.scaleY=.83;}
   this.leftArm=bone(this.torso,-16,-25,10,16,0xcba47f);
   this.leftForearm=bone(this.leftArm,0,15,9,16,0xd4ac86);
@@ -173,7 +173,7 @@ export class HeroRig{
  destroy(){this.painted?.destroy();}
  updateEquipment(){
   const gear=this.hero?.equipment||{};
-  const signature=JSON.stringify(['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield'].map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
+  const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
   if(signature===this.gearSignature)return;this.gearSignature=signature;
   const color=item=>({common:0x84919a,uncommon:0x66876c,rare:0x547ba4,epic:0x8b64a6,legendary:0xb79c51}[item?.rarity]||0x84919a);
   this.ring.setVisible(!!gear.ring);if(gear.ring)this.ring.setFillStyle(color(gear.ring));
@@ -182,7 +182,6 @@ export class HeroRig{
   this.sword.scaleX=this.sword.scaleY=1+Math.min(42,itemDefinition(gear.weapon)?.level||0)/420;
   if(this.shield){this.shield.setVisible(this.classId==='paladin'||!!gear.shield);for(const shape of this.shield.list)if(shape.setFillStyle)shape.setFillStyle(gear.shield?color(gear.shield):0x9c8750);}
   this.chestArmor.setVisible(!!gear.chest);if(gear.chest)this.chestArmor.setFillStyle(color(gear.chest));
-  this.helmet.setVisible(!!gear.helmet);if(gear.helmet)this.helmet.setFillStyle(color(gear.helmet));
   this.leftBoot.setFillStyle(gear.boots?color(gear.boots):0x302b27);this.rightBoot.setFillStyle(gear.boots?color(gear.boots):0x302b27);
   for(const limb of [this.leftThigh,this.rightThigh])for(const shape of limb.list.slice(0,2))shape.setFillStyle(gear.pants?color(gear.pants):0x45404a);
   for(const limb of [this.leftForearm,this.rightForearm])for(const shape of limb.list.slice(0,2))shape.setFillStyle(gear.gloves?color(gear.gloves):0xd4ac86);

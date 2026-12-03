@@ -41,8 +41,8 @@ test('unequip failure preserves the equipped object, inventory and returned item
  assert.equal(unequipFromSlot(hero,'weapon',()=>false).reason,'save');assert.deepEqual(hero,before);assert.equal(hero.equipment.weapon,old);assert.equal(hero.inventory,inv);
  assert.equal(unequipFromSlot(hero,'weapon',()=>true).ok,true);assert.equal(unequipFromSlot(hero,'weapon',()=>true).reason,'missing');assert.equal(hero.inventory.filter(x=>x===old).length,1);
 });
-test('all nine existing slots have localized names; no model slots are invented',()=>{
- assert.deepEqual(EQUIPMENT_SLOTS,['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield']);
+test('all eight active slots have localized names; no model slots are invented',()=>{
+ assert.deepEqual(EQUIPMENT_SLOTS,['weapon','chest','gloves','pants','boots','ring','amulet','shield']);
  for(const lang of ['ru','en','es']){for(const slot of EQUIPMENT_SLOTS)assert.notEqual(equipmentSlotName(slot,lang),slot);assert.ok(equipmentText(lang).title);if(lang!=='ru')for(const value of Object.values(equipmentText(lang)))assert.doesNotMatch(value,/[А-Яа-яЁё]/);}
  assert.deepEqual(itemDefinition(item('shield_1')).allowedClasses,['paladin','warrior']);
 });
@@ -52,10 +52,10 @@ test('preview shutdown releases each GPU object and lease exactly once',async()=
  EquipmentPreview.prototype.release.call(view,record);EquipmentPreview.prototype.release.call(view,record);assert.deepEqual(calls,{actor:1,root:1,texture:1});assert.equal(view.resources,null);
 });
 
-test('all nine real slots support independent replacement and removal without changing their catalogue',()=>{
- const ids=['weapon_warrior_1','helmet_0','chest_0','gloves_0','pants_0','boots_0','ring_0','amulet_0','shield_1'];const hero=createCharacter({classId:'warrior',level:56,equipment:{},inventory:ids.map(id=>item(id,'rare'))});const objects=[...hero.inventory];
+test('all eight real slots support independent replacement and removal without changing their catalogue',()=>{
+ const ids=['weapon_warrior_1','chest_0','gloves_0','pants_0','boots_0','ring_0','amulet_0','shield_1'];const hero=createCharacter({classId:'warrior',level:56,equipment:{},inventory:ids.map(id=>item(id,'rare'))});const objects=[...hero.inventory];
  for(const slot of EQUIPMENT_SLOTS){const index=hero.inventory.findIndex(i=>itemDefinition(i).slot===slot);assert.ok(index>=0);assert.equal(equipFromBag(hero,index,()=>true).ok,true);assert.equal(itemDefinition(hero.equipment[slot]).slot,slot);}
  assert.deepEqual(Object.keys(hero.equipment),EQUIPMENT_SLOTS);assert.equal(hero.inventory.length,0);
  for(const slot of EQUIPMENT_SLOTS)assert.equal(unequipFromSlot(hero,slot,()=>true).ok,true);
- assert.deepEqual(hero.equipment,{});assert.deepEqual(hero.inventory,objects);assert.equal(new Set(hero.inventory).size,9);
+ assert.deepEqual(hero.equipment,{});assert.deepEqual(hero.inventory,objects);assert.equal(new Set(hero.inventory).size,8);
 });

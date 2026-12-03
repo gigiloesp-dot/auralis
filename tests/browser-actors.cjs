@@ -30,7 +30,7 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
      unarmedFrames.push(painted.currentFrame);
     }
     const baseOnly=painted.entry.baseBody===true&&painted.entry.bakedEquipment===false&&!s.textures.exists('actor-'+h.classId);
-    for(const slot of ['weapon','helmet','chest','gloves','pants','boots','ring','amulet','shield']){
+    for(const slot of ['weapon','chest','gloves','pants','boots','ring','amulet','shield']){
      const pair=Object.entries(ITEM_DEFS).find(([,d])=>d.slot===slot&&d.level<=h.level&&(!d.allowedClasses||d.allowedClasses.includes(h.classId)));if(!pair)continue;
      h.inventory=[{id:pair[0],rarity:'rare',quantity:1}];if(!equipItem(h,0).ok)throw Error('Real equipment rules rejected '+slot);const commands=draw();result.push({slot,previous,commands});previous=commands;
     }
