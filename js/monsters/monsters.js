@@ -49,6 +49,11 @@ export function clearDashPosition(hero,target,obstacles=[],clearance=12){
  return result;
 }
 
+// Apply AUR-211 after the encounter's existing mode, override and rounding.
+export const encounterHpFactor = (boss,level) => boss?10:level>=10?3:1;
+export const encounterAttackFactor = boss => boss?6:1;
+export const applyEncounterBalance = kind => ({...kind,hp:kind.hp*encounterHpFactor(kind.boss,kind.level),attack:kind.attack*encounterAttackFactor(kind.boss)});
+
 export function monsterKind(descriptor){
  const base=MONSTER_TYPES[descriptor.type]||MONSTER_TYPES.forestWolf;
  const level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.floor(descriptor.level||base.level)));
@@ -62,5 +67,6 @@ export function monsterKind(descriptor){
   xp:descriptor.xp||Math.round((base.xp*downscale+delta*12)*(boss?3:1)),gold:descriptor.gold||Math.round((base.gold*downscale+delta)*(boss?7:1)),
   respawnMs:boss?(descriptor.respawnMs||2400000):Math.max(ORDINARY_RESPAWN_MS,Number.isFinite(descriptor.respawnMs)?descriptor.respawnMs:ORDINARY_RESPAWN_MS)};
  for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
- const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);return traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
+ const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
+ return applyEncounterBalance(tuned);
 }

@@ -21,7 +21,7 @@ test('all seventeen dungeon interiors have traversable chamber and corridor rout
 });
 test('difficulty scales actual monster health and damage by twenty or thirty percent',()=>{
  for(const d of DUNGEONS){const easy=createDungeonContent(d.id,'easy');for(const [difficulty,multiplier]of [['medium',1.2],['hard',1.3]]){
-  const c=createDungeonContent(d.id,difficulty);for(const [a,b]of [[easy.camps[0].spawns[0],c.camps[0].spawns[0]],[easy.bosses[0],c.bosses[0]]]){const base=monsterKind(a),scaled=monsterKind(b);assert.ok(Math.abs(scaled.hp-base.hp*multiplier)<=1);assert.ok(Math.abs(scaled.attack-base.attack*multiplier)<=1);}
+  const c=createDungeonContent(d.id,difficulty);for(const [a,b]of [[easy.camps[0].spawns[0],c.camps[0].spawns[0]],[easy.bosses[0],c.bosses[0]]]){const base=monsterKind(a),scaled=monsterKind(b);assert.ok(Math.abs(scaled.hp-base.hp*multiplier)<=(base.boss?10:base.level>=10?3:1));assert.ok(Math.abs(scaled.attack-base.attack*multiplier)<=(base.boss?6:1));}
  }}
 });
 test('entry requires level, proximity and living hero and preserves failure state',()=>{

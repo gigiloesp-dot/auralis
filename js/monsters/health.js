@@ -10,8 +10,11 @@ export function recoverLivingMonster(monster,now,dt,inCombat=false){
  monster.hp=Math.min(monster.maxHp,monster.hp+monster.maxHp*MONSTER_RECOVERY_RATE*elapsed);
  return monster.hp!==before;
 }
-export function restoredLivingHp(state,maxHp,wallNow=Date.now()){
+export function restoredLivingHp(state,maxHp,wallNow=Date.now(),legacyMaxHp=maxHp){
  if(!(state?.hp>0)||!Number.isFinite(state.healthAt)||!Number.isFinite(state.recoverAfter))return maxHp;
  const seconds=Math.max(0,wallNow-Math.max(state.healthAt,state.recoverAfter))/1000;
- return Math.min(maxHp,state.hp+maxHp*MONSTER_RECOVERY_RATE*seconds);
+ const savedMax=Number.isFinite(state.maxHp)&&state.maxHp>0?state.maxHp:legacyMaxHp;
+ // Keep the percentage already wounded on reload, including old saves.
+ const carriedHp=maxHp*Math.min(1,state.hp/savedMax);
+ return Math.min(maxHp,carriedHp+maxHp*MONSTER_RECOVERY_RATE*seconds);
 }

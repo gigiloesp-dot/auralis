@@ -42,7 +42,8 @@ test('boss cycles through three telegraphed patterns and paladin third hit stuns
  const boss={id:'boss',type:'forestGuardian',x:2000,y:2000,level:5,bossType:'mini',patterns:['slam','charge','volley']};
  const {hero,system}=setup('paladin',{id:'test',camps:[],bosses:[boss],towns:[]},{x:2150,y:2000});const m=system.monsters[0];
  system.beginBossAttack(m,8000);assert.equal(m.windup.effect,'slam');system.cancelWindup(m);system.beginBossAttack(m,15000);assert.equal(m.windup.effect,'charge');system.finishBossAttack(m,16000);assert.ok(m.x>2000);system.beginBossAttack(m,22000);assert.equal(m.windup.effect,'volley');system.finishBossAttack(m,24000);assert.equal(system.hostileProjectiles.length,3);
- hero.x=m.x+35;m.hp=m.maxHp=10000;const previous=Math.random;Math.random=()=>.5;try{system.attack(25000);system.attack(26000);system.attack(27000);}finally{Math.random=previous;}
+ // Isolate the paladin combo from the charged hit, which is now lethal.
+ hero.hp=hero.maxHp;hero.x=m.x+35;m.hp=m.maxHp=10000;const previous=Math.random;Math.random=()=>.5;try{system.attack(25000);system.attack(26000);system.attack(27000);}finally{Math.random=previous;}
  assert.equal(system.scene.lastComboAttack,'shield');assert.equal(m.stunUntil,27900);
 });
 test('isometric display projects entity coordinates while combat stays in world coordinates',()=>{

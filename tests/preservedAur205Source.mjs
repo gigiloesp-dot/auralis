@@ -22,8 +22,19 @@ const updateBytes=readFileSync('docs/qa/v34/approved-source-deltas.json');
 assert.equal(sha(updateBytes),'7a53df66ba802fcb0a4432153ce4d5651363a85e4220282af3eab47a2ba81444');
 const update=JSON.parse(updateBytes);
 assert.equal(update.baseline,'3272ace9a94fce23acff19502739a8f11b5cf95e');
+const encounterBytes=readFileSync('docs/qa/aur211/approved-source-deltas.json');
+assert.equal(sha(encounterBytes),'824e88a2735943bc8b0a184d77538816d691ced535692180dfe59cfe9e1c32fe');
+const encounter=JSON.parse(encounterBytes);
+assert.equal(encounter.baseline,'774e32abb7024b65896feda29151446316723619');
+function readBeforeAur211(path){
+ const current=readFileSync(path),entry=encounter.files[path];if(!entry)return current;
+ assert.equal(sha(current),entry.after,path+' exact authorized AUR211 balance source');
+ const before=Buffer.from(entry.beforeSourceBase64,'base64');
+ assert.equal(sha(before),entry.before,path+' exact v36 source');
+ return before;
+}
 function readBeforeV34(path){
- const current=readFileSync(path),entry=update.files[path];if(!entry)return current;
+ const current=readBeforeAur211(path),entry=update.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact authorized v34 source');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact v33 source');

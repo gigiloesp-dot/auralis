@@ -30,6 +30,7 @@ export function normalizeWorldState(value){
   if(typeof state.returning==='boolean')normalized.returning=state.returning;
   if(Number.isInteger(state.behaviorSeed)&&state.behaviorSeed>=0&&state.behaviorSeed<=4294967295)normalized.behaviorSeed=state.behaviorSeed;
   if(Number.isFinite(state.hp)&&state.hp>=0)normalized.hp=state.hp;
+  if(Number.isFinite(state.maxHp)&&state.maxHp>0)normalized.maxHp=state.maxHp;
   if(Object.keys(normalized).length)result.monsters[id]=normalized;
  }
  if(plain(value?.regions))result.regions=copyProgress(value.regions,{maxDepth:5,maxEntries:5000,maxArray:1000})||{};

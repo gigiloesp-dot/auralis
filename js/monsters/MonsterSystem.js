@@ -14,7 +14,7 @@ import {rollEncounterLoot} from './encounterLoot.js';
 import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
 import {isMonsterStunned} from '../combat/monsterStun.js';
 import {equipmentStats} from '../equipment/items.js';
-import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,monsterKind} from './monsters.js';
+import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,monsterKind,encounterHpFactor,applyEncounterBalance} from './monsters.js';
 import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
 import {calculateDamage} from '../combat/combat.js';
@@ -54,14 +54,14 @@ export class MonsterSystem{
   const threat=this.isCombatHot(m,now)&&m.aggroUntil>now;
   const moved=distance(m,{x:m.homeX,y:m.homeY})>1;
   if(m.hp>=m.maxHp&&!moved&&!threat&&!m.returning){delete this.hero.worldState.monsters[m.key];return;}
-  this.hero.worldState.monsters[m.key]={hp:m.hp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed};
+  this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed};
  }
  syncAnnotations(m){const visible=this.canSee(m)&&m.hp<m.maxHp; m.hpBar.setVisible(visible);m.nameLabel.setVisible(visible);}
  get obstacles(){return this.scene.obstacles||[];}
  get diagnostics(){return this.stream?.diagnostics||{totalDescriptors:spawnPoints.length,loadedMonsters:this.monsters.length};}
  stateKey(d){return `${this.content?.id||'legacy'}:${d.id}`;}
  spawn(d){
-  const {x,y,type}=d,kind=this.content?monsterKind(d):MONSTER_TYPES[type],key=this.stateKey(d);
+  const {x,y,type}=d,kind=this.content?monsterKind(d):applyEncounterBalance(MONSTER_TYPES[type]),key=this.stateKey(d);
   let saved=this.content?.dungeon?dungeonMonsterState(this.hero,this.content,d):this.hero.worldState.monsters[key];
   // Old eleven-second deaths remain the same encounter, but obey the new
   // thirty-second interval when restored. World boss timestamps are untouched.
@@ -77,7 +77,7 @@ export class MonsterSystem{
   // hidden until update() checks the hero, neighbours and current obstacles.
   const pendingOrdinaryRespawn=!this.content?.dungeon&&!kind.boss&&saved?.deadUntil>0;
   const alive=!(saved?.visitKilled||saved?.deadUntil>Date.now()||pendingOrdinaryRespawn);
-  const m={...d,key,kind,nameLabel,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,kind.hp):0,maxHp:kind.hp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
+  const m={...d,key,kind,nameLabel,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,kind.hp,Date.now(),kind.hp/encounterHpFactor(kind.boss,kind.level)):0,maxHp:kind.hp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
   const clock=this.scene.playNow||0,wallNow=Date.now();
   m.visitKilled=saved?.visitKilled===true;
   m.aggroUntil=clock+Math.max(0,(saved?.aggroUntil||0)-wallNow);
