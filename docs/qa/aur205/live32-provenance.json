@@ -1,0 +1,132 @@
+{
+  "checkedAt": "2026-12-03T07:10:56.053595+00:00",
+  "url": "https://auralis-master-test.alertpine18.chatgpt.site/",
+  "build": {
+    "repository": "gigiloesp-dot/auralis",
+    "branch": "codex/auralis-master-development",
+    "sourceCommit": "910feea5133f5b33a03ecbd07fe9d1f7db4c0e8f",
+    "exportedAt": "2026-12-02T23:24:50.991699+00:00",
+    "pngCompression": {
+      "transform": "png-adaptive-deflate9-v1",
+      "files": 216,
+      "optimized": 105,
+      "originalBytes": 85987497,
+      "outputBytes": 83467102
+    },
+    "actorTextureDelivery": {
+      "manifest": "assets/actors/lossless-delivery.json",
+      "files": 344,
+      "sourceBytes": 356196526,
+      "deliveryBytes": 256125236
+    },
+    "externalActorDelivery": {
+      "manifest": "assets/actors/external-delivery.json",
+      "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+      "files": 73,
+      "bytes": 112635124
+    },
+    "release": 32,
+    "worldStage": "aur203-final",
+    "runtimeReusedFromSource": "ecf1b5fc064315693b5daf838b327cbd66d4fdc8",
+    "runtimePatchedPaths": [
+      "js/combat/geometry.js",
+      "js/monsters/MonsterSystem.js",
+      "js/quests/npcQuestIndicator.js",
+      "js/ui/LootPanel.js",
+      "js/ui/MapPanel.js",
+      "js/ui/Minimap.js",
+      "js/world/ChunkWorld.js",
+      "js/world/WorldRuntime.js",
+      "js/world/aur203AuthoringGeometry.js",
+      "js/world/aur203Layout.js",
+      "js/world/buildingFootprints.js",
+      "js/world/chunkGeometry.js",
+      "js/world/recoverPosition.js",
+      "js/world/regionalBridges.js",
+      "js/world/surface.js"
+    ],
+    "previousSource": "ecf1b5fc064315693b5daf838b327cbd66d4fdc8",
+    "baseSourceCommit": "ecf1b5fc064315693b5daf838b327cbd66d4fdc8",
+    "sourceTrack": "Test-only quality update based on published release 30; no AUR-205 changes from saved release 31."
+  },
+  "siteSourceCommit": "4c0de3c4156740f45968858db5ce0fc3f74ec8bf",
+  "runtimeFiles": [
+    {
+      "path": "js/combat/geometry.js",
+      "sha256": "4712caf6da43c8a7abebf05caa9d1bde2a00a91ddbca242ac2e4caeb4378d86d",
+      "bytes": 3230
+    },
+    {
+      "path": "js/monsters/MonsterSystem.js",
+      "sha256": "7e7001895319203dea65f91ed24642e2f472b412d833a22e61fc9087eac5345f",
+      "bytes": 39702
+    },
+    {
+      "path": "js/quests/npcQuestIndicator.js",
+      "sha256": "c873993e7264bc756412e9814bdc237e872493777c3abd882ac3ebf4dd5e13cf",
+      "bytes": 1596
+    },
+    {
+      "path": "js/ui/LootPanel.js",
+      "sha256": "7da966e2ff14451a47f4b9752420514cd16cc4561ebbf717c519c4428d4bbbf4",
+      "bytes": 7854
+    },
+    {
+      "path": "js/ui/MapPanel.js",
+      "sha256": "ea12b2c3745a7860ac0c3b69ac5d8d3a927fb6cfdbe6bcf808f21de13836c876",
+      "bytes": 9600
+    },
+    {
+      "path": "js/ui/Minimap.js",
+      "sha256": "a6fbd21c6452c7c5c6adb72be118286769763642bd638299d9634fbdcb51b713",
+      "bytes": 4856
+    },
+    {
+      "path": "js/world/ChunkWorld.js",
+      "sha256": "bfc9dd387c42e0a711d5636945cf5dc427e4b1bced52930e9cac7aaf80d70cd1",
+      "bytes": 12656
+    },
+    {
+      "path": "js/world/WorldRuntime.js",
+      "sha256": "a89cb5ecec23bdf5084d3be3c0969d72a8591a0690745f985b9500db5cbfdbf9",
+      "bytes": 7677
+    },
+    {
+      "path": "js/world/aur203AuthoringGeometry.js",
+      "sha256": "6f44590f11c5dd68bdc91fb7dc3de10bcf537ccdba05db05b3c6bf86d88184ab",
+      "bytes": 9379
+    },
+    {
+      "path": "js/world/aur203Layout.js",
+      "sha256": "51617136b8fcf70fb92f74e0a2c98d4087735947a6be6ff6f6cab1743cf504a7",
+      "bytes": 11088
+    },
+    {
+      "path": "js/world/buildingFootprints.js",
+      "sha256": "8434282325ce584142d81c9b138cb95f315adfe16816212c702037228c4212d9",
+      "bytes": 2783
+    },
+    {
+      "path": "js/world/chunkGeometry.js",
+      "sha256": "f610dd2d150c3b0d80425ddf7d233ce6f28d6d06dc0a6a9ede8b097bb1120f4b",
+      "bytes": 14595
+    },
+    {
+      "path": "js/world/recoverPosition.js",
+      "sha256": "7a84536a0dd2ef18e65030a1b0eb1fbf968c3410a2d19f8b2150cc84423ad5db",
+      "bytes": 665
+    },
+    {
+      "path": "js/world/regionalBridges.js",
+      "sha256": "afeb4d83781d7e9b9eabe3c0753e12beb67ed106fdb47daa5b7c9d54247554f4",
+      "bytes": 14238
+    },
+    {
+      "path": "js/world/surface.js",
+      "sha256": "16d77f9822d239bc4509f85bfede906f241211fa2fb7ca900e6f94757ec04680",
+      "bytes": 5395
+    }
+  ],
+  "githubSourceUnavailable": true,
+  "note": "Published release32 differs from AUR205; preserve it until exact source/tests and integration are resolved."
+}

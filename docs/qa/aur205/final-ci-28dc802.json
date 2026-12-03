@@ -1,0 +1,498 @@
+{
+  "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845",
+  "headSha": "28dc8028c10a326173b75198d4ffa1aa17d5ce66",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "task1_combat_loot",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515620,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515620"
+    },
+    {
+      "name": "task10_expansion_species (desert)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515871,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515871"
+    },
+    {
+      "name": "interface_package (skills)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515877,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515877"
+    },
+    {
+      "name": "interface_package (shell)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515885,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515885"
+    },
+    {
+      "name": "aur203_painted_species (north-bc)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515887,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515887"
+    },
+    {
+      "name": "task4_loot",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515890,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515890"
+    },
+    {
+      "name": "task10_expansion_species (forest)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515897,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515897"
+    },
+    {
+      "name": "task10_expansion_species (north)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515906,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515906"
+    },
+    {
+      "name": "task10_expansion_species (ancient)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515950,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515950"
+    },
+    {
+      "name": "task10_forest_fourth",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515953,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515953"
+    },
+    {
+      "name": "task2_interface (ru)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515964,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515964"
+    },
+    {
+      "name": "aur203_painted_species (ancient-cd)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515971,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515971"
+    },
+    {
+      "name": "aur203_painted_species (ancient-ab)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515979,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515979"
+    },
+    {
+      "name": "aur203_painted_species (desert-de)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515984,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515984"
+    },
+    {
+      "name": "android_ui_and_art",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515988,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515988"
+    },
+    {
+      "name": "aur203_painted_species (ancient-e-desert-a)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515989,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515989"
+    },
+    {
+      "name": "core_browser (ui)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077515998,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077515998"
+    },
+    {
+      "name": "interface_package (loot)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516000,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516000"
+    },
+    {
+      "name": "aur203_combat_and_materials",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516003,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516003"
+    },
+    {
+      "name": "task10_navigation (es)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516014,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516014"
+    },
+    {
+      "name": "character_travel_package (npc-only-travel)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516015,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516015"
+    },
+    {
+      "name": "task5_compact_ui (es)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516018,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516018"
+    },
+    {
+      "name": "task5_compact_ui (ru)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516028,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516028"
+    },
+    {
+      "name": "character_travel_package (character-equipment)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516033,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516033"
+    },
+    {
+      "name": "task9_progression (en)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516050,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516050"
+    },
+    {
+      "name": "task10_final_species (legacy-c)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516060,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516060"
+    },
+    {
+      "name": "task10_npcs_and_quests",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516062,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516062"
+    },
+    {
+      "name": "aur203_painted_species (desert-h)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516064,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516064"
+    },
+    {
+      "name": "validate",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516069,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516069"
+    },
+    {
+      "name": "core_browser (world)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516072,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516072"
+    },
+    {
+      "name": "first_dungeon",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516083,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516083"
+    },
+    {
+      "name": "task10_additional_species (ancient-desert-fourth)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516093,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516093"
+    },
+    {
+      "name": "task10_navigation (ru)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516096,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516096"
+    },
+    {
+      "name": "aur203_painted_species (desert-fg)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516097,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516097"
+    },
+    {
+      "name": "task9_world_and_soak",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516099,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516099"
+    },
+    {
+      "name": "aur205_comparison",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516113,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516113"
+    },
+    {
+      "name": "task10_final_species (north-fifth)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516133,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516133"
+    },
+    {
+      "name": "task10_outdoor_bosses",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516145,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516145"
+    },
+    {
+      "name": "task6_warrior_equipment",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516148,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516148"
+    },
+    {
+      "name": "task10_third_expansion_species (forest-third)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516160,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516160"
+    },
+    {
+      "name": "task2_interface (es)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516166,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516166"
+    },
+    {
+      "name": "task2_interface (en)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516170,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516170"
+    },
+    {
+      "name": "core_browser (quests)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516187,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516187"
+    },
+    {
+      "name": "task10_navigation (en)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516188,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516188"
+    },
+    {
+      "name": "task10_additional_species (desert-fifth)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516192,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516192"
+    },
+    {
+      "name": "task10_additional_species (forest-fifth)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516197,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516197"
+    },
+    {
+      "name": "task5_compact_ui (en)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516198,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516198"
+    },
+    {
+      "name": "task10_additional_species (north-fourth)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516203,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516203"
+    },
+    {
+      "name": "aur203_painted_species (forest-ab)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516237,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516237"
+    },
+    {
+      "name": "task10_third_expansion_species (ancient-desert-third)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516240,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516240"
+    },
+    {
+      "name": "aur203_painted_species (north-de)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516241,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516241"
+    },
+    {
+      "name": "character_travel_package (compact-skill-description)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516262,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516262"
+    },
+    {
+      "name": "task10_additional_species (final-eight)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516269,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516269"
+    },
+    {
+      "name": "task10_third_expansion_species (north-third)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516277,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516277"
+    },
+    {
+      "name": "task10_final_species (legacy-ab)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516279,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516279"
+    },
+    {
+      "name": "aur203_painted_species (desert-bc)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516315,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516315"
+    },
+    {
+      "name": "task10_gathering_and_regional_species",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516318,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516318"
+    },
+    {
+      "name": "aur203_painted_species (forest-e-north-a)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516363,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516363"
+    },
+    {
+      "name": "settlement_teleporters (es)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516366,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516366"
+    },
+    {
+      "name": "aur205_touch (ancient)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516367,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516367"
+    },
+    {
+      "name": "aur205_touch (desert)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516381,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516381"
+    },
+    {
+      "name": "task9_progression (es)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516389,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516389"
+    },
+    {
+      "name": "task10_world",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516398,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516398"
+    },
+    {
+      "name": "aur203_painted_species (forest-cd)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516425,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516425"
+    },
+    {
+      "name": "aur192_region_maps",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516442,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516442"
+    },
+    {
+      "name": "task9_progression (ru)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516475,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516475"
+    },
+    {
+      "name": "settlement_teleporters (en)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516502,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516502"
+    },
+    {
+      "name": "aur205_touch (forest)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516508,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516508"
+    },
+    {
+      "name": "aur205_touch (north)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516509,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516509"
+    },
+    {
+      "name": "settlement_teleporters (ru)",
+      "status": "completed",
+      "conclusion": "success",
+      "databaseId": 144077516546,
+      "url": "https://github.com/gigiloesp-dot/auralis/actions/runs/47055445845/job/144077516546"
+    }
+  ]
+}
