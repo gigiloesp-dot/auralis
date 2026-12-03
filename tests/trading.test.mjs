@@ -50,3 +50,20 @@ test('quest plants with explicit zero sale value stay owned and cannot be sold f
  }
  assert.equal(materialPrice({id:'wolfFang',rarity:'common'}),1);
 });
+
+test('AUR-071: live merchants across all four maps retain the normal rarity cap and special stock',async()=>{
+ const {merchantStock}=await import('../js/systems/trading.js');
+ const {getRegionContent}=await import('../js/world/regionContent.js');
+ let normal=0,special=0;
+ for(const region of ['forest','north','ancient','desert']){
+  for(const npc of getRegionContent(region).npcs){
+   const roles=npc.roles||[npc.role];
+   for(const level of [1,15,42,56])for(const classId of ['warrior','archer','mage','paladin','assassin','gunner']){
+    const stock=merchantStock({level,classId},npc);
+    if(roles.includes('specialMerchant')&&stock.some(i=>i.rarity==='legendary'))special++;
+    if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','rare'].includes(i.rarity)),npc.id);}
+   }
+  }
+ }
+ assert.ok(normal>0&&special>0);
+});

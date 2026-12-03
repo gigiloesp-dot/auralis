@@ -16,7 +16,7 @@ function memoryStorage(){const values=new Map();globalThis.localStorage={getItem
 
 test('ground descriptors reuse potion identities without catalogue/inventory registration',()=>{
  for(const id of ['hpPotion','mpPotion']){assert.equal(itemDefinition({id}),null);assert.equal(Object.hasOwn(ITEM_DEFS,id),false);assert.equal(groundDropDefinition({id}),GROUND_CONSUMABLES[id]);assert.deepEqual(normalizeInventory([{id,quantity:1}]),[]);assert.equal(lootCategory({id}),'chest');for(const lang of ['ru','en','es'])assert.equal(groundDropName({id},lang),GROUND_CONSUMABLES[id].names[lang]);}
- const hpArt=itemIcon(hp,groundDropDefinition(hp)),mpArt=itemIcon(mp,groundDropDefinition(mp));assert.match(hpArt,/data-item-kind="hpPotion"/);assert.match(mpArt,/data-item-kind="mpPotion"/);assert.match(hpArt,/#d75249/);assert.match(mpArt,/#4c9cdd/);for(const art of [hpArt,mpArt])assert.match(art,/<rect x="1" y="1" width="46" height="46"/);
+ const hpArt=itemIcon(hp,groundDropDefinition(hp)),mpArt=itemIcon(mp,groundDropDefinition(mp));assert.match(hpArt,/data-item-kind="hpPotion"/);assert.match(mpArt,/data-item-kind="mpPotion"/);assert.match(hpArt,/assets\/icons\/potions\/health\.png/);assert.match(mpArt,/assets\/icons\/potions\/mana\.png/);for(const art of [hpArt,mpArt])assert.match(art,/<rect x="1" y="1" width="46" height="46"/);
  assert.equal(groundDropDefinition({id:'inventedPotion'}),null);assert.equal(groundDropDefinition({id:'rustySword'}),itemDefinition({id:'rustySword'}));
 });
 

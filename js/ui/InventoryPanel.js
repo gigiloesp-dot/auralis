@@ -1,3 +1,4 @@
+import {potionImage,potionName,potionDescription} from './potionPresentation.js';
 import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiActions.js';
 import {className} from '../characters/classes.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
@@ -97,7 +98,9 @@ export class InventoryPanel{
  render(){
   const h=this.scene.hero,r=this.root;r.replaceChildren();
   const header=el('header',undefined,'inventory-heading');header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')),btn('✕',()=>this.close()));r.append(header);
-  const content=el('main',undefined,'inventory-page');r.append(content);const grid=el('div',undefined,'inventory-grid');content.append(grid);
+  const content=el('main',undefined,'inventory-page');r.append(content);
+  const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
+  const grid=el('div',undefined,'inventory-grid');content.append(grid);
   for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(art(item));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
   r.append(el('p',undefined,'inventory-message'));
  }

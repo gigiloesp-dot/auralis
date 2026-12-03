@@ -1,10 +1,13 @@
 import {targetText} from '../i18n/targetText.js';
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
-export function targetPanelBounds(width,{hudRight=260,minimapLeft=width-200,toolbarBottom=50,pauseBottom=50}={}){
+export function targetPanelBounds(width,{hudRight=260,minimapLeft=width-200,toolbarLeft=width,pauseLeft=width,toolbarBottom=50,pauseBottom=50,safeTop=5}={}){
  const leftLimit=Math.max(8,hudRight+10),rightLimit=Math.min(width-8,minimapLeft-10),available=rightLimit-leftLimit;
- if(available>=112){const panelWidth=Math.min(240,available);return {left:leftLimit+(available-panelWidth)/2,top:Math.max(toolbarBottom,pauseBottom)+8,width:panelWidth};}
+ const panelWidth=Math.round(Math.min(240,Math.max(112,available))*2/3);
+ const upperRight=Math.min(rightLimit,toolbarLeft-8,pauseLeft-8),upperSpace=upperRight-leftLimit;
+ if(upperSpace>=panelWidth)return {left:leftLimit+(upperSpace-panelWidth)/2,top:safeTop,width:panelWidth};
+ if(available>=112)return {left:leftLimit+(available-panelWidth)/2,top:Math.max(toolbarBottom,pauseBottom)+8,width:panelWidth};
  // Very narrow screens retain a top panel below both HUD bands.
- return {left:Math.max(8,(width-Math.min(220,width-16))/2),top:Math.max(144,toolbarBottom+8),width:Math.min(220,width-16)};
+ return {left:Math.max(8,(width-Math.min(147,width-16))/2),top:Math.max(144,toolbarBottom+8),width:Math.min(147,width-16)};
 }
 export class TargetPanel{
  constructor(scene){
@@ -15,7 +18,7 @@ export class TargetPanel{
  }
  position(){
   const health=document.getElementById('health')?.getBoundingClientRect(),map=document.getElementById('minimap')?.getBoundingClientRect(),toolbar=document.querySelector('.rpg-toolbar')?.getBoundingClientRect(),pause=document.getElementById('pause-btn')?.getBoundingClientRect();
-  const bounds=targetPanelBounds(window.innerWidth,{hudRight:health?.right,minimapLeft:map?.left,toolbarBottom:toolbar?.bottom,pauseBottom:pause?.bottom});
+  const bounds=targetPanelBounds(window.innerWidth,{hudRight:health?.right,minimapLeft:map?.left,toolbarLeft:toolbar?.width?toolbar.left:undefined,pauseLeft:pause?.width?pause.left:undefined,toolbarBottom:toolbar?.bottom,pauseBottom:pause?.bottom,safeTop:Math.max(5,document.getElementById('hud')?.getBoundingClientRect().top||0)});
   this.root.style.left=bounds.left+'px';this.root.style.top=bounds.top+'px';this.root.style.width=bounds.width+'px';
  }
  update(monster){

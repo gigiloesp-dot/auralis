@@ -74,3 +74,6 @@
 #inventory-panel .compare-equal{color:#d8d1bb}
 @media(max-width:700px){#inventory-panel .equipment-layout{grid-template-columns:minmax(0,1fr) minmax(165px,.8fr);gap:8px}#inventory-panel .equipment-summary .stat-line{padding:5px 2px;font-size:11px}}
 @media(max-height:430px){#inventory-panel .equipment-layout .equipment-summary{padding:5px}#inventory-panel .equipment-summary .stat-line{padding:3px 2px}}
+#inventory-panel .inventory-potions{display:flex;gap:8px;margin:0 0 6px}
+#inventory-panel .inventory-potion{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;background:#1a110c;border:1px solid #aa8555;border-radius:6px;color:#ffe7b0;font-size:12px}
+#inventory-panel .inventory-potion img{width:26px;height:26px;object-fit:contain}

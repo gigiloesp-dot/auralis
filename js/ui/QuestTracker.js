@@ -9,7 +9,11 @@ export class QuestTracker{
   this.scene=scene;this.closed=false;this.lastQuery=-Infinity;this.navigation=null;this.hudRoot=null;this.hudKey='';this.routeGuide=new QuestRouteGuide();
   this.arrow=document.createElement('div');this.arrow.className='quest-navigation-arrow';this.arrow.hidden=true;this.arrow.setAttribute('aria-hidden','true');
   const ns='http://www.w3.org/2000/svg';this.glyph=document.createElementNS(ns,'svg');this.glyph.setAttribute('viewBox','0 0 28 28');const path=document.createElementNS(ns,'path');path.setAttribute('d','M24 14L5 5L10 14L5 23Z');this.glyph.append(path);this.arrival=document.createElement('span');this.arrival.textContent='✓';this.arrival.className='quest-arrival-mark';this.arrow.append(this.glyph,this.arrival);document.body.append(this.arrow);
-  this.onPostUpdate=()=>this.update();scene.events.on('postupdate',this.onPostUpdate);
+  this.onResize=()=>this.positionHud();window.addEventListener('resize',this.onResize);this.onPostUpdate=()=>this.update();scene.events.on('postupdate',this.onPostUpdate);
+ }
+ positionHud(){
+  const hud=this.hud,xp=document.getElementById('experience')?.getBoundingClientRect(),labels=document.querySelector('#hud .hud-bottom')?.getBoundingClientRect();
+  if(hud&&xp?.width){hud.style.left=xp.left+'px';hud.style.top=(Math.max(xp.bottom,labels?.bottom||0)+4)+'px';}
  }
  get hud(){return this.scene.npcPanel?.journal||null;}
  select(id){const result=setTrackedQuest(this.scene.hero,id,{persist:()=>this.scene.save()});if(!result.ok)this.scene.notify?.(QUEST_NAV_TEXT[this.scene.language]?.storage||QUEST_NAV_TEXT.ru.storage);this.update(true);return result;}
@@ -24,8 +28,8 @@ export class QuestTracker{
  update(force=false){
   const s=this.scene,hud=this.hud;if(!s.hero||this.closed)return;
   const now=performance.now();if(force||now-this.lastQuery>=100){this.lastQuery=now;synchronizeTrackedQuest(s.hero,{persist:()=>s.save()});this.navigation=questNavigation(s.hero,{content:s.regionContent,language:s.language,liveMonsters:s.monsters?.monsters||[]});}
-  const nav=this.navigation,blocked=this.blocked();if(hud){hud.hidden=blocked||!nav;if(nav){const key=nav.questId+'|'+s.language+'|'+nav.title+'|'+nav.objectiveText+'|'+nav.routeText+'|'+nav.progress+'|'+nav.required+'|'+nav.ready;
-    if(hud!==this.hudRoot||key!==this.hudKey){this.hudRoot=hud;this.hudKey=key;const title=document.createElement('strong'),row=document.createElement('span'),goal=document.createElement('span'),progress=document.createElement('b');title.className='quest-tracker-title';row.className='quest-tracker-detail';goal.className='quest-tracker-goal';progress.className='quest-tracker-progress';title.textContent=nav.title;goal.textContent=(nav.routeText?nav.routeText+' · ':'')+nav.objectiveText;goal.title=goal.textContent;progress.textContent=nav.progress+'/'+nav.required;progress.dataset.trackProgress='true';row.append(goal,progress);hud.replaceChildren(title,row);hud.dataset.questId=nav.questId;hud.title=nav.title+' · '+goal.textContent+' · '+progress.textContent;}
+  const nav=this.navigation,blocked=this.blocked();if(hud){const wasHidden=hud.hidden;hud.hidden=blocked||!nav;if(wasHidden&&!hud.hidden)this.positionHud();if(nav){const key=nav.questId+'|'+s.language+'|'+nav.title+'|'+nav.objectiveText+'|'+nav.routeText+'|'+nav.progress+'|'+nav.required+'|'+nav.ready;
+    if(hud!==this.hudRoot||key!==this.hudKey){this.hudRoot=hud;this.hudKey=key;const title=document.createElement('strong'),row=document.createElement('span'),goal=document.createElement('span'),progress=document.createElement('b');title.className='quest-tracker-title';row.className='quest-tracker-detail';goal.className='quest-tracker-goal';progress.className='quest-tracker-progress';title.textContent=nav.title;goal.textContent=(nav.routeText?nav.routeText+' · ':'')+nav.objectiveText;goal.title=goal.textContent;progress.textContent=nav.progress+'/'+nav.required;progress.dataset.trackProgress='true';row.append(goal,progress);hud.replaceChildren(title,row);hud.dataset.questId=nav.questId;this.positionHud();hud.title=nav.title+' · '+goal.textContent+' · '+progress.textContent;}
    }}
   this.arrow.hidden=blocked||!nav;if(!nav){if(this.routeGuide.key!==null)this.routeGuide.clear();return;}
   const c=s.regionContent,hero=projectSurface(s.hero.x,s.hero.y,c),target=projectSurface(nav.waypoint.x,nav.waypoint.y,c),camera=s.cameras.main,view=camera.worldView,zoom=camera.zoom||1,entry=s.rig?.painted?.entry,sprite=s.rig?.painted?.sprite,top=(entry?.annotationHeight||sprite?.displayHeight*sprite?.originY||84)*zoom;
@@ -44,5 +48,5 @@ export class QuestTracker{
   }else{delete this.arrow.dataset.steeringAngle;delete this.arrow.dataset.steerX;delete this.arrow.dataset.steerY;}
   this.arrow.dataset.questId=nav.questId;this.arrow.dataset.targetRegion=wp.region;this.arrow.dataset.targetKind=wp.kind;this.arrow.dataset.targetX=String(wp.x);this.arrow.dataset.targetY=String(wp.y);this.arrow.dataset.worldDistance=String(distance);this.arrow.dataset.angle=String(Math.atan2(target.y-hero.y,target.x-hero.x));
  }
- destroy(){if(this.closed)return;this.closed=true;this.scene.events.off('postupdate',this.onPostUpdate);this.arrow.remove();const hud=this.hud;if(hud){hud.hidden=true;delete hud.dataset.questId;}this.navigation=null;this.hudRoot=null;this.routeGuide.reset(null);}
+ destroy(){if(this.closed)return;this.closed=true;this.scene.events.off('postupdate',this.onPostUpdate);window.removeEventListener('resize',this.onResize);this.arrow.remove();const hud=this.hud;if(hud){hud.hidden=true;delete hud.dataset.questId;}this.navigation=null;this.hudRoot=null;this.routeGuide.reset(null);}
 }

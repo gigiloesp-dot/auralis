@@ -1,3 +1,4 @@
+import {potionSprite} from './potionPresentation.js';
 // Vector equipment icons: crisp at mobile sizes; item tier and rarity affect appearance.
 const shapes={
  forestMoonflower:'<image href="assets/world/gathering/moonflower.png" x="4" y="4" width="40" height="40"/>',
@@ -9,8 +10,8 @@ const shapes={
  staff:'<path d="m16 45 10-29 5 2-10 29z" fill="#825b36" stroke="S" stroke-width="2"/><path d="m27 3 10 7-5 14-12-4-2-9z" fill="F" stroke="S" stroke-width="2"/><path d="m27 3 1 15 9-8m-9 8-8 2" fill="none" stroke="#e8f3ff" stroke-width="2"/>',
  cannon:'<path d="m7 31 9-17 26 10-7 17z" fill="#65747b" stroke="S" stroke-width="2"/><ellipse cx="39" cy="32" rx="6" ry="10" transform="rotate(22 39 32)" fill="#26383c" stroke="#b99b61" stroke-width="3"/><path d="m7 25-4 11 12 5 5-10m-5-17 5-7 8 4-2 9" fill="F" stroke="S" stroke-width="2"/><path d="m21 20 8 3m-11 3 8 3" stroke="#bacad0" stroke-width="2"/>',
  daggers:'<path d="m5 4 15 9 8 23-5 3L9 19zM43 4 28 13l-8 23 5 3 14-20z" fill="F" stroke="S" stroke-width="2"/><path d="m14 31 16-6m4 6-16-6M24 37l5 9m-5-9-5 9" stroke="#b69761" stroke-width="4"/>',
- hpPotion:'<path d="M18 4h12v12l9 13v11q-15 9-30 0V29l9-13z" fill="#cfe5df" stroke="S" stroke-width="2"/><path d="m14 28 6-8h8l6 8v10q-10 6-20 0z" fill="#d75249"/><path d="M19 4h10v6H19z" fill="#927047"/><path d="M21 24v11m-5-6h10" stroke="#ffe0bd" stroke-width="3"/><path d="m13 27 5-9" stroke="#fff" stroke-width="2" opacity=".7"/>',
- mpPotion:'<path d="M18 4h12v12l9 13v11q-15 9-30 0V29l9-13z" fill="#cfe5df" stroke="S" stroke-width="2"/><path d="m14 28 6-8h8l6 8v10q-10 6-20 0z" fill="#4c9cdd"/><path d="M19 4h10v6H19z" fill="#927047"/><path d="m25 22-7 9h6l-1 7 7-10h-6z" fill="#e1f7ff"/><path d="m13 27 5-9" stroke="#fff" stroke-width="2" opacity=".7"/>',
+ hpPotion:'<image href="'+potionSprite('hp')+'" x="3" y="3" width="42" height="42"/>',
+ mpPotion:'<image href="'+potionSprite('mp')+'" x="3" y="3" width="42" height="42"/>',
  boots:'<path d="M10 7h10v18l8 4v10H5v-9l5-4zM31 7h10v18l5 5v9H26V29l5-4z" fill="F" stroke="S" stroke-width="2"/><path d="M9 18h11m11 0h10M6 34h20m2 0h17" stroke="S" stroke-width="2"/>',
  weapon:'<path d="M24 4l5 8-3 24h-4l-3-24z" fill="F" stroke="S" stroke-width="2"/><path d="M12 33h24v5H12zM22 38h4v8h-4z" fill="S"/>',
  paladinSword:'<path d="m23 29 5-18 12-6-2 13-16 13z" fill="F" stroke="S" stroke-linejoin="round" stroke-width="2"/><path d="m28 22 9-13" stroke="#f4e3ba" stroke-width="2"/><path d="m19 30-7 11 4 3 8-11z" fill="#79502e" stroke="S" stroke-width="2"/><path d="m13 24 6 3 5-3 2 6 7 4-6 2-7-4-7-1z" fill="#d9aa56" stroke="S" stroke-linejoin="round" stroke-width="2"/><circle cx="22" cy="30" r="2" fill="#fff1ba"/><path d="m9 40 7 5" stroke="#d9aa56" stroke-linecap="round" stroke-width="3"/>',

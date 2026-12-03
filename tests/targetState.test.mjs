@@ -18,8 +18,14 @@ test('lost and occluded targets retain last observed HP only until combat expiry
 test('world reset clears old references and invalid engagements cannot revive stale HUD',()=>{
  const state=new TargetState(),a=monster('a');state.engage(a,100);assert.equal(state.clear(),true);assert.equal(state.update(200,{hero,monsters:[a]}),null);assert.equal(state.engage({...a,hp:0},300),false);assert.equal(state.engage(a,NaN),false);assert.equal(state.target,null);state.engage(a,400);assert.equal(state.update(0,{hero,monsters:[a]}),null,'restarted simulation clock clears previous region target');
 });
-test('target panel fits between hero bars and minimap below toolbar at mobile landscape sizes',()=>{
+test('target panel fits between hero bars and minimap at the highest clear position at mobile landscape sizes',()=>{
  for(const [width,height,hudRight,mapLeft]of [[640,360,267,444],[740,320,267,568],[844,390,267,648],[915,412,267,719]]){
-  const b=targetPanelBounds(width,{hudRight,minimapLeft:mapLeft,toolbarBottom:49,pauseBottom:50});assert.ok(b.left>=hudRight+10);assert.ok(b.left+b.width<=mapLeft-10);assert.ok(b.top>=58);assert.ok(b.top+43<height-180,'panel must stay above combat controls');assert.ok(b.width>=112&&b.width<=240);
+  const b=targetPanelBounds(width,{hudRight,minimapLeft:mapLeft,toolbarBottom:49,pauseBottom:50});assert.ok(b.left>=hudRight+10);assert.ok(b.left+b.width<=mapLeft-10);assert.equal(b.top,5);assert.ok(b.top+43<height-180,'panel must stay above combat controls');assert.equal(b.width,Math.round(Math.min(240,mapLeft-hudRight-20)*2/3));
  }
+});
+
+test('target panel leaves room for upper controls and honor safe top inset',()=>{
+ const b=targetPanelBounds(640,{hudRight:210,minimapLeft:480,toolbarLeft:300,toolbarBottom:49,pauseBottom:50,safeTop:16});
+ assert.equal(b.top,58);assert.equal(b.width,160);
+ assert.equal(targetPanelBounds(844,{safeTop:16}).top,16);
 });
