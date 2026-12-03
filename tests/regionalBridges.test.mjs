@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {getRegionContent} from '../js/world/regionContent.js';
+import {ChunkWorld} from '../js/world/ChunkWorld.js';
+import {bridgeLayout,bridgePoint,channelHalfWidth,channelX} from '../js/world/regionalBridges.js';
+import {BRIDGE_DESIGNS,paintReferenceBridge} from '../js/world/render/ReferenceBridgeArt.js';
+import {describeChunk,riverBlocked} from '../js/world/chunkGeometry.js';
+import {projectSurface,walkingSurfaceHeight,terrainSurfaceHeight,unprojectSurface} from '../js/world/surface.js';
+
+for(const [id,count] of [['forest',2],['north',4],['ancient',2],['desert',1]])test(id+': each raised bridge connects dry banks without blocking movement or teleporting the feet',()=>{
+ const c=getRegionContent(id),bs=bridgeLayout(c);assert.equal(bs.length,count);
+ const chunks=new Map(),world={content:c,get obstacles(){return [...chunks.values()].flatMap(r=>r.obstacles);}};
+ for(const b of bs){
+  assert.equal(bridgeLayout(c),bs);assert.equal(channelHalfWidth(c,b.y),id==='desert'?72:24);
+  for(let cy=Math.floor((b.y-240)/512);cy<=Math.floor((b.y+240)/512);cy++)for(let cx=Math.floor((b.x-240)/512);cx<=Math.floor((b.x+240)/512);cx++)chunks.set(cx+','+cy,describeChunk(c,cx,cy));
+  assert.equal([...chunks.values()].flatMap(r=>r.bridges).filter(q=>q.id===b.id).length,1,'owned by exactly one chunk');
+  for(const direction of [1,-1]){
+   let previous=null,highest=0;
+   for(let u=-b.halfLength-24;u<=b.halfLength+24;u+=2){
+    const p=bridgePoint(b,u*direction),z=walkingSurfaceHeight(c,p.x,p.y)-terrainSurfaceHeight(c,p.x,p.y);
+    assert.equal(ChunkWorld.prototype.isWalkable.call(world,p.x,p.y,18),true,b.id+' offset '+u);
+    const screen=projectSurface(p.x,p.y,c),back=unprojectSurface(screen.x,screen.y,c);
+    assert.ok(Math.hypot(back.x-p.x,back.y-p.y)<.13,b.id+' inverse at '+u);
+    if(previous!==null)assert.ok(Math.abs(z-previous)<=1.53,b.id+' height discontinuity');
+    previous=z;highest=Math.max(z,highest);
+   }
+   assert.equal(previous,0);assert.ok(highest>=b.peak-.02);
+  }
+   if(id==='desert'){const bank=bridgePoint(b,0,b.halfDeck);assert.ok(riverBlocked(c,bank.x,bank.y,12));}
+  else assert.ok(riverBlocked(c,channelX(c,b.y+600),b.y+600,4),b.id+' remote river stays impassable');
+  assert.equal(channelHalfWidth(c,b.y+Math.max(900,c.height-b.y)),id==='desert'?0:24);
+  const scene={add:{graphics:()=>{const g={};for(const fn of ['setName','setDepth','fillStyle','lineStyle','fillPoints','strokePoints','fillEllipse'])g[fn]=(...args)=>{if(fn==='setDepth')g.depth=args[0];if(fn==='setName')g.name=args[0];return g;};return g;}}};
+  const paint=paintReferenceBridge(scene,c,b),near=paint.find(o=>o.name===b.id+'-near-7'),far=paint.find(o=>o.name===b.id+'-far-7');
+  assert.ok(paint.length>=11&&paint.length<115);if(near&&far)assert.ok(near.depth>far.depth);
+ }
+});
+test('bridges and channels are off in dungeons and arena instances',()=>{
+ for(const marker of ['dungeon','arena']){const c={...getRegionContent('forest'),[marker]:true};assert.equal(bridgeLayout(c).length,0);assert.equal(channelHalfWidth(c,6854),0);assert.equal(riverBlocked(c,7007,6854),false);}
+});
+
+test('approved bridge references have distinct silhouettes, decking and rail construction',()=>{
+ assert.deepEqual(Object.values(BRIDGE_DESIGNS).map(d=>[d.concept,d.deck,d.rail,d.arches]),[
+  [1,'oak','double timber',1],
+  [3,'gray flagstone','snow and X-brace',2],
+  [5,'weathered flagstone','broken stone coping',3],
+  [7,'sandstone ashlar','terracotta frieze',1],
+ ]);
+});

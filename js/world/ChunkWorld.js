@@ -1,4 +1,6 @@
-import {paintRoadSurface,paintProjectedBridge} from './render/RoadSurface.js';
+import {paintRoadSurface} from './render/RoadSurface.js';
+import {paintRegionalWater} from './regionalBridges.js';
+import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {arrivalAppearance} from './arrivalAppearance.js';
 import {isRegionalGroundGate} from './mapPresentation.js';
@@ -10,7 +12,7 @@ import {blockingObstacles} from '../monsters/movementProfiles.js';
 import {ENVIRONMENT_ART,environmentFrame} from '../assets/environmentArt.js';
 import {bakeTexture} from '../assets/bakeTexture.js';
 import {biomeZones,paintBiomes} from './biomes.js';
-import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForChunk,riverX,riverBlocked,dungeonFloorContains} from './chunkGeometry.js';
+import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForChunk,riverBlocked,dungeonFloorContains} from './chunkGeometry.js';
 import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief} from './surface.js';
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
 export class ChunkWorld{
@@ -67,13 +69,13 @@ export class ChunkWorld{
   else{
    paintBiomes(g,c,data);
    for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
-   g.lineStyle((c.river?.halfWidth||24)*2,palette.water);g.beginPath();for(let y=data.y-40;y<data.y+data.height+40;y+=12){const x=riverX(c,y)-data.x;if(y===data.y-40)g.moveTo(x,y-data.y);else g.lineTo(x,y-data.y);}g.strokePath();
    paintRoadSurface(g,c,data,roadsForChunk(c,data));
+   paintRegionalWater(g,c,data);
   }
   paintRelief(g,c,data);const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;bakeTexture(g,sourceKey,data.width,data.height);let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const objects=[ground],occluders=[],npcActors=[],npcIndicators=[];
   for(const d of data.decorations){const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(surfaceDepth(c,d.x,d.y));objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds)occluders.push({decoration:d,bounds:image.getBounds()});}
-  for(const bridge of data.bridges){const p=project(bridge.x,bridge.y,c),b=s.add.graphics().setPosition(p.x,p.y).setDepth(-99000);paintProjectedBridge(b,c,bridge,project,riverX);objects.push(b);}
+  for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of data.npcs){const p=project(npc.x,npc.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,npc.x,npc.y)),torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5)]);const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);npcIndicators.push(new NpcQuestIndicator(s,b,npc));objects.push(b);}
   const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(p=>Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy),...(c.dungeon&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit].filter(p=>p&&Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy):[])];

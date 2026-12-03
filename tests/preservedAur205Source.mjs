@@ -5,8 +5,19 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const bytes=readFileSync('docs/qa/aur205/approved-source-deltas.json');
 assert.equal(sha(bytes),'82e55bad04c5c67cddf144e9b4d0f903fbcddf78417a90769e8b6b66157fcfab');
 const approved=JSON.parse(bytes);assert.equal(approved.baseline,'69fc0848e6ca7971cc42e59e1c28e49237a22242');
+// Read the exact pre-bridge file before applying the older AUR-205 ledger.
+const bridgeBytes=readFileSync('docs/qa/aur193/reference-bridges-source.json');
+assert.equal(sha(bridgeBytes),'8057a04004e712b0b656f3f38ef5ed4b34b55803e8abb89089e21440c0dc7718');
+const bridges=JSON.parse(bridgeBytes);
+assert.equal(bridges.baseline,'28dc8028c10a326173b75198d4ffa1aa17d5ce66');
+function readBeforeBridges(path){
+ const current=readFileSync(path),entry=bridges.files[path];if(!entry)return current;
+ assert.equal(sha(current),entry.after,path+' exact AUR193 bridge delta');
+ const before=Buffer.from(entry.beforeSourceBase64,'base64');
+ assert.equal(sha(before),entry.before,path+' exact pre-AUR193 source');return before;
+}
 export function readBeforeAur205(path,encoding){
- const current=readFileSync(path),entry=approved.files[path];if(!entry)return encoding?current.toString(encoding):current;
+ const current=readBeforeBridges(path),entry=approved.files[path];if(!entry)return encoding?current.toString(encoding):current;
  assert.equal(sha(current),entry.after,path+' exact approved AUR205 implementation');
  if(entry.beforeSourceBase64===null)return encoding?current.toString(encoding):current;
  const before=Buffer.from(entry.beforeSourceBase64,'base64');assert.equal(sha(before),entry.before,path+' exact pre-AUR205 source');return encoding?before.toString(encoding):before;
