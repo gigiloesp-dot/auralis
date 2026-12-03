@@ -26,7 +26,7 @@ const encounterBytes=readFileSync('docs/qa/aur211/approved-source-deltas.json');
 assert.equal(sha(encounterBytes),'824e88a2735943bc8b0a184d77538816d691ced535692180dfe59cfe9e1c32fe');
 const encounter=JSON.parse(encounterBytes);
 assert.equal(encounter.baseline,'774e32abb7024b65896feda29151446316723619');
-function readBeforeAur211(path){
+export function readBeforeAur211(path){
  const current=readFileSync(path),entry=encounter.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact authorized AUR211 balance source');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');

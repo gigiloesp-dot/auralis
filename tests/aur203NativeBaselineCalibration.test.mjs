@@ -271,9 +271,10 @@ test('four lower-native-level expansion kinds keep exact pre-calibration native 
  for(const [id,saved]of Object.entries(before.species)){
   const row=AUR203_SPECIES[id],base=MONSTER_TYPES[row.type],actual=monsterKind({type:row.type,speciesId:id,level:row.nativeLevel});
   assert.equal(row.nativeLevel,saved.nativeLevel);assert.equal(base.level,saved.nativeLevel);assert.equal(base.sourceArchetype,saved.kind.sourceArchetype);
-  assert.deepEqual(Object.fromEntries(Object.keys(saved.stats).map(field=>[field,actual[field]])),saved.stats,id+' native combat values');
+  const legacy={...actual,hp:actual.hp/(actual.level>=10?3:1)};
+  assert.deepEqual(Object.fromEntries(Object.keys(saved.stats).map(field=>[field,legacy[field]])),saved.stats,id+' native combat values before AUR-211');
   for(const field of ['names','family','loot','movementProfile','abilityConfig','behaviorConfig','respawnMs','boss'])assert.deepEqual(actual[field],saved.kind[field],id+'/'+field);
-  assert.deepEqual(actual,saved.kind,id+' complete native kind remains exact');
+  assert.deepEqual(legacy,saved.kind,id+' complete native kind remains exact before AUR-211');
  }
 });
 
@@ -296,7 +297,7 @@ test('four calibrated baselines use unchanged finite higher-level formulas throu
   const base=MONSTER_TYPES[saved.type];let previousHP=0;
   for(let level=saved.nativeLevel;level<=56;level++){
    const delta=level-base.level,actual=monsterKind({type:saved.type,speciesId:id,level});assert.ok(delta>=0);
-   assert.equal(actual.hp,Math.round(base.hp+delta*16+delta*delta*.55));assert.equal(actual.attack,Math.round(base.attack+delta*2));
+   assert.equal(actual.hp,Math.round(base.hp+delta*16+delta*delta*.55)*(level>=10?3:1));assert.equal(actual.attack,Math.round(base.attack+delta*2));
    assert.equal(actual.xp,Math.round(base.xp+delta*12));assert.equal(actual.gold,Math.round(base.gold+delta));
    assert.equal(actual.defense,base.defense+delta*.8);assert.equal(actual.magicDefense,Math.round(base.magicDefense+delta*.65));
    for(const field of ['hp','attack','xp','gold','speed'])assert.ok(Number.isFinite(actual[field])&&actual[field]>0);

@@ -120,7 +120,7 @@ test('all169 previous identities preserve descriptors, PNG/atlas bytes, traits,1
   assert.deepEqual(speciesTraits(row.id),row.traits,row.id+'/traits');
   const c=getRegionContent(row.id.split('-species-')[0]),camp=c.camps.find(c=>c.speciesId===row.id);
   assert.equal(hash(JSON.stringify(camp)),row.campHash,row.id+'/camp and all11 descriptors');
-  assert.equal(hash(JSON.stringify(camp.spawns.map(monsterKind))),row.residentKindsHash,row.id+'/all11 complete kinds');
+  assert.equal(hash(JSON.stringify(camp.spawns.map(spawn=>{const kind=monsterKind(spawn);return {...kind,hp:kind.hp/(kind.level>=10?3:1)};}))),row.residentKindsHash,row.id+'/all11 complete kinds');
   assert.equal(hash(JSON.stringify(camp.spawns.map(s=>movementProfile(monsterKind(s))))),row.residentProfilesHash,row.id+'/all11 complete movement profiles');
  }
 });

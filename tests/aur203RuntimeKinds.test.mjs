@@ -1,3 +1,4 @@
+import {readBeforeAur211} from './preservedAur205Source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,8 +14,8 @@ test('the exact24 release26 archetypes and every old formula byte survive only t
  assert.equal(sha(bytes),'d9f9fe7da847fab873dbe2c43b083b99097e334905880b06edcc73a5a8389791');assert.equal(baseline.sourceCommit,'e80d0efc6f12577d31364abfc8448d905f299227');assert.equal(baseline.capturedBeforeFirst20RuntimeRegistration,true);
  assert.equal(Object.keys(baseline.types).length,24);assert.equal(Object.keys(MONSTER_TYPES).length,108);
  for(const [id,kind]of Object.entries(baseline.types))assert.deepEqual(MONSTER_TYPES[id],kind,id+' cannot change for a new species');
- assert.equal(sha(monsterKind.toString()),baseline.monsterKindFunctionSHA256);
- let source=readFileSync(new URL('../js/monsters/monsters.js',import.meta.url),'utf8');
+ let source=readBeforeAur211('js/monsters/monsters.js').toString('utf8');
+ assert.equal(sha(source.slice(source.indexOf('function monsterKind(')).trimEnd()),baseline.monsterKindFunctionSHA256);
  const addedImport="import {createAur203MonsterTypes} from"+" './aur203Species.js';\n",addedFactory='export const MONSTER_TYPES=Object.freeze({...BASE_MONSTER_TYPES,...createAur203MonsterTypes(BASE_MONSTER_TYPES)});\n',oldDeclaration='export const MONSTER_TYPES=Object.freeze({',newDeclaration='const BASE_MONSTER_TYPES=Object.freeze({';
  for(const fragment of [addedImport,addedFactory,newDeclaration])assert.equal(source.split(fragment).length,2,'Registry integration must have exactly its documented lines');
  source=source.replace(addedImport,'').replace(addedFactory,'').replace(newDeclaration,oldDeclaration);assert.equal(sha(source),baseline.sourceSHA256,'No original source, skill, loot or combat formula changed');

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {AUR203_SPECIES} from '../js/monsters/aur203Species.js';
-import {monsterKind} from '../js/monsters/monsters.js';
+import {encounterHpFactor,monsterKind} from '../js/monsters/monsters.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {movementProfile} from '../js/monsters/movementProfiles.js';
 const report=JSON.parse(readFileSync('docs/bestiary/AUR_203_SPECIES.json')),sha=value=>createHash('sha256').update(value).digest('hex');
@@ -18,11 +18,11 @@ test('separate full-world catalogue preserves original257 catalogue bytes and ac
  assert.deepEqual(Object.fromEntries(Object.entries(report.regions).map(([id,row])=>[id,row.camps])),{forest:97,north:94,ancient:62,desert:88});
 });
 
-test('catalogue native stats, exact current homes and effective abilities match all actual341 runtime camps',()=>{
+test('catalogue pre-AUR-211 native stats, exact current homes and effective abilities match all actual341 runtime camps',()=>{
  const byId=new Map(report.species.map(row=>[row.id,row]));let residents=0;
  for(const region of ['forest','north','ancient','desert'])for(const camp of getRegionContent(region).camps){
   const row=byId.get(camp.plannedSpeciesId),kind=monsterKind(camp.spawns[0]),profile=movementProfile(kind);assert.equal(row.nativeLevel,camp.level);assert.deepEqual(row.position,{x:camp.x,y:camp.y});assert.deepEqual(row.names,kind.names);
-  for(const field of Object.keys(row.stats))assert.equal(row.stats[field],kind[field]);assert.deepEqual(row.abilities,profile.abilityPattern||[profile.ability]);assert.deepEqual(row.behaviorConfig,kind.behaviorConfig||{});
+  for(const field of Object.keys(row.stats))assert.equal(row.stats[field],field==='hp'?kind.hp/encounterHpFactor(kind.boss,kind.level):kind[field]);assert.deepEqual(row.abilities,profile.abilityPattern||[profile.ability]);assert.deepEqual(row.behaviorConfig,kind.behaviorConfig||{});
   assert.deepEqual(row.residents,camp.spawns.map(spawn=>({id:spawn.id,x:spawn.x,y:spawn.y,level:spawn.level})));residents+=row.residents.length;
  }assert.equal(residents,3751);
 });

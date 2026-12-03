@@ -1,3 +1,4 @@
+import {monsterKind} from '../js/monsters/monsters.js';
 // Live-engine,finite-resource controller trial. This is an automated simulation,
 // not a manual solo victory,physical Android test or measured player average.
 import assert from 'node:assert/strict';
@@ -70,7 +71,7 @@ export function simulateStoneGiantBattle(classId,{maxDurationSeconds=3600,stepMs
  Math.random=rngFor(seed);Date.now=()=>WALL_BASE+Math.floor(now);
  const metrics={damageDealt:0,bossHealing:0,incomingAttempts:0,damageTaken:0,incomingHits:0,incomingTimeline:[],minimumHp:hero.hp,minimumMp:hero.mp,healingObserved:0,hpPotionsUsed:0,mpPotionsUsed:0,casts:{},castTimeline:[],potionTimeline:[],phases:[],phaseTimeline:[],telegraphs:0,aoeDodges:0,aoeDangerAtRelease:0,cancelledTelegraphs:0,basicAttackImpacts:0,successfulBasicInputs:0,playerProjectiles:0,hostileProjectiles:0,scheduledEffects:0,peakPlayerProjectiles:0,peakHostileProjectiles:0,peakPendingEffects:0,movingFrames:0,totalFrames:0,distanceMoved:0,maxControllerStep:0,skillRepositions:0,leashReturns:0,rangeRejections:0,manaRejections:0,geometryObstacles:arena.obstacles.length};
  try{
-  system=new MonsterSystem(scene,hero,()=>{},content);target=system.monsters.find(m=>m.id===arena.descriptor.id);assert.ok(target&&target.kind.encounter==='stoneGiant');assert.equal(target.maxHp,arena.descriptor.maxHp);
+  system=new MonsterSystem(scene,hero,()=>{},content);target=system.monsters.find(m=>m.id===arena.descriptor.id);assert.ok(target&&target.kind.encounter==='stoneGiant');assert.equal(target.maxHp,monsterKind(arena.descriptor).hp);
   const realHit=system.hit.bind(system);system.hit=(m,amount,at,critical)=>{const hp=m.hp;realHit(m,amount,at,critical);if(m===target)metrics.damageDealt+=Math.max(0,hp-m.hp);};
   const realHurt=system.hurtHero.bind(system);system.hurtHero=(...args)=>{const hp=hero.hp;metrics.incomingAttempts++;realHurt(...args);const damage=Math.max(0,hp-hero.hp);metrics.damageTaken+=damage;if(damage>0){metrics.incomingHits++;metrics.incomingTimeline.push({at:round(now),damage,hp:hero.hp,hero:{x:round(hero.x),y:round(hero.y)},boss:{x:round(target.x),y:round(target.y)},distance:round(distance(hero,target)),ability:target.giantEncounter?.attack?.name||null});}};
   const realLaunch=system.launch.bind(system);system.launch=(...args)=>{const r=realLaunch(...args);if(r)metrics.playerProjectiles++;return r;};

@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
 import {getRegionContent} from '../js/world/regionContent.js';
-import {monsterKind} from '../js/monsters/monsters.js';
+import {encounterHpFactor,monsterKind} from '../js/monsters/monsters.js';
 import {AUR203_SPECIES} from '../js/monsters/aur203Species.js';
 import {INTEGRATED_SPECIES_ART} from '../js/assets/speciesArtRegistry.js';
 import {movementProfile} from '../js/monsters/movementProfiles.js';
@@ -61,7 +61,7 @@ export function buildAur203Catalogue(){
     if(['desert-species-069','desert-species-076'].includes(id))image.provenance.finalTransparencyRepairManifest=reference('art/source/aur203-desert-b/art-readiness-manifest.json');
     assert.ok(materialId&&material,'registered thematic material '+id);added++;
    }else assert.ok(oldById.has(id),'preserved earlier identity '+id);
-   species.push({id,campId:camp.id,region,cohort:definition?'aur203-added84':'preserved257',names:kind.names,type:camp.type,sourceArchetype:kind.sourceArchetype||camp.type,nativeLevel:camp.level,biome:definition?.biome||climateAt(content,camp.x,camp.y).id,position:{x:camp.x,y:camp.y},residents:camp.spawns.map(spawn=>({id:spawn.id,x:spawn.x,y:spawn.y,level:spawn.level})),stats:Object.fromEntries(['hp','attack','defense','magicDefense','speed','xp','gold','respawnMs'].map(key=>[key,kind[key]])),abilities:profile.abilityPattern||[profile.ability],movementProfile:kind.movementProfile,movement:profile.movement,locomotion:profile.locomotion,abilityConfig:profile,behaviorConfig:kind.behaviorConfig||{},stunOnStomp:profile.stunOnStomp?{durationMs:profile.stunOnStomp,windupMs:profile.windup,postStunImmunityMs:1000}:null,loot:{label:kind.loot,materialId,material:material?{names:material.names,slot:material.slot,saleValue:material.saleValue,icon:reference(material.iconURL)}:null,policy:'Existing loot pipeline and gear probabilities retained'},art:image,artStatus:definition?'original48PoseModel':oldById.get(id).status});
+   species.push({id,campId:camp.id,region,cohort:definition?'aur203-added84':'preserved257',names:kind.names,type:camp.type,sourceArchetype:kind.sourceArchetype||camp.type,nativeLevel:camp.level,biome:definition?.biome||climateAt(content,camp.x,camp.y).id,position:{x:camp.x,y:camp.y},residents:camp.spawns.map(spawn=>({id:spawn.id,x:spawn.x,y:spawn.y,level:spawn.level})),stats:Object.fromEntries(['hp','attack','defense','magicDefense','speed','xp','gold','respawnMs'].map(key=>[key,key==='hp'?kind.hp/encounterHpFactor(kind.boss,kind.level):kind[key]])),abilities:profile.abilityPattern||[profile.ability],movementProfile:kind.movementProfile,movement:profile.movement,locomotion:profile.locomotion,abilityConfig:profile,behaviorConfig:kind.behaviorConfig||{},stunOnStomp:profile.stunOnStomp?{durationMs:profile.stunOnStomp,windupMs:profile.windup,postStunImmunityMs:1000}:null,loot:{label:kind.loot,materialId,material:material?{names:material.names,slot:material.slot,saleValue:material.saleValue,icon:reference(material.iconURL)}:null,policy:'Existing loot pipeline and gear probabilities retained'},art:image,artStatus:definition?'original48PoseModel':oldById.get(id).status});
    residents+=camp.spawns.length;
   }
   regionSummary[region]={camps:content.camps.length,residents,preservedCamps:content.camps.length-added,addedCamps:added};
