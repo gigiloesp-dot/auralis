@@ -115,6 +115,25 @@ const path=require('node:path');
    }
    await release();throw Error('Walking timed out: '+JSON.stringify({target,trace,hero:await read()}));
   };
+  const collectEarnedLoot=async()=>{
+   const expiredCandidates=[];
+   for(let attempt=0;attempt<4;attempt++){
+    const snapshot=await page.evaluate(async()=>{const {GROUND_LOOT_LIFETIME_MS}=await import('/js/loot/groundLoot.js'),h=Auralis.game.scene.getScene('world').hero;return {lifetime:GROUND_LOOT_LIFETIME_MS,drops:Object.fromEntries(Object.entries(h.worldState?.groundLoot?.drops||{}).map(([id,d])=>[id,{createdAt:d.createdAt}]))};});
+    try{return {collectedInFinalPass:await collectNearbyLoot(page,walkTo),expiredCandidates};}
+    catch(error){
+     const id=/^No rendered loot marker (.+)$/.exec(error.message)?.[1],original=id&&snapshot.drops[id];
+     if(!original||!Number.isFinite(original.createdAt))throw error;
+     const current=await page.evaluate(id=>({now:Date.now(),present:!!Auralis.game.scene.getScene('world').hero.worldState?.groundLoot?.drops?.[id]}),id);
+     // A real sixty-second drop can expire during the touch walk. Only that
+     // verified expiry permits a fresh collection pass. Missing live markers
+     // and every other pickup failure still fail this earned journey.
+     if(current.present||current.now-original.createdAt<snapshot.lifetime)throw error;
+     expiredCandidates.push({id,createdAt:original.createdAt,observedAt:current.now,lifetime:snapshot.lifetime});
+     console.log('JOURNEY expired ground drop during actual pickup walk',JSON.stringify(expiredCandidates.at(-1)));
+    }
+   }
+   throw Error('Repeated real loot expiry prevented a complete collection pass');
+  };
   // These two displayed contracts reward the same real starter-wolf hunt.
   // Accept before hunting; with Mira's four requests this uses the real six
   // active-quest limit and earns dungeon gear through ordinary/daily rewards.
@@ -137,7 +156,7 @@ const path=require('node:path');
   await release();assert.equal((await read()).quests.forestWolves.progress,5,'five kills must come from held basic attack');assert.equal(multitouch,true,'joystick and attack should work simultaneously');
   console.log('PASS five wolves defeated by real multitouch movement and basic attacks');
   if((await read()).hp<(await read()).maxHp*.65&&await page.getByRole('button',{name:'Зелье здоровья',exact:true}).isEnabled())await page.getByRole('button',{name:'Зелье здоровья',exact:true}).click();
-  console.log('JOURNEY physically collected anonymous drops',await collectNearbyLoot(page,walkTo));
+  console.log('JOURNEY physically collected anonymous drops',await collectEarnedLoot());
   await walkTo({x:1000,y:1120},25);
   await openNpc(page,'mira');
   await page.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Получить награду',exact:true}).click();
@@ -194,7 +213,7 @@ const path=require('node:path');
   const fightUntil=async(predicate,label,filter=()=>true,maxMs=90000)=>{
    const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,orbitDirection=1;
    while(Date.now()<deadline){
-    const h=await read();assert.equal(h.region,expectedRegion,'Unexpected transition or death during '+label);if(predicate(h)){await release();await collectNearbyLoot(page,walkTo);console.log('PASS',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp,seconds:Math.round((Date.now()-started)/1000)}));return;}
+    const h=await read();assert.equal(h.region,expectedRegion,'Unexpected transition or death during '+label);if(predicate(h)){await release();await collectEarnedLoot();console.log('PASS',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp,seconds:Math.round((Date.now()-started)/1000)}));return;}
     assert.ok(h.hp>0&&h.deathStartedAt===null,'hero died during '+label);
     if(h.level!==lastLevel){console.log('DUNGEON JOURNEY',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp}));lastLevel=h.level;}
     const target=h.monsters.filter(filter).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
