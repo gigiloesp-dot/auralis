@@ -57,7 +57,7 @@ export class WorldScene extends Phaser.Scene{
  panelsOpen(){return PANEL_NAMES.some(name=>this[name]?.opened);}
  closePanels(except){for(const name of PANEL_NAMES)if(this[name]!==except)this[name]?.close();this.controls?.reset();}
  onGameResize(size){this.resizeViewport(size.width,size.height);}
- resizeViewport(width,height){if(!width||!height)return;this.cameras.main.setSize(width,height);this.cameras.main.setZoom(clamp(Math.min(width/840,height/460),.7,1.3));}
+ resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;camera.setSize(width,height);camera.setZoom(clamp(Math.min(width/840,height/460),.7,1.3));}
  update(now,delta){
   const h=this.hero;if(!h||this.closed)return;this.expireNotice();if(window.Auralis?.pauseInterface?.active){this.controls.reset();this.input.enabled=false;this.scene.pause();return;}const dt=Math.min(delta,40)/1000;
   if(now-this.lastSave>=GAME_CONFIG.autosaveMs){this.lastSave=now;this.save();}

@@ -13,7 +13,13 @@ window.addEventListener('resize',syncOrientation);window.addEventListener('orien
 if(!window.Phaser){fail(text('engineMissing',localStorage.getItem('auralis_language')||'ru'));}
 else {
   const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',backgroundColor:'#25452c',scale:{mode:Phaser.Scale.RESIZE,width:window.innerWidth,height:window.innerHeight,autoCenter:Phaser.Scale.CENTER_BOTH},render:{pixelArt:false,antialias:GAME_CONFIG.performance.renderAntialias},scene:[]});
-  const fit=()=>{const width=document.documentElement.clientWidth||window.innerWidth,height=document.documentElement.clientHeight||window.innerHeight;game.scale.resize(width,height);game.scene.getScene('world')?.resizeViewport?.(width,height);};
+  // The world owns its camera while active. Mobile focus/orientation can
+  // resize the canvas while the world is stopped and its camera is gone.
+  const fit=()=>{
+    if(!game.isBooted||!game.scale)return;
+    const width=document.documentElement.clientWidth||window.innerWidth,height=document.documentElement.clientHeight||window.innerHeight;
+    if(width>0&&height>0)game.scale.resize(width,height);
+  };
   game.events.once(Phaser.Core.Events.READY,()=>{fit();});
   window.addEventListener('resize',()=>requestAnimationFrame(fit));
   window.addEventListener('orientationchange',()=>{requestAnimationFrame(fit);setTimeout(fit,250);setTimeout(fit,700);});
