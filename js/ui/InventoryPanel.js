@@ -70,7 +70,6 @@ export class InventoryPanel{
   const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / 100']);
   const multiplier={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;
-  if(def.slot==='helmet')box.append(el('p',this.t('Старый шлем: надеть нельзя. Его можно продать.')));
   if(wearable&&def.attack)props.push([this.t('Атака'),'+'+Math.round(def.attack*multiplier)]);
   if(wearable&&def.defense)props.push([this.t('Защита'),'+'+Math.round(def.defense*multiplier)]);
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
@@ -103,7 +102,7 @@ export class InventoryPanel{
   const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
   const grid=el('div',undefined,'inventory-grid');content.append(grid);
   for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(art(item));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
-  r.append(el('p',h.retiredHeadgear?.length?this.t('Старый шлем сохранён. Освободи ячейку и перезайди в игру.'):undefined,'inventory-message'));
+  r.append(el('p',undefined,'inventory-message'));
  }
  destroy(){this.button?.removeEventListener('click',this.onButton);document.removeEventListener('keydown',this.onEscape);window.removeEventListener('resize',this.onResize);this.close();}
 }

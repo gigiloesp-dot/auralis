@@ -68,7 +68,7 @@ const dense=process.argv.includes('--dense'),cycles=dense?1:3;
       ms.stream.update();await renderFrames(2);
      }
      if(!Object.values(h.worldState.groundLoot.drops).some(d=>d.region===route.region&&Math.hypot(d.x-h.x,d.y-h.y)<120)){
-      const drops=Array.from({length:18},(_,i)=>({id:['rustySword','helmet_0','wolfFang'][i%3],rarity:'rare',quantity:1}));
+      const drops=Array.from({length:18},(_,i)=>({id:['rustySword','chest_0','wolfFang'][i%3],rarity:'rare',quantity:1}));
       const created=createGroundDrops(h,{id:route.region+route.kind,key:route.region+route.kind,x:h.x,y:h.y},drops,Date.now(),{walkable:(x,y,r)=>s.world.isWalkable(x,y,r),project:s.project});
       if(!created.ok)throw Error('ground stress fixtures: '+created.reason);
      }

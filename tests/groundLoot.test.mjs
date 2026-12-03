@@ -21,7 +21,7 @@ test('loot rolls preserve independent material/equipment checks without touching
 });
 test('weapon and armor families share anonymous silhouettes, remaining items use wooden chests',()=>{
  for(const id of ['weapon_warrior_0','weapon_archer_0','weapon_mage_0','weapon_assassin_0','weapon_cannoneer_0'])assert.equal(lootCategory({id}),'weapon');
- for(const id of ['helmet_0','chest_0','gloves_0','pants_0','boots_0','shield_1'])assert.equal(lootCategory({id}),'armor');
+ for(const id of ['chest_0','gloves_0','pants_0','boots_0','shield_1'])assert.equal(lootCategory({id}),'armor');
  for(const id of ['ring_0','amulet_0','wolfFang','wolfPelt'])assert.equal(lootCategory({id}),'chest');
 });
 test('separate drops never overlap even under the isometric projection or obstacles',()=>{

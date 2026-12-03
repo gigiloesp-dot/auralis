@@ -7,7 +7,7 @@ const rarities=new Set(['common','uncommon','rare','epic','legendary']);
 const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;
-export function lootCategory(item){const slot=itemDefinition(item)?.slot;return slot==='weapon'?'weapon':['helmet','chest','gloves','pants','boots','shield'].includes(slot)?'armor':'chest';}
+export function lootCategory(item){const slot=itemDefinition(item)?.slot;return slot==='weapon'?'weapon':['chest','gloves','pants','boots','shield'].includes(slot)?'armor':'chest';}
 const expired=(createdAt,now)=>timestamp(createdAt)&&now-createdAt>=GROUND_LOOT_LIFETIME_MS;
 // Never reset source timestamps: expiry applies to every region and pending
 // placement. Death-event tombstones remain, so reload cannot reroll a reward.

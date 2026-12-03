@@ -22,19 +22,19 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
 });
 export const itemDefinition=item=>ITEM_DEFS[item?.id]||null;
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
-// Retain old IDs, rarities and ownership. If the bag is full, an inactive
-// per-character reserve keeps the item until a later save/load has space.
+// Keep old ownership only in save metadata; legacy helmets no longer appear
+// as inventory items or equipment, even when there is backpack space.
 export function retireEquippedHeadgear(equipment,inventory,reserve){
  const gear=equipment&&typeof equipment==='object'&&!Array.isArray(equipment)?{...equipment}:{};
- const bag=Array.isArray(inventory)?[...inventory]:[];
+ const oldBag=Array.isArray(inventory)?inventory:[];
  const retired=Array.isArray(reserve)?reserve.filter(isRetiredHeadgear):[];
+ retired.push(...oldBag.filter(isRetiredHeadgear));
  if(isRetiredHeadgear(gear.helmet))retired.push(gear.helmet);
  delete gear.helmet;
- while(retired.length&&bag.length<INVENTORY_CAPACITY)bag.push(retired.shift());
- return {equipment:gear,inventory:bag,...(retired.length?{retiredHeadgear:retired}:{})};
+ return {equipment:gear,inventory:oldBag.filter(item=>!isRetiredHeadgear(item)),...(retired.length?{retiredHeadgear:retired}:{})};
 }
 export const itemName=(item,language='ru')=>localizedItemName(item,itemDefinition(item),language);
-export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item))return false;return insertStack(hero.inventory,{...item,rarity:item.rarity||'common'},itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
+export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,{...item,rarity:item.rarity||'common'},itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
 export function normalizeInventory(items){return compactStacks(items,itemDefinition,INVENTORY_CAPACITY);}
 export {itemCount};
 export function equipItem(hero,index){

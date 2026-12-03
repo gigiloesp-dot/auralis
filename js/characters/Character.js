@@ -16,11 +16,12 @@ export function createCharacter(data={}){
  const resources=maxResources({level,stats});
  const hp=Math.max(0,Math.min(resources.maxHp,number(data.hp,resources.maxHp))),mp=Math.max(0,Math.min(resources.maxMp,number(data.mp,resources.maxMp)));
  const points=skillPointState(data,{fresh:true});
+ const gear=retireEquippedHeadgear(data.equipment,data.inventory,data.retiredHeadgear);
  return {
   ...normalizePersistentProgress(data),
   id,name:typeof data.name==='string'?data.name:'',classId,x,y,level,hp,mp,...xpCurveState(data,level),region,...points,attributePoints:Math.max(0,Math.floor(number(data.attributePoints,0))),
   ...resources,stats,storageTransaction:typeof data.storageTransaction==='string'?data.storageTransaction.slice(0,128):null,gold:Math.max(0,Math.floor(number(data.gold,0))),potions:{hp:Math.max(0,Math.floor(number(data.potions?.hp,3))),mp:Math.max(0,Math.floor(number(data.potions?.mp,3)))},
-  ...retireEquippedHeadgear(data.equipment,normalizeInventory(data.inventory),data.retiredHeadgear),
+  ...gear,inventory:normalizeInventory(gear.inventory),
   quests:object(data.quests)?{...data.quests}:{},
   skills:Array.isArray(data.skills)?[...data.skills]:[],learnedSkills:object(data.learnedSkills)?{...data.learnedSkills}:{},skillSlots:Array.isArray(data.skillSlots)?data.skillSlots.slice(0,4):[null,null,null,null],
   animation:'idle',facing:2,speed:225*getClass(classId).speed

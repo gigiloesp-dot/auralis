@@ -1,4 +1,4 @@
-import {itemDefinition,itemName} from '../equipment/items.js';
+import {itemDefinition,itemName,isRetiredHeadgear} from '../equipment/items.js';
 
 // Ground-only descriptors: these IDs are never registered in ITEM_DEFS/catalogue.
 const potion=(resource,names)=>Object.freeze({name:names.ru,names:Object.freeze(names),slot:null,level:1,saleValue:0,consumable:true,resource});
@@ -13,7 +13,7 @@ const ranges=[['forest',80,96],['north',76,93],['ancient',45,61],['desert',56,87
 export const AUR203_CONSUMABLE_SPECIES_IDS=Object.freeze(ranges.flatMap(([region,start,end])=>Array.from({length:end-start+1},(_,i)=>region+'-species-'+String(start+i).padStart(3,'0'))));
 const eligible=new Set(AUR203_CONSUMABLE_SPECIES_IDS);
 export const groundConsumableDefinition=item=>Object.hasOwn(GROUND_CONSUMABLES,item?.id)?GROUND_CONSUMABLES[item.id]:null;
-export const groundDropDefinition=item=>itemDefinition(item)||groundConsumableDefinition(item);
+export const groundDropDefinition=item=>isRetiredHeadgear(item)?null:itemDefinition(item)||groundConsumableDefinition(item);
 export function groundDropName(item,language='ru'){
  const def=groundConsumableDefinition(item);return def?(def.names[language]||def.names.ru):itemName(item,language);
 }
