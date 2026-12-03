@@ -19,19 +19,31 @@ const headings=['e','se','s','sw','w','nw','n','ne'];
   const info=await p.evaluate(async()=>{
    const s=Auralis.game.scene.getScene('world'),r=s.rig.painted.stride,texture=r.texture;
    const frames=[];
-   for(const direction of r.ready)for(let step=0;step<8;step++){
+   const {ARCHER_STRIDE_STEPS}=await import('/js/characters/animations/archerFootPlant.js');
+   for(const direction of r.ready)for(let step=0;step<ARCHER_STRIDE_STEPS;step++){
     const f=texture.get(direction+'/'+step),rgba=texture.context.getImageData(f.cutX,f.cutY,f.cutWidth,f.cutHeight).data;
-    let h=2166136261,last=0,solid=0;for(let i=3;i<rgba.length;i+=4){h=Math.imul(h^rgba[i],16777619);if(rgba[i]>120){solid++;last=Math.max(last,Math.floor(i/4/f.cutWidth));}}
-    frames.push({direction,step,hash:h,last,solid,origin:r.frame(direction,step).baseline,height:f.cutHeight});
+    let h=2166136261,solid=0;
+    for(let i=3;i<rgba.length;i+=4){h=Math.imul(h^rgba[i],16777619);if(rgba[i]>120)solid++;}
+    const pose=r.frame(direction,step),contact=pose.toes.filter(t=>t.planted).every(t=>{
+     const x=Math.round(f.cutWidth/2+t.x/pose.pixelScale),y=Math.round(f.cutHeight*pose.baseline+t.y/pose.pixelScale);
+     for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++)
+      if(i*i+j*j<=36&&rgba[((y+j)*f.cutWidth+x+i)*4+3]>130)return true;
+     return false;
+    });
+    frames.push({direction,step,hash:h,solid,origin:pose.baseline,contact});
    }
-   window.runCapture=[];s.events.on('postupdate',()=>{const p=s.rig.painted;
-    if(p.strideFrame&&s.controls.pointerId!==null)window.runCapture.push({frame:p.strideFrame,y:p.sprite.y,origin:p.sprite.originY,x:s.hero.x,yWorld:s.hero.y});
+   window.runCapture=[];s.events.on('postupdate',()=>{
+    const p=s.rig.painted;
+    if(!p.strideFrame||s.controls.pointerId===null)return;
+    const [dir,step]=p.strideFrame.split('/'),pose=r.frame(dir,+step),ground=s.project(s.hero.x,s.hero.y);
+    window.runCapture.push({frame:p.strideFrame,y:p.sprite.y,origin:p.sprite.originY,x:s.hero.x,yWorld:s.hero.y,
+     phase:p.stridePhase,contacts:pose.toes.map(t=>t.planted?[ground.x+t.x*r.scale,ground.y+t.y*r.scale]:null)});
    });
    return {frames,key:r.key,speed:s.hero.speed};
   });
-  assert.equal(info.frames.length,64);
-  assert.equal(new Set(info.frames.map(f=>f.hash)).size,64);
-  assert.ok(info.frames.every(f=>f.solid>=1250&&Math.abs(f.last+1-f.origin*f.height)<=3),JSON.stringify(info.frames.filter(f=>f.solid<1250||Math.abs(f.last+1-f.origin*f.height)>3)));
+  assert.equal(info.frames.length,96);
+  assert.equal(new Set(info.frames.map(f=>f.hash)).size,96);
+  assert.ok(info.frames.every(f=>f.solid>=1050&&f.contact),JSON.stringify(info.frames.filter(f=>f.solid<1050||!f.contact)));
   const cdp=await p.context().newCDPSession(p),joy=await p.locator('#joy').boundingBox();
   for(let i=0;i<8;i++){
    const angle=i*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle);
@@ -50,11 +62,20 @@ const headings=['e','se','s','sw','w','nw','n','ne'];
    const point={id:1,x:joy.x+joy.width/2+dx*joy.width*.23,y:joy.y+joy.height/2+dy*joy.width*.23};
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
    try{
-    await p.waitForFunction(dir=>new Set(window.runCapture.filter(x=>x.frame.startsWith(dir+'/')).map(x=>x.frame)).size===8,headings[i],{timeout:2200});
+    await p.waitForFunction(dir=>new Set(window.runCapture.filter(x=>x.frame.startsWith(dir+'/')).map(x=>x.frame)).size===12,headings[i],{timeout:2900});
    }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
    const run=await p.evaluate(()=>window.runCapture);
    assert.ok(run.every(f=>f.y===0&&Math.abs(f.origin-info.frames.find(a=>a.direction+'/'+a.step===f.frame).origin)<.00001),headings[i]);
-   assert.ok(Math.hypot(run.at(-1).x-before.x,run.at(-1).yWorld-before.y)>100,headings[i]);
+   assert.ok(Math.hypot(run.at(-1).x-before.x,run.at(-1).yWorld-before.y)>85,headings[i]);
+   let checked=0;
+   for(let j=1;j<run.length;j++)for(let foot=0;foot<2;foot++){
+    const previous=run[j-1],next=run[j],a=previous.contacts[foot],b=next.contacts[foot];
+    const fp=t=>(t+(foot?.5:0))%1;
+    if(!a||!b||fp(next.phase)<fp(previous.phase))continue;
+    checked++;
+    assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<10,JSON.stringify({heading:headings[i],previous,next,foot}));
+   }
+   assert.ok(checked>12,headings[i]);
    await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;return s.rig.animationState==='idle'&&!a.strideFrame&&a.sprite.texture.key==='actor-archer-base';});
    console.log('PASS real touch',headings[i],new Set(run.map(f=>f.frame)).size,'distinct phases, no bounce');
   }

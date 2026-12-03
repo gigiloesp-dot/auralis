@@ -1,4 +1,5 @@
 import {ACTOR_DIRECTIONS} from '../../assets/actorArt.js';
+import {drawArcherLegs,readyArcherLimbs} from './archerLegLayer.js';
 
 // Original atlas pixels: crown, shoulders, waist, two hands, two knees,
 // two toes. Limbs are tracked across contacts, not simply left-by-screen.
@@ -20,113 +21,147 @@ const traces={
  ne:[[[109,81],[103,113],[92,146],[64,128],[127,142],[72,168],[106,161],[46,198],[123,179]],
      [[109,77],[104,109],[92,143],[65,110],[126,124],[71,169],[111,154],[51,196],[109,168]]]
 };
-const width=128,height=170,fullWidth=192,fullHeight=256,floor=222;
-export const ARCHER_STRIDE_STEPS=8,ARCHER_STRIDE_DISTANCE=120;
-const TAU=Math.PI*2;
-const wrap=x=>((x%1)+1)%1;
-export function archerStrideStep(phase){return Math.floor(wrap(phase)*ARCHER_STRIDE_STEPS);}
-export function advanceArcherStride(phase,distance){return wrap(phase+Math.max(0,distance)/ARCHER_STRIDE_DISTANCE);}
-export function archerStrideBlend(step){
- const s=((step%8)+8)%8;
- return s<=4?s/4:(8-s)/4;
-}
-const contactPoint=(data)=>{
- for(let y=fullHeight-2;y>=100;y--){
-  let n=0;for(let x=14;x<fullWidth-14;x++)if(data[(y*fullWidth+x)*4+3]>170)n++;
+import {ARCHER_STRIDE_STEPS,archerContactPixels} from './archerFootPlant.js';
+export {ARCHER_STRIDE_STEPS,ARCHER_STRIDE_DISTANCE,archerStrideStep,advanceArcherStride} from './archerFootPlant.js';
+const srcWidth=192,srcHeight=256,width=128,height=192,artHeight=288,floor=222;
+const baseline=floor/artHeight;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const regY=(y,sole)=>y-sole+floor;
+const contactPoint=data=>{
+ for(let y=srcHeight-2;y>=100;y--){
+  let n=0;for(let x=14;x<srcWidth-14;x++)if(data[(y*srcWidth+x)*4+3]>170)n++;
   if(n>=3)return y;
  }
  return 222;
 };
-function sourceFrame(src,frame,canvas,ctx){
- ctx.clearRect(0,0,fullWidth,fullHeight);
- ctx.drawImage(src,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,0,0,fullWidth,fullHeight);
- return ctx.getImageData(0,0,fullWidth,fullHeight).data;
+function sourceFrame(src,frame,ctx){
+ ctx.clearRect(0,0,srcWidth,srcHeight);
+ ctx.drawImage(src,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,0,0,srcWidth,srcHeight);
+ return ctx.getImageData(0,0,srcWidth,srcHeight).data;
 }
-const lerp=(a,b,t)=>a+(b-a)*t;
-const easing=x=>x*x*(3-2*x);
-function pixel(data,x,y){
- const ix=Math.round(x),iy=Math.round(y);return ix<0||iy<0||ix>=fullWidth||iy>=fullHeight?0:(iy*fullWidth+ix)*4;
+function arrangeTrace(trace,angle,swapLead){
+ const copy=trace.map(p=>[...p]),forward=p=>p[0]*Math.cos(angle)+p[1]*Math.sin(angle);
+ const swap=(i,j)=>{[copy[i],copy[j]]=[copy[j],copy[i]];};
+ const front=forward(copy[7])>=forward(copy[8]);
+ if(front===swapLead){swap(7,8);swap(5,6);}
+ // Hand on the stance side swings the other way.
+ const handFront=forward(copy[3])>=forward(copy[4]);
+ if(handFront!==swapLead)swap(3,4);
+ return copy;
 }
-const regY=(y,sole)=>y-sole+floor;
-const swingLift=(i,forward)=>i===7||i===8?((i===7)===(forward>0)?8:-2):
- i===5||i===6?((i===5)===(forward>0)?4:0):i===3||i===4?((i===3)===(forward>0)?2:-2):0;
-function makePose(ctx,row,step,a,b,footA,footB,controlPair){
- const geom=ctx.createImageData(width,height),out=geom.data;
- const t=easing(archerStrideBlend(step)),pass=Math.sin(Math.PI*t),forward=step<4?1:-1;
- const controls=controlPair[0].map(([ax,ay],i)=>{
-  const [bx,by]=controlPair[1][i],ya=regY(ay,footA),yb=regY(by,footB);
-  const x=lerp(ax,bx,t), y=lerp(ya,yb,t);
-  // Passing stance: the new support descends while the recovery foot and
-  // opposite hand swing through. Head, shoulders and waist are not bounced.
-  const ty=y-swingLift(i,forward)*pass;
-  return {x,y:ty,ax:ax-x,ay:ya-ty,bx:bx-x,by:yb-ty,r:i<3?780:190};
+function composePose(step,angle,scale,a,b,fa,fb){
+ const phase=step/ARCHER_STRIDE_STEPS,fall=Math.cos(phase*Math.PI*4),swing=Math.cos(phase*Math.PI*2);
+ const toes=[archerContactPixels(phase,0,angle,scale),archerContactPixels(phase,1,angle,scale)];
+ const torso=[0,1,2].map(i=>[lerp(a[i][0],b[i][0],.5),lerp(regY(a[i][1],fa),regY(b[i][1],fb),.5)]);
+ const lean=1.5+1.6*fall;
+ torso[0][0]+=lean*Math.cos(angle);torso[1][0]+=lean*Math.cos(angle)*.55;
+ torso[2][1]+=.8*fall;
+ const hips=torso[2];
+ const feet=toes.map(q=>[srcWidth/2+q.x,floor+q.y]);
+ const knees=feet.map(([x,y],i)=>{
+  const side=(i?-1:1)*3;
+  const hipX=hips[0]+side*(-Math.sin(angle)),hipY=hips[1]+side*.5*Math.cos(angle);
+  const projectedBend=toes[i].planted?1:13;
+  return [lerp(hipX,x,.47)+Math.cos(angle)*projectedBend,
+   lerp(hipY,y,.48)+Math.sin(angle)*projectedBend*.55-(toes[i].planted?0:6)];
  });
- for(let iy=29;iy<height-15;iy++)for(let ix=11;ix<width-11;ix++){
-  const x=(ix+.5)*fullWidth/width,y=(iy+.5)*fullHeight/height;
-  let sxA=0,syA=0,sxB=0,syB=0,w=0;
+ const hands=[0,1].map(i=>{
+  const off=(i?1:-1)*swing,near=(i?1:-1)*5;
+  return [lerp(a[3+i][0],b[3+i][0],.5)+Math.cos(angle)*off*14-Math.sin(angle)*near,
+   lerp(regY(a[3+i][1],fa),regY(b[3+i][1],fb),.5)+Math.sin(angle)*off*8-off*3];
+ });
+ return {points:[...torso,...hands,...knees,...feet],toes};
+}
+const pixel=(x,y)=>{
+ const ix=Math.round(x),iy=Math.round(y);return ix<0||iy<0||ix>=srcWidth||iy>=srcHeight?0:(iy*srcWidth+ix)*4;
+};
+function makePose(ctx,row,step,task,angle,scale){
+ const upper=task.upper,geom=upper.context.createImageData(width,height),out=geom.data;
+ const {a,b,footA,footB,traceA,traceB}=task;
+ const {points,toes}=composePose(step,angle,scale,traceA,traceB,footA,footB);
+ const phase=step/ARCHER_STRIDE_STEPS,fromA=phase<.25||phase>=.75;
+ const source=fromA?a:b,trace=fromA?traceA:traceB,sourceSole=fromA?footA:footB;
+ const controls=points.slice(0,5).map(([x,y],i)=>{
+  const [u,v]=trace[i];
+  return {x,y,dx:u-x,dy:regY(v,sourceSole)-y,r:i<3?780:i>=7?160:190,force:i>=7?2.5:1};
+ });
+ const minY=Math.max(26,Math.floor((Math.min(...points.map(p=>p[1]))-29)*height/artHeight));
+ const maxY=Math.min(height,Math.ceil((Math.max(...points.slice(0,5).map(p=>p[1]))+23)*height/artHeight));
+ for(let iy=minY;iy<maxY;iy++)for(let ix=5;ix<width-5;ix++){
+  const x=(ix+.5)*srcWidth/width,y=(iy+.5)*artHeight/height;
+  let sx=0,sy=0,w=0;
   for(const p of controls){
-   const dx=x-p.x,dy=y-p.y,k=1/(1+(dx*dx+dy*dy)/p.r)**3;
-   sxA+=p.ax*k;syA+=p.ay*k;sxB+=p.bx*k;syB+=p.by*k;w+=k;
+   const dx=x-p.x,dy=y-p.y,k=p.force/(.5+(dx*dx+dy*dy)/p.r)**3;
+   sx+=p.dx*k;sy+=p.dy*k;w+=k;
   }
   w=Math.max(w,.00001);
-  // Warp a single painting for each in-between. Two alpha silhouettes
-  // superposed would draw a second arm or braid when the limbs cross.
-  const fromA=t<.5||t===.5&&forward>0,source=fromA?a:b;
-  const index=fromA?pixel(a,x+sxA/w,y+syA/w+footA-floor):pixel(b,x+sxB/w,y+syB/w+footB-floor);
+  const px=x+sx/w,py=y+sy/w+sourceSole-floor;
+  const hands=trace.slice(3,5);
+  // Keep the painter's whole torso and shorts. The old legs are never
+  // squeezed together: separately skinned thighs and calves draw below.
+  const waist=trace[2][1]+8,hand=hands.some(([hx,hy])=>Math.hypot(px-hx,py-hy)<12&&Math.abs(px-trace[2][0])>13);
+  if(py>waist+(hand?9:0))continue;
+  const index=pixel(px,py);
   const alpha=source[index+3];if(alpha<52)continue;
   const i=(iy*width+ix)*4;
   out[i]=source[index];out[i+1]=source[index+1];out[i+2]=source[index+2];
   out[i+3]=(alpha-45)*255/210;
  }
- ctx.putImageData(geom,step*width,row*height);
- // Align each passing pose's visible sole with the shadow plane. A tiny
- // detached or soft edge pixel must not introduce a new visual bounce.
- for(let iy=height-1;iy>124;iy--){
-  let count=0;for(let ix=14;ix<width-14;ix++)if(out[(iy*width+ix)*4+3]>130)count++;
-  if(count>=3)return (iy+1)/height;
- }
- return floor/fullHeight;
+ upper.context.putImageData(geom,0,0);
+ ctx.save();ctx.translate(step*width,row*height);ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
+ ctx.save();ctx.scale(width/srcWidth,height/artHeight);
+ drawArcherLegs(ctx,task.limbs,points,angle,toes);
+ ctx.restore();ctx.drawImage(upper.canvas,0,0);ctx.restore();
+ const p=i=>({x:points[i][0]-srcWidth/2,y:points[i][1]-floor});
+ return {sourceBank:fromA?'run-a':'run-b',toes,anchors:{rightHand:p(3),leftHand:p(4),rightFoot:p(7),leftFoot:p(8)}};
 }
 let serial=0;
 const next=cb=>typeof requestIdleCallback==='function'?requestIdleCallback(cb,{timeout:80}):setTimeout(cb,16);
 const stop=handle=>typeof cancelIdleCallback==='function'?cancelIdleCallback(handle):clearTimeout(handle);
 export class ArcherStrideAtlas{
- constructor(textures,original){
-  this.textures=textures;this.original=original;this.key='archer-stride-runtime-'+(++serial);
-  this.ready=new Set();this.destroyed=false;this.soles={};this.baselines={};this.row=0;
+ constructor(textures,original,scale){
+  this.textures=textures;this.original=original;this.scale=scale;this.key='archer-stride-runtime-'+(++serial);
+  this.ready=new Set();this.destroyed=false;this.poses={};this.row=0;
   if(typeof document==='undefined'||!textures?.createCanvas||!original?.getSourceImage)return;
-  this.canvas=document.createElement('canvas');this.canvas.width=fullWidth;this.canvas.height=fullHeight;
+  this.canvas=document.createElement('canvas');this.canvas.width=srcWidth;this.canvas.height=srcHeight;
   this.read=this.canvas.getContext('2d',{willReadFrequently:true});if(!this.read)return;
-  this.texture=textures.createCanvas(this.key,width*8,height*8);if(!this.texture?.context)return;
+  this.texture=textures.createCanvas(this.key,width*ARCHER_STRIDE_STEPS,height*8);if(!this.texture?.context)return;
   this.pending=next(()=>this.build());
  }
  build(){
   this.pending=null;
   if(this.destroyed||this.row>=8||!this.original?.getSourceImage())return;
-  const row=this.row,direction=ACTOR_DIRECTIONS[row],ctx=this.texture.context;
+  const row=this.row,direction=ACTOR_DIRECTIONS[row],ctx=this.texture.context,angle=row*Math.PI/4;
   if(!this.task){
    const original=this.original,frameA=original.get('run-a/'+direction),frameB=original.get('run-b/'+direction),src=original.getSourceImage();
-   const a=sourceFrame(src,frameA,this.canvas,this.read),b=sourceFrame(src,frameB,this.canvas,this.read),
-    footA=contactPoint(a),footB=contactPoint(b);
-   this.soles[direction]=[footA,footB];this.baselines[direction]=[];
-   this.task={a,b,footA,footB,step:0};
+   const nativeFrame=(frame)=>{
+    const data=sourceFrame(src,frame,this.read),canvas=document.createElement('canvas');
+    canvas.width=srcWidth;canvas.height=srcHeight;const context=canvas.getContext('2d');
+    const ink=context.createImageData(srcWidth,srcHeight);
+    for(let i=0;i<data.length;i+=4){
+     if(data[i+3]<67)continue;
+     ink.data[i]=data[i];ink.data[i+1]=data[i+1];ink.data[i+2]=data[i+2];ink.data[i+3]=(data[i+3]-60)*255/195;
+    }
+    context.putImageData(ink,0,0);
+    return {data:ink.data,canvas};
+   };
+   const a=nativeFrame(frameA),b=nativeFrame(frameB),canvas=document.createElement('canvas');
+   const traceA=arrangeTrace(traces[direction][0],angle,false),traceB=arrangeTrace(traces[direction][1],angle,true);
+   canvas.width=width;canvas.height=height;
+   this.task={a:a.data,b:b.data,footA:contactPoint(a.data),footB:contactPoint(b.data),step:0,traceA,traceB,
+    upper:{canvas,context:canvas.getContext('2d')},limbs:readyArcherLimbs(a,b,traceA,traceB,angle)};
+   this.poses[direction]=[];
   }
   const task=this.task,step=task.step;
-  this.baselines[direction][step]=makePose(ctx,row,step,task.a,task.b,task.footA,task.footB,traces[direction]);
+  this.poses[direction][step]=makePose(ctx,row,step,task,angle,this.scale);
   this.texture.add(direction+'/'+step,0,step*width,row*height,width,height);
-  if(++task.step===8){this.task=null;this.row++;this.texture.refresh();this.ready.add(direction);}
+  if(++task.step===ARCHER_STRIDE_STEPS){this.task=null;this.row++;this.texture.refresh();this.ready.add(direction);}
   if(this.row<8)this.pending=next(()=>this.build());
  }
  frame(direction,step){
   if(!this.ready.has(direction))return null;
-  const blend=easing(archerStrideBlend(step)),[fa,fb]=this.soles[direction],[a,b]=traces[direction],
-   baseline=this.baselines[direction][step],offset=floor-baseline*fullHeight,forward=step<4?1:-1;
-  const p=i=>({x:lerp(a[i][0],b[i][0],blend)-fullWidth/2,
-   y:lerp(a[i][1]-fa,b[i][1]-fb,blend)-swingLift(i,forward)*Math.sin(Math.PI*blend)+offset});
-  // Directional support hand and both visual boots are registered to the
-  // same intermediate silhouette; other clothing/weapon IDs do not change.
-  return {key:this.key,frame:direction+'/'+step,baseline,pixelScale:fullWidth/width,sourceBank:blend<.5||blend===.5&&forward>0?'run-a':'run-b',
-   anchors:{rightHand:p(3),leftHand:p(4),rightFoot:p(7),leftFoot:p(8)}};
+  const pose=this.poses[direction][step];
+  return pose&&{...pose,key:this.key,frame:direction+'/'+step,baseline,pixelScale:srcWidth/width};
  }
  destroy(){
   this.destroyed=true;if(this.pending!=null)stop(this.pending);
