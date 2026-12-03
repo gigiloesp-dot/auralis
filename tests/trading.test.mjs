@@ -67,3 +67,31 @@ test('AUR-071: live merchants across all four maps retain the normal rarity cap 
  }
  assert.ok(normal>0&&special>0);
 });
+
+test('AUR-072: quoted, charged and resale prices agree at representative levels on all four maps',async()=>{
+ const {merchantStock,buyEquipment,sellItem,equipmentPrice}=await import('../js/systems/trading.js');
+ const {getRegionContent}=await import('../js/world/regionContent.js');
+ const cases=[['forest',[1,13,25]],['north',[22,30,38]],['ancient',[35,39,42]],['desert',[42,49,56]]];
+ const classes=['warrior','archer','mage','paladin','assassin','gunner'];
+ let transactions=0;
+ for(const [region,levels]of cases){
+  const npcs=getRegionContent(region).npcs;
+  for(const npc of npcs)for(const level of levels)for(const classId of classes){
+   for(const offer of merchantStock({level,classId},npc)){
+    assert.equal(offer.price,equipmentPrice(offer));
+    assert.ok(Number.isSafeInteger(offer.price)&&offer.price>0);
+    if(level<(npc.minLevel??1))continue;
+    const player={level,classId,gold:offer.price,inventory:[]};
+    assert.deepEqual(buyEquipment(player,npc,offer.offerId),{ok:true,price:offer.price});
+    assert.equal(player.gold,0);
+    assert.deepEqual(player.inventory.map(i=>[i.id,i.rarity]),[[offer.id,offer.rarity]]);
+    const payout=Math.floor(offer.price/4);
+    assert.deepEqual(sellItem(player,0),{ok:true,gold:payout});
+    assert.equal(player.gold,payout);
+    assert.deepEqual(player.inventory,[]);
+    transactions++;
+   }
+  }
+ }
+ assert.ok(transactions>4000,'the checks must exercise real stock across all four maps');
+});

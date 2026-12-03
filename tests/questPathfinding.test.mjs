@@ -78,3 +78,43 @@ test('AUR-207 does not retain a stale aim when the hero drifts across its clear 
  assert.ok(dist(start,moved)<9);
  assert.equal(guide.aim(c,moved,target,'test',2),null,'losing current clear sightline drops cached steering immediately');
 });
+
+test('AUR-217 reported forest crossing waits for a verified first step rather than pointing across an obstacle',async()=>{
+ const {questNavigation}=await import('../js/quests/questNavigation.js');
+ const c=getRegionContent('forest'),hero={x:7019,y:6900,level:56,region:'forest',quests:{forest_contract_3:{state:'active',progress:0}}};
+ const nav=questNavigation(hero,{content:c}),probe=questCollisionProbe(c),g=new QuestRouteGuide();
+ assert.equal(nav.title,'Охрана тропы: 3');
+ assert.equal(nav.arrived,false);
+ assert.equal(probe.clearPoint(hero),true);
+ assert.equal(probe.clear(hero,nav.waypoint),false);
+ assert.equal(g.aim(c,hero,nav.waypoint,nav.questId,0),null);
+ assert.ok(g.job);
+ const first=guideAim(g,c,hero,nav.waypoint,nav.questId);
+ assert.ok(first&&probe.clear(hero,first));
+ assert.notDeepEqual(first,nav.waypoint);
+});
+
+test('AUR-217 short-lived fallback must be clear and is discarded on stage switch or expiration',()=>{
+ const c={id:'fixture',arena:true,river:false,width:1600,height:1000,roads:[]},guide=new QuestRouteGuide();
+ const start={x:100,y:100},target={x:600,y:100,radius:36};
+ guide.reset(c);
+ const safe={x:158,y:100};
+ guide.probe={clear:(a,b)=>a.y<104&&b===safe};
+ guide.key='hunt';guide.start=start;guide.goal=target;guide.route=[safe];
+ assert.deepEqual(guide.aim(c,start,target,'hunt',10),safe);
+ guide.startSearch(start,target,'hunt');
+ assert.deepEqual(guide.pendingAim(start,20),safe);
+ assert.equal(guide.pendingAim(start,661),null);
+ assert.equal(guide.pendingAim({x:100,y:106},20),null);
+ guide.remember(safe,30);
+ guide.startSearch(start,target,'turn-in');
+ assert.equal(guide.pendingAim(start,31),null);
+});
+
+test('AUR-217 moving past the old restart threshold does not starve a sliced plan',()=>{
+ const c=getRegionContent('forest'),g=new QuestRouteGuide(),start={x:7019,y:6900},target={x:7557,y:4072,radius:210};
+ assert.equal(g.aim(c,start,target,'hunt',0),null);
+ const original=g.job;
+ assert.equal(g.aim(c,{x:7140,y:6900},target,'hunt',16),null);
+ assert.equal(g.job,original,'index/search survives motion and can reconnect to the current position when ready');
+});

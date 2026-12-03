@@ -8,7 +8,9 @@
 .quest-navigation-arrow svg{width:24px;height:24px;display:block;transform-origin:50% 50%}
 .quest-navigation-arrow path{fill:#f2cf70;stroke:#392d17;stroke-width:1.7;stroke-linejoin:round}
 .quest-navigation-arrow>.quest-arrival-mark{display:none;position:absolute;inset:3px;border:1px solid #efd48d;border-radius:50%;background:radial-gradient(circle at 50% 30%,#46674c,#1c3127 85%);box-shadow:0 0 4px #efd48d66;color:#edffcb;text-align:center;font:700 12px/16px system-ui;box-sizing:border-box}
-.quest-navigation-arrow[data-arrived=true] svg{display:none}.quest-navigation-arrow[data-arrived=true]>span{display:block}
+.quest-navigation-arrow[data-arrived=true] svg{display:none}.quest-navigation-arrow[data-arrived=true]>.quest-arrival-mark{display:block}
+.quest-navigation-arrow>.quest-route-wait{display:none;position:absolute;inset:4px;border:1px solid #efd48d;border-radius:50%;background:#32291ded;color:#fff0b2;text-align:center;font:700 12px/10px system-ui;box-sizing:border-box}
+.quest-navigation-arrow[data-route-state=waiting]>.quest-route-wait{display:block}
 .quest-navigation-arrow[hidden],.pause-open .quest-navigation-arrow,.menu-open .quest-navigation-arrow{display:none!important}
 .pause-panel .quest-journal-entry{display:flex;align-items:flex-start;gap:6px}
 .quest-journal-content{min-width:0;flex:1}

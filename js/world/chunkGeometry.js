@@ -1,3 +1,4 @@
+import {reportedSnowRockObstacle} from './snowRockFootprints.js';
 import {BUILDING_CHUNK_REACH,buildingObstacle} from './buildingFootprints.js';
 import {blocksPoint,lineClear} from '../combat/geometry.js';
 import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge} from './regionalBridges.js';
@@ -82,8 +83,7 @@ function buildingPlacementContext(content,cx,cy){
 // Keep authored home anchors untouched. An expanded foundation may be
 // narrower than the legacy circle in some directions and wider in others;
 // keep the existing safe obstacle on the exceptional trail/spawn overlap.
-function safeBuildingObstacle(content,decoration,legacy,nearby){
- const o=buildingObstacle(content,decoration,legacy);
+function safeBuildingObstacle(content,decoration,legacy,nearby,o=buildingObstacle(content,decoration,legacy)){
  if(!o.polygons)return o;
  if(nearby.points.some(p=>blocksPoint(o,p.x,p.y,25)&&!blocksPoint(legacy,p.x,p.y,25)))return legacy;
  if(nearby.roads.some(r=>!lineClear(r.from,r.to,[o],18)&&lineClear(r.from,r.to,[legacy],18)))return legacy;
@@ -150,8 +150,8 @@ export function describeChunk(content,cx,cy){
    legacyDecorations.push({...p,r});
    const city=content.id==='forest'&&CITY_BUILDINGS.includes(kind),decoration={...p,kind,scale:city&&kind!=='ivyWall'?scale*2:scale,r};
    const legacy={...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)};
-   const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:buildingObstacle(content,decoration,legacy)};
-   if(placed&&!city&&placed.obstacle.polygons)placed.obstacle=safeBuildingObstacle(content,decoration,legacy,placement());
+   const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:reportedSnowRockObstacle(content,decoration,buildingObstacle(content,decoration,legacy))};
+   if(placed&&!city&&placed.obstacle.polygons)placed.obstacle=safeBuildingObstacle(content,decoration,legacy,placement(),placed.obstacle);
    if(placed){decorations.push(placed.decoration);obstacles.push(placed.obstacle);}
   }
   for(const town of content.towns||[]){

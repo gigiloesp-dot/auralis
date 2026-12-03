@@ -8,7 +8,7 @@ export class QuestTracker{
  constructor(scene){
   this.scene=scene;this.closed=false;this.lastQuery=-Infinity;this.navigation=null;this.hudRoot=null;this.hudKey='';this.routeGuide=new QuestRouteGuide();
   this.arrow=document.createElement('div');this.arrow.className='quest-navigation-arrow';this.arrow.hidden=true;this.arrow.setAttribute('aria-hidden','true');
-  const ns='http://www.w3.org/2000/svg';this.glyph=document.createElementNS(ns,'svg');this.glyph.setAttribute('viewBox','0 0 28 28');const path=document.createElementNS(ns,'path');path.setAttribute('d','M24 14L5 5L10 14L5 23Z');this.glyph.append(path);this.arrival=document.createElement('span');this.arrival.textContent='✓';this.arrival.className='quest-arrival-mark';this.arrow.append(this.glyph,this.arrival);document.body.append(this.arrow);
+  const ns='http://www.w3.org/2000/svg';this.glyph=document.createElementNS(ns,'svg');this.glyph.setAttribute('viewBox','0 0 28 28');const path=document.createElementNS(ns,'path');path.setAttribute('d','M24 14L5 5L10 14L5 23Z');this.glyph.append(path);this.arrival=document.createElement('span');this.arrival.textContent='✓';this.arrival.className='quest-arrival-mark';this.wait=document.createElement('span');this.wait.className='quest-route-wait';this.wait.textContent='…';this.arrow.append(this.glyph,this.arrival,this.wait);document.body.append(this.arrow);
   this.onResize=()=>this.positionHud();window.addEventListener('resize',this.onResize);this.onPostUpdate=()=>this.update();scene.events.on('postupdate',this.onPostUpdate);
  }
  positionHud(){
@@ -38,8 +38,9 @@ export class QuestTracker{
   const wp=nav.waypoint,routeKey=[nav.questId,nav.ready,wp.kind,wp.region,wp.id,wp.nextRegion,nav.objective.waitingUntil??''].join('|');
   const aim=!blocked&&!arrived?this.routeGuide.aim(c,s.hero,wp,routeKey,now):null;
   this.arrow.dataset.arrived=String(arrived);this.arrival.title=arrived?(QUEST_NAV_TEXT[s.language]||QUEST_NAV_TEXT.ru).arrived:'';
-  // Objective metadata stays stable; the existing glyph alone turns toward a
-  // validated route step. Without one it never points into a blocked segment.
+  // Keep the quest marker visible while replanning, but never render stale
+  // steering (or point straight through an obstacle) without a checked step.
+  this.arrow.dataset.routeState=arrived?'arrived':aim?'direction':'waiting';
   this.glyph.style.visibility=!arrived&&!aim?'hidden':'';
   if(aim){
    const next=projectSurface(aim.x,aim.y,c),angle=Math.atan2(next.y-hero.y,next.x-hero.x);

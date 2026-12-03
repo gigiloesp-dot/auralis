@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blocksPoint,segmentDistanceSquared} from '../js/combat/geometry.js';
+import {blocksPoint,lineClear,segmentDistanceSquared} from '../js/combat/geometry.js';
 import {describeChunk,worldWalkable} from '../js/world/chunkGeometry.js';
 import {getRegionContent} from '../js/world/regionContent.js';
-import {moveHeroWithTreeSlide} from '../js/world/heroTreeSlide.js';
+import {moveHeroWithObstacleSlide as moveHeroWithTreeSlide} from '../js/world/heroTreeSlide.js';
 import {WorldRuntime} from '../js/world/WorldRuntime.js';
 
 const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
@@ -48,13 +48,32 @@ test('a tree still cannot push the hero through another solid blocker or a bank'
  assert.ok(h.x<0,'a blocked gap is not treated as an automatic bypass');
 });
 
-test('away from trunks, the original obstacle and facing behavior stays unchanged',()=>{
+test('rocks now slide without changing facing or moving under neutral input',()=>{
  const rock={x:0,y:0,r:20,kind:'rock'},hero={x:-32,y:0};
  const runtime={scene:{hero},chunkWorld:{obstacles:[rock]},isWalkable:(x,y,r)=>solid([rock],x,y,r)};
  assert.equal(WorldRuntime.prototype.move.call(runtime,{x:Math.SQRT1_2,y:Math.SQRT1_2/2},225,.04),0);
- assert.deepEqual(hero,{x:-32,y:0});
+ assert.ok(Math.abs(hero.y)>0,'hold input slides around a rock');
+ assert.ok(runtime.isWalkable(hero.x,hero.y,12));
+ const before={...hero};
  assert.equal(WorldRuntime.prototype.move.call(runtime,{x:0,y:0},225,.04),0);
- assert.deepEqual(hero,{x:-32,y:0});
+ assert.deepEqual(hero,before);
+});
+
+test('head-on input follows a house wall and its rounded corner without entering the footprint',()=>{
+ const house={x:0,y:0,r:36,kind:'house',minX:-20,minY:-30,maxX:20,maxY:30,
+  polygons:[[{x:-20,y:-30},{x:20,y:-30},{x:20,y:30},{x:-20,y:30}]]};
+ const h={x:-68,y:0};
+ for(let i=0;i<60;i++){
+  const prev={...h};advance(h,[house],1,{dx:4});
+  assert.ok(lineClear(prev,h,[house],12),'the whole motion stays outside the solid wall');
+ }
+ assert.ok(h.x>35&&Math.abs(h.y)>34,JSON.stringify(h));
+});
+
+test('slide cannot cross a second wall or narrow blocked terrain under large input',()=>{
+ const h={x:0,y:0},walk=(x,y,r)=>x<13||x>18;
+ advance(h,[],1,{dx:64,walk});
+ assert.ok(h.x<13);
 });
 
 for(const [id,kind,centerX,centerY] of [

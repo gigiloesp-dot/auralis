@@ -154,19 +154,30 @@ export class QuestRouteGuide{
  reset(content){
   this.content=content;this.probe=content?questCollisionProbe(content):null;this.roads=content?new RoadIndex(content):null;this.clear();
  }
- clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.failed=false;}
+ clear(){if(this.roads&&!this.roads.ready)this.roads=new RoadIndex(this.content);this.key=null;this.goal=null;this.start=null;this.job=null;this.route=null;this.index=0;this.nextTry=0;this.sample=null;this.sampleAt=null;this.lastSafe=null;this.failed=false;}
  startSearch(hero,goal,key){
+  // A replan within the same objective may keep a recently checked segment.
+  // Never reuse an arrow from another stage, destination or map.
+  if(this.key!==key||!this.goal||distance(this.goal,goal)>46)this.lastSafe=null;
   this.key=key;this.start=point(hero.x,hero.y);this.goal={...goal};this.route=null;this.index=0;this.sample=null;this.sampleAt=null;this.failed=false;
   // A quest switch can interrupt road indexing. Start as a clean rebuild
   // until the first index completes instead of appending duplicate entries.
   if(!this.roads.ready&&this.job)this.roads=new RoadIndex(this.content);
   this.job=search(this.probe,this.roads,this.start,this.goal,{segmentLongRoutes:true});this.nextTry=0;
  }
+ remember(aim,now){this.lastSafe={aim,until:now+650};return aim;}
+ pendingAim(hero,now){
+  const prior=this.lastSafe;
+  if(!prior||now>=prior.until)return null;
+  const span=distance(hero,prior.aim);
+  if(span<8||span>116||!this.probe.clear(hero,prior.aim)){this.lastSafe=null;return null;}
+  return prior.aim;
+ }
  aim(content,hero,goal,key,now=clock()){
   if(content!==this.content)this.reset(content);
   if(!this.probe||!goal)return null;
-  if(this.key!==key||!this.goal||distance(this.goal,goal)>46||this.job&&distance(this.start,hero)>105||this.failed&&now>=this.nextTry&&distance(this.start,hero)>24)this.startSearch(hero,goal,key);
-  if(distance(hero,goal)<=170&&this.probe.clear(hero,goal))return goal;
+  if(this.key!==key||!this.goal||distance(this.goal,goal)>46||this.failed&&now>=this.nextTry&&distance(this.start,hero)>24)this.startSearch(hero,goal,key);
+  if(distance(hero,goal)<=170&&this.probe.clear(hero,goal))return this.remember(goal,now);
   if(this.job){
    const until=clock()+2.1;
    for(let i=0;i<120;i++){
@@ -175,8 +186,8 @@ export class QuestRouteGuide{
     if(clock()>=until)break;
    }
   }
-  if(!this.route?.length)return null;
-  if(this.sampleAt&&distance(hero,this.sampleAt)<9&&(!this.sample||this.probe.clear(hero,this.sample)))return this.sample;
+  if(!this.route?.length)return this.pendingAim(hero,now);
+  if(this.sampleAt&&distance(hero,this.sampleAt)<9&&(!this.sample||distance(hero,this.sample)>=4&&this.probe.clear(hero,this.sample)))return this.sample?this.remember(this.sample,now):null;
   while(this.index<this.route.length-1&&distance(hero,this.route[this.index])<24)this.index++;
   let aim=null,which=this.index;
   for(let i=this.index;i<Math.min(this.route.length,this.index+5);i++){
@@ -185,12 +196,12 @@ export class QuestRouteGuide{
   }
   if(aim){
    this.index=which;this.sampleAt=point(hero.x,hero.y);this.sample=aim;
-   return aim;
+   return this.remember(aim,now);
   }
   const last=this.route.at(-1);
   if(distance(hero,last)<20&&distance(hero,goal)<Math.min(32,(goal.radius||32)-2)){
    this.sampleAt=point(hero.x,hero.y);this.sample=null;return null;
   }
-  this.startSearch(hero,goal,key);return null;
+  this.startSearch(hero,goal,key);return this.pendingAim(hero,now);
  }
 }

@@ -15,6 +15,19 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
   await p.reload();
   const resume=async()=>{await p.locator('[data-menu-action=continue]').tap();await p.locator('.slot-row').filter({hasText:'AUR207QA'}).locator('button.primary').tap();await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.questTracker?.navigation);};
   await resume();
+  const waiting=await p.evaluate(async()=>{
+   const s=Auralis.game.scene.getScene('world'),{questCollisionProbe}=await import('/js/quests/questPathfinding.js');
+   s.hero.quests={forest_contract_3:{state:'active',progress:0}};
+   s.world.load({region:'forest',x:7019,y:6900});const f=s.questTracker;
+   f.routeGuide.reset(null);f.update(true);
+   return {id:f.arrow.dataset.questId,title:f.navigation.title,hidden:f.arrow.hidden,state:f.arrow.dataset.routeState,
+    neutral:getComputedStyle(f.wait).display,arrow:getComputedStyle(f.glyph).visibility,
+    direct:questCollisionProbe(s.regionContent).clear(s.hero,f.navigation.waypoint)};
+  });
+  assert.deepEqual(waiting,{id:'forest_contract_3',title:'Охрана тропы: 3',hidden:false,state:'waiting',neutral:'block',arrow:'hidden',direct:false});
+  await p.waitForFunction(()=>{const a=Auralis.game.scene.getScene('world').questTracker;return a.arrow.dataset.routeState==='direction'&&!!a.arrow.dataset.steerX&&getComputedStyle(a.wait).display==='none';},null,{timeout:15000});
+  assert.equal(await p.evaluate(async()=>{const f=Auralis.game.scene.getScene('world').questTracker,{questCollisionProbe}=await import('/js/quests/questPathfinding.js');return questCollisionProbe(f.scene.regionContent).clear(f.scene.hero,{x:+f.arrow.dataset.steerX,y:+f.arrow.dataset.steerY});}),true);
+  console.log('PASS AUR-217 forest bridge 7019/6900: visible neutral marker until a real clear route supplies direction');
   for(const region of ['forest','north','ancient','desert']){
    const fixture=await p.evaluate(async region=>{
     const s=Auralis.game.scene.getScene('world'),{QUESTS}=await import('/js/quests/quests.js'),{getRegionContent}=await import('/js/world/regionContent.js'),{questCollisionProbe}=await import('/js/quests/questPathfinding.js');
