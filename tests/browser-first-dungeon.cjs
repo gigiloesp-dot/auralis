@@ -227,26 +227,39 @@ const path=require('node:path');
    throw Error('Real regeneration did not recover hero before '+label+' '+JSON.stringify(await read()));
   };
   const fightUntil=async(predicate,label,filter=()=>true,maxMs=90000)=>{
-   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,orbitDirection=1;
+   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,orbitDirection=1,lastWarningSignature='';
    while(Date.now()<deadline){
     const h=await read();assert.equal(h.region,expectedRegion,'Unexpected transition or death during '+label);if(predicate(h)){await release();await collectEarnedLoot();console.log('PASS',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp,seconds:Math.round((Date.now()-started)/1000)}));return;}
     assert.ok(h.hp>0&&h.deathStartedAt===null,'hero died during '+label);
     if(h.level!==lastLevel){console.log('DUNGEON JOURNEY',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp}));lastLevel=h.level;}
     const target=h.monsters.filter(filter).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
     if(!target){await release();await page.waitForTimeout(250);continue;}
+    let bossDodging=false;
     if(target.boss){
      // The warrior can attack at100px; the boss's ordinary melee needs42px.
      // Read the rendered encounter and steer real captured joystick touches
      // around it, moving away from each fixed telegraph instead of tanking it.
-     const next=await page.evaluate(({target,clockwise})=>{
-      const s=Auralis.game.scene.getScene('world'),h=s.hero,dx=h.x-target.x,dy=h.y-target.y,angle=Math.atan2(dy,dx),radius=82;
-      const clear=p=>{for(let i=1;i<=5;i++)if(!s.world.isWalkable(h.x+(p.x-h.x)*i/5,h.y+(p.y-h.y)*i/5))return false;return true;};
-      for(const sign of [clockwise,-clockwise])for(const turn of [.6,.9,1.2]){const p={x:target.x+Math.cos(angle+sign*turn)*radius,y:target.y+Math.sin(angle+sign*turn)*radius};if(clear(p))return {...p,sign};}
-      throw Error('No walkable boss orbit from '+JSON.stringify({x:h.x,y:h.y,boss:target}));
-     },{target,clockwise:orbitDirection});orbitDirection=next.sign;
+     const next=await page.evaluate(async({target,clockwise})=>{
+      const {movementProfile}=await import('/js/monsters/movementProfiles.js'),s=Auralis.game.scene.getScene('world'),h=s.hero,m=s.monsters.monsters.find(m=>m.id===target.id&&m.alive);
+      if(!m)return null;
+      const angle=Math.atan2(h.y-m.y,h.x-m.x),warnings=[];
+      if(m.specialState){const state=m.specialState;warnings.push({kind:state.ability,x:state.target.x,y:state.target.y,radius:movementProfile(m.kind).radius,at:state.releaseAt});}
+      if(m.windup){const state=m.windup;warnings.push({kind:state.effect,x:state.x,y:state.y,radius:state.effect==='volley'||state.effect==='charge'?65:m.bossType==='world'?140:100,at:state.at});}
+      const safe=p=>warnings.every(w=>Math.hypot(p.x-w.x,p.y-w.y)>w.radius+20),dodging=!safe(h),warningSignature=warnings.map(w=>w.kind+':'+w.at).join('|');
+      const clear=p=>{const steps=Math.max(5,Math.ceil(Math.hypot(p.x-h.x,p.y-h.y)/8));for(let i=1;i<=steps;i++){const q={x:h.x+(p.x-h.x)*i/steps,y:h.y+(p.y-h.y)*i/steps};if(!s.world.isWalkable(q.x,q.y))return false;for(const w of warnings){const initial=Math.hypot(h.x-w.x,h.y-w.y),distance=Math.hypot(q.x-w.x,q.y-w.y);if(initial>w.radius+20?distance<=w.radius+20:distance<initial-.5)return false;}}return true;};
+      // Ordinary82px attack orbit, or actual radial escape from a boss-centred
+      // stomp / fixed hero-position warning. The advertised area must be clear
+      // before we release the moving finger to press offensive skill buttons.
+      for(const radius of [82,112,140,165,200])for(const sign of [clockwise,-clockwise])for(const turn of [.6,.9,1.2,1.6,2.1,2.6]){const p={x:m.x+Math.cos(angle+sign*turn)*radius,y:m.y+Math.sin(angle+sign*turn)*radius};if(safe(p)&&clear(p))return {...p,sign,dodging,warnings,warningSignature,from:{x:h.x,y:h.y}};}
+      throw Error('No walkable boss dodge from '+JSON.stringify({x:h.x,y:h.y,boss:{x:m.x,y:m.y},warnings}));
+     },{target,clockwise:orbitDirection});
+     if(!next)continue;
+     orbitDirection=next.sign;bossDodging=next.dodging;
+     if(next.warningSignature&&next.warningSignature!==lastWarningSignature)console.log('JOURNEY actual boss telegraph touch dodge',JSON.stringify({from:next.from,toward:{x:next.x,y:next.y},warnings:next.warnings}));
+     lastWarningSignature=next.warningSignature;
      const dir=await directionTo(next);await touch(dir.x,dir.y,true);
     }else if(Math.hypot(target.x-h.x,target.y-h.y)>60){const dir=await directionTo(target);await touch(dir.x,dir.y,true);await page.waitForTimeout(100);await touch(0,0,true);}else await touch(0,0,true);
-    await useCombatUI();await page.waitForTimeout(target.boss?70:140);
+    if(!bossDodging)await useCombatUI();await page.waitForTimeout(target.boss?70:140);
    }
    await release();throw Error(label+' timed out '+JSON.stringify(await read()));
   };
@@ -288,8 +301,8 @@ const path=require('node:path');
   const weapon=page.getByRole('button',{name:'Купить: Стальной меч · Обычный',exact:true});
   assert.equal(await weapon.isEnabled(),true,'Earned budget must fund the visible steel sword');await weapon.click();
   const goldAfterGear=(await read()).gold;
-  while((await read()).potions.hp<6&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
   while((await read()).potions.mp<10&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.hp<30&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
   await page.locator('.npc-heading button').click();
   const sword=(await read()).inventory.find(i=>i.id==='weapon_warrior_1');
   if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}
