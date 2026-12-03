@@ -19,7 +19,7 @@ assert.equal(sha(restorationBytes),'2c6140b473a21a98312d36fbd891f03d70bea23b2a33
 const restoration=JSON.parse(restorationBytes);
 assert.equal(restoration.baseline,'53ac3d9353746ea008411e8b229eb1a15f701386');
 const updateBytes=readFileSync('docs/qa/v34/approved-source-deltas.json');
-assert.equal(sha(updateBytes),'bf9d92a5cbb73982ce20d364f74256f1af26577608840bedbe92be6d3d3979e8');
+assert.equal(sha(updateBytes),'7a53df66ba802fcb0a4432153ce4d5651363a85e4220282af3eab47a2ba81444');
 const update=JSON.parse(updateBytes);
 assert.equal(update.baseline,'3272ace9a94fce23acff19502739a8f11b5cf95e');
 function readBeforeV34(path){
