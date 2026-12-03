@@ -805,3 +805,28 @@ jobs:
           name: settlement-teleporters-${{ matrix.language }}
           path: work/aur205/teleports/
           if-no-files-found: ignore
+
+  quality32_integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify runner Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          test -x "$chrome_path"
+          "$chrome_path" --version
+          echo "CHROMIUM_PATH=$chrome_path" >> "$GITHUB_ENV"
+      - name: Held loot touch and exact combined roads water and service maps in RU EN ES
+        run: npm run test:browser:quality32
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-quality32-integration
+          path: work/quality32/
+          if-no-files-found: ignore

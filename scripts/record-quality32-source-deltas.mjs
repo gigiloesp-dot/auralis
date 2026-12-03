@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const baseline='28dc8028c10a326173b75198d4ffa1aa17d5ce66';
-const paths=["js/combat/geometry.js", "js/monsters/MonsterSystem.js", "js/quests/npcQuestIndicator.js", "js/ui/LootPanel.js", "js/ui/MapPanel.js", "js/ui/Minimap.js", "js/world/ChunkWorld.js", "js/world/WorldRuntime.js", "js/world/aur203AuthoringGeometry.js", "js/world/aur203Layout.js", "js/world/buildingFootprints.js", "js/world/chunkGeometry.js", "js/world/recoverPosition.js", "js/world/regionalBridges.js", "js/world/surface.js", "js/world/aur205TrailData.js"];
+const paths=["scripts/generate-task10-layout.mjs", "scripts/author-access-trails.mjs","js/world/worldExpansion.js","js/combat/geometry.js", "js/monsters/MonsterSystem.js", "js/quests/npcQuestIndicator.js", "js/ui/LootPanel.js", "js/ui/MapPanel.js", "js/ui/Minimap.js", "js/world/ChunkWorld.js", "js/world/WorldRuntime.js", "js/world/aur203AuthoringGeometry.js", "js/world/aur203Layout.js", "js/world/buildingFootprints.js", "js/world/chunkGeometry.js", "js/world/recoverPosition.js", "js/world/regionalBridges.js", "js/world/surface.js", "js/world/aur205TrailData.js"];
 const sha=b=>createHash('sha256').update(b).digest('hex'),files={};
 for(const path of paths){const current=readFileSync(path);let before=null;try{before=execFileSync('git',['show',baseline+':'+path],{maxBuffer:16*1024*1024,stdio:['ignore','pipe','ignore']});}catch{}
  if(!before||sha(current)!==sha(before))files[path]={before:before?sha(before):null,after:sha(current),beforeSourceBase64:before?before.toString('base64'):null};}

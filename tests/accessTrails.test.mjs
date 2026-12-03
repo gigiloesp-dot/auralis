@@ -21,7 +21,7 @@ for(const id of ids)test(`${id}: camp access preserves every decoration, joins t
  const network=regionRoads(original),spawns=content.camps.flatMap(c=>c.spawns).concat(content.bosses||[]).map(s=>({...s,bodyRadius:movementProfile(MONSTER_TYPES[s.type]).collisionRadius}));
  for(const path of content.accessPaths){
   assert.ok(network.some(r=>segmentPointDistance(path.points[0],r.from,r.to)<.03),`disconnected ${path.id}`);
-  for(let i=1;i<path.points.length;i++){sample(path.points[i-1],path.points[i],p=>{walk(p);for(const s of spawns){const r=s.bodyRadius;assert.ok(distance(p,s)>=18+r+9.9,`spawn clearance ${path.id}/${s.id}`);}});network.push({from:path.points[i-1],to:path.points[i]});}
+  for(let i=1;i<path.points.length;i++){sample(path.points[i-1],path.points[i],p=>{walk(p);for(const s of spawns){const r=s.bodyRadius;assert.ok(distance(p,s)>=18+r+13.9,`spawn clearance ${path.id}/${s.id}`);}});network.push({from:path.points[i-1],to:path.points[i]});}
  }
  const goals=[...content.camps,...content.dungeons];assert.equal(content.accessApproaches.length,goals.length);
  for(const goal of goals){const a=content.accessApproaches.find(a=>a.goalId===goal.id);assert.ok(a,goal.id);assert.ok(distance(a.point,goal)<=Math.max(180,(goal.radius||210)+45)+.03,goal.id);if(a.onward){assert.deepEqual(a.onward.at(-1),{x:goal.x,y:goal.y});for(let i=1;i<a.onward.length;i++)sample(a.onward[i-1],a.onward[i],walk);}}

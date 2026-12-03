@@ -1,6 +1,7 @@
+// Historical placement must retain its approved coordinates when live foundation collision evolves.
 import {MONSTER_TYPES} from '../monsters/monsters.js';
 import {movementProfile} from '../monsters/movementProfiles.js';
-import {regionRoads,distanceToSegment,worldWalkable,riverX} from './chunkGeometry.js';
+import {regionRoads,distanceToSegment,worldWalkable,riverX} from './aur203AuthoringGeometry.js';
 export const EXPANSION_DENSITY=Object.freeze({forest:60,north:60,desert:96});
 export function worldRandom(id){let n=2166136261;for(const c of id)n=Math.imul(n^c.charCodeAt(0),16777619);return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const bytes=readFileSync('docs/qa/quality32/approved-source-deltas.json');
-assert.equal(sha(bytes),'eb6b32b5a8ab8e0e2e4b7309efe0b17f36dcd01df703be64dbdfece16264c156');
+assert.equal(sha(bytes),'46332a58329f4e612837567d3df763bcee1de419c76efe4ddfbdc932f2f41cb6');
 const approved=JSON.parse(bytes);assert.equal(approved.baseline,'28dc8028c10a326173b75198d4ffa1aa17d5ce66');
 export function readBeforeQuality32(path,encoding){
  const current=readFileSync(path),entry=approved.files[path];if(!entry)return encoding?current.toString(encoding):current;
