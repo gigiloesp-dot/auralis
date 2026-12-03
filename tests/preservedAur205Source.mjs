@@ -10,8 +10,18 @@ const bridgeBytes=readFileSync('docs/qa/aur193/reference-bridges-source.json');
 assert.equal(sha(bridgeBytes),'8057a04004e712b0b656f3f38ef5ed4b34b55803e8abb89089e21440c0dc7718');
 const bridges=JSON.parse(bridgeBytes);
 assert.equal(bridges.baseline,'28dc8028c10a326173b75198d4ffa1aa17d5ce66');
+const terrainBytes=readFileSync('docs/qa/aur210/terrain-art-source.json');
+assert.equal(sha(terrainBytes),'21162b332fd5cc03416bb15aad828d97a9477212237b8c72151e6b89ab9e94a9');
+const terrain=JSON.parse(terrainBytes);
+assert.equal(terrain.baseline,'6f31b34e0abcef61381d4898ca45784cb9796e67');
+function readBeforeTerrain(path){
+ const current=readFileSync(path),entry=terrain.files[path];if(!entry)return current;
+ assert.equal(sha(current),entry.after,path+' exact AUR210 terrain delta');
+ const before=Buffer.from(entry.beforeSourceBase64,'base64');
+ assert.equal(sha(before),entry.before,path+' exact pre-AUR210 source');return before;
+}
 function readBeforeBridges(path){
- const current=readFileSync(path),entry=bridges.files[path];if(!entry)return current;
+ const current=readBeforeTerrain(path),entry=bridges.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact AUR193 bridge delta');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact pre-AUR193 source');return before;

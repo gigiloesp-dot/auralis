@@ -1,3 +1,4 @@
+import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurfaceArt.js';
 import {paintRoadSurface} from './render/RoadSurface.js';
 import {paintRegionalWater} from './regionalBridges.js';
 import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
@@ -11,7 +12,7 @@ import {PaintedNpc} from '../characters/PaintedNpc.js';
 import {blockingObstacles} from '../monsters/movementProfiles.js';
 import {ENVIRONMENT_ART,environmentFrame} from '../assets/environmentArt.js';
 import {bakeTexture} from '../assets/bakeTexture.js';
-import {biomeZones,paintBiomes} from './biomes.js';
+import {biomeZones,paintBiomes,paintLavaPools,paintOasisPools} from './biomes.js';
 import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForChunk,riverBlocked,dungeonFloorContains} from './chunkGeometry.js';
 import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief} from './surface.js';
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
@@ -64,15 +65,26 @@ export class ChunkWorld{
  }
  load(cx,cy){
   const s=this.scene,c=this.content,data=describeChunk(c,cx,cy),key=`chunk-${c.id}-${cx}-${cy}-${this.serial++}`,g=s.make.graphics({add:false}),palette=c.palette||{ground:0x323b3a,road:0x777264,water:0x486e86};
-  g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
+  const textured=terrainAtlasAvailable(s,c);
+  if(!textured)g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
   if(c.dungeon){for(const r of c.walkableRects||[]){g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);g.lineStyle(2,c.desertDungeon?palette.detail:0xb5aa88,.4).strokeRect(r.x-data.x,r.y-data.y,r.width,r.height);}}
   else{
-   paintBiomes(g,c,data);
-   for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
+   if(textured){paintLavaPools(g,c,data);paintOasisPools(g,c,data);}
+   else{
+    paintBiomes(g,c,data);
+    for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
+   }
    paintRoadSurface(g,c,data,roadsForChunk(c,data));
    paintRegionalWater(g,c,data);
   }
-  paintRelief(g,c,data);const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;bakeTexture(g,sourceKey,data.width,data.height);let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
+  paintRelief(g,c,data);const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;
+  if(textured){
+   const overlay=key+'-decals';
+   bakeTexture(g,overlay,data.width,data.height);
+   try{composeTerrainChunk(s,c,data,sourceKey,overlay);}
+   finally{s.textures.remove(overlay);}
+  }else bakeTexture(g,sourceKey,data.width,data.height);
+  let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const objects=[ground],occluders=[],npcActors=[],npcIndicators=[];
   for(const d of data.decorations){const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(surfaceDepth(c,d.x,d.y));objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds)occluders.push({decoration:d,bounds:image.getBounds()});}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
