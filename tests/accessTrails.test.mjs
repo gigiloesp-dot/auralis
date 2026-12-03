@@ -6,6 +6,8 @@ import {MONSTER_TYPES} from '../js/monsters/monsters.js';
 import {movementProfile} from '../js/monsters/movementProfiles.js';
 import {describeChunk,regionRoads,riverBlocked,bridgeDescriptors} from '../js/world/chunkGeometry.js';
 import {segmentPointDistance} from '../js/world/roadTopology.js';
+import {blocksPoint} from '../js/combat/geometry.js';
+import {BUILDING_CHUNK_REACH} from '../js/world/buildingFootprints.js';
 const ids=['forest','north','ancient','desert'],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 for(const id of ids)test(`${id}: camp access preserves every decoration, joins the route network and clears the walking body`,()=>{
  const content={...getRegionContent(id),dungeons:DUNGEONS.filter(d=>d.region===id)},original={...content,accessPaths:[]},chunks=new Map();let samples=0;
@@ -13,7 +15,8 @@ for(const id of ids)test(`${id}: camp access preserves every decoration, joins t
   const now=describeChunk(content,cx,cy),before=describeChunk(original,cx,cy);chunks.set(cx+','+cy,now);
   assert.deepEqual(now.decorations,before.decorations,`decorations ${cx},${cy}`);assert.deepEqual(now.obstacles,before.obstacles,`obstacles ${cx},${cy}`);
  }
- const walk=p=>{assert.equal(riverBlocked(content,p.x,p.y,18),false,`water ${JSON.stringify(p)}`);for(let y=Math.max(0,Math.floor((p.y-110)/512));y<=Math.floor((p.y+110)/512);y++)for(let x=Math.max(0,Math.floor((p.x-110)/512));x<=Math.floor((p.x+110)/512);x++)for(const o of chunks.get(x+','+y)?.obstacles||[])assert.ok(distance(p,o)>=Math.max(18+o.r,['cliff','ice'].includes(o.kind)?58.1:0),`obstacle ${JSON.stringify({p,o})}`);samples++;};
+ const reach=content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:120;
+ const walk=p=>{assert.equal(riverBlocked(content,p.x,p.y,18),false,`water ${JSON.stringify(p)}`);for(let y=Math.max(0,Math.floor((p.y-18-reach)/512));y<=Math.floor((p.y+18+reach)/512);y++)for(let x=Math.max(0,Math.floor((p.x-18-reach)/512));x<=Math.floor((p.x+18+reach)/512);x++)for(const o of chunks.get(x+','+y)?.obstacles||[])assert.ok(!blocksPoint(o,p.x,p.y,18)&&(!['cliff','ice'].includes(o.kind)||distance(p,o)>=58.1),`obstacle ${JSON.stringify({p,o})}`);samples++;};
  const sample=(a,b,visit)=>{const n=Math.max(1,Math.ceil(distance(a,b)/8));for(let i=0;i<=n;i++)visit({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n});};
  const network=regionRoads(original),spawns=content.camps.flatMap(c=>c.spawns).concat(content.bosses||[]).map(s=>({...s,bodyRadius:movementProfile(MONSTER_TYPES[s.type]).collisionRadius}));
  for(const path of content.accessPaths){

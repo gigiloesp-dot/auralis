@@ -11,6 +11,8 @@ import {MOVEMENT_PROFILES,movementProfile,tickMonsterAbility,blockingObstacles} 
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {worldWalkable,describeChunk,CHUNK_SIZE} from '../js/world/chunkGeometry.js';
+import {blocksPoint} from '../js/combat/geometry.js';
+import {BUILDING_CHUNK_REACH} from '../js/world/buildingFootprints.js';
 const first20Ids=Object.values(FIRST20_SPECIES).flat(),definitions=first20Ids.map(id=>AUR203_SPECIES[id]),newTypeIds=new Set(Object.values(AUR203_SPECIES).map(row=>row.type));
 const buildReadyAur203Camps=(region,options)=>buildAllReadyAur203Camps(region,options?{speciesIds:first20Ids,...options}:options);
 const baseTypes=Object.fromEntries(Object.entries(MONSTER_TYPES).filter(([id])=>!newTypeIds.has(id)));
@@ -108,8 +110,11 @@ test('every selected resident occupies the actual terrain and clear collider foo
  for(const region of Object.keys(expected)){
   const content={...getRegionContent(region),dungeons:DUNGEONS.filter(d=>d.region===region)},chunks=new Map();
   for(const camp of buildReadyAur203Camps(region,registries))for(const spawn of camp.spawns){const radius=movementProfile(types[spawn.type]).collisionRadius;assert.ok(worldWalkable(content,spawn.x,spawn.y,radius),spawn.id+' terrain');
-   const cx=Math.floor(spawn.x/CHUNK_SIZE),cy=Math.floor(spawn.y/CHUNK_SIZE),key=cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
-   for(const obstacle of chunks.get(key).obstacles)assert.ok(Math.hypot(spawn.x-obstacle.x,spawn.y-obstacle.y)>=radius+obstacle.r,spawn.id+' obstacle');
+   const reach=region==='forest'?BUILDING_CHUNK_REACH:120;
+   for(let cy=Math.max(0,Math.floor((spawn.y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((spawn.y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((spawn.x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((spawn.x+radius+reach)/CHUNK_SIZE));cx++){
+    const key=cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
+    for(const obstacle of chunks.get(key).obstacles)assert.equal(blocksPoint(obstacle,spawn.x,spawn.y,radius),false,spawn.id+' obstacle');
+   }
   }
  }
 });

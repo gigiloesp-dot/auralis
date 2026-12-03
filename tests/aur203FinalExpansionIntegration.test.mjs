@@ -14,6 +14,8 @@ import {AUR203_PLACEMENTS} from '../js/world/aur203Placements.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {worldWalkable,describeChunk,CHUNK_SIZE} from '../js/world/chunkGeometry.js';
+import {blocksPoint} from '../js/combat/geometry.js';
+import {BUILDING_CHUNK_REACH} from '../js/world/buildingFootprints.js';
 const rows=Object.values(AUR203_SPECIES),sha=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const expansionIds=new Set(AUR203_EXPANSION_SPECIES_ROWS.map(row=>row.id));
 const registries={registeredTypes:MONSTER_TYPES,registeredArt:INTEGRATED_SPECIES_ART,materials:ITEM_DEFS,materialByLoot:MONSTER_MATERIAL_BY_LOOT};
@@ -83,8 +85,11 @@ test('actual final world contains341 camps/3751 residents and84 camps use the cu
    for(const [index,spawn]of camp.spawns.entries()){
     assert.equal(spawn.x,reserved.spawns[index].x);assert.equal(spawn.y,reserved.spawns[index].y);assert.equal(spawn.type,row.type);assert.equal(spawn.speciesId,row.id);
     const radius=movementProfile(MONSTER_TYPES[row.type]).collisionRadius;assert.ok(radius<=24);assert.ok(worldWalkable(content,spawn.x,spawn.y,radius),spawn.id+' terrain');
-    const cx=Math.floor(spawn.x/CHUNK_SIZE),cy=Math.floor(spawn.y/CHUNK_SIZE),key=region+':'+cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
-    for(const obstacle of chunks.get(key).obstacles)assert.ok(Math.hypot(spawn.x-obstacle.x,spawn.y-obstacle.y)>=radius+obstacle.r,spawn.id+' collider');newResidents++;
+    const reach=region==='forest'?BUILDING_CHUNK_REACH:120;
+    for(let cy=Math.max(0,Math.floor((spawn.y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((spawn.y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((spawn.x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((spawn.x+radius+reach)/CHUNK_SIZE));cx++){
+     const key=region+':'+cx+','+cy;if(!chunks.has(key))chunks.set(key,describeChunk(content,cx,cy));
+     for(const obstacle of chunks.get(key).obstacles)assert.equal(blocksPoint(obstacle,spawn.x,spawn.y,radius),false,spawn.id+' collider');
+    }newResidents++;
    }
   }
  }assert.equal(totalCamps,341);assert.equal(totalResidents,3751);assert.equal(newCamps,84);assert.equal(newResidents,924);

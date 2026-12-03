@@ -10,7 +10,9 @@ import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {MONSTER_LEASH_RADIUS} from '../js/monsters/monsterBehavior.js';
 import {MOVEMENT_PROFILES} from '../js/monsters/movementProfiles.js';
 import {climateAt} from '../js/world/climate.js';
-import {regionRoads,distanceToSegment,worldWalkable,describeChunk,CHUNK_SIZE} from '../js/world/chunkGeometry.js';
+// These staged placement/patrol checks reproduce the frozen Task10 authoring
+// input used by the offline builder. Live runtime geometry is tested separately.
+import {regionRoads,distanceToSegment,worldWalkable,describeChunk,CHUNK_SIZE} from '../js/world/aur203AuthoringGeometry.js';
 import {lineClear} from '../js/combat/geometry.js';
 import {regionGatheringNodes} from '../js/world/gatheringData.js';
 const ids=Object.keys(AUR203_REGIONS),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),radius=AUR203_PLACEMENT.collisionRadius;

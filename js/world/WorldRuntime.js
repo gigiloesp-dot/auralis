@@ -1,7 +1,8 @@
 import {activeGroundPassages} from './mapPresentation.js';
 import {cancelMonsterStun} from '../combat/monsterStun.js';
 import {TerrainEffects} from './terrainEffects.js';
-import {regionRoads} from './chunkGeometry.js';
+import {regionRoads,worldWalkable} from './chunkGeometry.js';
+import {recoverPosition} from './recoverPosition.js';
 import {getRegionContent} from './regionContent.js';
 import {REGIONS} from './worldData.js';
 import {ChunkWorld} from './ChunkWorld.js';
@@ -30,12 +31,14 @@ export class WorldRuntime{
   const c=this.content;c.terrainRoads=regionRoads(c);s.project=(x,y)=>projectSurface(x,y,c);s.unproject=(x,y)=>unprojectSurface(x,y,c);s.depthAt=(x,y)=>surfaceDepth(c,x,y);
   h.x=Math.max(20,Math.min(c.width-20,h.x));h.y=Math.max(20,Math.min(c.height-20,h.y));
   this.chunkWorld=new ChunkWorld(s,c);
+  this.chunkWorld.update(h);
+  if(!this.isWalkable(h.x,h.y)){
+   const spawn=c.entry||c.spawn||{x:1030,y:1140},origin={x:h.x,y:h.y};
+   const recovered=recoverPosition(origin,(x,y)=>Math.hypot(x-origin.x,y-origin.y)<=420?this.isWalkable(x,y):worldWalkable(c,x,y),spawn);
+   h.x=recovered.x;h.y=recovered.y;
+  }
   const p=s.project(h.x,h.y);s.body.setPosition(p.x,p.y);s.cameras.main.setBounds(0,0,(c.width+c.height)*Math.SQRT1_2,(c.width+c.height)*Math.SQRT1_2/2);s.cameras.main.centerOn(p.x,p.y);
   this.chunkWorld.update(h);s.obstacles=this.chunkWorld.obstacles;
-  if(!this.isWalkable(h.x,h.y)){
-   let found=false;for(let radius=24;radius<=240&&!found;radius+=24)for(let a=0;a<16;a++){const x=h.x+Math.cos(a/8*Math.PI)*radius,y=h.y+Math.sin(a/8*Math.PI)*radius;if(this.isWalkable(x,y)){h.x=x;h.y=y;found=true;break;}}
-   if(!found){const start=c.entry||c.spawn||{x:1030,y:1140};Object.assign(h,start);}
-  }
   h.discoveredRegions??=[];if(!h.discoveredRegions.includes(h.region))h.discoveredRegions.push(h.region);
   s.monsters=new MonsterSystem(s,h,()=>{s.refreshHud();s.save();},c);
   s.attackCycle&&(s.attackCycle.startedAt=-Infinity);s.controls?.reset();s.refreshHud();s.battleHud?.update();s.mapPanel?.close();s.save();

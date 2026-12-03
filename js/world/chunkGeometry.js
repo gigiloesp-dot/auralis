@@ -1,4 +1,7 @@
-import {biomeSidePaths,biomeDecoration} from './biomes.js';
+import {biomeSidePaths,biomeDecoration,biomeAt} from './biomes.js';
+import {BUILDING_CHUNK_REACH,buildingObstacle} from './buildingFootprints.js';
+import {blocksPoint,lineClear} from '../combat/geometry.js';
+import {channelHalfWidth,channelX,inBridgePassage,bridgeRailBlocked,bridgeLayout,oasisBridge} from './regionalBridges.js';
 // Deterministic, renderer-independent descriptions. No world-sized geometry cache.
 export const CHUNK_SIZE=512;
 export const LOAD_DISTANCE=500;
@@ -19,7 +22,15 @@ const decorationRoads=content=>{const roads=regionRoads(content),cached=decorati
 
 export function roadsForChunk(content,chunk){return regionRoads(content).filter(r=>{const pad=r.width;return Math.max(r.from.x,r.to.x)+pad>=chunk.x&&Math.min(r.from.x,r.to.x)-pad<=chunk.x+chunk.width&&Math.max(r.from.y,r.to.y)+pad>=chunk.y&&Math.min(r.from.y,r.to.y)-pad<=chunk.y+chunk.height;});}
 export const riverX=(content,y)=>(content.river?.baseX??content.width*.58)+Math.sin(y/(content.river?.wavelength||850))*(content.river?.amplitude??48);
-export function riverBlocked(content,x,y,radius=12){if(content.dungeon||content.river===false)return false;const half=content.river?.halfWidth??24;if(Math.abs(x-riverX(content,y))>=half+radius)return false;return !regionRoads(content).some(road=>distanceToSegment({x,y},road.from,road.to)<=Math.max(10,road.width/2-radius));}
+export function riverBlocked(content,x,y,radius=12){
+ if(content.dungeon||content.arena)return false;
+ const half=channelHalfWidth(content,y);
+ if(!half||Math.abs(x-channelX(content,y))>=half+radius)return false;
+ if(bridgeRailBlocked(content,x,y,radius))return true;
+ if(inBridgePassage(content,x,y,radius))return false;
+ // Preserve existing narrow edge/side roads where no modeled crossing applies.
+ return half>(content.river?.halfWidth??24)+.01||!regionRoads(content).some(road=>distanceToSegment({x,y},road.from,road.to)<=Math.max(10,road.width/2-radius));
+}
 export function areaFor(hero,camera){const v=camera?.worldView;if(v&&v.width>0&&v.height>0)return {x:v.x,y:v.y,width:v.width,height:v.height};return {x:hero.x,y:hero.y,width:0,height:0};}
 export function chunkDistance(cx,cy,area){const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,dx=Math.max(area.x-x-CHUNK_SIZE,x-area.x-area.width,0),dy=Math.max(area.y-y-CHUNK_SIZE,y-area.y-area.height,0);return Math.hypot(dx,dy);}
 export function visibleChunkCoordinates(content,area,radius=LOAD_DISTANCE){const result=[];for(let cy=Math.max(0,Math.floor((area.y-radius)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((area.y+area.height+radius)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((area.x-radius)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((area.x+area.width+radius)/CHUNK_SIZE));cx++)if(chunkDistance(cx,cy,area)<=radius)result.push({cx,cy,key:`${cx},${cy}`});return result;}
@@ -34,12 +45,70 @@ function reserved(content,p,clearance=0){
  if((content.portals||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<120+clearance))return true;
  if((content.camps||[]).some(c=>Math.hypot(p.x-c.x,p.y-c.y)<145+clearance||(c.spawns||[]).some(s=>Math.hypot(p.x-s.x,p.y-s.y)<68+clearance)))return true;
  if((content.bosses||[]).some(b=>Math.hypot(p.x-b.x,p.y-b.y)<190+clearance))return true;
- if(content.river!==false&&Math.abs(p.x-riverX(content,p.y))<80+clearance)return true;
+ const water=channelHalfWidth(content,p.y);if(water>0&&Math.abs(p.x-channelX(content,p.y))<Math.max(80,water+20)+clearance)return true;
  return false;
 }
 const bridgeCache=new WeakMap();
+const placementCache=new WeakMap();
+// Keep an approach into the existing camp clearing, not just its individual
+// spawn points. A cluster of larger ruins must not encircle the clearing.
+const cityCampApproaches=new Set(['forest-spot-040','forest-spot-063']);
+function campApproachRoads(content,roads){
+ if(content.id!=='forest')return [];
+ return (content.camps||[]).filter(camp=>cityCampApproaches.has(camp.id)).flatMap(camp=>{
+  let closest=null,distance=Infinity;
+  for(const road of roads){
+   const dx=road.to.x-road.from.x,dy=road.to.y-road.from.y,len2=dx*dx+dy*dy;
+   const t=len2?clamp(((camp.x-road.from.x)*dx+(camp.y-road.from.y)*dy)/len2,0,1):0;
+   const point={x:road.from.x+t*dx,y:road.from.y+t*dy},at=Math.hypot(camp.x-point.x,camp.y-point.y);
+   if(at<distance){closest=point;distance=at;}
+  }
+  return closest?[{from:closest,to:camp,width:68}]:[];
+ });
+}
+function buildingPlacementContext(content,cx,cy){
+ const roads=decorationRoads(content);let cached=placementCache.get(content);
+ if(!cached||cached.roads!==roads){
+  cached={roads,lanes:[...roads,...campApproachRoads(content,roads)],points:[content.spawn,...(content.towns||[]).map(t=>t.spawn||t),...(content.npcs||[]),...(content.dungeons||[]),...(content.portals||[]),...(content.receivers||[]),...(content.bosses||[]),...(content.camps||[]).flatMap(c=>c.spawns||[])].filter(Boolean)};
+  placementCache.set(content,cached);
+ }
+ const minX=(cx-1)*CHUNK_SIZE,minY=(cy-1)*CHUNK_SIZE,maxX=(cx+2)*CHUNK_SIZE,maxY=(cy+2)*CHUNK_SIZE;
+ return {roads:cached.lanes.filter(r=>Math.max(r.from.x,r.to.x)+r.width>=minX&&Math.min(r.from.x,r.to.x)-r.width<=maxX&&Math.max(r.from.y,r.to.y)+r.width>=minY&&Math.min(r.from.y,r.to.y)-r.width<=maxY),
+  points:cached.points.filter(p=>p.x>=minX&&p.x<=maxX&&p.y>=minY&&p.y<=maxY)};
+}
+const CITY_BUILDINGS=['ruinHouse','ivyWall','ruinTower'];
+const shifts=Array.from({length:16},(_,i)=>(i+1)*32).flatMap(distance=>Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8)*distance,Math.sin(i*Math.PI/8)*distance]));
+const nearbyPlots=Array.from({length:32},(_,i)=>(i+1)*16).flatMap(distance=>Array.from({length:32},(_,i)=>[Math.cos(i*Math.PI/16)*distance,Math.sin(i*Math.PI/16)*distance]));
+function placeBuilding(content,decoration,legacy,cx,cy,nearby,city=false,neighbors=[],minimumScale=decoration.scale){
+ const initial=buildingObstacle(content,decoration,legacy);
+ if(!initial.polygons)return {decoration,obstacle:initial};
+ // Protect road lanes at hero width and leave room to reach a target. If
+ // enlargement hits a lane, keep the same sprite and scale but move it to
+ // the nearest valid plot in its own chunk (no stream-order dependence).
+ const safe=o=>!nearby.roads.some(r=>!lineClear(r.from,r.to,[o],Math.max(14,r.width/2)))&&
+  !nearby.points.some(p=>blocksPoint(o,p.x,p.y,city?28:17));
+ if(safe(initial))return {decoration,obstacle:initial};
+ for(const candidates of [shifts,nearbyPlots])for(const [dx,dy] of candidates){
+  const next={...decoration,x:decoration.x+dx,y:decoration.y+dy};
+  if(!owned(next,cx,cy)||next.x<65||next.y<65||next.x>content.width-65||next.y>content.height-65||city&&biomeAt(content,next.x,next.y)?.type!=='abandonedCity')continue;
+  const spacing=candidates===shifts?1:.6;
+  if(neighbors.some(d=>Math.hypot(d.x-next.x,d.y-next.y)<(d.r+decoration.r+16)*spacing))continue;
+  const obstacle=buildingObstacle(content,next,legacy);
+  if(safe(obstacle))return {decoration:next,obstacle};
+ }
+ // In a constrained city plot, prefer keeping the same building at the
+ // largest safe scale over cutting it or capping a route.
+ for(const factor of [.95,.9,.8,.7,.6,.5]){
+  const scale=decoration.scale*factor;if(scale<minimumScale)continue;
+  const placed=placeBuilding(content,{...decoration,scale,scaleConstrained:true},legacy,cx,cy,nearby,city,neighbors,scale);
+  if(placed)return placed;
+ }
+ // In a constrained plot, never cap a road or make a quest unreachable.
+ return null;
+}
 export function bridgeDescriptors(content){
- if(content.dungeon||content.river===false)return [];
+ if(content.dungeon||content.arena)return [];
+ if(content.river===false){const b=oasisBridge(content);return b?[b]:[];}
  const roads=regionRoads(content),cached=bridgeCache.get(content);if(cached?.roads===roads&&cached.river===content.river)return cached.bridges;
  const bridges=[];
  for(const road of roads){
@@ -54,7 +123,8 @@ export function bridgeDescriptors(content){
  bridgeCache.set(content,{roads,river:content.river,bridges});return bridges;
 }
 export function describeChunk(content,cx,cy){
- const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[];
+ const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[],legacyDecorations=[];
+ let nearby;const placement=()=>nearby??=buildingPlacementContext(content,cx,cy);
  if(!content.dungeon){
   const count=content.id==='forest'?20:content.id==='north'?13:11;
   for(let i=0;i<count;i++){
@@ -62,27 +132,33 @@ export function describeChunk(content,cx,cy){
    if(reserved(content,p,20))continue;
    const kind=biomeDecoration(content,p.x,p.y,roll);if(!kind)continue;
    const r=(kind==='rock'?19:kind==='ruinHouse'?52:kind==='cliff'||kind==='tower'||kind==='ruinTower'?32:kind==='ice'?20:kind==='wall'||kind.startsWith('ruin')?30:22)*scale;
-   if(decorations.some(d=>Math.hypot(d.x-p.x,d.y-p.y)<d.r+r+16))continue;
-   decorations.push({...p,kind,scale,r});obstacles.push({...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)});
+   if(legacyDecorations.some(d=>Math.hypot(d.x-p.x,d.y-p.y)<d.r+r+16))continue;
+   legacyDecorations.push({...p,r});
+   const city=content.id==='forest'&&CITY_BUILDINGS.includes(kind),decoration={...p,kind,scale:city&&kind!=='ivyWall'?scale*2:scale,r};
+   const legacy={...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)};
+   const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:buildingObstacle(content,decoration,legacy)};
+   if(placed){decorations.push(placed.decoration);obstacles.push(placed.obstacle);}
   }
   for(const town of content.towns||[]){
    const center=town.spawn||town,positions=town.id==='forestVillage'?[{x:865,y:885},{x:990,y:885},{x:865,y:1010}]:[[-170,-150],[150,-170],[-170,150],[155,145]].map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
    for(const p of positions){if(!owned(p,cx,cy)||p.x<70||p.y<100||p.x>content.width-70||p.y>content.height-70)continue;
     if((content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;
-    decorations.push({...p,kind:'house',scale:1,r:55});obstacles.push({x:p.x,y:p.y-14,r:55,kind:'house',flightBlocked:true});
+    const decoration={...p,kind:'house',scale:1,r:55};decorations.push(decoration);obstacles.push(buildingObstacle(content,decoration,{x:p.x,y:p.y-14,r:55,kind:'house',flightBlocked:true}));
    }
   }
  }
  for(const p of content.dungeonDecorations||[])if(owned(p,cx,cy)){decorations.push({...p});obstacles.push({id:p.id,x:p.x,y:p.y,r:p.r,kind:p.kind,flightBlocked:true});}
  for(const house of content.settlementHouses||[])if(owned(house,cx,cy)){
-  decorations.push({...house,kind:'house',scale:1,r:55});obstacles.push({id:house.id,x:house.x,y:house.y-14,r:55,kind:'house',flightBlocked:true});
+  const decoration={...house,kind:'house',scale:1,r:55},legacy={id:house.id,x:house.x,y:house.y-14,r:55,kind:'house',flightBlocked:true};
+  const placed=placeBuilding(content,decoration,legacy,cx,cy,placement(),false,decorations);
+  if(placed){decorations.push(placed.decoration);obstacles.push(placed.obstacle);}
  }
  for(const landmark of content.landmarks||[]){
   const layout=[[-100,-35],[0,-90],[100,-10],[-40,80]];
-  layout.forEach(([dx,dy],i)=>{const p={x:landmark.x+dx,y:landmark.y+dy};if(!owned(p,cx,cy)||reserved(content,p,25))return;decorations.push({...p,kind:content.id==='desert'?(i===1?'tower':'wall'):['ruin','ruin1','ruin2'][i%3],scale:1,r:30});obstacles.push({...p,r:30,kind:'ruin',flightBlocked:true});});
+  layout.forEach(([dx,dy],i)=>{const p={x:landmark.x+dx,y:landmark.y+dy};if(!owned(p,cx,cy)||reserved(content,p,25))return;const decoration={...p,kind:content.id==='desert'?(i===1?'tower':'wall'):['ruin','ruin1','ruin2'][i%3],scale:1,r:30};decorations.push(decoration);obstacles.push(buildingObstacle(content,decoration,{...p,r:30,kind:'ruin',flightBlocked:true}));});
  }
  for(const obstacle of content.obstacles||[])if(obstacle.r&&owned(obstacle,cx,cy))obstacles.push({...obstacle});
- return {key:`${cx},${cy}`,cx,cy,x,y,width,height,decorations,obstacles,npcs:(content.npcs||[]).filter(p=>owned(p,cx,cy)),portals:(content.portals||[]).filter(p=>owned(p,cx,cy)),bridges:bridgeDescriptors(content).filter(p=>owned(p,cx,cy))};
+ return {key:`${cx},${cy}`,cx,cy,x,y,width,height,decorations,obstacles,npcs:(content.npcs||[]).filter(p=>owned(p,cx,cy)),portals:(content.portals||[]).filter(p=>owned(p,cx,cy)),bridges:bridgeLayout(content).filter(p=>owned(p,cx,cy))};
 }
 export function dungeonFloorContains(content,x,y,radius=12){
  const rects=content.walkableRects||[];
@@ -93,6 +169,7 @@ export function worldWalkable(content,x,y,radius=12){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>content.width-radius||y>content.height-radius)return false;
  if(content.dungeon&&!dungeonFloorContains(content,x,y,radius))return false;
  if(riverBlocked(content,x,y,radius))return false;
- for(let cy=Math.max(0,Math.floor((y-radius-60)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((y+radius+60)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((x-radius-60)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((x+radius+60)/CHUNK_SIZE));cx++)if(describeChunk(content,cx,cy).obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<radius+o.r))return false;
+ const reach=content.dungeon?60:content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:120;
+ for(let cy=Math.max(0,Math.floor((y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((x+radius+reach)/CHUNK_SIZE));cx++)if(describeChunk(content,cx,cy).obstacles.some(o=>blocksPoint(o,x,y,radius)))return false;
  return true;
 }

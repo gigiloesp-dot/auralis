@@ -1,5 +1,6 @@
 import {text} from '../i18n/messages.js';
-import {regionRoads,riverX} from '../world/chunkGeometry.js';
+import {regionRoads} from '../world/chunkGeometry.js';
+import {channelOutline,channelX} from '../world/regionalBridges.js';
 import {climateAt} from '../world/climate.js';
 import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters} from '../world/mapPresentation.js';
 const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
@@ -11,7 +12,7 @@ export class Minimap{
   const ground=climateAt(content,h.x,h.y)?.color||content.palette?.ground||0x10291e;c.fillStyle='#'+ground.toString(16).padStart(6,'0');c.fillRect(0,0,120,120);
   const xy=p=>({x:60+(p.x-h.x)/15,y:60+(p.y-h.y)/15});
   if(content.dungeon){c.fillStyle='#74705a';for(const rect of content.walkableRects||[]){const p=xy(rect);c.fillRect(p.x,p.y,rect.width/15,rect.height/15);}}
-  else if(content.river!==false){c.strokeStyle='#4b8cad';c.lineWidth=(content.river?.halfWidth||24)*2/15;c.beginPath();for(let y=h.y-900;y<=h.y+900;y+=40){const p=xy({x:riverX(content,y),y});if(y===h.y-900)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);}c.stroke();}
+  else if(Math.abs(channelX(content,h.y)-h.x)<1080){const points=channelOutline(content,h.y-900,h.y+900);if(points.length){c.fillStyle='#4b8cad';c.beginPath();for(const [i,p] of points.entries()){const at=xy(p);if(i)c.lineTo(at.x,at.y);else c.moveTo(at.x,at.y);}c.closePath();c.fill();}}
   c.strokeStyle='#a89569';c.lineCap='round';c.lineJoin='round';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.lineWidth=Math.max(1,road.width/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}
   const point=(p,r,color)=>{const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>61+r)return;c.fillStyle=color;c.beginPath();c.arc(at.x,at.y,r,0,Math.PI*2);c.fill();};
   const places=mapPlaces(content);for(const p of places){

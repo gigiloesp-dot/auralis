@@ -1,5 +1,6 @@
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
-import {regionRoads,riverX} from '../world/chunkGeometry.js';
+import {regionRoads} from '../world/chunkGeometry.js';
+import {channelOutline} from '../world/regionalBridges.js';
 import {mapPlaces,mapName,mapAreaLabels} from '../world/mapPresentation.js';
 import {RegionMapArt,mapPoint} from './RegionMapArt.js';
 const labels={ru:{title:'Карта региона',open:'Карта',close:'Закрыть',town:'Поселение',portal:'Переход',arrival:'Прибытие',hidden:'Место охоты не отмечается на карте'},en:{title:'Region map',open:'Map',close:'Close',town:'Settlement',portal:'Passage',arrival:'Arrival',hidden:'Hunting locations are not marked on the map'},es:{title:'Mapa de la región',open:'Mapa',close:'Cerrar',town:'Poblado',portal:'Paso',arrival:'Llegada',hidden:'Las zonas de caza no se marcan en el mapa'}};
@@ -18,7 +19,7 @@ export class MapPanel{
   const svg=create('svg',{viewBox:`0 0 ${W} ${H}`,'aria-label':t.title},this.root),geography=create('g',{transform:`scale(${sx} ${sy})`},svg);this.svg=svg;
   if(c.dungeon){create('rect',{width:c.width,height:c.height,fill:'#211d21'},geography);for(const floor of c.walkableRects||[])create('rect',{...floor,fill:'#74705a','data-map-kind':'floor'},geography);}
   // The raster and every vector share this exact affine world projection.
-  if(!c.dungeon&&c.river!==false){const points=[];for(let y=0;y<=c.height;y+=100)points.push(riverX(c,y)+','+y);create('polyline',{points:points.join(' '),fill:'none',stroke:'#8ed7de','stroke-width':Math.max((c.river?.halfWidth||24)*2,1/sx),opacity:.48,'data-map-kind':'river'},geography);}
+  const river=channelOutline(c,0,c.height,70,.5/sx);if(river.length)create('polygon',{points:river.map(p=>p.x+','+p.y).join(' '),fill:'#8ed7de',opacity:.67,'data-map-kind':'river'},geography);
   for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(r.width,.65/sx),opacity:.5,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},geography);
   const marker=(p,kind)=>{
    const color=kind==='town'?'#eacf91':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';

@@ -14,6 +14,13 @@ export class LootPanel{
   this.header=el('header');this.title=el('h2');this.closeButton=this.button('×',()=>this.close(),'close');this.header.append(this.title,this.closeButton);
   this.list=el('div',undefined,'loot-items');this.list.setAttribute('role','list');this.status=el('p',undefined,'loot-status');this.status.setAttribute('role','status');this.status.setAttribute('aria-live','polite');
   this.footer=el('footer');this.allButton=this.button('',()=>{const r=this.loot.takeAll(),t=this.copy(),amount=r.picked.reduce((n,p)=>n+itemCount(p.item),0),failure=r.failed[0];this.status.textContent=[amount?t.picked+': '+amount:'',failure?t[failure.reason]||t.blocked:''].filter(Boolean).join(' · ');this.update();},'all');this.footer.append(this.status,this.allButton);this.root.append(this.header,this.list,this.footer);document.body.append(this.root);
+  // World refresh can reorder or remove nearby drops while a finger is down.
+  // Leave the pressed target in the DOM until the gesture and its click finish.
+  this.heldPointers=new Map();
+  this.holdPointer=e=>{if(!this.opened||!e.target.closest?.('[data-loot-action]'))return;clearTimeout(this.heldPointers.get(e.pointerId));this.heldPointers.set(e.pointerId,null);};
+  this.releasePointer=e=>{if(!this.heldPointers.has(e.pointerId))return;clearTimeout(this.heldPointers.get(e.pointerId));this.heldPointers.set(e.pointerId,setTimeout(()=>{this.heldPointers.delete(e.pointerId);this.update();},0));};
+  this.root.addEventListener('pointerdown',this.holdPointer);
+  for(const name of ['pointerup','pointercancel'])document.addEventListener(name,this.releasePointer,true);
   this.stop=e=>e.stopPropagation();for(const name of ['pointerdown','pointerup','click'])this.root.addEventListener(name,this.stop);
   this.escape=e=>{if(this.opened&&e.key==='Escape'){e.stopImmediatePropagation();this.close();}};document.addEventListener('keydown',this.escape);
   this.visibility=()=>{if(document.hidden)this.close();};document.addEventListener('visibilitychange',this.visibility);
@@ -27,6 +34,7 @@ export class LootPanel{
   if(!this.opened)return;
   if(this.scene.closed||this.scene.hero.region!==this.region||this.loot.blocked()){this.close();return;}
   const drops=this.loot.nearbyDrops();if(!drops.length){this.close();return;}
+  if(this.heldPointers.size)return; // Taking an item still checks the live distance, expiry and capacity.
   const language=this.scene.language||'ru',signature=JSON.stringify([language,drops.map(d=>[d.id,d.item.id,d.item.rarity,d.item.quantity])]);if(signature===this.signature)return;this.signature=signature;
   const t=this.copy();this.title.textContent=t.title+' · '+drops.length;this.root.setAttribute('aria-label',t.title);this.closeButton.setAttribute('aria-label',t.close);this.allButton.textContent=t.all;
   const scroll=this.list.scrollTop,focus=document.activeElement?.closest?.('[data-loot-id]')?.dataset.lootId;this.list.replaceChildren();
@@ -37,6 +45,6 @@ export class LootPanel{
   }
   this.list.scrollTop=scroll;
  }
- close(){this.opened=false;this.root.hidden=true;this.signature='';this.list.replaceChildren();this.status.textContent='';}
- destroy(){this.close();this.observer.disconnect();document.removeEventListener('keydown',this.escape);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.resize);for(const name of ['pointerdown','pointerup','click'])this.root.removeEventListener(name,this.stop);this.root.remove();}
+ close(){for(const timer of this.heldPointers.values())clearTimeout(timer);this.heldPointers.clear();this.opened=false;this.root.hidden=true;this.signature='';this.list.replaceChildren();this.status.textContent='';}
+ destroy(){this.close();this.observer.disconnect();this.root.removeEventListener('pointerdown',this.holdPointer);for(const name of ['pointerup','pointercancel'])document.removeEventListener(name,this.releasePointer,true);document.removeEventListener('keydown',this.escape);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.resize);for(const name of ['pointerdown','pointerup','click'])this.root.removeEventListener(name,this.stop);this.root.remove();}
 }
