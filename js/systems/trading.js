@@ -41,7 +41,7 @@ export function merchantStock(hero,npc){
   if(!options.length)continue;
   for(const rarity of ['common','uncommon','rare']){const item={id:options[0][0],rarity};stock.push({...item,offerId:item.id+':'+rarity,price:equipmentPrice(item)});}
  }
- if(special&&(hero.level||1)>=(npc.minLevel||1)){
+ if(special&&(!npc.shopCategories||npc.shopCategories.includes('weapon'))&&(hero.level||1)>=(npc.minLevel||1)){
   const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level<=Math.min(42,npc.maxLevel||42)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
   if(option){const item={id:option[0],rarity:'legendary'};stock.push({...item,offerId:item.id+':legendary',price:equipmentPrice(item)});}
  }

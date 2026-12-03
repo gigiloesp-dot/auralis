@@ -12,13 +12,21 @@ export function bridgeLayout(c){
  if(layouts.has(c))return layouts.get(c);
  const crossings=c.arena?[]:bridgeDescriptors(c);
  const all=crossings.map((d,i)=>{
-  const ux=Math.cos(d.angle),uy=Math.sin(d.angle),sign=ux<0?-1:1;
-  const l=Math.ceil((3*(c.river?.halfWidth??24)+25)/Math.max(.5,Math.abs(ux)))+19,deck=Math.max(29,d.width/2-2),bearing=Math.atan2(uy*sign,ux*sign);
+  const direction=angle=>{const x=Math.cos(angle),y=Math.sin(angle),sign=x<0?-1:1;return {x:x*sign,y:y*sign};};
+  const approaches=[d,...(d.parallelApproaches??[])],shared=approaches.length>1;
+  const vectors=approaches.map(p=>direction(p.angle)),bearing=Math.atan2(vectors.reduce((a,p)=>a+p.y,0),vectors.reduce((a,p)=>a+p.x,0));
+  const ux=Math.cos(bearing),uy=Math.sin(bearing);
+  const x=approaches.reduce((a,p)=>a+p.x,0)/approaches.length,y=approaches.reduce((a,p)=>a+p.y,0)/approaches.length;
+  // Existing adjacent roads can merge into one raised crossing. Center its
+  // deck between their lanes instead of letting one pass beside the railing.
+  const transverse=Math.max(...approaches.map(p=>Math.abs((p.y-y)*ux-(p.x-x)*uy)));
+  const l=Math.ceil((3*(c.river?.halfWidth??24)+25)/Math.max(.5,ux))+19;
+  const deck=Math.max(29,d.width/2-2,shared?Math.ceil(transverse)+29:0);
   // A soft bend in the approaches exposes the arches in the fixed camera,
   // but remains inside the road's walkable corridor (including hero radius).
   const isolated=!crossings.some(other=>other!==d&&Math.hypot(other.x-d.x,other.y-d.y)<155);
-  const bend=isolated?bounded(Math.tan(bearing-.11)*l/Math.PI,-Math.max(0,deck-20),Math.max(0,deck-20)):0;
-  return {...d,id:`${c.id}-bridge-${i}`,ux:ux*sign,uy:uy*sign,halfLength:l,halfDeck:deck,bend,peak:c.id==='ancient'?49:c.id==='north'?35:c.id==='desert'?50:37};
+  const bend=isolated&&!shared?bounded(Math.tan(bearing-.11)*l/Math.PI,-Math.max(0,deck-20),Math.max(0,deck-20)):0;
+  return {...d,x,y,id:`${c.id}-bridge-${i}`,ux,uy,halfLength:l,halfDeck:deck,bend,peak:c.id==='ancient'?49:c.id==='north'?35:c.id==='desert'?50:37};
  });layouts.set(c,all);return all;
 }
 // Warp only the short raised deck. At both ends the original road stays
@@ -59,6 +67,7 @@ export function unprojectBridgeSurface(c,flat){
   if(z>frontZ&&Math.abs(q.v)<=b.halfDeck+.0001){frontZ=z;front=pt;}
  }return front;
 }
+// A walkable foot fits between the rails even with the collision radius.
 export function inBridgePassage(c,x,y,radius){
  return bridgeLayout(c).some(b=>{
   if(Math.abs(x-b.x)>b.halfLength+75||Math.abs(y-b.y)>b.halfLength+75)return false;
@@ -69,7 +78,9 @@ export function inBridgePassage(c,x,y,radius){
 // The forest access trail to camp 064 follows this bank rather than
 // crossing the river. Give it a dry shoulder without moving the trail.
 const forestShoreBend=(c,y)=>c.id==='forest'&&c.wideRiverRevision===1?smooth(clamp((320-Math.abs(y-6410))/210)):0;
-export const channelX=(c,y)=>oasisBridge(c)?DESERT.x+14*Math.sin((y-DESERT.y)/100):riverX(c,y)-15*forestShoreBend(c,y);
+// The northern camp 072 spur turns along the east shore rather than crossing.
+const northShoreBend=(c,y)=>c.id==='north'&&c.wideRiverRevision===1?smooth(clamp((161-Math.abs(y-8077))/108)):0;
+export const channelX=(c,y)=>oasisBridge(c)?DESERT.x+14*Math.sin((y-DESERT.y)/100):riverX(c,y)-15*forestShoreBend(c,y)-29*northShoreBend(c,y);
 const riverProfiles={
  forest:{reach:610,bend:213,phase:.35},
  north:{reach:820,bend:278,phase:2.1},

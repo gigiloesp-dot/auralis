@@ -58,7 +58,7 @@ test('AUR-071: live merchants across all four maps retain the normal rarity cap 
  for(const region of ['forest','north','ancient','desert']){
   for(const npc of getRegionContent(region).npcs){
    const roles=npc.roles||[npc.role];
-   for(const level of [1,15,42,56])for(const classId of ['warrior','archer','mage','paladin','assassin','gunner']){
+   for(const level of [1,15,42,56])for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
     const stock=merchantStock({level,classId},npc);
     if(roles.includes('specialMerchant')&&stock.some(i=>i.rarity==='legendary'))special++;
     if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','rare'].includes(i.rarity)),npc.id);}
@@ -72,7 +72,7 @@ test('AUR-072: quoted, charged and resale prices agree at representative levels 
  const {merchantStock,buyEquipment,sellItem,equipmentPrice}=await import('../js/systems/trading.js');
  const {getRegionContent}=await import('../js/world/regionContent.js');
  const cases=[['forest',[1,13,25]],['north',[22,30,38]],['ancient',[35,39,42]],['desert',[42,49,56]]];
- const classes=['warrior','archer','mage','paladin','assassin','gunner'];
+ const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
  let transactions=0;
  for(const [region,levels]of cases){
   const npcs=getRegionContent(region).npcs;
@@ -94,4 +94,25 @@ test('AUR-072: quoted, charged and resale prices agree at representative levels 
   }
  }
  assert.ok(transactions>4000,'the checks must exercise real stock across all four maps');
+});
+
+test('AUR-150: Dalia sells potions, never equipment (even with special rarity privileges)',async()=>{
+ const {merchantStock,buyEquipment,merchantSellsPotions}=await import('../js/systems/trading.js');
+ const {NPCS}=await import('../js/npc/npcData.js');
+ const npc=NPCS.find(n=>n.id==='desert-apothecary');
+ assert.deepEqual(npc.shopCategories,['consumables']);
+ assert.equal(merchantSellsPotions(npc),true);
+ assert.equal(merchantSellsPotions(NPCS.find(n=>n.id==='desert-weaponsmith')),false);
+ for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
+  const hero={classId,level:56,gold:100000000,inventory:[]};
+  const special={...npc,roles:['specialMerchant']};
+  const weapon=merchantStock(hero,{...special,shopCategories:['weapon']}).find(i=>i.rarity==='legendary');
+  assert.ok(weapon,classId);
+  for(const shop of [npc,special]){
+   assert.deepEqual(merchantStock(hero,shop),[]);
+   assert.deepEqual(buyEquipment(hero,shop,weapon.offerId),{ok:false,reason:'invalid'});
+   assert.equal(hero.gold,100000000);
+   assert.deepEqual(hero.inventory,[]);
+  }
+ }
 });

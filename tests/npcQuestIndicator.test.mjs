@@ -10,20 +10,25 @@ test('ordinary available/progress/reward styles and priority retain all candidat
  assert.equal(resolve(quests,{a:'active',b:'available'}).symbol,'!');const best=resolve(quests,{a:'active',b:'available',c:'completed'});assert.equal(best.state,'completed');assert.equal(best.questIds.length,3);
  assert.equal(resolve(quests,{a:'locked',b:'claimed'}),null);
 });
-test('daily markers use green styles and preserve daily priority among tasks with the same turn-in status',()=>{
+const shape=x=>[x.symbol,x.color,x.alpha];
+const yellowOffer=['!','#ffd34f',1],greenOffer=['!','#65dc62',1],yellowReward=['?','#ffd34f',1],grayActive=['?','#b5b5b5',.5];
+test('daily and ordinary offers supersede active quests; simultaneous offers prefer green',()=>{
  const quests=[{id:'daily',npcId:'giver',daily:true},{id:'normal',npcId:'giver'}];
- for(const state of ['available','active','completed']){const x=resolve(quests,{daily:state});assert.equal(x.daily,true);assert.equal(x.alpha,state==='active'?.45:1);assert.equal(x.symbol,state==='available'?'!':'?');assert.equal(x.color,state==='completed'?'#a2ff70':'#65dc62');}
- for(const state of ['available','active','completed']){const chosen=resolve(quests,{daily:state,normal:state});assert.equal(chosen.daily,true);assert.deepEqual(new Set(chosen.questIds),new Set(['daily','normal']));}
- assert.equal(resolve(quests,{daily:'completed',normal:'available'}).daily,true);assert.equal(resolve(quests,{daily:'available',normal:'active'}).daily,true);assert.equal(resolve(quests,{daily:'active',normal:'available'}).daily,true);
+ assert.deepEqual(shape(resolve(quests,{daily:'active',normal:'available'})),yellowOffer);
+ assert.deepEqual(shape(resolve(quests,{daily:'available',normal:'active'})),greenOffer);
+ const twoOffers=resolve(quests,{daily:'available',normal:'available'});
+ assert.deepEqual(shape(twoOffers),greenOffer);assert.deepEqual(twoOffers.questIds,['daily','normal']);
+ for(const id of ['normal','daily'])assert.deepEqual(shape(resolve(quests,{[id]:'active'})),grayActive);
 });
-test('AUR-198: an ordinary turn-in beats a new daily, then refreshes to the remaining daily offer',()=>{
+test('AUR-137/AUR-198: either reward is yellow and outranks offers, then refreshes to the remaining offer',()=>{
  const quests=[{id:'daily',npcId:'giver',daily:true},{id:'normal',npcId:'giver'}];
- const ready=resolve(quests,{daily:'available',normal:'completed'});
- assert.deepEqual([ready.symbol,ready.color,ready.daily,ready.questIds],['?','#ffd34f',false,['normal','daily']]);
- const after=resolve(quests,{daily:'available',normal:'claimed'});
- assert.deepEqual([after.symbol,after.color,after.daily],['!','#65dc62',true]);
- const both=resolve(quests,{daily:'completed',normal:'completed'});
- assert.deepEqual([both.symbol,both.color,both.daily],['?','#a2ff70',true]);
+ for(const [ready,offered,color] of [['normal','daily',greenOffer],['daily','normal',yellowOffer]]){
+  const before=resolve(quests,{[ready]:'completed',[offered]:'available'});
+  assert.deepEqual(shape(before),yellowReward);assert.deepEqual(before.questIds,[ready,offered]);
+  assert.deepEqual(shape(resolve(quests,{[ready]:'claimed',[offered]:'available'})),color);
+ }
+ assert.deepEqual(shape(resolve(quests,{daily:'completed',normal:'completed'})),yellowReward);
+ assert.equal(resolve(quests,{daily:'claimed',normal:'claimed'}),null);
 });
 test('delivery reward marker appears only at actual recipient, locked receiver stays hidden',()=>{
  const quests=[{id:'q',npcId:'giver',turnInNpcId:'receiver'}];assert.equal(resolve(quests,{q:'available'},'receiver'),null);

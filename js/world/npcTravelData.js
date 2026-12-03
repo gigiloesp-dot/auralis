@@ -5,8 +5,8 @@ const receiver=(id,region,x,y,ru,en,es,home=false)=>Object.freeze({id,region,x,y
 export const NPC_TRAVEL_LINKS=Object.freeze({forest:Object.freeze(['north','desert']),north:Object.freeze(['forest','ancient']),ancient:Object.freeze(['north','desert']),desert:Object.freeze(['ancient','forest'])});
 export const NPC_TRAVEL_RECEIVERS=Object.freeze([
  receiver('receiver-forest-riverhaven','forest',5250,5200,'Речная гавань','Riverhaven','Puerto del río',true),
- receiver('receiver-forest-city-south','forest',15400,16400,'Южная дорога заросшего города','Overgrown city southern road','Camino sur de la ciudad cubierta'),
- receiver('receiver-forest-city-north','forest',16200,4108,'Северная дорога заросшего города','Overgrown city northern road','Camino norte de la ciudad cubierta'),
+ receiver('receiver-forest-city-south','forest',15400,16400,'Южная дорога заросшего города','Overgrown city southern road','Camino sur de la Ciudad invadida'),
+ receiver('receiver-forest-city-north','forest',16200,4108,'Северная дорога заросшего города','Overgrown city northern road','Camino norte de la Ciudad invadida'),
  receiver('receiver-north-frostford','north',1500,1800,'Морозный брод','Frostford','Vado helado',true),
  receiver('receiver-north-ash-south','north',19208,19600,'Южная пепельная дорога','Southern ash road','Camino sur de ceniza'),
  receiver('receiver-north-ash-north','north',19000,3879,'Северная пепельная дорога','Northern ash road','Camino norte de ceniza'),

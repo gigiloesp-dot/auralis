@@ -4,6 +4,7 @@ import {questCollisionProbe,questRouteSearch,QuestRouteGuide} from '../js/quests
 import {getRegionContent} from '../js/world/regionContent.js';
 import {bridgeLayout,bridgePoint,channelX} from '../js/world/regionalBridges.js';
 import {describeChunk,CHUNK_SIZE,worldWalkable} from '../js/world/chunkGeometry.js';
+import {recoverPosition} from '../js/world/recoverPosition.js';
 import {createDungeonContent} from '../js/dungeons/dungeonData.js';
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -82,7 +83,11 @@ test('AUR-207 does not retain a stale aim when the hero drifts across its clear 
 test('AUR-217 reported forest crossing waits for a verified first step rather than pointing across an obstacle',async()=>{
  const {questNavigation}=await import('../js/quests/questNavigation.js');
  const c=getRegionContent('forest'),hero={x:7019,y:6900,level:56,region:'forest',quests:{forest_contract_3:{state:'active',progress:0}}};
- const nav=questNavigation(hero,{content:c}),probe=questCollisionProbe(c),g=new QuestRouteGuide();
+ const probe=questCollisionProbe(c),g=new QuestRouteGuide(),offDeck={x:hero.x,y:hero.y};
+ assert.equal(probe.clearPoint(offDeck),false,'AUR-216: old position is beside the deck');
+ Object.assign(hero,recoverPosition(offDeck,(x,y)=>worldWalkable(c,x,y),c.spawn));
+ assert.ok(dist(hero,offDeck)>0&&dist(hero,offDeck)<=36,'legacy save recovers to a nearby safe position');
+ const nav=questNavigation(hero,{content:c});
  assert.equal(nav.title,'Охрана тропы: 3');
  assert.equal(nav.arrived,false);
  assert.equal(probe.clearPoint(hero),true);

@@ -22,9 +22,12 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
    f.routeGuide.reset(null);f.update(true);
    return {id:f.arrow.dataset.questId,title:f.navigation.title,hidden:f.arrow.hidden,state:f.arrow.dataset.routeState,
     neutral:getComputedStyle(f.wait).display,arrow:getComputedStyle(f.glyph).visibility,
-    direct:questCollisionProbe(s.regionContent).clear(s.hero,f.navigation.waypoint)};
+    direct:questCollisionProbe(s.regionContent).clear(s.hero,f.navigation.waypoint),
+    recovered:Math.hypot(s.hero.x-7019,s.hero.y-6900),savedPointBlocked:!s.world.isWalkable(7019,6900)};
   });
-  assert.deepEqual(waiting,{id:'forest_contract_3',title:'Охрана тропы: 3',hidden:false,state:'waiting',neutral:'block',arrow:'hidden',direct:false});
+  const {recovered,savedPointBlocked,...navigation}=waiting;
+  assert.ok(recovered>0&&recovered<=36&&savedPointBlocked,'old save beside rails recovers nearby');
+  assert.deepEqual(navigation,{id:'forest_contract_3',title:'Охрана тропы: 3',hidden:false,state:'waiting',neutral:'block',arrow:'hidden',direct:false});
   await p.waitForFunction(()=>{const a=Auralis.game.scene.getScene('world').questTracker;return a.arrow.dataset.routeState==='direction'&&!!a.arrow.dataset.steerX&&getComputedStyle(a.wait).display==='none';},null,{timeout:15000});
   assert.equal(await p.evaluate(async()=>{const f=Auralis.game.scene.getScene('world').questTracker,{questCollisionProbe}=await import('/js/quests/questPathfinding.js');return questCollisionProbe(f.scene.regionContent).clear(f.scene.hero,{x:+f.arrow.dataset.steerX,y:+f.arrow.dataset.steerY});}),true);
   console.log('PASS AUR-217 forest bridge 7019/6900: visible neutral marker until a real clear route supplies direction');

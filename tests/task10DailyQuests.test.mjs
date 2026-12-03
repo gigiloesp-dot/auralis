@@ -48,7 +48,7 @@ test('three independent character slots preserve daily cycles,ordinary progress 
   set(base+day);for(const slot of [1,2,3]){const loaded=createCharacter(Save.load(slot));assert.equal(questProgress(loaded,daily.id).state,'available');assert.equal(acceptQuest(loaded,daily.id),true);assert.equal(questProgress(loaded,daily.id).progress,0);}
  }finally{globalThis.localStorage=previous;}
 }));
-test('daily-first indicators retain ordinary alternatives and querying markers or dialogs never mutates character records',()=>clock(()=>{
+test('daily offers outrank other offers, retain ordinary alternatives and querying markers or dialogs never mutates character records',()=>clock(()=>{
  const hero=createCharacter({level:1});const before=structuredClone(hero);assert.equal(npcQuestIndicator(hero,'forest-daily').daily,true);assert.ok(questsForNpc(hero,'forest-daily').some(q=>!q.daily));assert.deepEqual(hero,before);
- acceptQuest(hero,daily.id);assert.equal(npcQuestIndicator(hero,'forest-daily').state,'active');finish(hero,daily);assert.equal(npcQuestIndicator(hero,'forest-daily').state,'completed');claimQuest(hero,daily.id);assert.equal(activeJournalEntries(hero).some(x=>x.quest.daily),false);
+ acceptQuest(hero,daily.id);assert.deepEqual([npcQuestIndicator(hero,'forest-daily').state,npcQuestIndicator(hero,'forest-daily').daily],['available',false]);finish(hero,daily);assert.equal(npcQuestIndicator(hero,'forest-daily').state,'completed');claimQuest(hero,daily.id);assert.equal(activeJournalEntries(hero).some(x=>x.quest.daily),false);
 }));

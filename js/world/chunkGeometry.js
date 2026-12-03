@@ -27,12 +27,13 @@ export function riverBlocked(content,x,y,radius=12){
  if(content.dungeon||content.arena)return false;
  const oasis=oasisBridge(content);
  if(!oasis&&content.river===false)return false;
- const half=channelHalfWidth(content,y);
- if(half<=0||Math.abs(x-channelX(content,y))>=half+radius)return false;
- if(oasis)return !inBridgePassage(content,x,y,radius);
+ const half=channelHalfWidth(content,y),distance=Math.abs(x-channelX(content,y));
+ if(half<=0||distance>=half+radius)return false;
+ // The visible deck, not the underlying road, carries feet over water.
+ if(oasis||content.wideRiverRevision===1&&distance<half)return !inBridgePassage(content,x,y,radius);
  if(inBridgePassage(content,x,y,radius))return false;
- // Keep the accepted, authored AUR-205 road corridor as the collision
- // authority. The art update must not close unrelated access trails.
+ // Preserve established shoulders just outside the painted water and the
+ // original collision rule for archived placement data.
  return !regionRoads(content).some(road=>distanceToSegment({x,y},road.from,road.to)<=Math.max(10,road.width/2-radius));
 }
 export function areaFor(hero,camera){const v=camera?.worldView;if(v&&v.width>0&&v.height>0)return {x:v.x,y:v.y,width:v.width,height:v.height};return {x:hero.x,y:hero.y,width:0,height:0};}
@@ -131,7 +132,11 @@ export function bridgeDescriptors(content){
    const at=t=>({x:road.from.x+(road.to.x-road.from.x)*t,y:road.from.y+(road.to.y-road.from.y)*t});let lo=(i-1)/steps,hi=i/steps,a=at(lo),b=at(hi);
    if((a.x-riverX(content,a.y))*(b.x-riverX(content,b.y))>0)continue;
    for(let n=0;n<10;n++){const m=(lo+hi)/2,p=at(m);if((a.x-riverX(content,a.y))*(p.x-riverX(content,p.y))<=0)hi=m;else{lo=m;a=p;}}
-   const p=at((lo+hi)/2);if(!bridges.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<100))bridges.push({...p,kind:'bridge',angle:Math.atan2(road.to.y-road.from.y,road.to.x-road.from.x),width:road.width});
+   const p=at((lo+hi)/2),angle=Math.atan2(road.to.y-road.from.y,road.to.x-road.from.x),existing=bridges.find(b=>Math.hypot(b.x-p.x,b.y-p.y)<100);
+   if(!existing)bridges.push({...p,kind:'bridge',angle,width:road.width});
+   else if(content.wideRiverRevision===1&&Math.hypot(existing.x-p.x,existing.y-p.y)>7){
+    (existing.parallelApproaches??=[]).push({...p,angle,width:road.width});
+   }
   }
  }
  bridgeCache.set(content,{roads,river:content.river,bridges});return bridges;

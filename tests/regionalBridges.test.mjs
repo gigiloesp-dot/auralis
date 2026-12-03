@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {ChunkWorld} from '../js/world/ChunkWorld.js';
-import {bridgeLayout,bridgePoint,channelHalfWidth,channelX} from '../js/world/regionalBridges.js';
+import {bridgeHeight,bridgeLayout,bridgePoint,channelHalfWidth,channelX,inBridgePassage} from '../js/world/regionalBridges.js';
 import {BRIDGE_DESIGNS,paintReferenceBridge} from '../js/world/render/ReferenceBridgeArt.js';
 import {describeChunk,riverBlocked} from '../js/world/chunkGeometry.js';
 import {projectSurface,walkingSurfaceHeight,terrainSurfaceHeight,unprojectSurface} from '../js/world/surface.js';
@@ -45,4 +45,29 @@ test('approved bridge references have distinct silhouettes, decking and rail con
   [5,'weathered flagstone','broken stone coping',3],
   [7,'sandstone ashlar','terracotta frieze',1],
  ]);
+});
+
+test('AUR-216: all nine crossings reject feet beside their painted deck over water',()=>{
+ for(const id of ['forest','north','ancient','desert']){
+  const c=getRegionContent(id),bs=bridgeLayout(c);
+  for(const b of bs){
+   for(const direction of [-1,1]){
+    let sideChecks=0;
+    for(let u=-b.halfLength;u<=b.halfLength;u+=2){
+     const center=bridgePoint(b,u);
+     assert.equal(riverBlocked(c,center.x,center.y,12),false,b.id+' continuous ramp');
+     for(const edge of [b.halfDeck-10,b.halfDeck+1,b.halfDeck+7]){
+      const p=bridgePoint(b,u,edge*direction),wet=Math.abs(p.x-channelX(c,p.y))<channelHalfWidth(c,p.y);
+      if(!wet||inBridgePassage(c,p.x,p.y,12))continue;
+      assert.equal(riverBlocked(c,p.x,p.y,12),true,b.id+' blocked rail');
+      sideChecks++;
+     }
+    }
+    assert.ok(sideChecks>30,b.id+' both wet shoulders tested');
+   }
+  }
+ }
+ const forest=getRegionContent('forest');
+ assert.equal(bridgeHeight(forest,7019,6900),0);
+ assert.equal(riverBlocked(forest,7019,6900,12),true,'original off-deck coordinates');
 });
