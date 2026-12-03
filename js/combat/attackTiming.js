@@ -1,4 +1,5 @@
 import {GAME_CONFIG} from '../config/gameConfig.js';
+import {BASIC_ATTACK_REPERTOIRE} from './attackChoreography.js';
 import {combatSpec} from './skillRuntime.js';
 // Single source of truth for basic attack timing and 4 sword swing variants.
 export const SWORD_SWINGS=Object.freeze([
@@ -26,15 +27,15 @@ export class AttackCycle{
  constructor(){this.startedAt=-Infinity;this.interval=1250;this.sequence=0;this.impactDone=true;this.comboLength=4;}
  start(now,hero){
   if(now-this.startedAt<this.interval)return false;
-  this.comboLength=['warrior','paladin'].includes(hero.classId)?3:4;
+  this.comboLength=(BASIC_ATTACK_REPERTOIRE[hero.classId]||BASIC_ATTACK_REPERTOIRE.warrior).length;
   this.interval=attackIntervalMs(hero);this.startedAt=now;this.impactDone=false;this.sequence++;return true;
  }
  state(now){
   const elapsed=now-this.startedAt;
   if(elapsed<0||elapsed>=this.interval)return {active:false,progress:1,index:(this.sequence-1+this.comboLength)%this.comboLength,impact:false};
   const progress=elapsed/this.interval,index=(this.sequence-1)%this.comboLength;
-  const impact=!this.impactDone&&progress>=SWORD_SWINGS[index].impact;
+  const impactAt=SWORD_SWINGS[index].impact,impact=!this.impactDone&&progress>=impactAt;
   if(impact)this.impactDone=true;
-  return {active:true,progress,index,impact};
+  return {active:true,progress,index,impact,impactAt};
  }
 }

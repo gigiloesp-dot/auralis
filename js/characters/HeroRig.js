@@ -4,6 +4,8 @@ import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {itemDefinition} from '../equipment/items.js';
 import {SpriteAnimator} from '../assets/SpriteAnimator.js';
 import { swingPose } from '../combat/attackTiming.js';
+import {basicAttackMotion} from '../combat/attackChoreography.js';
+import {paintBasicAttack} from './BasicAttackEffects.js';
 import { gaitPose } from './animations/gait.js';
 // Procedural jointed 2.5D hero. All limbs rotate at anatomical pivots.
 const lerpAngle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
@@ -76,8 +78,10 @@ export class HeroRig{
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
   const dead=this.hero?.hp<=0,hurt=!dead&&(this.hero?.hurtUntil||0)>now;
   this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):Math.hypot(axis.x,axis.y)>.08?'run':'idle';
-  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,attacking);return;}
-  if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);return;}
+  const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
+  this.basicAttackMove=basic?.move.id||null;
+  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,basic?{...attacking,basic}:attacking);this.renderBasic(basic,angle);return;}
+  if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
   this.blend+=(m-this.blend)*Math.min(1,dt*10);
@@ -107,20 +111,20 @@ export class HeroRig{
    const progress=attacking.progress,aim=this.direction-Math.PI/2;
    if(['archer','mage','cannoneer'].includes(this.classId)){
     // Ranged attacks aim steadily, then recoil; they never sweep like a sword.
-    const release=Math.max(0,1-Math.abs(progress-.65)/.18);
-    this.rightArm.rotation=aim-this.hips.rotation-this.torso.rotation;
+    const release=Math.max(0,1-Math.abs(progress-(attacking.impactAt||.65))/.18);
+    this.rightArm.rotation=aim-this.hips.rotation-this.torso.rotation+(basic?.arc||0);
     this.rightForearm.rotation=this.classId==='archer'?-.12:-.08-release*.2;
     this.leftArm.rotation=aim+(this.classId==='archer'?-.4:.25);
     this.leftForearm.rotation=this.classId==='archer'?-.9* Math.sin(progress*Math.PI):-.45;
-    this.sword.y=2-release*(this.classId==='cannoneer'?7:2);
+    this.sword.y=2-(basic?.recoil??release*(this.classId==='cannoneer'?7:2));
     if(this.magicOrb)this.magicOrb.alpha=.6+.4*Math.sin(progress*Math.PI);
    }else{
-    const {arc,torso}=swingPose(progress,attacking.index);
+    const {arc,torso}=basic?{arc:basic.arc,torso:basic.lean}:swingPose(progress,attacking.index);
     this.rightArm.rotation=aim+arc-this.hips.rotation-this.torso.rotation;
     this.rightForearm.rotation=-arc*.25;this.sword.rotation=arc*.18;
     this.torso.rotation+=torso;
     this.leftArm.rotation=this.classId==='assassin'?aim-arc*.8:-.3-Math.sin(progress*Math.PI)*.25;
-    if(this.classId==='assassin')this.leftForearm.rotation=arc*.25;
+    if(this.classId==='assassin'){this.leftForearm.rotation=arc*.25;if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')this.leftArm.rotation=.35;else if(basic?.move.id==='dagger-left')this.rightArm.rotation=.3;}
     if(this.classId==='paladin'){
      this.leftForearm.rotation=-.7;
      if(attacking.index%3===2){const thrust=Math.sin(progress*Math.PI);this.leftArm.rotation=aim-.3;this.leftForearm.rotation=-.7+thrust*.9;this.shield.y=12+thrust*13;this.rightArm.rotation=.4;this.torso.rotation-=thrust*.18;}else this.shield.y=12;
@@ -161,7 +165,20 @@ export class HeroRig{
   // disconnected limbs. The world delays respawn until this pose is visible.
   if(dead){this.deathElapsed+=Math.max(0,dt);const progress=Math.min(1,this.deathElapsed/.55);this.root.rotation=progress*1.2;this.root.alpha=1-progress*.35;this.leftArm.rotation=-.8;this.rightArm.rotation=.8;this.leftThigh.rotation=.25;this.rightThigh.rotation=-.15;}
   else{this.deathElapsed=0;this.root.rotation=hurt?Math.sin(now*.055)*.08:0;this.root.alpha=hurt ? .72+.28*Math.abs(Math.sin(now*.07)):1;if(hurt)this.torso.rotation+=.12;}
-
+  this.renderBasic(basic,angle);
+ }
+ renderBasic(motion,angle){
+  if(!motion||motion.pulse<.04){if(this.basicEffects?.visible)this.basicEffects.clear().setVisible(false);return;}
+  if(!this.scene.add.graphics)return;
+  const g=this.basicEffects??this.scene.add.graphics();
+  if(!g.clear||!g.setDepth)return; // Minimal rig test double.
+  this.basicEffects=g;
+  const ranged=['archer','mage','cannoneer'].includes(this.classId),root=this.root;
+  let socket=ranged?this.weaponMuzzleScreen():null;
+  const torsoY=-40*(this.classId==='cannoneer'?.75:1);
+  socket=socket&&Number.isFinite(socket.x)&&Number.isFinite(socket.y)?{x:socket.x-root.x,y:socket.y-root.y}:{x:0,y:torsoY};
+  g.clear().setVisible(true).setPosition(root.x,root.y).setDepth(root.depth+.1);
+  paintBasicAttack(g,this.classId,motion,angle,socket);
  }
  weaponMuzzleScreen(){
   if(this.paintedActive)return this.painted.weaponMuzzleScreen();
@@ -170,7 +187,7 @@ export class HeroRig{
   const length=this.classId==='mage'?47:this.classId==='archer'?20:this.classId==='cannoneer'?33:35;
   return matrix.transformPoint(0,length,{});
  }
- destroy(){this.painted?.destroy();}
+ destroy(){this.basicEffects?.destroy?.();this.painted?.destroy();}
  updateEquipment(){
   const gear=this.hero?.equipment||{};
   const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));

@@ -71,16 +71,21 @@ export class CharacterEquipmentLayers{
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
   // HeroRig has already projected the world direction onto the screen. Do not
   // compress its vertical component a second time when orienting a weapon.
-  const aim=Number.isFinite(pose.aimAngle)?pose.aimAngle:a.angle;
-  primary.rotation=kind==='staff'?(attack?aim:-Math.PI/2):kind==='bow'||kind==='cannon'?aim:attack?aim:Math.PI*.35;
-  secondary.rotation=attack?aim:Math.PI*.65;
+  const aim=Number.isFinite(pose.aimAngle)?pose.aimAngle:a.angle,basic=attack?pose.basic:null;
+  const arc=basic?(basic.arc-(transform.rotation||0)):0;
+  primary.rotation=kind==='staff'?(attack?aim+arc:-Math.PI/2):kind==='bow'||kind==='cannon'?aim+arc:attack?aim+arc:Math.PI*.35;
+  secondary.rotation=attack?aim-arc:Math.PI*.65;
+  if(basic?.move.id==='dagger-left')primary.rotation=aim+.7;
+  if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
+  if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:.36);
   if(kind==='bow'){
    const radius=h*.22;
    line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-radius],[0,-radius*.6],[radius*.1,0],[0,radius*.6],[-radius*.32,radius]]);
-   line(primary,0xeadcc1,1,[[-radius*.32,-radius],[-radius*.32,radius]]);
+   const draw=basic?Math.sin(Math.PI*Math.min(1,basic.progress/basic.impact))*(basic.move.shape==='draw'?.78:.48):0;
+   line(primary,0xeadcc1,1,[[-radius*.32,-radius],[-radius*(.32+draw),0],[-radius*.32,radius]]);
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
-   if(attack){line(primary,0xe5d8b5,1.4,[[-radius*.42,0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
+   if(attack&&(!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
   }else if(kind==='staff'){
    line(primary,0x785738,Math.max(3,h*.045),[[-h*.13,0],[length,0]]);

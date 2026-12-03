@@ -228,7 +228,10 @@ export class MonsterSystem{
  damage(multiplier=1,guaranteed=false,now=0,magicOverride){
   const attrs=derivedAttributes(this.hero),magic=magicOverride??this.hero.classId==='mage',spec=combatSpec(this.hero.classId),critical=guaranteed||Math.random()<(attrs.criticalChance+(this.buffs.focus>now?20:0))/100;
   let attack=(12+this.hero.level*2+equipmentStats(this.hero).attack+(magic?attrs.magicAttack:attrs.physicalAttack))*spec.attackMultiplier;
-  if(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08)attack*=1-(spec.movingPenalty||0);if(this.buffs.rage>now)attack*=1.35;
+  // A held stick against a wall is not movement. Older/dev scene adapters
+  // without a displacement sample retain their input-based interpretation.
+  const moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
+  if(moving)attack*=1-(spec.movingPenalty||0);if(this.buffs.rage>now)attack*=1.35;
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical})+(critical?Math.round((magic?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
  hit(m,amount,now,critical=false){
@@ -247,9 +250,10 @@ export class MonsterSystem{
   const roll=this.damage(multiplier,critical,now,magicOverride),impact=target=>{if(!this.sight(this.hero,target)&&!projectile)return;this.hit(target,Math.max(1,roll.damage-Math.round((target.kind[roll.magic?'magicDefense':'defense']||0)*(target.armorBreakUntil>(this.now??now)&&!roll.magic?.5:1)*.45)),this.now??now,roll.critical);if(this.hero.classId==='cannoneer'&&this.buffs.powder>(this.now??now))for(const other of this.monsters)if(other!==target&&other.alive&&distance(other,target)<55&&this.sight(target,other))this.hit(other,Math.max(1,Math.round(roll.damage*.25)),this.now??now);after(target);};
   if(projectile&&combatSpec(this.hero.classId).projectile)this.launch(m,impact);else impact(m);
  }
- attack(now){
-  if(isMonsterStunned(this.hero,now))return false;
-  const spec=combatSpec(this.hero.classId),m=this.preferred(spec.range+(this.buffs.focus>now?70:0));if(!m||this.hero.hp<=0)return false;
+ basicAttackTarget(now){const spec=combatSpec(this.hero.classId);return this.preferred(spec.range+(this.buffs.focus>now?70:0));}
+ attack(now,target){
+  if(isMonsterStunned(this.hero,now)||this.hero.hp<=0)return false;
+  const spec=combatSpec(this.hero.classId),m=target===undefined?this.basicAttackTarget(now):target;if(!m)return false;
   this.select(m,now);this.scene.facing=Math.atan2(m.y-this.hero.y,m.x-this.hero.x);this.combo=(this.combo+1)%3;
   if(Math.random()<(spec.missChance??.05)&&!(this.buffs.focus>now)){this.label(m.x,m.y,'·');return true;}
   const shield=this.hero.classId==='paladin'&&this.combo===0;this.scene.lastComboAttack=shield?'shield':this.combo===0?'finisher':'strike';this.hero.lastComboAttack=this.scene.lastComboAttack;

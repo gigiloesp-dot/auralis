@@ -27,9 +27,10 @@ for(const {p,anchor:[x,y],blocked}of cases)test('reported northern rock at '+p.x
   assert.ok(worldWalkable(c,pos.x,pos.y)&&Math.hypot(pos.x-p.x,pos.y-p.y)<=72,'a legacy hero in the footprint can recover locally');
  }else assert.ok(snowRockDrawDepth(c,rock)<front,'a hero in front renders above the rock');
 });
-test('untouched northern boulders retain the legacy circle and depth',()=>{
- const chunk=describeChunk(c,5,4),other=chunk.obstacles.find(o=>o.kind==='snowRock'&&!o.polygons);
+test('ordinary northern boulders use a stone foundation when the local road is clear',()=>{
+ const chunk=describeChunk(c,1685>>9,1090>>9),other=chunk.obstacles.find(o=>o.kind==='snowRock'&&o.polygons&&Math.round(o.x)===1685&&Math.round(o.y)===1090);
  assert.ok(other);
  const d=chunk.decorations.find(d=>d.x===other.x&&d.y===other.y);
- assert.equal(snowRockDrawDepth(c,d),surfaceDepth(c,d.x,d.y));
+ assert.ok(Number.isFinite(d.rockContactDepth));
+ assert.ok(d.rockContactDepth<surfaceDepth(c,d.x,d.y),'contact is above the transparent bottom strip');
 });

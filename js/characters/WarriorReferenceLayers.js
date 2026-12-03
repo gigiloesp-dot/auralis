@@ -83,7 +83,7 @@ export class WarriorReferenceLayers{
   this.weaponImage=null;
   if(available('weapon')){
    const n=this.image('sword','weapon',frame,!depth.rightNear),p=WARRIOR_SWORD_PIVOTS[frame];
-   n.setOrigin(p.grip[0]/n.frame.realWidth,p.grip[1]/n.frame.realHeight).setPosition(a.rightHand.x,a.rightHand.y).setScale(scale*1.08).setRotation((['attack','special'].includes(state)&&frame.startsWith('attack')?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0):Math.PI*idleAngles[direction])-p.angle);this.weaponImage=n;this.weaponTip=p.tip;
+   n.setOrigin(p.grip[0]/n.frame.realWidth,p.grip[1]/n.frame.realHeight).setPosition(a.rightHand.x,a.rightHand.y).setScale(scale*1.08).setRotation((['attack','special'].includes(state)&&frame.startsWith('attack')?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0)+(pose.basic?pose.basic.arc-(transform.rotation||0):0):Math.PI*idleAngles[direction])-p.angle);this.weaponImage=n;this.weaponTip=p.tip;
   }
   const needArms=this.active.has('chest')||this.active.has('weapon');
   if(needArms&&!this.armLease)this.armLease=acquireArms(this.scene,this.entry);else if(!needArms&&this.armLease){this.armLease.release();this.armLease=null;}

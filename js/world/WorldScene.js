@@ -44,7 +44,7 @@ export class WorldScene extends Phaser.Scene{
  constructor(){super('world');}
  preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);}
  create(){
-  this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;
+  this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
   SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||{x:1030,y:1140});
   this.cameras.main.setBackgroundColor('#263b39');this.shadow=this.add.ellipse(0,0,32,13,0x071d13,.4);this.body=this.add.container(0,0);this.rig=new HeroRig(this,this.body);
   this.targetState=new TargetState();this.controls=new TouchControls();this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
@@ -65,13 +65,33 @@ export class WorldScene extends Phaser.Scene{
   this.world.update();this.npcPanel.update();this.storagePanel.update();this.dungeonPanel.update();this.interactions.update();this.groundLoot.update();this.exitPortal.update();
   if(this.panelsOpen()){this.controls.reset();this.updateTargetPanel();return;}
   this.playNow+=dt*1000;this.world.tickTerrain(dt);
+  const oldX=h.x,oldY=h.y;
   if(h.hp>0&&Math.hypot(this.axis.x,this.axis.y)>.08)this.facing=this.world.move(this.axis,h.speed*heroMovementMultiplier(h,this.playNow),dt);
+  this.heroMovedThisFrame=Math.hypot(h.x-oldX,h.y-oldY)>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
-  let swing=this.attackCycle.state(this.playNow);if(!stunned&&swing.impact)this.monsters.attack(this.playNow,this.facing,swing.index);
-  const pressed=this.controls.consumeAttack();if(h.hp>0&&!stunned&&(this.controls.attacking||pressed)&&this.attackCycle.start(this.playNow,h))swing=this.attackCycle.state(this.playNow);
-  const cast=h.castAnimation,pose=cast?.until>this.playNow?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index}:{...swing,cycleId:this.attackCycle.startedAt};
-  this.rig.update(dt,this.axis,pose,projectAngle(this.facing));this.monsters.update(this.playNow,dt);this.updateTargetPanel();
+  const cast=h.castAnimation,isCasting=cast?.until>this.playNow;
+  const basicPose=swing=>({...swing,index:this.basicPoseIndex,cycleId:this.attackCycle.startedAt});
+  const aimAt=m=>m?Math.atan2(m.y-h.y,m.x-h.x):this.facing;
+  let swing=this.attackCycle.state(this.playNow);
+  if(!stunned&&swing.impact){
+   const target=this.monsters.basicAttackTarget(this.playNow);
+   if(target){
+    this.attackFacing=aimAt(target);if(h.classId==='paladin')this.basicPoseIndex=this.monsters.combo;
+    // Launch from the impact pose's actual bow, staff or barrel socket, not
+    // the previous animation frame (which may face the travel direction).
+    if(!isCasting&&['archer','mage','cannoneer'].includes(h.classId))this.rig.update(0,this.axis,basicPose(swing),projectAngle(this.attackFacing));
+    this.monsters.attack(this.playNow,target);
+   }
+  }
+  const pressed=this.controls.consumeAttack();if(h.hp>0&&!stunned&&(this.controls.attacking||pressed)&&this.attackCycle.start(this.playNow,h)){
+   swing=this.attackCycle.state(this.playNow);const target=this.monsters.basicAttackTarget(this.playNow);this.attackFacing=aimAt(target);
+   // Preview all three rehearsed blows in the air; with a target, use
+   // the actual three-contact paladin combo so the shield animation matches.
+   this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
+  }
+  const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index}:basicPose(swing);
+  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing));this.monsters.update(this.playNow,dt);this.updateTargetPanel();
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
    h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();

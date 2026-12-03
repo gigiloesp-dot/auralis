@@ -1,5 +1,6 @@
 import {biomeZones} from '../biomes.js';
 import {climateAt,climateBoundary} from '../climate.js';
+import {paintTerrainDetail} from './TerrainSurfaceDetail.js';
 
 export const GROUND_ATLASES=Object.freeze({
  forest:Object.freeze({key:'aur210-forest',url:'./assets/terrain/forest.webp'}),
@@ -43,9 +44,18 @@ const shape={
 function shapeHeight(c,x,y){
  const {grain,size,weight,angle}=shape[c.id],n=noise(x,y,size*2.7,91),k=noise(x+193,y-74,size*.43,39);
  if(c.id==='desert'||c.id==='north'){
-  const wave=Math.sin((x*Math.cos(angle)+y*Math.sin(angle))/grain+n*8.6+k*.82);
-  const dune=Math.max(0, .63+wave*.61)**(c.id==='desert'?2.8:2.1);
-  return (dune*(.38+n*.80)+noise(x,y,size*.69,19)*.40)*weight;
+  const primary=Math.sin((x*Math.cos(angle)+y*Math.sin(angle))/grain+n*8.6+k*.82);
+  if(c.id==='desert'){
+   const dune=Math.max(0,.63+primary*.61)**2.8;
+   return (dune*(.38+n*.80)+noise(x,y,size*.69,19)*.40)*weight;
+  }
+  // Two wind directions with low-frequency breaks let snowbanks taper into
+  // level ground rather than repeating parallel ridges across whole fields.
+  const wind=smooth((noise(x,y,490,93)-.28)*2.1);
+  const secondary=Math.sin((x*.92+y*.39)/(grain*1.22)+noise(x+830,y-430,320,99)*7.4);
+  const wave=mix(primary,secondary,wind);
+  const bank=smooth((noise(x-700,y+260,225,98)-.19)*1.6);
+  return (Math.max(0,.62+wave*.63)**2.1*(.30+bank*.89)+noise(x,y,size*.69,19)*.40)*weight;
  }
  const bump=noise(x,y,size*.55,13)*.67+noise(x,y,size*.20,12)*.33;
  return (bump*bump*(.78+n*.50))*weight;
@@ -56,7 +66,7 @@ export function terrainMaterialSample(c,x,y){
  const z=zonesFor(c),broad=noise(x,y,1280,2),patch=noise(x,y,384,13),detail=noise(x,y,95,34);
  const p=clamp(.52*broad+.33*patch+.15*detail);
  const alternate=smooth(clamp((p-.28)*2.21)),fragment=noise(x-160,y+220,190,84),field=smooth((p-.18)/.68);
- let weights;
+ let weights,cast;
  if(c.id==='forest'){
   const city=c.climateRevision?smooth((x-climateBoundary(c,y)+350)/700):0;
   const clearing=influence(z,'clearing',x,y),grove=Math.max(influence(z,'grove',x,y),influence(z,'pinewood',x,y));
@@ -71,8 +81,11 @@ export function terrainMaterialSample(c,x,y){
  }else if(c.id==='ancient'){
   // Keep the existing six climates as palette accents, while slowly
   // trading paved courts for natural shelves and moss on every map span.
-  const variant=climateAt(c,x,y);
-  const damp=variant?.type==='marsh'||variant?.type==='grove'?1:0;
+  const {color}=climateAt(c,x,y),r=(color>>16)&255,g=(color>>8)&255,b=color&255;
+  // climateAt already cross-fades neighboring zones. Carry its actual palette
+  // through the raster rather than snapping moss on/off at a biome label.
+  const damp=smooth((g-r+5)/31);
+  cast=[(r-132)*.62,(g-114)*.40,(b-86)*.72];
   weights=[.09+.58*(1-field)**1.4,.09+.48*alternate,.11+.51*fragment*field,.09+.24*(1-patch)+.30*damp*(.3+patch)];
  }else{
   const waste=influence(z,'wastes',x,y),ruins=influence(z,'ruinfield',x,y);
@@ -84,7 +97,7 @@ export function terrainMaterialSample(c,x,y){
  const total=weights.reduce((a,b)=>a+b,0);
  const shade=clamp((shapeHeight(c,x-12,y-8)-shapeHeight(c,x+12,y+8))*(c.id==='desert'?.55:.50),-.33,.26);
  const tintShift=c.id==='desert'?influence(z,'oasis',x,y):0;
- return {weights:weights.map(w=>w/total),light:shade+(detail-.5)*.045,moist:tintShift};
+ return {weights:weights.map(w=>w/total),light:shade+(detail-.5)*.045,moist:tintShift,...(cast?{cast}:{})};
 }
 
 const atlasPixels=new WeakMap();
@@ -121,10 +134,10 @@ function materialRaster(scene,c,chunk,atlas){
   const row=[];
   for(let x=0;x<=nx;x++){
    const m=terrainMaterialSample(c,chunk.x+x*16,chunk.y+y*16);
-   row.push([...m.weights,m.light,m.moist]);
+   row.push([...m.weights,m.light,m.moist,...(m.cast||[])]);
   }grid.push(row);
  }
- const px=[],py=[],span=SAMPLE_SPAN[c.id],size=atlas.size,source=atlas.data,base=tint[c.id];
+ const px=[],py=[],span=SAMPLE_SPAN[c.id],size=atlas.size,source=atlas.data,base=tint[c.id],casts=c.id==='ancient';
  for(let i=0;i<4;i++){
   const ux=new Int32Array(w),vy=new Int32Array(h),f=size/span[i];
   for(let x=0;x<w;x++)ux[x]=(nearestMirrored(chunk.x+x*2+1+i*29,f,size)+(i%2)*size)*4;
@@ -144,9 +157,15 @@ function materialRaster(scene,c,chunk,atlas){
    const lighting=1+a[4]*aa+b[4]*bb+e[4]*ee+f[4]*ff;
    const moist=a[5]*aa+b[5]*bb+e[5]*ee+f[5]*ff;
    const dst=(y*w+x)*4;
-   pixels[dst]=r*lighting+base[0]-moist*27;
-   pixels[dst+1]=g*lighting+base[1]+moist*8;
-   pixels[dst+2]=bl*lighting+base[2]-moist*12;
+   if(casts){
+    pixels[dst]=r*lighting+base[0]+a[6]*aa+b[6]*bb+e[6]*ee+f[6]*ff;
+    pixels[dst+1]=g*lighting+base[1]+a[7]*aa+b[7]*bb+e[7]*ee+f[7]*ff;
+    pixels[dst+2]=bl*lighting+base[2]+a[8]*aa+b[8]*bb+e[8]*ee+f[8]*ff;
+   }else{
+    pixels[dst]=r*lighting+base[0]-moist*27;
+    pixels[dst+1]=g*lighting+base[1]+moist*8;
+    pixels[dst+2]=bl*lighting+base[2]-moist*12;
+   }
    pixels[dst+3]=255;
   }
  }
@@ -157,6 +176,7 @@ export function composeTerrainChunk(scene,c,chunk,key,decalsKey){
  const atlas=tileData(image),raster=materialRaster(scene,c,chunk,atlas);
  const texture=scene.textures.createCanvas(key,chunk.width,chunk.height),ctx=texture.context;
  ctx.drawImage(raster,0,0,chunk.width,chunk.height);
+ paintTerrainDetail(ctx,c,chunk,terrainMaterialSample);
  ctx.drawImage(scene.textures.get(decalsKey).getSourceImage(),0,0);
  texture.refresh();
 }

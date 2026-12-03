@@ -1,4 +1,5 @@
-import {reportedSnowRockObstacle} from './snowRockFootprints.js';
+import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFootprints.js';
+import {rockObstacle,rockDrawDepth} from './rockFootprints.js';
 import {BUILDING_CHUNK_REACH,buildingObstacle,cityBuildingDrawDepth} from './buildingFootprints.js';
 import {blocksPoint,lineClear} from '../combat/geometry.js';
 import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge} from './regionalBridges.js';
@@ -158,6 +159,21 @@ export function describeChunk(content,cx,cy){
    const legacy={...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)};
    const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:reportedSnowRockObstacle(content,decoration,buildingObstacle(content,decoration,legacy))};
    if(placed&&!city&&placed.obstacle.polygons)placed.obstacle=safeBuildingObstacle(content,decoration,legacy,placement(),placed.obstacle);
+   if(placed&&(kind==='rock'||kind==='lavaRock'||kind==='snowRock'&&!placed.obstacle.polygons)){
+    const footprint=rockObstacle(content,decoration,legacy),near=placement();
+    // Keep procedural positions stable, and do not steal an existing full
+    // road/trail lane or a valid old arrival/encounter approach.
+    const preservesReportedSpots=content.id!=='north'||!reportedSnowRockClearances.some(p=>blocksPoint(footprint,p.x,p.y,12));
+    const clear=preservesReportedSpots&&!near.points.some(p=>blocksPoint(footprint,p.x,p.y,25)&&!blocksPoint(legacy,p.x,p.y,25))&&
+     !near.roads.some(r=>{
+      const radius=Math.max(18,r.width/2);
+      return !lineClear(r.from,r.to,[footprint],radius)&&lineClear(r.from,r.to,[legacy],radius)||
+       !lineClear(r.from,r.to,[footprint],18)&&lineClear(r.from,r.to,[legacy],18);
+     });
+    if(clear){
+     placed.obstacle=footprint;placed.decoration={...decoration,rockContactDepth:rockDrawDepth(content,footprint)};
+    }
+   }
    if(placed){
     if(city)cityPlots.push(decorations.length);
     decorations.push(placed.decoration);obstacles.push(placed.obstacle);

@@ -39,3 +39,31 @@ test('existing city and volcanic climates choose the correct substrate, and dung
  assert.equal(terrainMaterialSample({...getRegionContent('forest'),dungeon:true},600,600),null);
  assert.equal(terrainMaterialSample({...getRegionContent('north'),arena:true},600,600),null);
 });
+
+test('Ancient palettes vary across six climates but blend across the old hard border',()=>{
+ const c=getRegionContent('ancient'),points=[[2960,4060],[11780,3245],[3550,9410],[12250,8440],[2780,12940],[13080,14570]];
+ const casts=points.map(([x,y])=>terrainMaterialSample(c,x,y).cast);
+ assert.equal(new Set(casts.map(x=>JSON.stringify(x))).size,6);
+ assert.ok(casts[0][0]<-30&&casts[1][0]>0,'woodland reads cooler than masonry');
+ assert.ok(casts[4][2]>16&&casts[5][2]<18,'twilight has a violet rather than straw cast');
+ for(const [x,y] of [[7400-Math.sin(3000/1100)*430,3000],[3300,5700-Math.sin(3300/1600)*400]]){
+  const a=terrainMaterialSample(c,x-.01,y-.01),b=terrainMaterialSample(c,x+.01,y+.01);
+  assert.ok(a.weights.every((w,i)=>Math.abs(w-b.weights[i])<.002));
+  assert.ok(a.cast.every((v,i)=>Math.abs(v-b.cast[i])<.8));
+ }
+});
+
+test('World-anchored ground accents repeat at seams, cap count and skip Desert/dungeons',async()=>{
+ const {terrainDetailMarks}=await import('../js/world/render/TerrainSurfaceDetail.js');
+ for(const id of ['forest','north','ancient']){
+  const c=getRegionContent(id),a={x:4608,y:4608,width:512,height:512},b={...a,x:5120};
+  const get=chunk=>terrainDetailMarks(c,chunk,terrainMaterialSample);
+  const aMarks=get(a),bMarks=get(b),seam=m=>Math.abs(m.x-5120)<30;
+  assert.ok(aMarks.length>0&&aMarks.length<45);
+  assert.deepEqual(aMarks,get(a));
+  assert.deepEqual(aMarks.filter(seam),bMarks.filter(seam));
+ }
+ for(const c of [getRegionContent('desert'),{...getRegionContent('forest'),dungeon:true},{...getRegionContent('north'),arena:true}]){
+  assert.deepEqual(terrainDetailMarks(c,{x:512,y:512,width:512,height:512},terrainMaterialSample),[]);
+ }
+});
