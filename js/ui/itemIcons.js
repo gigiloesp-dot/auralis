@@ -13,6 +13,7 @@ const shapes={
  mpPotion:'<path d="M18 4h12v12l9 13v11q-15 9-30 0V29l9-13z" fill="#cfe5df" stroke="S" stroke-width="2"/><path d="m14 28 6-8h8l6 8v10q-10 6-20 0z" fill="#4c9cdd"/><path d="M19 4h10v6H19z" fill="#927047"/><path d="m25 22-7 9h6l-1 7 7-10h-6z" fill="#e1f7ff"/><path d="m13 27 5-9" stroke="#fff" stroke-width="2" opacity=".7"/>',
  boots:'<path d="M10 7h10v18l8 4v10H5v-9l5-4zM31 7h10v18l5 5v9H26V29l5-4z" fill="F" stroke="S" stroke-width="2"/><path d="M9 18h11m11 0h10M6 34h20m2 0h17" stroke="S" stroke-width="2"/>',
  weapon:'<path d="M24 4l5 8-3 24h-4l-3-24z" fill="F" stroke="S" stroke-width="2"/><path d="M12 33h24v5H12zM22 38h4v8h-4z" fill="S"/>',
+ paladinSword:'<path d="m23 29 5-18 12-6-2 13-16 13z" fill="F" stroke="S" stroke-linejoin="round" stroke-width="2"/><path d="m28 22 9-13" stroke="#f4e3ba" stroke-width="2"/><path d="m19 30-7 11 4 3 8-11z" fill="#79502e" stroke="S" stroke-width="2"/><path d="m13 24 6 3 5-3 2 6 7 4-6 2-7-4-7-1z" fill="#d9aa56" stroke="S" stroke-linejoin="round" stroke-width="2"/><circle cx="22" cy="30" r="2" fill="#fff1ba"/><path d="m9 40 7 5" stroke="#d9aa56" stroke-linecap="round" stroke-width="3"/>',
  helmet:'<path d="M8 28V20a16 16 0 0 1 32 0v8l-8 9h-5V25h-6v12h-5z" fill="F" stroke="S" stroke-width="2"/>',
  chest:'<path d="M15 6l9 5 9-5 11 12-7 8-4-4v21H15V22l-4 4-7-8z" fill="F" stroke="S" stroke-width="2"/><path d="M24 11v29" stroke="S" stroke-width="2"/>',
  gloves:'<path d="M8 13l4-2 4 13V8l4-2 4 17V7l4-2 4 20 4-11 5 3-4 24H17z" fill="F" stroke="S" stroke-width="2"/>',
@@ -29,7 +30,10 @@ const materialIconURL=def=>def?.monsterMaterial===true&&typeof def.iconURL==='st
 export function itemIconKind(item,def){
  if(materialIconURL(def)&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
  if(['hpPotion','mpPotion'].includes(item?.id))return item.id;
- if(def?.slot==='weapon')return ({bow:'bow',staff:'staff',daggers:'daggers',cannon:'cannon',sword:'weapon',sword_shield:'weapon'})[def.kind]||'weapon';
+ if(def?.slot==='weapon'){
+  if((def.kind==='sword'||def.kind==='sword_shield')&&def.allowedClasses?.length===1&&def.allowedClasses[0]==='paladin')return 'paladinSword';
+  return ({bow:'bow',staff:'staff',daggers:'daggers',cannon:'cannon',sword:'weapon',sword_shield:'weapon'})[def.kind]||'weapon';
+ }
  return shapes[def?.slot||item?.id]?def?.slot||item.id:'wolfFang';
 }
 export function itemIcon(item,def){

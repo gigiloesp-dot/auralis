@@ -66,14 +66,28 @@ export function inBridgePassage(c,x,y,radius){
   return Math.abs(u)<=b.halfLength+.00001&&Math.abs(v)+radius<=b.halfDeck+.00001;
  });
 }
-export const channelX=(c,y)=>oasisBridge(c)?DESERT.x+14*Math.sin((y-DESERT.y)/100):riverX(c,y);
+// The forest access trail to camp 064 follows this bank rather than
+// crossing the river. Give it a dry shoulder without moving the trail.
+const forestShoreBend=(c,y)=>c.id==='forest'?smooth(clamp((320-Math.abs(y-6410))/210)):0;
+export const channelX=(c,y)=>oasisBridge(c)?DESERT.x+14*Math.sin((y-DESERT.y)/100):riverX(c,y)-15*forestShoreBend(c,y);
+const riverProfiles={
+ forest:{reach:610,bend:213,phase:.35},
+ north:{reach:820,bend:278,phase:2.1},
+ ancient:{reach:740,bend:251,phase:4.2}
+};
 export function channelHalfWidth(c,y){
  if(c.dungeon||c.arena)return 0;
  const base=c.river?.halfWidth??24;
  if(oasisBridge(c))return 3*base*smooth(clamp((378-Math.abs(y-DESERT.y))/190));
  if(c.river===false)return 0;
+ const {reach,bend,phase}=riverProfiles[c.id]??riverProfiles.forest;
+ // Broad pools and smaller variations are anchored in world coordinates;
+ // they stay continuous across streamed chunks and outside crossing areas.
+ const variation=.49*Math.sin(y/reach+phase)+.21*Math.sin(y/bend+phase*1.7);
  const distance=bridgeLayout(c).reduce((d,b)=>Math.min(d,Math.abs(y-b.y)),Infinity);
- return base*(3-2*smooth(clamp((distance-147)/177))); // Carry the existing v32 local widths forward. Global AUR-194 is separate.
+ // Preserve the approved bridge entrances and deck span; blend naturally
+ // into the same wider profile between bridges and along remote banks.
+ return base*(3+variation*smooth(clamp((distance-147)/228)))-8*forestShoreBend(c,y);
 }
 export function channelOutline(c,start=0,end=c.height,step=40,minHalf=0){
  if(c.dungeon||c.arena)return [];

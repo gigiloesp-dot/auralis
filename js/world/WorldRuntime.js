@@ -7,6 +7,7 @@ import {getRegionContent} from './regionContent.js';
 import {REGIONS} from './worldData.js';
 import {ChunkWorld} from './ChunkWorld.js';
 import {screenDirection} from './projection.js';
+import {moveHeroWithTreeSlide} from './heroTreeSlide.js';
 import {projectSurface,unprojectSurface,surfaceDepth} from './surface.js';
 import {MonsterSystem} from '../monsters/MonsterSystem.js';
 import {respawnAtTown} from './towns.js';
@@ -48,7 +49,7 @@ export class WorldRuntime{
  occludes(target){return this.chunkWorld.occludes(target);}
  isFlightWalkable(x,y,r=12){return this.chunkWorld.isFlightWalkable(x,y,r);}
  isWalkable(x,y,r=12){return this.chunkWorld.isWalkable(x,y,r);}
- move(axis,speed,dt){const dir=screenDirection(axis.x,axis.y),h=this.scene.hero,dx=dir.x*speed*dt,dy=dir.y*speed*dt;if(this.isWalkable(h.x+dx,h.y))h.x+=dx;if(this.isWalkable(h.x,h.y+dy))h.y+=dy;return Math.atan2(dir.y,dir.x);}
+ move(axis,speed,dt){const dir=screenDirection(axis.x,axis.y),h=this.scene.hero,dx=dir.x*speed*dt,dy=dir.y*speed*dt;moveHeroWithTreeSlide(h,dx,dy,(x,y,r)=>this.isWalkable(x,y,r),this.chunkWorld.obstacles);return Math.atan2(dir.y,dir.x);}
  travel(){const p=activeGroundPassages(this.content).find(p=>p.id===this.portal?.id);if(!p||this.scene.panelsOpen()||this.scene.hero.hp<=0||Math.hypot(p.x-this.scene.hero.x,p.y-this.scene.hero.y)>=140)return false;if(p.toRegion==='arena')this.scene.hero.returnLocation={region:this.scene.hero.region,x:p.x,y:p.y+80};else if(this.content.arena)this.scene.hero.returnLocation=null;this.load({region:p.toRegion,x:p.toX,y:p.toY});return true;}
  travelFromNpc(npcId,receiverId){
   const s=this.scene,h=s.hero;s.monsters?.persistCooldowns?.(s.playNow);

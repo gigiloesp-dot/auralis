@@ -1,11 +1,12 @@
 import {questNavigation,trackedQuest,setTrackedQuest,synchronizeTrackedQuest,isQuestObjectiveReached,QUEST_NAV_TEXT} from '../quests/questNavigation.js';
+import {QuestRouteGuide} from '../quests/questPathfinding.js';
 import {projectSurface} from '../world/surface.js';
 import {questDefinition,questTitle,questProgress} from '../quests/quests.js';
 // Reuses NpcPanel's one existing HUD target. No independent animation loop,
 // world marker, texture or gameplay object is created by quest navigation.
 export class QuestTracker{
  constructor(scene){
-  this.scene=scene;this.closed=false;this.lastQuery=-Infinity;this.navigation=null;this.hudRoot=null;this.hudKey='';
+  this.scene=scene;this.closed=false;this.lastQuery=-Infinity;this.navigation=null;this.hudRoot=null;this.hudKey='';this.routeGuide=new QuestRouteGuide();
   this.arrow=document.createElement('div');this.arrow.className='quest-navigation-arrow';this.arrow.hidden=true;this.arrow.setAttribute('aria-hidden','true');
   const ns='http://www.w3.org/2000/svg';this.glyph=document.createElementNS(ns,'svg');this.glyph.setAttribute('viewBox','0 0 28 28');const path=document.createElementNS(ns,'path');path.setAttribute('d','M24 14L5 5L10 14L5 23Z');this.glyph.append(path);this.arrival=document.createElement('span');this.arrival.textContent='✓';this.arrival.className='quest-arrival-mark';this.arrow.append(this.glyph,this.arrival);document.body.append(this.arrow);
   this.onPostUpdate=()=>this.update();scene.events.on('postupdate',this.onPostUpdate);
@@ -26,10 +27,22 @@ export class QuestTracker{
   const nav=this.navigation,blocked=this.blocked();if(hud){hud.hidden=blocked||!nav;if(nav){const key=nav.questId+'|'+s.language+'|'+nav.title+'|'+nav.objectiveText+'|'+nav.routeText+'|'+nav.progress+'|'+nav.required+'|'+nav.ready;
     if(hud!==this.hudRoot||key!==this.hudKey){this.hudRoot=hud;this.hudKey=key;const title=document.createElement('strong'),row=document.createElement('span'),goal=document.createElement('span'),progress=document.createElement('b');title.className='quest-tracker-title';row.className='quest-tracker-detail';goal.className='quest-tracker-goal';progress.className='quest-tracker-progress';title.textContent=nav.title;goal.textContent=(nav.routeText?nav.routeText+' · ':'')+nav.objectiveText;goal.title=goal.textContent;progress.textContent=nav.progress+'/'+nav.required;progress.dataset.trackProgress='true';row.append(goal,progress);hud.replaceChildren(title,row);hud.dataset.questId=nav.questId;hud.title=nav.title+' · '+goal.textContent+' · '+progress.textContent;}
    }}
-  this.arrow.hidden=blocked||!nav;if(!nav)return;
+  this.arrow.hidden=blocked||!nav;if(!nav){if(this.routeGuide.key!==null)this.routeGuide.clear();return;}
   const c=s.regionContent,hero=projectSurface(s.hero.x,s.hero.y,c),target=projectSurface(nav.waypoint.x,nav.waypoint.y,c),camera=s.cameras.main,view=camera.worldView,zoom=camera.zoom||1,entry=s.rig?.painted?.entry,sprite=s.rig?.painted?.sprite,top=(entry?.annotationHeight||sprite?.displayHeight*sprite?.originY||84)*zoom;
-  const x=(hero.x-view.x)*zoom+(camera.x||0),y=(hero.y-view.y)*zoom+(camera.y||0)-top-18;this.arrow.style.left=x+'px';this.arrow.style.top=y+'px';this.glyph.style.transform=`rotate(${Math.atan2(target.y-hero.y,target.x-hero.x)}rad)`;
-  const distance=Math.hypot(s.hero.x-nav.waypoint.x,s.hero.y-nav.waypoint.y),arrived=isQuestObjectiveReached(nav.waypoint,nav.objective,distance);this.arrow.dataset.arrived=String(arrived);this.arrival.title=arrived?(QUEST_NAV_TEXT[s.language]||QUEST_NAV_TEXT.ru).arrived:'';this.arrow.dataset.questId=nav.questId;this.arrow.dataset.targetRegion=nav.waypoint.region;this.arrow.dataset.targetKind=nav.waypoint.kind;this.arrow.dataset.targetX=String(nav.waypoint.x);this.arrow.dataset.targetY=String(nav.waypoint.y);this.arrow.dataset.worldDistance=String(distance);this.arrow.dataset.angle=String(Math.atan2(target.y-hero.y,target.x-hero.x));
+  const x=(hero.x-view.x)*zoom+(camera.x||0),y=(hero.y-view.y)*zoom+(camera.y||0)-top-18;this.arrow.style.left=x+'px';this.arrow.style.top=y+'px';
+  const distance=Math.hypot(s.hero.x-nav.waypoint.x,s.hero.y-nav.waypoint.y),arrived=isQuestObjectiveReached(nav.waypoint,nav.objective,distance);
+  const wp=nav.waypoint,routeKey=[nav.questId,nav.ready,wp.kind,wp.region,wp.id,wp.nextRegion,nav.objective.waitingUntil??''].join('|');
+  const aim=!blocked&&!arrived?this.routeGuide.aim(c,s.hero,wp,routeKey,now):null;
+  this.arrow.dataset.arrived=String(arrived);this.arrival.title=arrived?(QUEST_NAV_TEXT[s.language]||QUEST_NAV_TEXT.ru).arrived:'';
+  // Objective metadata stays stable; the existing glyph alone turns toward a
+  // validated route step. Without one it never points into a blocked segment.
+  this.glyph.style.visibility=!arrived&&!aim?'hidden':'';
+  if(aim){
+   const next=projectSurface(aim.x,aim.y,c),angle=Math.atan2(next.y-hero.y,next.x-hero.x);
+   this.glyph.style.transform=`rotate(${angle}rad)`;
+   this.arrow.dataset.steeringAngle=String(angle);this.arrow.dataset.steerX=String(aim.x);this.arrow.dataset.steerY=String(aim.y);
+  }else{delete this.arrow.dataset.steeringAngle;delete this.arrow.dataset.steerX;delete this.arrow.dataset.steerY;}
+  this.arrow.dataset.questId=nav.questId;this.arrow.dataset.targetRegion=wp.region;this.arrow.dataset.targetKind=wp.kind;this.arrow.dataset.targetX=String(wp.x);this.arrow.dataset.targetY=String(wp.y);this.arrow.dataset.worldDistance=String(distance);this.arrow.dataset.angle=String(Math.atan2(target.y-hero.y,target.x-hero.x));
  }
- destroy(){if(this.closed)return;this.closed=true;this.scene.events.off('postupdate',this.onPostUpdate);this.arrow.remove();const hud=this.hud;if(hud){hud.hidden=true;delete hud.dataset.questId;}this.navigation=null;this.hudRoot=null;}
+ destroy(){if(this.closed)return;this.closed=true;this.scene.events.off('postupdate',this.onPostUpdate);this.arrow.remove();const hud=this.hud;if(hud){hud.hidden=true;delete hud.dataset.questId;}this.navigation=null;this.hudRoot=null;this.routeGuide.reset(null);}
 }

@@ -28,7 +28,7 @@ for(const [id,count] of [['forest',2],['north',4],['ancient',2],['desert',1]])te
   }
    if(id==='desert'){const bank=bridgePoint(b,0,b.halfDeck);assert.ok(riverBlocked(c,bank.x,bank.y,12));}
   else assert.ok(riverBlocked(c,channelX(c,b.y+600),b.y+600,4),b.id+' remote river stays impassable');
-  assert.equal(channelHalfWidth(c,b.y+Math.max(900,c.height-b.y)),id==='desert'?0:24);
+  if(id==='desert')assert.equal(channelHalfWidth(c,c.height),0,'no river outside the oasis');
   const scene={add:{graphics:()=>{const g={};for(const fn of ['setName','setDepth','fillStyle','lineStyle','fillPoints','strokePoints','fillEllipse'])g[fn]=(...args)=>{if(fn==='setDepth')g.depth=args[0];if(fn==='setName')g.name=args[0];return g;};return g;}}};
   const paint=paintReferenceBridge(scene,c,b),near=paint.find(o=>o.name===b.id+'-near-7'),far=paint.find(o=>o.name===b.id+'-far-7');
   assert.ok(paint.length>=11&&paint.length<115);if(near&&far)assert.ok(near.depth>far.depth);

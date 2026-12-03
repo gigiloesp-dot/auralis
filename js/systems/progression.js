@@ -1,7 +1,8 @@
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {skillPointState} from './progressionPolicy.js';
 import {maxResources} from './attributes.js';
-export const xpForNextLevel=level=>Math.round(60+level*level*18);
+import {xpForNextLevel} from './xpCurve.js';
+export {xpForNextLevel};
 export function grantXp(hero,amount){
  if(!Number.isFinite(amount)||amount<=0)return false;
  Object.assign(hero,skillPointState(hero));

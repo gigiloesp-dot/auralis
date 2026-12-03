@@ -3,6 +3,8 @@ const {chromium,devices}=require('playwright');
 // Real UI with synthetic saves/positions; never touches a player's real data.
 const regions=['forest','north','ancient','desert'];
 const cases=[];
+// The v33 slot held 17 of 510 XP at level 5. Preserve that fraction.
+const migratedXP=Math.floor(17*1320/510);
 (async()=>{
 const host=process.env.AURALIS_URL?null:await require('./browserHarness.cjs').startServer();
 const url=process.env.AURALIS_URL||host.url;
@@ -20,7 +22,7 @@ async function resume(){
  await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.questTracker?.navigation);
 }
 await resume();
-assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.level,h.xp,h.gold,h.quests.forestWolves.progress,Object.hasOwn(h.quests,'__trackingV1')];}),['AUR144-QA',5,17,123,2,false]);
+assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.level,h.xp,h.gold,h.quests.forestWolves.progress,Object.hasOwn(h.quests,'__trackingV1')];}),['AUR144-QA',5,migratedXP,123,2,false]);
 for(const region of regions){
  const r=await p.evaluate(async region=>{
   const s=Auralis.game.scene.getScene('world');
