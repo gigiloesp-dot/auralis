@@ -1,0 +1,69 @@
+{
+  "scope": "Sequential headless software Chromium at844x390; single samples, not a physical Android or controlled benchmark",
+  "baselineSource": "69fc0848e6ca7971cc42e59e1c28e49237a22242",
+  "afterSource": "c8d0c4ac75e2d8abd7e01e3bc731cd41359f6747",
+  "warmVisits": 12,
+  "steadyVisits": 48,
+  "baseline": {
+    "jsHeapDelta": 446052,
+    "peakChunks": 34,
+    "peakInstances": 11,
+    "fps": [
+      {
+        "region": "forest",
+        "renderFps": 19.26859620248011,
+        "rafFps": 19.26859620248011,
+        "p95RafFrameMs": 81.39999999990687
+      },
+      {
+        "region": "north",
+        "renderFps": 20.01125633168735,
+        "rafFps": 20.01167347619367,
+        "p95RafFrameMs": 72.89999999990687
+      },
+      {
+        "region": "ancient",
+        "renderFps": 19.862205946246757,
+        "rafFps": 19.862205946246757,
+        "p95RafFrameMs": 75.29999999981374
+      },
+      {
+        "region": "desert",
+        "renderFps": 20.394722865460178,
+        "rafFps": 20.394722865460178,
+        "p95RafFrameMs": 73.70000000018626
+      }
+    ]
+  },
+  "after": {
+    "jsHeapDelta": 825784,
+    "peakChunks": 34,
+    "peakInstances": 11,
+    "fps": [
+      {
+        "region": "forest",
+        "renderFps": 17.85415388048752,
+        "rafFps": 17.85415388048752,
+        "p95RafFrameMs": 80.8000000002794
+      },
+      {
+        "region": "north",
+        "renderFps": 22.125933437817856,
+        "rafFps": 22.125933437817856,
+        "p95RafFrameMs": 71.3000000002794
+      },
+      {
+        "region": "ancient",
+        "renderFps": 20.994160998971306,
+        "rafFps": 20.99462012859162,
+        "p95RafFrameMs": 71.40000000037253
+      },
+      {
+        "region": "desert",
+        "renderFps": 20.45730602851359,
+        "rafFps": 20.45730602851359,
+        "p95RafFrameMs": 72.70000000018626
+      }
+    ]
+  }
+}
