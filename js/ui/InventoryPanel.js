@@ -41,7 +41,7 @@ export class InventoryPanel{
  sort(mode){
   const h=this.scene.hero,before=h.inventory;h.inventory=sortedInventory(before,mode,this.language);let saved=false;
   try{saved=this.scene.save()!==false;}catch{}
-  if(!saved)h.inventory=before;this.selected=null;this.anchor=null;this.render();if(!saved)this.notice(this.t('Save failed'));return saved;
+  if(!saved)h.inventory=before;this.selected=null;this.anchor=null;this.render();if(!saved)this.notice(this.t('Не удалось сохранить персонажа'));return saved;
  }
  changePage(page){if(page==='equipment'&&this.scene.equipmentPanel){this.close();this.scene.equipmentPanel.show();return;}this.page='bag';this.selected=null;this.anchor=null;this.render();}
  select(source,key,button){
@@ -77,8 +77,8 @@ export class InventoryPanel{
   if(this.selected.source==='bag'&&def.slot){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(art(equipped),el('strong',itemName(equipped,this.language)));comparison.append(row);const old=itemDefinition(equipped),oldMult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[equipped.rarity]||1;for(const [label,key] of [[this.t('Атака'),'attack'],[this.t('Защита'),'defense']]){const oldVal=Math.round((old?.[key]||0)*oldMult),newVal=Math.round((def[key]||0)*multiplier);if(oldVal||newVal){const diff=newVal-oldVal;const line=el('p',label+': '+oldVal+' → '+newVal+' ('+(diff>0?'+':'')+diff+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
   const actions=el('div',undefined,'item-actions');box.append(actions);
   const h=this.scene.hero;
-  if(this.selected.source==='bag'&&def.slot)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Save failed')}[result.reason]||this.t('Нельзя надеть'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
-  if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Save failed'):this.t('Сумка заполнена'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
+  if(this.selected.source==='bag'&&def.slot)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
+  if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='bag')actions.append(btn(this.t('Выкинуть'),()=>this.confirmDiscard(),'danger'));
   this.extraDetailActions?.(actions,item);
   actions.append(btn(this.t('Закрыть'),()=>this.closeDetail()));
@@ -90,7 +90,7 @@ export class InventoryPanel{
   const box=this.root.querySelector('.item-detail');if(!box)return;
   box.replaceChildren(el('h3',this.t('Выкинуть «')+itemName(item,this.language)+this.t('»?')),el('p',this.t('Предмет исчезнет без возможности вернуть его.')));
   const actions=el('div',undefined,'item-actions');box.append(actions);
-  actions.append(btn(this.t('Да, выкинуть'),()=>{if(this.scene.hero.inventory[index]!==item){this.selected=null;this.render();return;}const result=commitEquipmentAction(this.scene.hero,()=>{this.scene.hero.inventory.splice(index,1);return {ok:true};},()=>this.scene.save());if(!result.ok){this.notice(this.t('Save failed'));return;}this.selected=null;this.anchor=null;this.render();},'danger'));
+  actions.append(btn(this.t('Да, выкинуть'),()=>{if(this.scene.hero.inventory[index]!==item){this.selected=null;this.render();return;}const result=commitEquipmentAction(this.scene.hero,()=>{this.scene.hero.inventory.splice(index,1);return {ok:true};},()=>this.scene.save());if(!result.ok){this.notice(this.t('Не удалось сохранить персонажа'));return;}this.selected=null;this.anchor=null;this.render();},'danger'));
   actions.append(btn(this.t('Отмена'),()=>this.renderDetail()));
   this.wrapDetailContent(box,actions);this.positionDetail();
  }

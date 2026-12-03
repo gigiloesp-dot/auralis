@@ -44,3 +44,70 @@ test('English and Spanish panels render translated text and keep stat/skill acti
   }
  }finally{Object.assign(globalThis,previous);}
 });
+
+test('all authored item, quest, NPC and hunting UI strings have usable triplets',async()=>{
+ const {QUESTS,QUEST_TEXT,questTitle,questDescription}=await import('../js/quests/quests.js');
+ const {NPCS}=await import('../js/npc/npcData.js'),{npcDisplayName}=await import('../js/npc/npcNames.js');
+ const {NPC_UI_TEXT}=await import('../js/ui/npcText.js');
+ const {targetText}=await import('../js/i18n/targetText.js');
+ const languages=['ru','en','es'],bad=/[\uFFFD\u0000-\u0008]|Ð[\x80-\xBF]|Ã[\x80-\xBF]/;
+ const verify=(language,value,label)=>{
+  assert.ok(typeof value==='string'&&value.trim()&&!bad.test(value),label+' '+language);
+  if(language!=='ru')assert.equal(cyrillic.test(value),false,label+' '+language);
+ };
+ const triplet=(label,get)=>{for(const lang of languages)verify(lang,get(lang),label);};
+ for(const [id,definition] of Object.entries(ITEM_DEFS)){
+  triplet('item '+id,lang=>itemName({id},lang));
+  if(definition.names)triplet('authored item '+id,lang=>definition.names[lang]);
+ }
+ for(const q of QUESTS){
+  for(const key of ['title','description'])triplet(q.id+' authored '+key,lang=>q[key]?.[lang]);
+  triplet(q.id+' displayed title',lang=>questTitle(q,lang));
+  triplet(q.id+' displayed description',lang=>questDescription(q,lang));
+ }
+ for(const npc of NPCS){
+  triplet(npc.id+' name',lang=>npc.names?.[lang]);
+  triplet(npc.id+' displayed name',lang=>npcDisplayName(npc,lang));
+  for(const key of ['roleNames','dialogue'])if(npc[key])triplet(npc.id+' '+key,lang=>npc[key][lang]);
+ }
+ for(const table of [NPC_UI_TEXT,QUEST_TEXT])for(const key of Object.keys(table.ru))triplet(key,lang=>table[lang][key]);
+ for(const [ru,[en,es]] of Object.entries(UI_TRANSLATIONS))triplet(ru,lang=>({ru,en,es})[lang]);
+ const expected={ru:['Ур.','Не удалось сохранить персонажа'],en:['Lv','Could not save character'],es:['Nv.','No se pudo guardar el personaje']};
+ for(const lang of languages)assert.deepEqual([targetText('level',lang),uiText('Не удалось сохранить персонажа',lang)],expected[lang]);
+});
+
+test('Spanish generated equipment adjective agrees with the slot noun',()=>{
+ for(const [id,title] of Object.entries({
+  boots_7:'Botas antiguas',boots_8:'Botas eternas',
+  gloves_7:'Guantes antiguos',gloves_8:'Guantes eternos',
+  pants_7:'Pantalones antiguos',pants_8:'Pantalones eternos',
+  chest_7:'Peto antiguo',ring_8:'Anillo eterno',boots_0:'Botas del viajero'
+ }))assert.equal(itemName({id},'es'),title);
+});
+
+test('legacy descriptions show real localized targets without exposing IDs or mutating quests',async()=>{
+ const {QUESTS,questDefinition,questDescription}=await import('../js/quests/quests.js');
+ const {monsterKind}=await import('../js/monsters/monsters.js');
+ const {TOWNS}=await import('../js/world/towns.js');
+ const contract=questDefinition('forest_contract_3'),before=structuredClone(contract);
+ const words={ru:['вернись к персонажу «Орен»','Победи 6','Лесная деревня'],en:['return to Oren','Defeat 6','Forest village'],es:['vuelve con Oren','Derrota a 6','Aldea del bosque']};
+ const kind=monsterKind({type:contract.target,speciesId:contract.targetSpeciesId,level:contract.level});
+ for(const lang of Object.keys(words)){
+  const contractText=questDescription(contract,lang);
+  assert.ok(contractText.includes(kind.names[lang]));
+  assert.ok(contractText.includes(words[lang][0]));
+  assert.ok(contractText.includes(words[lang][1]));
+  assert.equal(TOWNS.forestVillage.names[lang],words[lang][2]);
+  assert.ok(questDescription(questDefinition('forest_survey_1'),lang).includes(words[lang][2]));
+  for(const q of QUESTS)assert.doesNotMatch(questDescription(q,lang),/\b(?:(?:forest|north|ancient)-(?:starter-wolves|spot-\d+|north|ancient)|forestVillage|elderSanctum)\b/,q.id+' '+lang);
+ }
+ assert.deepEqual(contract,before);
+ assert.match(questDescription(questDefinition('forest_dispatch_1'),'ru'),/персонажу «Борин»/);
+ assert.match(questDescription(questDefinition('forest_bounty_1'),'ru'),/противника «Матка ежевики»/);
+});
+
+test('corrected material labels keep their meaning and leave IDs unchanged',()=>{
+ assert.equal(itemName({id:'aur203Ancient061Material'},'ru'),'Маховое перо из коры');
+ assert.equal(itemName({id:'aur203Ancient061Material'},'en'),'Bark flight feather');
+ assert.equal(itemName({id:'sandstoneTrilobiteShell'},'es'),'Caparazón de trilobite de arenisca');
+});

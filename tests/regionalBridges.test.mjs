@@ -1,3 +1,5 @@
+import {approvedCrossingPaths} from '../js/world/approvedCrossings.js';
+import {distanceToSegment,regionRoads,worldWalkable} from '../js/world/chunkGeometry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRegionContent} from '../js/world/regionContent.js';
@@ -7,7 +9,7 @@ import {BRIDGE_DESIGNS,paintReferenceBridge} from '../js/world/render/ReferenceB
 import {describeChunk,riverBlocked} from '../js/world/chunkGeometry.js';
 import {projectSurface,walkingSurfaceHeight,terrainSurfaceHeight,unprojectSurface} from '../js/world/surface.js';
 
-for(const [id,count] of [['forest',2],['north',4],['ancient',2],['desert',1]])test(id+': each raised bridge connects dry banks without blocking movement or teleporting the feet',()=>{
+for(const [id,count] of [['forest',3],['north',4],['ancient',3],['desert',1]])test(id+': each raised bridge connects dry banks without blocking movement or teleporting the feet',()=>{
  const c=getRegionContent(id),bs=bridgeLayout(c);assert.equal(bs.length,count);
  const chunks=new Map(),world={content:c,get obstacles(){return [...chunks.values()].flatMap(r=>r.obstacles);}};
  for(const b of bs){
@@ -47,7 +49,7 @@ test('approved bridge references have distinct silhouettes, decking and rail con
  ]);
 });
 
-test('AUR-216: all nine crossings reject feet beside their painted deck over water',()=>{
+test('AUR-216: all eleven crossings reject feet beside their painted deck over water',()=>{
  for(const id of ['forest','north','ancient','desert']){
   const c=getRegionContent(id),bs=bridgeLayout(c);
   for(const b of bs){
@@ -70,4 +72,28 @@ test('AUR-216: all nine crossings reject feet beside their painted deck over wat
  const forest=getRegionContent('forest');
  assert.equal(bridgeHeight(forest,7019,6900),0);
  assert.equal(riverBlocked(forest,7019,6900,12),true,'original off-deck coordinates');
+});
+
+test('AUR-218: two approved bridge sites retain clear approaches to existing trails',()=>{
+ const sites=[['forest',6917,9750],['ancient',8720,2300]];
+ for(const [id,x,y] of sites){
+  const c=getRegionContent(id),paths=approvedCrossingPaths(id);
+  assert.equal(paths.length,3);
+  assert.equal(bridgeLayout(c).filter(b=>Math.hypot(b.x-x,b.y-y)<2).length,1,id+' approved site');
+  const old=regionRoads(c).filter(r=>!r.id.startsWith('aur218-'));
+  for(const path of paths){
+   for(let j=1;j<path.points.length;j++){
+    const [a,b]=[path.points[j-1],path.points[j]],steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);
+    for(let i=0;i<=steps;i++){
+     const px=a.x+(b.x-a.x)*i/steps,py=a.y+(b.y-a.y)*i/steps;
+     assert.ok(worldWalkable(c,px,py,12),path.id+' obstruction at '+px.toFixed(1)+','+py.toFixed(1));
+    }
+   }
+   if(path.id.endsWith('-west')||path.id.endsWith('-east')){
+    const end=path.points[path.id.endsWith('-west')?0:path.points.length-1];
+    assert.ok(old.some(r=>distanceToSegment(end,r.from,r.to)<=r.width/2),path.id+' joins old path');
+   }
+  }
+ }
+ for(const id of ['north','desert'])assert.deepEqual(approvedCrossingPaths(id),[]);
 });

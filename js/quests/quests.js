@@ -1,4 +1,5 @@
 import {questTurnInNpcId,questReturnDescription} from './questReturnNpc.js';
+import {legacyQuestDescription} from './legacyQuestDescription.js';
 export {questTurnInNpcId} from './questReturnNpc.js';
 import {REGIONS} from '../world/worldData.js';
 import {getRegionContent} from '../world/regionContent.js';
@@ -34,7 +35,7 @@ const required=q=>Math.max(1,q.required||1);
 const hasItems=(hero,id)=>hero.inventory?.filter(i=>i.id===id).reduce((sum,i)=>sum+itemCount(i),0)||0;
 const matchesType=(a,b)=>a===b||({forestWolf:'wolf',wildBoar:'boar',forestRaider:'raider'}[a]||a)===({forestWolf:'wolf',wildBoar:'boar',forestRaider:'raider'}[b]||b);
 export const questTitle=(q,lang='ru')=>q.title?.[lang]||q.title?.ru||q.id;
-export const questDescription=(q,lang='ru')=>questReturnDescription(q,lang)||q.description?.[lang]||q.description?.ru||'';
+export const questDescription=(q,lang='ru')=>questReturnDescription(q,lang)||legacyQuestDescription(q,lang)||q.description?.[lang]||q.description?.ru||'';
 function baseQuestProgress(hero,id='forestWolves'){
  const q=questDefinition(id);if(!q)return null;
  const daily=q.daily?dailySnapshot(hero,q,TASK10_DAILY_QUESTS):null,saved=daily?daily.record:hero.quests?.[id];

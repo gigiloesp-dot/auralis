@@ -1,3 +1,4 @@
+import {approvedCrossingPaths} from './approvedCrossings.js';
 import {AUR205_TRAILS} from './aur205TrailData.js';
 import {buildReadyAur203Camps} from '../monsters/aur203Species.js';
 import {INTEGRATED_SPECIES_ART} from '../assets/speciesArtRegistry.js';
@@ -122,7 +123,7 @@ export function getRegionContent(id='forest'){
   // Attach authored routes only after encounters have finished generation.
   // Earlier attachment would alter geometry-based spawn placement.
   const access=AUR205_TRAILS[id];
-  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:access?.paths||[],accessApproaches:access?.approaches||[]});
+  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]),...approvedCrossingPaths(id)],accessApproaches:access?.approaches||[]});
  }
  return expandedActiveCache.get(id);
 }

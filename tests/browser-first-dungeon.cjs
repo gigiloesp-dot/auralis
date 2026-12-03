@@ -173,6 +173,22 @@ const path=require('node:path');
   await page.locator('.npc-heading button').click();
   console.log('PASS wolf reward and earned fangs delivered to Borin through UI');
 
+  if(process.env.AURALIS_FIRST_DUNGEON_STOP_AFTER_START==='1'){
+   const ids=['forestWolves','forest_contract_1','forest_survey_1','forestFangs','forest_dispatch_1'];
+   const earned=await read();
+   for(const id of ids)assert.equal(earned.quests[id]?.state,'claimed',id);
+   assert.equal(earned.region,'forest');
+   await page.reload();await page.getByRole('button',{name:'Продолжить',exact:true}).click();
+   await page.getByRole('button',{name:'Продолжить',exact:true}).first().click();
+   await page.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.world);
+   const restored=await read();
+   for(const id of ids)assert.deepEqual(restored.quests[id],earned.quests[id],id+'/restored');
+   for(const key of ['level','xp','gold'])assert.equal(restored[key],earned[key],key+'/restored');
+   assert.deepEqual(errors,[]);
+   console.log('EARLY FOREST RESULT',JSON.stringify({level:restored.level,xp:restored.xp,gold:restored.gold,quests:ids}));
+   return;
+  }
+
   const spend=async()=>{
    await openPausePanel(page,'character');
    while((await read()).attributePoints>0){const h=await read(),attribute=h.stats.endurance<=h.stats.strength?'Выносливость':'Сила';await page.getByRole('button',{name:'Увеличить '+attribute,exact:true}).click();}

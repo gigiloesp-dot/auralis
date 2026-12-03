@@ -1,5 +1,6 @@
 const {chromium,devices}=require('playwright'),assert=require('node:assert/strict');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
+const fs=require('node:fs');
 (async()=>{
  const host=await startServer();let browser;
  try{
@@ -20,8 +21,10 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    const {getRegionContent}=await import('/js/world/regionContent.js'),{bridgeLayout}=await import('/js/world/regionalBridges.js');
    return ['forest','north','ancient','desert'].flatMap(region=>bridgeLayout(getRegionContent(region)).map(b=>({...b,region})));
   });
-  assert.equal(crossings.length,9);
+  assert.equal(crossings.length,11);
+  const newIds=new Set(['forest-bridge-2','ancient-bridge-2']);
   for(const b of crossings){
+   if(process.argv.includes('--new-only')&&!newIds.has(b.id))continue;
    const state=()=>page.evaluate(async b=>{
     const s=Auralis.game.scene.getScene('world'),h=s.hero,{bridgeCoordinates,bridgeHeight,channelX,channelHalfWidth,inBridgePassage}=await import('/js/world/regionalBridges.js');
     const p=s.project(h.x,h.y),wet=Math.abs(h.x-channelX(s.regionContent,h.y))<channelHalfWidth(s.regionContent,h.y);
@@ -55,6 +58,11 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
     await steer(0,-5);
     const peak=await state();
     assert.ok(peak.z>b.peak*.80&&peak.floor&&peak.feet<.01&&peak.shadow<.01,b.id+' crest and projected feet/shadow '+JSON.stringify(peak));
+    if(direction===1&&newIds.has(b.id)){
+     if(b.region==='forest')await page.waitForFunction(()=>{const t=Auralis.game.scene.getScene('world').world.chunkWorld.bridgeCanopies;return t.size===2&&[...t].every(c=>c.alpha<.24);});
+     fs.mkdirSync('work/aur218',{recursive:true});
+     await page.screenshot({path:'work/aur218/'+b.id+'.png'});
+    }
     // Push sideways toward alternate rails, keeping enough forward input
     // for the conventional axis fallback; the feet must remain supported.
     await touch('touchStart',-b.uy*direction+b.ux*direction*.12,b.ux*direction+b.uy*direction*.12);
@@ -62,8 +70,20 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
     const rail=await state();
     assert.ok(Math.abs(rail.v)+12<=b.halfDeck+.01&&rail.floor,b.id+' rail retains feet '+JSON.stringify(rail));
     await steer(direction*(b.halfLength+22),b.halfLength+5);
+    if(b.id==='forest-bridge-2')await page.waitForFunction(()=>[...Auralis.game.scene.getScene('world').world.chunkWorld.bridgeCanopies].every(c=>c.alpha>.98));
     const bank=await state();
     assert.ok(bank.z<.1&&bank.floor&&bank.feet<.01&&bank.shadow<.01,b.id+' dry exit '+JSON.stringify(bank));
+   }
+   if(newIds.has(b.id)){
+    const saved=await page.evaluate(()=>{
+     const s=Auralis.game.scene.getScene('world');s.save();
+     return {x:s.hero.x,y:s.hero.y,region:s.hero.region};
+    });
+    await page.reload();
+    await page.locator('[data-menu-action=continue]').tap();
+    await page.locator('.slot-row').filter({hasText:'BridgeDeckQA'}).locator('button.primary').tap();
+    await page.waitForFunction(()=>Auralis.game.scene.getScene('world')?.world);
+    assert.deepEqual(await page.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return{x:h.x,y:h.y,region:h.region};}),saved);
    }
    console.log('PASS '+b.id+': actual touch across the deck from both diagonal approaches');
   }
