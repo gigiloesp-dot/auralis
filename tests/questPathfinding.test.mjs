@@ -163,3 +163,15 @@ test('long navigation appends a collision-checked continuation without clearing 
  assert.equal(g.continuation,null);
  assert.equal(g.hasSteered,false);
 });
+
+test('a reached provisional waypoint is not reacquired while waiting for the search',()=>{
+ const c={id:'fixture',arena:true,river:false,width:3000,height:1000,roads:[]};
+ const g=new QuestRouteGuide(),start={x:100,y:100},mid={x:140,y:100},goal={x:1700,y:100,radius:36};
+ g.reset(c);g.key='bounty';g.start=start;g.goal=goal;g.preview=[mid];g.job=(function*(){while(true)yield;})();
+ assert.equal(g.aim(c,start,goal,'bounty',0),mid);
+ assert.equal(g.aim(c,{x:137,y:100},goal,'bounty',16),null);
+ assert.equal(g.aim(c,{x:169,y:100},goal,'bounty',33),null,'do not point backwards to the consumed preview');
+ const next={x:194,y:100};
+ g.job=(function*(){yield {preview:[mid,next]};while(true)yield;})();
+ assert.equal(g.aim(c,{x:169,y:100},goal,'bounty',50),next,'the next forward step can still join the same prefix');
+});

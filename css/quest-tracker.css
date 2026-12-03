@@ -20,3 +20,5 @@
 @media(max-height:340px){.quest-tracker-title,.quest-tracker-detail,.quest-tracker-progress{font-size:10.5px}}
 
 .quest-navigation-arrow[data-route-state=compass] path{fill:none;stroke:#e6d3a3;stroke-width:1.75;stroke-dasharray:3 2}
+
+.quest-navigation-arrow[data-route-state=rechecking] path{fill:none;stroke:#e6d3a3;stroke-width:1.75;stroke-dasharray:1.6 2.8;opacity:.72}

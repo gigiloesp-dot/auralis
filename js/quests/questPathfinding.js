@@ -229,9 +229,15 @@ export class QuestRouteGuide{
   }
   if(!this.route?.length){
    if(!this.preview)return this.pendingAim(hero,now);
-   let from=this.previewIndex;
-   if(distance(hero,this.preview[from])<13)from++;
-   const next=this.nextClearStep(hero,this.preview,from);
+   const current=this.preview[this.previewIndex];
+   if(current&&distance(hero,current)<13){
+    // Reaching the end of a provisional path is monotonic too. Otherwise
+    // drifting away while the search catches up makes it point backwards to
+    // that same, already-reached waypoint again.
+    this.previewIndex++;
+    if(this.lastSafe?.aim===current)this.lastSafe=null;
+   }
+   const next=this.nextClearStep(hero,this.preview,this.previewIndex);
    if(next){this.previewIndex=next.index;return this.remember(next.node,now);}
    return this.pendingAim(hero,now);
   }

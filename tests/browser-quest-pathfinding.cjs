@@ -64,6 +64,27 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
    assert.ok(duringSearch>=1,'at least one steering input must follow the actual live preview');
    console.log('PASS Oakheart '+x+'/'+y+' safe steering and 3 real joystick moves; first in '+first.elapsed+'ms; '+duringSearch+'/3 moves during active preview; progression '+(first.remaining-moved.remaining).toFixed(1)+' world units');
   }
+  // Force the transient no-safe-step handoff independently of renderer speed;
+  // the real run below also watches every frame for angular snap-backs.
+  const handoff=await p.evaluate(()=>{
+   const t=Auralis.game.scene.getScene('world').questTracker,guide=t.routeGuide,aim=guide.aim;
+   const before=t.glyph.style.transform;
+   guide.aim=()=>null;
+   t.update(true);
+   const get=()=>({state:t.arrow.dataset.routeState,angle:t.glyph.style.transform,steer:t.arrow.dataset.steeringAngle,fill:getComputedStyle(t.glyph.querySelector('path')).fill});
+   const short=get();
+   t.routeLostAt=performance.now()-1000;t.update(true);
+   const long=get();
+   guide.aim=aim;t.update(true);
+   return {before,short,long};
+  });
+  assert.equal(handoff.short.state,'rechecking');
+  assert.equal(handoff.short.angle,handoff.before,'one lost sample must not spin toward the goal bearing');
+  assert.equal(handoff.short.steer,undefined);
+  assert.equal(handoff.short.fill,'none');
+  assert.equal(handoff.long.state,'compass');
+  assert.equal(handoff.long.steer,undefined);
+  console.log('PASS brief route gap keeps the pale outline angle; a sustained gap changes to bearing-only');
   for(const [x,y] of [[16897,5963],[17173,5318],[16483,4918],[15956,5424]]){
    await p.evaluate(([x,y])=>{
     const s=Auralis.game.scene.getScene('world');s.hero.level=32;
@@ -74,13 +95,24 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
    const joy=await p.locator('#joy').boundingBox(), cdp=await p.context().newCDPSession(p);
    const cx=joy.x+joy.width/2,cy=joy.y+joy.height/2;
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy}]});
-   const before=Date.now(), stats={direction:0,waiting:0,compass:0,unsafe:0,hidden:0,badCompass:0};
+   await p.evaluate(()=>{
+    const trace=[];window.arrowTurnTrace=trace;
+    const t=Auralis.game.scene.getScene('world').questTracker;
+    const update=()=>{
+     if(window.arrowTurnTrace!==trace)return;
+     const a=t.glyph.style.transform.match(/rotate\(([^)]+)rad/);
+     if(a)trace.push([performance.now(),t.arrow.dataset.routeState,+a[1]]);
+     requestAnimationFrame(update);
+    };
+    requestAnimationFrame(update);
+   });
+   const before=Date.now(), stats={direction:0,waiting:0,compass:0,rechecking:0,unsafe:0,hidden:0,badCompass:0};
    let heading=0, moved=0;
    while(Date.now()-before<11000){
     const sample=await p.evaluate(()=>{
      const s=Auralis.game.scene.getScene('world'),t=s.questTracker,a=t.arrow;
      const aim={x:+a.dataset.steerX,y:+a.dataset.steerY},angle=+a.dataset.steeringAngle;
-     return {state:a.dataset.routeState,angle,hidden:a.hidden,badCompass:a.dataset.routeState==='compass'&&(Number.isFinite(angle)||getComputedStyle(t.glyph).visibility!=='visible'||getComputedStyle(t.glyph.querySelector('path')).fill!=='none'||!a.title),unsafe:Number.isFinite(aim.x)&&!t.routeGuide.probe.clear(s.hero,aim),remaining:Math.hypot(s.hero.x-555,s.hero.y-6667)};
+     return {state:a.dataset.routeState,angle,hidden:a.hidden,badCompass:['compass','rechecking'].includes(a.dataset.routeState)&&(Number.isFinite(angle)||getComputedStyle(t.glyph).visibility!=='visible'||getComputedStyle(t.glyph.querySelector('path')).fill!=='none'||!a.title),unsafe:Number.isFinite(aim.x)&&!t.routeGuide.probe.clear(s.hero,aim),remaining:Math.hypot(s.hero.x-555,s.hero.y-6667)};
     });
     if(sample.hidden)stats.hidden++;
     if(sample.unsafe)stats.unsafe++;
@@ -93,10 +125,19 @@ const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
    }
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await cdp.detach();
+   const trace=await p.evaluate(()=>{const t=window.arrowTurnTrace;delete window.arrowTurnTrace;return t;});
+   const turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+   for(let i=1;i<trace.length;i++){
+    const [time,state,angle]=trace[i],prev=trace[i-1];
+    if(state==='rechecking'&&['direction','rechecking'].includes(prev[1]))assert.equal(angle,prev[2],'brief recalculation keeps its prior angle');
+    if(state!=='compass'||!['direction','rechecking'].includes(prev[1])||turn(angle,prev[2])<1.3)continue;
+    const resumed=trace.slice(i+1).find(f=>f[1]==='direction');
+    assert.ok(!resumed||resumed[0]-time>=180||turn(resumed[2],prev[2])>=.55,'no direction/compass/direction about-face within a short recalculation');
+   }
    const remaining=await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return Math.hypot(h.x-555,h.y-6667);});
    console.log('Oakheart sustained '+x+'/'+y+' '+JSON.stringify(stats)+' progression '+(moved-remaining).toFixed(1));
    assert.equal(stats.waiting+stats.unsafe+stats.hidden+stats.badCompass,0,'no neutral flicker, unsafe steering or compass masquerading as a route after first verified heading');
-   assert.ok(stats.direction>=12&&stats.direction>stats.compass,'verified route, not a compass-only mask');
+   assert.ok(stats.direction>=12&&stats.direction>stats.compass+stats.rechecking,'verified route, not a compass-only mask');
    assert.ok(moved-remaining>250,'sustained joystick input makes progress toward the actual objective');
   }
   await p.evaluate(()=>Auralis.game.scene.getScene('world').save());await p.reload();await resume();

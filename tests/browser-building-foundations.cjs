@@ -44,11 +44,11 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   }
   for(const [x,y] of [[16897,5963],[17173,5318],[16483,4918],[15956,5424]]){
    const report=await p.evaluate(async ([x,y])=>{
-    const s=Auralis.game.scene.getScene('world'),{ruinCoversHero}=await import('/js/world/cityRuinVisibility.js');
+    const s=Auralis.game.scene.getScene('world'),{propCoversHero}=await import('/js/world/propVisibility.js');
     s.world.load({region:'forest',x,y});
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const cw=s.world.chunkWorld,feet=s.project(s.hero.x,s.hero.y),actorDepth=s.depthAt(s.hero.x,s.hero.y)+2;
-    const overlapped=[...cw.cityRuins].filter(o=>ruinCoversHero({...o,depth:Infinity},feet,actorDepth));
+    const overlapped=[...cw.cityRuins].filter(o=>propCoversHero({...o,depth:Infinity},feet,actorDepth));
     const arches=overlapped.filter(o=>o.decoration.kind==='ivyWall');
     return {position:[s.hero.x,s.hero.y],arches:arches.map(o=>({alpha:o.image.alpha,front:o.depth<=actorDepth})),masked:overlapped.filter(o=>o.depth>actorDepth&&o.image.alpha>.25).length};
    },[x,y]);

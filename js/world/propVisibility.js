@@ -1,5 +1,5 @@
 // Hero head and body samples in world-render pixels, relative to their feet.
-// Ignore the faint ground shadow and open arch pixels instead of fading the
+// Ignore the faint ground shadow and transparent canopy and arch pixels instead of fading the
 // whole rectangular artwork bounds when passing through empty space.
 const samples=[[0,-23],[-9,-39],[0,-39],[9,-39],[-8,-58],[0,-58],[8,-58],[0,-76]];
 const masks=new WeakMap();
@@ -23,16 +23,16 @@ function makeAlphaMask(frame){
  }
 }
 
-function ruinAlphaMask(frame){
+function propAlphaMask(frame){
  if(!frame||typeof frame!=='object')return null;
  if(!masks.has(frame))masks.set(frame,makeAlphaMask(frame));
  return masks.get(frame);
 }
 
-export function ruinCoversHero({bounds,depth,image},feet,actorDepth){
+export function propCoversHero({bounds,depth,image},feet,actorDepth){
  if(depth<=actorDepth||feet.x+9<bounds.x||feet.x-9>=bounds.right||
     feet.y-23<bounds.y||feet.y-76>=bounds.bottom)return false;
- const mask=ruinAlphaMask(image.frame);
+ const mask=propAlphaMask(image.frame);
  if(!mask)return false;
  return samples.some(([dx,dy])=>{
   const x=Math.floor((feet.x+dx-bounds.x)*mask.width/bounds.width);

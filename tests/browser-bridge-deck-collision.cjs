@@ -70,9 +70,37 @@ const fs=require('node:fs');
     const rail=await state();
     assert.ok(Math.abs(rail.v)+12<=b.halfDeck+.01&&rail.floor,b.id+' rail retains feet '+JSON.stringify(rail));
     await steer(direction*(b.halfLength+22),b.halfLength+5);
-    if(b.id==='forest-bridge-2')await page.waitForFunction(()=>[...Auralis.game.scene.getScene('world').world.chunkWorld.bridgeCanopies].every(c=>c.alpha>.98));
     const bank=await state();
     assert.ok(bank.z<.1&&bank.floor&&bank.feet<.01&&bank.shadow<.01,b.id+' dry exit '+JSON.stringify(bank));
+    if(b.id==='forest-bridge-2'){
+     const approach=await page.evaluate(async({b,direction})=>{
+      const {propCoversHero}=await import('/js/world/propVisibility.js');
+      const s=Auralis.game.scene.getScene('world'),{x,y}=s.hero;
+      const props=[...s.world.chunkWorld.bridgeCanopyProps],mask=(x,y)=>
+       props.some(prop=>propCoversHero(prop,s.project(x,y),s.depthAt(x,y)+2));
+      if(!mask(x,y))return null;
+      // The dry toe of the bridge can still be beneath a crown. Use a
+      // verified walkable line farther onto this bank, clear of the crowns.
+      for(let d=40;d<=180;d+=20)for(let i=0;i<24;i++){
+       const angle=2*Math.PI*i/24,dx=Math.cos(angle)*d,dy=Math.sin(angle)*d;
+       if(direction*(dx*b.ux+dy*b.uy)<5||mask(x+dx,y+dy)||mask(x+dx*.92,y+dy*.92))continue;
+       if(Array.from({length:25},(_,j)=>j/24).every(t=>s.world.isWalkable(x+t*dx,y+t*dy)))
+        return {x,y,dx,dy};
+      }
+      throw Error('Could not walk clear of the crowns after reaching the bank');
+     },{b,direction});
+     if(approach){
+      await touch('touchStart',approach.dx,approach.dy);
+      try{await page.waitForFunction(({x,y,dx,dy})=>{
+       const h=Auralis.game.scene.getScene('world').hero;
+       return (h.x-x)*dx+(h.y-y)*dy>=.94*(dx*dx+dy*dy);
+      },approach,{timeout:5000});}finally{await touch('touchEnd');}
+     }
+     await page.waitForFunction(()=>{
+      const crowns=Auralis.game.scene.getScene('world').world.chunkWorld.bridgeCanopies;
+      return crowns.size===2&&[...crowns].every(c=>c.alpha>.98);
+     });
+    }
    }
    if(newIds.has(b.id)){
     const saved=await page.evaluate(()=>{
