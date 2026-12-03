@@ -18,8 +18,19 @@ const restorationBytes=readFileSync('docs/qa/aur210/restore-v32-source.json');
 assert.equal(sha(restorationBytes),'2c6140b473a21a98312d36fbd891f03d70bea23b2a33baa40013d6bfda8afdb9');
 const restoration=JSON.parse(restorationBytes);
 assert.equal(restoration.baseline,'53ac3d9353746ea008411e8b229eb1a15f701386');
+const updateBytes=readFileSync('docs/qa/v34/approved-source-deltas.json');
+assert.equal(sha(updateBytes),'5ca96971f0a9468dbca9e90c3feb3c8bc4be6ad7251561508b823db639a2b94d');
+const update=JSON.parse(updateBytes);
+assert.equal(update.baseline,'3272ace9a94fce23acff19502739a8f11b5cf95e');
+function readBeforeV34(path){
+ const current=readFileSync(path),entry=update.files[path];if(!entry)return current;
+ assert.equal(sha(current),entry.after,path+' exact authorized v34 source');
+ const before=Buffer.from(entry.beforeSourceBase64,'base64');
+ assert.equal(sha(before),entry.before,path+' exact v33 source');
+ return before;
+}
 function readBeforeV32Restoration(path){
- const current=readFileSync(path),entry=restoration.files[path];if(!entry)return current;
+ const current=readBeforeV34(path),entry=restoration.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact shared-branch v32 restoration');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact pre-restoration source');return before;
