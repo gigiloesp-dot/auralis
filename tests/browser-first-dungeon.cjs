@@ -20,9 +20,9 @@ const path=require('node:path');
   await page.getByRole('button',{name:'Начать приключение',exact:true}).click();
   await page.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.world);
   const read=()=>page.evaluate(async()=>{
-   const {itemDefinition,itemName}=await import('/js/equipment/items.js');
+   const {itemDefinition,itemName,itemCount}=await import('/js/equipment/items.js'),{equipmentPrice,materialPrice}=await import('/js/systems/trading.js');
    const s=Auralis.game.scene.getScene('world'),h=s.hero;
-   return {deathStartedAt:h.deathStartedAt??null,x:h.x,y:h.y,hp:h.hp,maxHp:h.maxHp,mp:h.mp,maxMp:h.maxMp,dead:Object.entries(h.worldState?.monsters||{}).filter(([,state])=>state.killedAt>0&&state.deadUntil>0).map(([id])=>id),level:h.level,xp:h.xp,gold:h.gold,attributePoints:h.attributePoints,skillPoints:h.skillPoints,stats:{...h.stats},potions:{...h.potions},quests:JSON.parse(JSON.stringify(h.quests)),learnedSkills:{...h.learnedSkills},skillSlots:[...h.skillSlots],region:h.region,dungeonProgress:JSON.parse(JSON.stringify(h.dungeonProgress||{})),inventory:h.inventory.map((item,index)=>({index,...item,...itemDefinition(item),name:itemName(item)})),equipment:JSON.parse(JSON.stringify(h.equipment)),monsters:s.monsters.monsters.filter(m=>m.alive).map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp,boss:!!m.kind.boss})),wolves:s.monsters.monsters.filter(m=>m.alive&&m.type==='forestWolf').map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp})),axis:{...s.controls.axis},pointerId:s.controls.pointerId,attackPointerId:s.controls.attackPointerId,attacking:s.controls.attacking};
+   return {deathStartedAt:h.deathStartedAt??null,x:h.x,y:h.y,hp:h.hp,maxHp:h.maxHp,mp:h.mp,maxMp:h.maxMp,dead:Object.entries(h.worldState?.monsters||{}).filter(([,state])=>state.killedAt>0&&state.deadUntil>0).map(([id])=>id),level:h.level,xp:h.xp,gold:h.gold,liquidGold:h.gold+h.inventory.reduce((sum,item)=>sum+(itemDefinition(item)?.slot?Math.max(1,Math.floor(equipmentPrice(item)*.25)):materialPrice(item))*itemCount(item),0),attributePoints:h.attributePoints,skillPoints:h.skillPoints,stats:{...h.stats},potions:{...h.potions},quests:JSON.parse(JSON.stringify(h.quests)),learnedSkills:{...h.learnedSkills},skillSlots:[...h.skillSlots],region:h.region,dungeonProgress:JSON.parse(JSON.stringify(h.dungeonProgress||{})),inventory:h.inventory.map((item,index)=>({index,...item,...itemDefinition(item),name:itemName(item)})),equipment:JSON.parse(JSON.stringify(h.equipment)),monsters:s.monsters.monsters.filter(m=>m.alive).map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp,boss:!!m.kind.boss,maxHp:m.maxHp,attack:m.attack,windup:m.windup?{...m.windup}:null})),wolves:s.monsters.monsters.filter(m=>m.alive&&m.type==='forestWolf').map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp})),axis:{...s.controls.axis},pointerId:s.controls.pointerId,attackPointerId:s.controls.attackPointerId,attacking:s.controls.attacking};
   });
   assert.equal((await read()).level,1);assert.deepEqual((await read()).quests,{});
   await openNpc(page,'mira');
@@ -115,6 +115,12 @@ const path=require('node:path');
    }
    await release();throw Error('Walking timed out: '+JSON.stringify({target,trace,hero:await read()}));
   };
+  // These two displayed contracts reward the same real starter-wolf hunt.
+  // Accept before hunting; with Mira's four requests this uses the real six
+  // active-quest limit and earns dungeon gear through ordinary/daily rewards.
+  await walkTo({x:985,y:985},25);await openNpc(page,'forest-daily');
+  for(const id of ['task10-village-watch','task10-daily-1'])await page.locator('[data-quest-id='+id+']').getByRole('button',{name:/Принять задание/}).click();
+  await page.locator('.npc-heading button').click();
   await walkTo({x:1270,y:1240});
   const combatDeadline=Date.now()+65000;let lastProgress=-1,multitouch=false,touchSampled=false;
   while(Date.now()<combatDeadline){
@@ -165,9 +171,9 @@ const path=require('node:path');
   const useCombatUI=async()=>{
    const h=await read();
    if(h.hp<h.maxHp*.65)await clickReady(page.getByRole('button',{name:'Зелье здоровья',exact:true}));
-   else if(h.mp<h.maxMp*.25&&h.hp>h.maxHp*.7)await clickReady(page.getByRole('button',{name:'Зелье маны',exact:true}));
+   else if(h.mp<h.maxMp*.45)await clickReady(page.getByRole('button',{name:'Зелье маны',exact:true}));
    await clickReady(page.locator('#skills .skill').first());
-   if(h.learnedSkills.warrior_1)await clickReady(page.locator('#skills .skill').nth(1));
+   if(h.learnedSkills.warrior_1&&h.monsters.some(m=>Math.hypot(m.x-h.x,m.y-h.y)<70))await clickReady(page.locator('#skills .skill').nth(1));
   };
   maintainWalkingHealth=async(h,threatened)=>{
    if(h.hp<h.maxHp*.75)await clickReady(page.getByRole('button',{name:'Зелье здоровья',exact:true}));
@@ -186,15 +192,26 @@ const path=require('node:path');
    throw Error('Real regeneration did not recover hero before '+label+' '+JSON.stringify(await read()));
   };
   const fightUntil=async(predicate,label,filter=()=>true,maxMs=90000)=>{
-   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0;
+   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,orbitDirection=1;
    while(Date.now()<deadline){
     const h=await read();assert.equal(h.region,expectedRegion,'Unexpected transition or death during '+label);if(predicate(h)){await release();await collectNearbyLoot(page,walkTo);console.log('PASS',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp,seconds:Math.round((Date.now()-started)/1000)}));return;}
     assert.ok(h.hp>0&&h.deathStartedAt===null,'hero died during '+label);
     if(h.level!==lastLevel){console.log('DUNGEON JOURNEY',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp}));lastLevel=h.level;}
     const target=h.monsters.filter(filter).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
     if(!target){await release();await page.waitForTimeout(250);continue;}
-    if(Math.hypot(target.x-h.x,target.y-h.y)>60){const dir=await directionTo(target);await touch(dir.x,dir.y,true);await page.waitForTimeout(100);await touch(0,0,true);}else await touch(0,0,true);
-    await useCombatUI();await page.waitForTimeout(140);
+    if(target.boss){
+     // The warrior can attack at100px; the boss's ordinary melee needs42px.
+     // Read the rendered encounter and steer real captured joystick touches
+     // around it, moving away from each fixed telegraph instead of tanking it.
+     const next=await page.evaluate(({target,clockwise})=>{
+      const s=Auralis.game.scene.getScene('world'),h=s.hero,dx=h.x-target.x,dy=h.y-target.y,angle=Math.atan2(dy,dx),radius=82;
+      const clear=p=>{for(let i=1;i<=5;i++)if(!s.world.isWalkable(h.x+(p.x-h.x)*i/5,h.y+(p.y-h.y)*i/5))return false;return true;};
+      for(const sign of [clockwise,-clockwise])for(const turn of [.6,.9,1.2]){const p={x:target.x+Math.cos(angle+sign*turn)*radius,y:target.y+Math.sin(angle+sign*turn)*radius};if(clear(p))return {...p,sign};}
+      throw Error('No walkable boss orbit from '+JSON.stringify({x:h.x,y:h.y,boss:target}));
+     },{target,clockwise:orbitDirection});orbitDirection=next.sign;
+     const dir=await directionTo(next);await touch(dir.x,dir.y,true);
+    }else if(Math.hypot(target.x-h.x,target.y-h.y)>60){const dir=await directionTo(target);await touch(dir.x,dir.y,true);await page.waitForTimeout(100);await touch(0,0,true);}else await touch(0,0,true);
+    await useCombatUI();await page.waitForTimeout(target.boss?70:140);
    }
    await release();throw Error(label+' timed out '+JSON.stringify(await read()));
   };
@@ -204,6 +221,25 @@ const path=require('node:path');
   await fightUntil(h=>h.level>=5,'earn level5 from real starter-camp wolves',m=>m.campId==='forest-starter-wolves',150000);
   assert.ok((await read()).level>=5,'dungeon gate is unlocked through earned experience');await spend();
   console.log('PASS earned level5 and allocated all earned attributes and combat skills');
+  // Buy a real usable weapon with earned gold. Optional unaffordable purchases
+  // left the previous journey unarmed. Continue the same real starter hunt
+  // until the displayed merchant price and a bounded potion reserve are funded.
+  const readSuppliesBudget=()=>page.evaluate(async()=>{const s=Auralis.game.scene.getScene('world'),{merchantStock}=await import('/js/systems/trading.js'),{NPCS}=await import('/js/npc/npcData.js'),offer=merchantStock(s.hero,NPCS.find(n=>n.id==='mira')).find(o=>o.id==='weapon_warrior_1'&&o.rarity==='common');if(!offer)throw Error('Mira must stock a usable steel sword');return offer.price+Math.max(0,6-s.hero.potions.hp)*10+Math.max(0,10-s.hero.potions.mp)*10;});
+  let suppliesBudget=await readSuppliesBudget();
+  if((await read()).liquidGold<suppliesBudget){
+   const earned=await read();for(const id of ['task10-village-watch','task10-daily-1'])assert.equal(earned.quests[id]?.state,'completed','Required actual starter kills must complete '+id);
+   await walkTo({x:985,y:985},25);await openNpc(page,'forest-daily');
+   for(const id of ['task10-village-watch','task10-daily-1'])await page.locator('[data-quest-id='+id+']').getByRole('button',{name:/Получить награду/}).click();
+   await page.locator('.npc-heading button').click();
+   const claimed=await read();for(const id of ['task10-village-watch','task10-daily-1'])assert.equal(claimed.quests[id]?.state,'claimed');
+   assert.equal(claimed.gold-earned.gold,190,'Actual ordinary/daily UI hand-ins must pay the published rewards');
+   console.log('PASS earned ordinary/daily hunt supplies through real six-wolf quest claims',JSON.stringify({gold:claimed.gold,potions:claimed.potions,level:claimed.level}));
+   suppliesBudget=await readSuppliesBudget();
+   if(claimed.liquidGold<suppliesBudget)await walkTo({x:1360,y:1280});
+  }
+  await fightUntil(h=>h.liquidGold>=suppliesBudget,'earn weapon and dungeon supplies from actual starter kills',m=>m.campId==='forest-starter-wolves',300000);
+  await spend();
+
 
   await walkTo({x:1000,y:1120},25);
   const eligible=(await read()).inventory.filter(item=>item.slot&&item.level<=(5)&&(!item.allowedClasses||item.allowedClasses.includes('warrior')));
@@ -215,12 +251,14 @@ const path=require('node:path');
   await page.locator('.npc-interact').click();if(await page.locator('.npc-selector select').count())await page.locator('.npc-selector select').selectOption('mira');await page.getByRole('button',{name:'Торговля',exact:true}).click();
   while(await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).count())await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).first().click();
   const weapon=page.getByRole('button',{name:'Купить: Стальной меч · Обычный',exact:true});
-  if(await weapon.isEnabled())await weapon.click();
+  assert.equal(await weapon.isEnabled(),true,'Earned budget must fund the visible steel sword');await weapon.click();
   const goldAfterGear=(await read()).gold;
-  while((await read()).potions.hp<12&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.hp<6&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.mp<10&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
   await page.locator('.npc-heading button').click();
   const sword=(await read()).inventory.find(i=>i.id==='weapon_warrior_1');
   if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}
+  assert.equal((await read()).equipment.weapon?.id,'weapon_warrior_1','The earned weapon must actually be equipped');
   console.log('PASS earned gold spent on dungeon supplies',JSON.stringify({gear:(await read()).equipment,goldAfterGear,potions:(await read()).potions}));
   await recoverBeforeAdvance('first dungeon approach');
   for(const target of [{x:1530,y:1220},{x:1770,y:1600},{x:1820,y:1780}])await walkTo(target,35);
@@ -236,7 +274,7 @@ const path=require('node:path');
     const defeated=new Set();
     await fightUntil(h=>{for(const id of room.spawnIds)if(h.dead.some(key=>key.endsWith(':'+id))){defeated.add(id);defeatedOriginalIds.add(id);}return defeated.size===room.spawnIds.length;},'defeat every original enemy in real dungeon room '+index,m=>m.campId===campId&&!defeated.has(m.id),85000);
    }
-   else await fightUntil(h=>h.dungeonProgress['dungeon1:easy']?.completed===true,'defeat real first dungeon boss',m=>m.boss,110000);
+   else await fightUntil(h=>h.dungeonProgress['dungeon1:easy']?.completed===true,'defeat real first dungeon boss',m=>m.boss,360000);
    if((await read()).attributePoints>0||(await read()).skillPoints>0)await spend();
   }
   assert.deepEqual([...defeatedOriginalIds].sort(),[...originalMobIds].sort(),'All18 original enemies must have actual kill records, not injury records');
