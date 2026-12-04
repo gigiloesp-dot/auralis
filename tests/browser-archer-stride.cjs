@@ -47,7 +47,8 @@ const headings=['e','se','s','sw','w','nw','n','ne'];
   const cdp=await p.context().newCDPSession(p),joy=await p.locator('#joy').boundingBox();
   const sideApproved=await p.evaluate(()=>Auralis.game.textures.exists('actor-archer-approved-side-run'));
   for(let i=0;i<8;i++){
-   if(sideApproved&&i%2===0)continue; // real approved side poses are covered by browser-archer-approved-run
+   if(sideApproved&&i%2===0)continue; // reviewed cardinal poses use their separate atlas
+   if(i%2!==0&&await p.evaluate(()=>Auralis.game.textures.exists('actor-archer-diagonal-gaits')))continue; // current movement covered by browser-archer-approved-run
    const angle=i*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle);
    // Pick a clear synthetic lane without altering walk speed or controls.
    const before=await p.evaluate(async([dx,dy])=>{
@@ -96,6 +97,6 @@ const headings=['e','se','s','sw','w','nw','n','ne'];
   await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.painted?.stride?.ready.size===8);
   assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.x,h.y,h.level,h.gold,h.classId];}),['LegacyStride',1030,1140,5,123,'archer']);
   assert.deepEqual(errors,[]);
-  console.log('PASS existing diagonal archer directions, ordinary reload and legacy v2 save, mobile landscape');
+  console.log('PASS fallback atlas and grounding, ordinary reload and legacy v2 save, mobile landscape');
  }finally{await browser?.close();await host?.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

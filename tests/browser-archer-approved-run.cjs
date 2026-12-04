@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
-const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits';
+const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',diagonal='actor-archer-diagonal-gaits';
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch(launchOptions);
@@ -13,7 +13,7 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits';
   await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().tap();
   await p.locator('.class-card:has(.hero-archer)').tap();await p.locator('input').fill('AnalogStride');
   await p.getByRole('button',{name:'Начать приключение',exact:true}).tap();
-  await p.waitForFunction(keys=>Auralis.game.scene.getScene('world').rig?.paintedActive&&keys.every(key=>Auralis.game.textures.exists(key)),[texture,vertical],{timeout:35000});
+  await p.waitForFunction(keys=>Auralis.game.scene.getScene('world').rig?.paintedActive&&keys.every(key=>Auralis.game.textures.exists(key)),[texture,vertical,diagonal],{timeout:35000});
   const cdp=await p.context().newCDPSession(p),joy=await p.locator('#joy').boundingBox();
   const point=(m,[dx,dy])=>({id:1,x:joy.x+joy.width*.5+dx*m*joy.width*.25,y:joy.y+joy.height*.5+dy*m*joy.width*.25});
   async function lane(dir){
@@ -44,7 +44,7 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits';
    try{
     await p.waitForFunction(()=>window.approvedRecords.length>15&&window.approvedRecords.at(-1).t-window.approvedRecords[0].t>700,undefined,{timeout:9000});
    }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-   const side=!!dir[0],expected=side?texture:vertical;
+   const diag=!!(dir[0]&&dir[1]),side=!!dir[0]&&!diag,expected=diag?diagonal:side?texture:vertical;
    const run=await p.evaluate(()=>window.approvedRecords.slice(2));
    const a=run[0],z=run.at(-1);
    const v=Math.hypot(z.x-a.x,z.y-a.y)*1000/(z.t-a.t);
@@ -62,6 +62,13 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits';
   const low=await sample(.34,[1,0]),mid=await sample(.62,[1,0]),full=await sample(1,[1,0]),west=await sample(1,[-1,0]);
   const northWalk=await sample(.37,[0,-1]),northRun=await sample(1,[0,-1]),southWalk=await sample(.37,[0,1]),southRun=await sample(1,[0,1]);
   assert.ok(northRun>northWalk*1.6&&southRun>southWalk*1.6);
+  const diag=[];
+  for(const [sx,sy] of [[1,-1],[-1,-1],[1,1],[-1,1]]){
+   const vec=[sx*Math.SQRT1_2,sy*Math.SQRT1_2];
+   const walk=await sample(.4,vec),run=await sample(1,vec);
+   assert.ok(run>walk*1.6,JSON.stringify({vec,walk,run}));
+   diag.push([sx,sy,walk,run]);
+  }
   const base=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.speed);
   assert.ok(low<mid*.8&&mid<full*.85,JSON.stringify({low,mid,full}));
   assert.ok(full/base>.94&&full/base<=1.02&&Math.abs(west-full)<base*.06,JSON.stringify({base,full,west}));
@@ -85,6 +92,6 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits';
   await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.paintedActive);
   assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.x,h.y,h.level,h.gold,h.classId];}),['LegacyFourWay',1030,1140,5,123,'archer']);
   assert.deepEqual(errors,[]);
-  console.log('PASS three actual analog speeds, 4 Archer directions, 2 paces, planted side foot, stop, second-finger attack and save reload',JSON.stringify({low,mid,full,west,northWalk,northRun,southWalk,southRun,base}));
+  console.log('PASS three actual analog speeds, 8 Archer directions, 2 paces, planted side foot, stop, second-finger attack and save reload',JSON.stringify({low,mid,full,west,northWalk,northRun,southWalk,southRun,diag,base}));
  }finally{await browser.close();await host?.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

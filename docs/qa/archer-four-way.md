@@ -1,2 +1,5 @@
 # Auralis: four cardinal Archer gaits
 The December 4 reviewed front/back comparisons provided distinct walk and run sprite banks. The eight original side key drawings plus the reviewed head, torso, and hip stabilization are retained. The side bank samples planted poses across the cycle with motion-compensated in-between frames; visibly torn in-betweens at overlapping limbs keep the clean preceding pose. These art differences do not change the bow attack cycle, top speed, hero collision or save data. Exactly half joystick is walk; above half is run. Four diagonals retain their previous atlas and movement behavior. The actor moves at the analog velocity already approved for v69. Animation phase follows actual displacement and survives a pace change.
+
+## Diagonal extension
+The next approved comparison adds rear three-quarter (NE/NW) and front three-quarter (SE/SW) walk and run banks. NE and SE use the exact approved stage ordering and NW and SW mirror those frames with handed equipment sockets retained. The diagonal phase advances only on actual projected displacement. Cardinal art, motion, joystick threshold, save schema and combat are unchanged.
