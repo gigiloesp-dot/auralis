@@ -29,12 +29,12 @@ test('side positions preserve the reviewed foot-contact cycle and mirror in plac
   const e=archerGaitPose('e','run',phase,scale),w=archerGaitPose('w','walk',phase,scale);
   assert.equal(e.key,ARCHER_SIDE_RUN);assert.equal(w.key,ARCHER_SIDE_GAIT);assert.equal(e.frame,i);assert.equal(w.frame,i);
   assert.equal(e.flipX,false);assert.equal(w.flipX,true);
-  assert.equal(e.toes[0].x+w.toes[0].x,0);
+  assert.ok(Math.abs(e.toes[0].x+w.toes[0].x+22*.82)<1e-8);
   const walk=archerGaitPose('e','walk',phase,scale),westRun=archerGaitPose('w','run',phase,scale);
   assert.equal(e.anchors.leftHand.x+westRun.anchors.leftHand.x,0);
-  assert.ok(e.anchors.neck.x>walk.anchors.neck.x);
-  assert.equal(e.anchors.rightFoot.x,walk.anchors.rightFoot.x);
-  assert.equal(e.anchors.leftFoot.x,walk.anchors.leftFoot.x);
+  assert.equal(walk.toes[0].planted,true);
+  assert.equal(e.toes[0].planted,i%32<24);
+  assert.ok(e.anchors.rightFoot.x!==e.anchors.leftFoot.x);
   assert.ok(Math.abs(e.originX)<.01);
  }
  for(let phase=.01;phase<1;phase+=.01)assert.ok(Math.abs(archerGaitPose('e','run',phase,scale).originX)<1.125);
@@ -56,4 +56,11 @@ test('all four diagonals choose the right front/rear and speed bank without alte
   assert.equal(advanceArcherGait(.25,d,'walk',0,Math.PI/4),.25);
   assert.ok(advanceArcherGait(.25,d,'run',6,Math.PI/4)>.25);
  }
+});
+
+test('approved higher-knee run uses a distinct foot silhouette without changing the walking phase',()=>{
+ const walk=archerGaitPose('e','walk',.30,scale),run=archerGaitPose('e','run',.30,scale);
+ assert.notDeepEqual(walk.anchors.leftFoot,run.anchors.leftFoot);
+ assert.ok(Math.min(run.anchors.rightFoot.y,run.anchors.leftFoot.y)<-16);
+ assert.equal(advanceArcherGait(.3,'e','walk',7,0),advanceArcherGait(.3,'e','run',7,0));
 });

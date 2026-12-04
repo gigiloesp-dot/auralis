@@ -12,3 +12,6 @@ The reviewed stable side atlas remains the walking atlas. At greater than half s
 
 ## Alternating basic shots
 The existing long-draw first shot remains exactly as before. The Archer now alternates that shot and the new planted crouch pose in a two-shot cycle. The second keeps the existing second-slot clock: lower first, draw while crouched, fire on the usual impact tick, and stand in recovery. The painted crouch uses independent side, front/back and diagonal banks, with mirrored left-facing views and measured gear sockets. Weapon range, damage, movement penalty, skills and attack interval are unchanged.
+
+## Approved higher swing knee (fast lateral only)
+The December 4 comparison approved eight new lateral run drawings with more visible knee lift, forward torso inclination and folded rear leg. They replace only the fast left/right bank. The same stride clock, touch threshold, speed, collision and attacks are unchanged. Movement-based stance registration and a brief flight pose preserve the approved shape without a torso bounce.

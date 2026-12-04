@@ -1,3 +1,4 @@
+import {highKneeAnchors} from './archerHighKneeData.js';
 import {archerGroundProjection,wrapPhase} from './archerFootPlant.js';
 import {APPROVED_ARCHER_CELL,APPROVED_ARCHER_STEP} from './approvedArcherRun.js';
 import {diagonalAnchors} from './archerDiagonalAtlasData.js';
@@ -10,7 +11,7 @@ export const ARCHER_VERTICAL_GAIT='actor-archer-vertical-gaits';
 export const ARCHER_DIAGONAL_GAIT='actor-archer-diagonal-gaits';
 export const ARCHER_GAIT_SHEETS=Object.freeze({
  [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-smooth.webp',
- [ARCHER_SIDE_RUN]:'assets/actors/heroes/base/archer-side-lean.webp',
+ [ARCHER_SIDE_RUN]:'assets/actors/heroes/base/archer-side-high-knee.webp',
  [ARCHER_VERTICAL_GAIT]:'assets/actors/heroes/base/archer-vertical-gaits.webp',
  [ARCHER_DIAGONAL_GAIT]:'assets/actors/heroes/base/archer-diagonal-gaits.webp'
 });
@@ -32,12 +33,16 @@ export function archerGaitPose(direction,pace,phase,entryScale){
  let frame,points,originX=0,toe;
  if(lateral(direction)){
   frame=Math.floor(cycle*64);
-  points=sideAnchors[frame];
+  points=(key===ARCHER_SIDE_RUN?highKneeAnchors:sideAnchors)[frame];
   // The atlas bakes the portrait stabilization and the sampled foot pin.
   // Correct by the residual only, below one screen pixel, between samples.
   const stride=cycle*2-step;
   originX=sign*APPROVED_ARCHER_STEP*(frame/32-step-stride);
-  toe={x:sign*APPROVED_ARCHER_STEP*(.5-stride)/entryScale,y:0,planted:true};
+  const fast=key===ARCHER_SIDE_RUN;
+  // The exact approved painted reach poses include a small flight phase.
+  // Align the planted portions behind the centered torso.
+  const bias=fast?22*.82:0;
+  toe={x:sign*(APPROVED_ARCHER_STEP*(.5-stride)/entryScale-bias),y:0,planted:!fast||frame%32<24};
  }else if(diagonal(direction)){
   // Front and rear three-quarter banks are distinct paintings; their left-facing
   // views use the exact mirrors shown in the approved comparison.
@@ -56,10 +61,7 @@ export function archerGaitPose(direction,pace,phase,entryScale){
   // stays on the left hand rather than changing hands when turning.
   const j=flipX&&diagonal(direction)&&i>=3?(i%2===1?i+1:i-1):i;
   const y=points[2*j+1];
-  // The run-only raster tilts above the hips; carry equipment in the same
-  // coordinate space so the painted hand keeps its existing grip.
-  const lean=key===ARCHER_SIDE_RUN?Math.max(0,Math.min(20,(128-(y/.82+224))*.162))*.82:0;
-  return [name,{x:(points[2*j]+lean)*sign+originX/entryScale,y}];
+  return [name,{x:points[2*j]*sign+originX/entryScale,y}];
  }));
  return {key,frame,flipX,originX,baseline:224/256,pixelScale:.82,sourceBank:step?'run-b':'run-a',anchors,toes:[toe]};
 }
