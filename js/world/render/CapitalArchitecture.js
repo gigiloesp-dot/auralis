@@ -1,6 +1,7 @@
 // Orthographic hand-shaped masonry for the four capitals. Only the ground
 // footprint collides; painted overhangs and turrets fade above the player.
 import {projectSurface} from '../surface.js';
+import {paintCapitalSprite} from './CapitalSpriteArt.js';
 
 const palettes={
  forest:{mortar:0x353830,shade:0x57544a,stones:[0x817863,0x94896e,0x6d6a53,0xa1987e,0x77705e],rim:0xc2b895,roof:0x695041,roofLight:0x866951,lichen:0x657248,flag:0x60744a},
@@ -42,6 +43,7 @@ export function capitalArchitectureShapes(content,d){
 
 export function paintCapitalArchitecture(scene,content,d,depth,textureKey){
  const shape=capitalArchitectureShapes(content,d);if(!shape)return null;
+ const approved=paintCapitalSprite(scene,content,d,depth,shape.footprint);if(approved)return approved;
  const {h,footprint,visible,top,hull,bounds}=shape,s=palettes[content.id]||palettes.forest;
  const textures=scene.textures,bake=!!(textureKey&&textures&&scene.make?.graphics&&scene.add?.image);
  const masks=[...hull,top];
