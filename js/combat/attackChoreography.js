@@ -1,3 +1,5 @@
+import {archerComboMotion} from '../characters/animations/archerCombo.js';
+
 // One repertoire per class; this is presentation, not a balance table.
 // Impact, cooldown, resource costs and target selection remain in combat.
 const move=(id,shape,start,end,lean,reach,color,bright)=>({id,shape,start,end,lean,reach,color,bright});
@@ -19,7 +21,8 @@ const repertoire={
   move('dagger-lunge','thrust',.23,0,.18,57,violet,lilac)],
  archer:[
   move('bow-long-draw','draw',-.13,0,.07,52,string,quill),
-  move('bow-crouch-shot','crouch',.18,0,0,48,string,quill)],
+  move('bow-backstep-shot','backstep',0,0,0,48,string,quill),
+  move('bow-folded-knee-shot','folded-knee',0,0,0,50,string,quill)],
  mage:[
   move('staff-sigil','sigil',-.35,0,.09,21,azure,ice),
   move('staff-pulse','pulse',.40,0,-.07,29,azure,ice),
@@ -46,13 +49,7 @@ export function basicAttackMotion(classId,index,progress,impact=.64){
  const pulse=Math.sin(Math.PI*clamp((p-fade)/(.94-fade)));
  const before=move.start*wind,arc=(before+(move.end-before)*strike)*(1-recovery);
  const motion={move,arc,impact,progress:p,strike,recovery,pulse,lean:move.lean*(strike-recovery),recoil:(strike-recovery)*(classId==='cannoneer'?8:2)};
- if(move.shape==='crouch'){
-  const ready=impact*.54,drawStart=impact*.64,full=impact*.83;
-  // Retain the former second slot's release marker and interval. Only its
-  // pose/string choreography changes, and drawing never precedes crouching.
-  const frame=p<impact*.15?0:p<ready?1:p<full?2:p<impact+.09?3:p<.84?2:p<.96?1:0;
-  const draw=p<impact?.78*ease(clamp((p-drawStart)/(impact-drawStart))):0;
-  motion.crouch={frame,draw,hasArrow:p>=drawStart&&p<impact};
- }
+ const archerShot=archerComboMotion(move.shape,p,impact);
+ if(archerShot)motion.archerShot=archerShot;
  return motion;
 }

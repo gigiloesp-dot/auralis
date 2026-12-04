@@ -46,10 +46,10 @@ export function paintBasicAttack(g,classId,motion,angle,socket){
   return;
  }
  if(classId==='archer'){
-  if(shape==='crouch'&&progress<impact)return;
+  if(motion.archerShot&&progress<impact)return;
   // Release follows the fired arrow; these strokes are nock/feather cues,
   // not extra arrows to confuse a single damaging projectile with a volley.
-  const length=(shape==='draw'?25:shape==='snap'?16:20)*(strike*.6+.4);
+  const length=(shape==='draw'?25:shape==='snap'?16:shape==='folded-knee'?22:20)*(strike*.6+.4);
   const tilt=shape==='low'?4:shape==='high'?-4:0,back=-recovery*8-5;
   line(g,[toward(back,tilt*.3),toward(length,tilt)],shape==='snap'?2.8:1.7,bright,alpha*.9);
   for(const side of [-1,1])line(g,[toward(back+1,tilt*.3),toward(back-6,tilt*.3+side*5)],1.8,color,alpha*.72);

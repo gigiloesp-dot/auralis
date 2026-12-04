@@ -1,4 +1,4 @@
-import {ARCHER_CROUCH_KEY,archerCrouchPose} from './animations/archerCrouch.js';
+import {ARCHER_COMBO_KEY,archerComboPose} from './animations/archerCombo.js';
 import {archerGaitTexture,archerGaitPace,advanceArcherGait,archerGaitPose} from './animations/archerGaits.js';
 import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun,approvedArcherRunPose} from './animations/approvedArcherRun.js';
 import {actorPose} from '../assets/actorArt.js';
@@ -46,7 +46,7 @@ export class PaintedActor{
    this.approvedRunPhase=advanceApprovedArcherRun(this.approvedRunPhase,pose.travelDistance||0,angle);
   }else this.approvedRunDirection=null;
   const approved=side?approvedArcherRunPose(p.direction,this.approvedRunPhase,this.entry.scale):null;
-  const attackDrawn=state==='attack'&&this.stride&&pose.basic?.crouch&&this.scene.textures.exists(ARCHER_CROUCH_KEY)?archerCrouchPose(p.direction,pose.basic.crouch):null;
+  const attackDrawn=state==='attack'&&this.stride&&pose.basic?.archerShot&&this.scene.textures.exists(ARCHER_COMBO_KEY)?archerComboPose(p.direction,pose.basic.archerShot):null;
   const drawn=attackDrawn||gait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
   if(this.stride){
    const atlasPose=attackDrawn||gait||approved;this.sprite.setFlipX(!!atlasPose?.flipX);this.sprite.x=atlasPose?.originX??0;

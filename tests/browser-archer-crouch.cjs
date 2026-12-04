@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
-const newTexture='actor-archer-crouch-shot';
+const newTexture='actor-archer-three-shot';
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch(launchOptions);
@@ -11,7 +11,7 @@ const newTexture='actor-archer-crouch-shot';
   await p.goto(process.env.AURALIS_URL||host.url);
   await p.getByRole('button',{name:'Продолжить',exact:true}).tap();
   await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().tap();
-  await p.locator('.class-card:has(.hero-archer)').tap();await p.locator('input').fill('CrouchQA');
+  await p.locator('.class-card:has(.hero-archer)').tap();await p.locator('input').fill('ArcherComboQA');
   await p.getByRole('button',{name:'Начать приключение',exact:true}).tap();
   await p.waitForFunction(k=>Auralis.game.scene.getScene('world').rig?.paintedActive&&Auralis.game.textures.exists(k),newTexture,{timeout:35000});
   const cdp=await p.context().newCDPSession(p);
@@ -20,6 +20,7 @@ const newTexture='actor-archer-crouch-shot';
   const move={id:1,x:j.x+j.width*.5+j.width*.195,y:j.y+j.height*.5};
   await p.evaluate(async()=>{
    const s=Auralis.game.scene.getScene('world'),r=s.rig,p=r.painted;
+   window.initialPosition=[s.hero.x,s.hero.y];
    window.shots=[];
    s.hero.equipment.weapon={id:'weapon_archer_0',rarity:'common'};
    s.monsters.basicAttackTarget=()=>null; // leave normal controls and animation running; this fixture isolates air shots
@@ -28,32 +29,36 @@ const newTexture='actor-archer-crouch-shot';
    p.update=(state,angle,dt,props)=>{
     update(state,angle,dt,props);
     if(state==='attack'){
-     const b=props.basic,c=b?.crouch;
-     window.shots.push({dt,p:b.progress,seq:s.attackCycle.sequence,id:b.move.id,tx:p.sprite.texture.key,frame:c?.frame??null,draw:c?.draw??null,arrow:c?.hasArrow??null,impact:b.impact,moving:s.heroMovedThisFrame,bow:p.layers.hasWeapon});
+     const b=props.basic,c=b?.archerShot;
+     window.shots.push({dt,p:b.progress,seq:s.attackCycle.sequence,id:b.move.id,tx:p.sprite.texture.key,frame:c?.frame??null,x:s.hero.x,y:s.hero.y,draw:c?.draw??null,arrow:c?.hasArrow??null,impact:b.impact,moving:s.heroMovedThisFrame,bow:p.layers.hasWeapon});
     }
    };
   });
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[fire]});
-  await p.waitForFunction(()=>window.shots.some(s=>s.seq===3&&s.p>.82),undefined,{timeout:12000});
+  await p.waitForFunction(()=>window.shots.some(s=>s.seq===4&&s.p>.82),undefined,{timeout:12000});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   let rows=await p.evaluate(()=>window.shots.slice());
   const distills=(r)=>Array.from(new Map(r.map(x=>[x.seq,x.id])));
-  assert.deepEqual(distills(rows).slice(0,3),[[1,'bow-long-draw'],[2,'bow-crouch-shot'],[3,'bow-long-draw']]);
-  assert.ok(rows.filter(r=>r.seq===1||r.seq===3).every(r=>r.tx==='actor-archer-base'));
-  const crouch=rows.filter(r=>r.seq===2);
-  assert.ok(crouch.length>15&&crouch.every(r=>r.tx===newTexture&&r.bow));
-  assert.ok(crouch.some(r=>r.frame===2&&r.draw===0&&!r.arrow));
-  assert.ok(crouch.some(r=>r.frame===3&&r.draw>.25&&r.arrow));
-  assert.ok(crouch.some(r=>r.frame===3&&r.p>=r.impact&&r.draw===0&&!r.arrow));
-  assert.ok(crouch.some(r=>r.p>.9&&r.frame<=1));
+  const want=[[1,'bow-long-draw'],[2,'bow-backstep-shot'],[3,'bow-folded-knee-shot'],[4,'bow-long-draw']];
+  assert.deepEqual(distills(rows).slice(0,4),want);
+  assert.ok(rows.filter(r=>r.seq===1||r.seq===4).every(r=>r.tx==='actor-archer-base'));
+  const [x,y]=await p.evaluate(()=>window.initialPosition);
+  assert.ok(rows.every(r=>r.x===x&&r.y===y),'animated backstep must not move the hero in the world');
+  for(const seq of [2,3]){
+   const gesture=rows.filter(r=>r.seq===seq);
+   assert.ok(gesture.length>15&&gesture.every(r=>r.tx===newTexture&&r.bow));
+   assert.ok(new Set(gesture.map(row=>row.frame)).size>=9);
+   assert.ok(gesture.some(r=>r.frame>=5&&r.frame<10&&r.draw>.25&&r.arrow));
+   assert.ok(gesture.some(r=>r.frame>=10&&r.p>=r.impact&&r.draw===0&&!r.arrow));
+  }
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[move]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[move,fire]});
-  await p.waitForFunction(()=>window.shots.some(s=>s.seq>=4&&s.moving&&s.id==='bow-crouch-shot'&&s.p>.7),undefined,{timeout:12000});
+  await p.waitForFunction(()=>window.shots.some(s=>s.seq===6&&s.moving&&s.id==='bow-folded-knee-shot'&&s.p>.74),undefined,{timeout:12000});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   rows=await p.evaluate(()=>window.shots.slice());
-  assert.deepEqual(distills(rows).slice(0,4),[[1,'bow-long-draw'],[2,'bow-crouch-shot'],[3,'bow-long-draw'],[4,'bow-crouch-shot']]);
+  assert.deepEqual(distills(rows).slice(0,6),[...want,[5,'bow-backstep-shot'],[6,'bow-folded-knee-shot']]);
   await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.rig.animationState==='idle'&&s.rig.painted.sprite.texture.key==='actor-archer-base';});
   assert.deepEqual(errors,[]);
-  console.log('PASS on Android touch: standing / crouch / standing / moving crouch; low before draw, one release, rise and idle');
+  console.log('PASS on Android touch: standing / backstep / folded knee; fixed world position, moving attack and recovery to idle');
  }finally{await browser.close();await host?.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
