@@ -1,3 +1,4 @@
+import {ROAD_ART_KEY,ROAD_STYLES,roadDisplayWidth} from './render/RoadAppearance.js';
 import {propCoversHero} from './propVisibility.js';
 import {snowRockDrawDepth} from './snowRockFootprints.js';
 import {blocksPoint} from '../combat/geometry.js';
@@ -139,7 +140,8 @@ export class ChunkWorld{
  }
  load(cx,cy){
   const s=this.scene,c=this.content,data=describeChunk(c,cx,cy),key=`chunk-${c.id}-${cx}-${cy}-${this.serial++}`,g=s.make.graphics({add:false}),palette=c.palette||{ground:0x323b3a,road:0x777264,water:0x486e86};
-  const textured=terrainAtlasAvailable(s,c);
+  const textured=terrainAtlasAvailable(s,c),roads=c.dungeon?[]:roadsForChunk(c,data);
+  const approved=textured&&ROAD_STYLES[c.id]&&s.textures.exists(ROAD_ART_KEY);
   if(!textured)g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
   if(c.dungeon){for(const r of c.walkableRects||[]){g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);g.lineStyle(2,c.desertDungeon?palette.detail:0xb5aa88,.4).strokeRect(r.x-data.x,r.y-data.y,r.width,r.height);}}
   else{
@@ -148,14 +150,14 @@ export class ChunkWorld{
     paintBiomes(g,c,data);
     for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
    }
-   paintRoadSurface(g,c,data,roadsForChunk(c,data));
+   if(!approved)paintRoadSurface(g,c,data,roads.map(r=>({...r,width:roadDisplayWidth(r)})));
    paintRegionalWater(g,c,data);
   }
   paintRelief(g,c,data);const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;
   if(textured){
    const overlay=key+'-decals';
    bakeTexture(g,overlay,data.width,data.height);
-   try{composeTerrainChunk(s,c,data,sourceKey,overlay);}
+   try{composeTerrainChunk(s,c,data,sourceKey,overlay,approved?roads:[]);}
    finally{s.textures.remove(overlay);}
   }else bakeTexture(g,sourceKey,data.width,data.height);
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}

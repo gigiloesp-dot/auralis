@@ -1,3 +1,4 @@
+import {paintApprovedRoads} from './RoadAppearance.js';
 import {biomeZones} from '../biomes.js';
 import {climateAt,climateBoundary} from '../climate.js';
 import {paintTerrainDetail} from './TerrainSurfaceDetail.js';
@@ -171,12 +172,13 @@ function materialRaster(scene,c,chunk,atlas){
  }
  ctx.putImageData(buf,0,0);return scratch;
 }
-export function composeTerrainChunk(scene,c,chunk,key,decalsKey){
+export function composeTerrainChunk(scene,c,chunk,key,decalsKey,roads){
  const {key:artKey}=GROUND_ATLASES[c.id],image=scene.textures.get(artKey).getSourceImage();
  const atlas=tileData(image),raster=materialRaster(scene,c,chunk,atlas);
  const texture=scene.textures.createCanvas(key,chunk.width,chunk.height),ctx=texture.context;
  ctx.drawImage(raster,0,0,chunk.width,chunk.height);
  paintTerrainDetail(ctx,c,chunk,terrainMaterialSample);
+ paintApprovedRoads(ctx,scene,c,chunk,roads);
  ctx.drawImage(scene.textures.get(decalsKey).getSourceImage(),0,0);
  texture.refresh();
 }
