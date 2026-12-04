@@ -1,3 +1,4 @@
+import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun,approvedArcherRunPose} from './animations/approvedArcherRun.js';
 import {actorPose} from '../assets/actorArt.js';
 import {CharacterEquipmentLayers} from './CharacterEquipmentLayers.js';
 import {advanceArcherStride,archerStrideStep,ArcherStrideAtlas} from './animations/archerStride.js';
@@ -11,7 +12,7 @@ export class PaintedActor{
    if(!loaded||this.destroyed||!root.scene)return false;
    this.sprite=scene.add.image(0,0,entry.key,'idle/s').setOrigin(.5,(entry.footlines?.['idle/s']??entry.baselines?.idle??225)/(entry.frameHeight||256)).setScale(entry.scale);
    if(hero?.classId==='archer'&&entry.baseBody){
-    this.stride=new ArcherStrideAtlas(scene.textures,scene.textures?.get?.(entry.key),entry.scale);this.stridePhase=0;
+    this.stride=new ArcherStrideAtlas(scene.textures,scene.textures?.get?.(entry.key),entry.scale);this.stridePhase=0;this.approvedRunPhase=0;
     this.contactShadow=scene.add.graphics();root.add(this.contactShadow);
    }
    root.add(this.sprite);
@@ -24,11 +25,22 @@ export class PaintedActor{
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
   const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
   if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
-  const drawn=state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase));
+  const side=state==='run'&&this.stride&&approvedArcherDirection(p.direction)&&this.scene.textures.exists(APPROVED_ARCHER_RUN_KEY);
+  if(side){
+   if(this.approvedRunDirection!==p.direction)this.approvedRunPhase=0;
+   this.approvedRunDirection=p.direction;
+   this.approvedRunPhase=advanceApprovedArcherRun(this.approvedRunPhase,pose.travelDistance||0,angle);
+  }else this.approvedRunDirection=null;
+  const approved=side?approvedArcherRunPose(p.direction,this.approvedRunPhase,this.entry.scale):null;
+  const drawn=approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
+  if(this.stride){
+   this.sprite.setFlipX(!!approved?.flipX);this.sprite.x=approved?.originX??0;
+   this.approvedRunFrame=approved?.frame??null;
+  }
   if(drawn){
    if(this.sprite.texture.key!==drawn.key)this.sprite.setTexture(drawn.key,drawn.frame);
-   else if(this.sprite.frame.name!==drawn.frame)this.sprite.setFrame(drawn.frame);
-   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=drawn.frame;
+   else if(String(this.sprite.frame.name)!==String(drawn.frame))this.sprite.setFrame(drawn.frame);
+   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=approved?null:drawn.frame;
    p.bank=drawn.sourceBank;p.frame=p.bank+'/'+p.direction;this.poseBank=p.bank;
   }else{
    if(this.sprite.texture.key!==this.entry.key)this.sprite.setTexture(this.entry.key,p.frame);
