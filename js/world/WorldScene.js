@@ -1,3 +1,4 @@
+import {ARCHER_SKILL_POSE_KEY,ARCHER_SKILL_POSE_URL,ARCHER_SKILL_POSE_CELL} from '../characters/animations/archerSkillPoses.js';
 import {STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL} from '../characters/animations/archerStarterBow.js';
 import {ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL} from '../characters/animations/archerCombo.js';
 import {ARCHER_GAIT_CELL,ARCHER_GAIT_SHEETS} from '../characters/animations/archerGaits.js';
@@ -48,7 +49,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PANEL_NAMES=['equipmentPanel','inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','dungeonPanel'];
 export class WorldScene extends Phaser.Scene{
  constructor(){super('world');}
- preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.key==='actor-archer-base'){if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);if(!this.textures.exists(APPROVED_ARCHER_RUN_KEY))this.load.spritesheet(APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL);if(!this.textures.exists(ARCHER_COMBO_KEY))this.load.spritesheet(ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL);for(const [key,url] of Object.entries(ARCHER_GAIT_SHEETS))if(!this.textures.exists(key))this.load.spritesheet(key,url,ARCHER_GAIT_CELL);}}
+ preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.key==='actor-archer-base'){if(!this.textures.exists(ARCHER_SKILL_POSE_KEY))this.load.spritesheet(ARCHER_SKILL_POSE_KEY,ARCHER_SKILL_POSE_URL,ARCHER_SKILL_POSE_CELL);if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);if(!this.textures.exists(APPROVED_ARCHER_RUN_KEY))this.load.spritesheet(APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL);if(!this.textures.exists(ARCHER_COMBO_KEY))this.load.spritesheet(ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL);for(const [key,url] of Object.entries(ARCHER_GAIT_SHEETS))if(!this.textures.exists(key))this.load.spritesheet(key,url,ARCHER_GAIT_CELL);}}
  create(){
   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
   SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||{x:1030,y:1140});
@@ -97,8 +98,8 @@ export class WorldScene extends Phaser.Scene{
    // the actual three-contact paladin combo so the shield animation matches.
    this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
   }
-  const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index}:basicPose(swing);
-  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
+  const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index,skillId:cast.skillId}:basicPose(swing);
+  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:isCasting?(cast.facing??this.facing):this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
    h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();

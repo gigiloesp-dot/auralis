@@ -1,3 +1,4 @@
+import {ARCHER_SKILL_POSE_KEY,archerSkillPose} from './animations/archerSkillPoses.js';
 import {ARCHER_COMBO_KEY,archerComboPose} from './animations/archerCombo.js';
 import {archerGaitTexture,archerGaitPace,advanceArcherGait,archerGaitPose} from './animations/archerGaits.js';
 import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun,approvedArcherRunPose} from './animations/approvedArcherRun.js';
@@ -47,15 +48,16 @@ export class PaintedActor{
   }else this.approvedRunDirection=null;
   const approved=side?approvedArcherRunPose(p.direction,this.approvedRunPhase,this.entry.scale):null;
   const attackDrawn=state==='attack'&&this.stride&&pose.basic?.archerShot&&this.scene.textures.exists(ARCHER_COMBO_KEY)?archerComboPose(p.direction,pose.basic.archerShot):null;
-  const drawn=attackDrawn||gait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
+  const skillDrawn=state==='special'&&this.stride&&pose.skillId&&this.scene.textures.exists(ARCHER_SKILL_POSE_KEY)?archerSkillPose(p.direction,pose.skillId,pose.progress):null;
+  const drawn=skillDrawn||attackDrawn||gait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
   if(this.stride){
-   const atlasPose=attackDrawn||gait||approved;this.sprite.setFlipX(!!atlasPose?.flipX);this.sprite.x=atlasPose?.originX??0;
+   const atlasPose=skillDrawn||attackDrawn||gait||approved;this.sprite.setFlipX(!!atlasPose?.flipX);this.sprite.x=atlasPose?.originX??0;
    this.approvedRunFrame=(gait||approved)?.frame??null;
   }
   if(drawn){
    if(this.sprite.texture.key!==drawn.key)this.sprite.setTexture(drawn.key,drawn.frame);
    else if(String(this.sprite.frame.name)!==String(drawn.frame))this.sprite.setFrame(drawn.frame);
-   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=(attackDrawn||gait||approved)?null:drawn.frame;
+   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=(skillDrawn||attackDrawn||gait||approved)?null:drawn.frame;
    p.bank=drawn.sourceBank;p.frame=p.bank+'/'+p.direction;this.poseBank=p.bank;
   }else{
    if(this.sprite.texture.key!==this.entry.key)this.sprite.setTexture(this.entry.key,p.frame);
@@ -74,9 +76,9 @@ export class PaintedActor{
   }
   if(state==='death'){this.deathTime+=dt;this.sprite.rotation=this.entry.drawnDeath?0:Math.min(1,this.deathTime/.5)*1.2;this.sprite.alpha=1-Math.min(1,this.deathTime/.5)*.35;}
   else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:basic?.lean||0;this.sprite.alpha=1;}
-  if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special')this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
+  if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special'&&!skillDrawn)this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
-  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,runAnchors:attackDrawn?null:runAnchors,attackAnchors:attackDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
+  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn?null:runAnchors,attackAnchors:attackDrawn||skillDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
  }
  drawEquipment(direction,state){

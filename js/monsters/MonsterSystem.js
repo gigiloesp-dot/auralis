@@ -279,7 +279,10 @@ export class MonsterSystem{
   const cast=prepareSkill(this.hero,id,now,this.cooldowns);if(!cast.ok)return cast;
   const {effect,multiplier,duration}=cast,range=effect==='dash'?240:Math.max(combatSpec(this.hero.classId).range,140),noTarget=['guard','rage','focus','heal','aura','evade','veil'].includes(effect),target=this.preferred(range);
   if(!noTarget&&!target)return {ok:false,reason:'target'};if(effect==='heal'&&this.hero.hp>=this.hero.maxHp)return {ok:false,reason:'full'};
-  if(target&&!noTarget)this.select(target,now);commitSkill(this.hero,cast,now,this.cooldowns);this.hero.castAnimation={startedAt:now,until:now+650,index:cast.skill.index%3};this.hero.combatCooldowns??={};this.hero.combatCooldowns[id]=Date.now()+cast.skill.cooldown*1000;this.lastCombat=now;
+  if(target&&!noTarget)this.select(target,now);commitSkill(this.hero,cast,now,this.cooldowns);this.hero.castAnimation={startedAt:now,until:now+650,index:cast.skill.index%3};if(this.hero.classId==='archer'){this.hero.castAnimation.skillId=id;this.hero.castAnimation.facing=target&&!noTarget?Math.atan2(target.y-this.hero.y,target.x-this.hero.x):this.scene.facing;
+   const pending=this.hero.castAnimation;
+   this.scene.rig?.update?.(0,this.scene.axis||{x:0,y:0},{active:true,special:true,progress:0,index:pending.index,skillId:id,cycleId:now},projectAngle(pending.facing||0),0);
+  }this.hero.combatCooldowns??={};this.hero.combatCooldowns[id]=Date.now()+cast.skill.cooldown*1000;this.lastCombat=now;
   const classId=this.hero.classId;
   if(cast.skill.expansion){
    castArcherExpansion(this,cast,target,now,range,amount=>{

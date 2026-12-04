@@ -11,11 +11,11 @@ const ease=t=>t*t*(3-2*t);
 const mix=(a,b,t)=>a+(b-a)*t;
 const phaseOf=phase=>Number.isFinite(phase)?((phase%1)+1)%1:0;
 
-export function starterBowPose({direction,state,gait,anchors,scale,basic}){
+export function starterBowPose({direction,state,gait,anchors,scale,basic,gesture}){
  const row=rows.indexOf(direction);
  if(row<0)return null;
  const data=orientations[direction],phase=phaseOf(gait?.phase),racing=state==='run'&&gait?.pace==='run';
- const walking=state==='run'&&gait?.pace==='walk',shooting=state==='attack';
+ const walking=state==='run'&&gait?.pace==='walk',shooting=state==='attack'||!!gesture;
  const hand=racing?'rightHand':'leftHand';
  let grip=anchors[hand],gallery=8;
  if(racing||walking){
@@ -31,14 +31,15 @@ export function starterBowPose({direction,state,gait,anchors,scale,basic}){
  else if(state==='idle'){
   const [x,y]=data.idle[0];grip={x:x*scale,y:y*scale};
  }
- const draw=shooting&&basic&&basic.progress<basic.impact?
+ const draw=gesture?gesture.pull:shooting&&basic&&basic.progress<basic.impact?
   basic.archerShot?clamp(basic.archerShot.draw/.78):ease(clamp((basic.progress-.21)/(basic.impact-.21))):0;
  const hasArrow=shooting&&basic&&(basic.archerShot?basic.archerShot.hasArrow:basic.progress>.20&&basic.progress<basic.impact);
  const [x0,y0,x1,y1]=data.tips[gallery].map(v=>v*scale);
- const mid=[(x0+x1)/2,(y0+y1)/2];
+ const mid=[(x0+x1)/2,(y0+y1)/2],rotation=gesture?.angle||0,c=Math.cos(rotation),s=Math.sin(rotation);
+ const dx=anchors.rightHand.x-grip.x,dy=anchors.rightHand.y-grip.y;
  return {
-  frame:row*11+gallery,hand,grip,scale,tips:[[x0,y0],[x1,y1]],
-  nock:[mix(mid[0],anchors.rightHand.x-grip.x,draw),mix(mid[1],anchors.rightHand.y-grip.y,draw)],
+  frame:row*11+gallery,hand,grip,scale,rotation,tips:[[x0,y0],[x1,y1]],
+  nock:[mix(mid[0],dx*c+dy*s,draw),mix(mid[1],dy*c-dx*s,draw)],
   showString:!(racing&&(direction==='n'||direction==='s')),
   rear:!shooting&&(racing?rearRight:rearLeft).has(direction),
   hasArrow:!!hasArrow,

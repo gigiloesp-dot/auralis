@@ -94,7 +94,7 @@ export class CharacterEquipmentLayers{
   this.weapon.root.setVisible(this.hasWeapon);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
-   starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic}):null;
+   starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture}):null;
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow);
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'?a.leftHand:a.rightHand,attack=a.bank==='attack';
@@ -105,6 +105,7 @@ export class CharacterEquipmentLayers{
   const arc=basic?(basic.arc-(transform.rotation||0)):0;
   primary.rotation=kind==='staff'?(attack?aim+arc:-Math.PI/2):kind==='bow'?(attack?aim+arc:Math.cos(aim)*.20):kind==='cannon'?aim+arc:attack?aim+arc:Math.PI*.35;
   secondary.rotation=attack?aim-arc:Math.PI*.65;
+  if(kind==='bow'&&pose.skillGesture)primary.rotation=pose.skillGesture.angle;
   if(basic?.move.id==='dagger-left')primary.rotation=aim+.7;
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
@@ -114,10 +115,10 @@ export class CharacterEquipmentLayers{
   }else if(kind==='bow'){
    const radius=h*.22;
    line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-radius],[0,-radius*.6],[radius*.1,0],[0,radius*.6],[-radius*.32,radius]]);
-   const draw=basic?.archerShot?basic.archerShot.draw:basic?Math.sin(Math.PI*Math.min(1,basic.progress/basic.impact))*(basic.move.shape==='draw'?.78:.48):0;
+   const draw=pose.skillGesture?pose.skillGesture.pull*.78:basic?.archerShot?basic.archerShot.draw:basic?Math.sin(Math.PI*Math.min(1,basic.progress/basic.impact))*(basic.move.shape==='draw'?.78:.48):0;
    line(primary,0xeadcc1,1,[[-radius*.32,-radius],[-radius*(.32+draw),0],[-radius*.32,radius]]);
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
-   if(attack&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
+   if(attack&&!pose.skillGesture&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
   }else if(kind==='staff'){
    line(primary,0x785738,Math.max(3,h*.045),[[-h*.13,0],[length,0]]);
@@ -145,8 +146,8 @@ export class CharacterEquipmentLayers{
   if(!this.starterBowArt)this.starterBowArt=scene.add.image(0,0,STARTER_BOW_KEY,bow.frame);
   const sprite=this.starterBowArt;
   if(sprite.parentContainer!==parent)parent.addAt(sprite,Math.max(0,parent.getIndex(primary)));
-  primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=0;
-  sprite.setPosition(primary.x,primary.y).setScale(bow.scale).setFrame(bow.frame).setVisible(true);
+  primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=bow.rotation;
+  sprite.setPosition(primary.x,primary.y).setScale(bow.scale).setRotation(bow.rotation).setFrame(bow.frame).setVisible(true);
   if(bow.showString)line(primary,0xdfd5b9,1,[bow.tips[0],bow.nock,bow.tips[1]]);
   if(bow.hasArrow){
    const dx=-bow.nock[0],dy=-bow.nock[1],n=Math.hypot(dx,dy);
@@ -158,7 +159,7 @@ export class CharacterEquipmentLayers{
   }
   // Existing game aim still determines the actual flight. This is only its
   // visual exit point, relative to the grip of the painted weapon.
-  const a=aim-this.root.rotation;
+  const a=aim-this.root.rotation-bow.rotation;
   this.muzzlePoint={x:Math.cos(a)*h*.176,y:Math.sin(a)*h*.176};
  }
  weaponMuzzleScreen(){

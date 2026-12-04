@@ -34,5 +34,9 @@ Design references: [Final Fantasy XIV Bard](https://na.finalfantasyxiv.com/jobgu
 for the separation between repositioning and periodic damage, and
 [Guild Wars 2 Ranger](https://wiki.guildwars2.com/wiki/List_of_ranger_skills)
 for distance and positional control. The names, parameters, effects and icons
-are specific to Auralis. Combat effects are implemented here; bespoke character
-animation for each skill is a separate art pass.
+are specific to Auralis. Combat effects and skill choreography are separate. The 15 active moves have
+separate timing curves, hand positions and bow angles in all eight directions.
+Focus raises the free hand; Wind Mantle reaches forward. Neither draws the bow.
+The painting recipe in `scripts/build-archer-skill-poses.py` reproduces the atlas
+from the neutral Archer body and existing grounded gesture art. Casting still
+uses the existing combat clock and never adds projectile hits or cooldowns.
