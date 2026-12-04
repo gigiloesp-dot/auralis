@@ -4,6 +4,7 @@ import {newDungeonVisit,clearDungeonMinionStates,dungeonBossReadyAt,recordDungeo
 export {ensureDungeonVisit,dungeonMonsterState,recordDungeonMinionKill,dungeonExitPortalState,DUNGEON_VISIT_DEAD_UNTIL} from './dungeonSession.js';
 export {DUNGEONS,DIFFICULTIES,dungeonDefinition,createDungeonContent};
 export const DUNGEON_RESPAWN_MS=3600000;
+const outsideEntrance=d=>({region:d.region,x:d.x,y:d.y+80});
 export function canEnterDungeon(hero,id,difficulty='easy'){
  const d=dungeonDefinition(id);if(!d||!Object.hasOwn(DIFFICULTIES,difficulty))return {ok:false,reason:'invalid'};
  if(!hero||hero.hp<=0)return {ok:false,reason:'dead'};
@@ -14,14 +15,16 @@ export function canEnterDungeon(hero,id,difficulty='easy'){
 }
 export function enterDungeon(hero,id,difficulty='easy'){
  const checked=canEnterDungeon(hero,id,difficulty);if(!checked.ok)return checked;
- const d=dungeonDefinition(id),content=createDungeonContent(id,difficulty),returnLocation={region:d.region,x:d.x,y:d.y+80};
+ const d=dungeonDefinition(id),content=createDungeonContent(id,difficulty),returnLocation=outsideEntrance(d);
  clearDungeonMinionStates(hero,content);
  hero.dungeonSession=newDungeonVisit(content,returnLocation);hero.returnLocation={...returnLocation};
  return {ok:true,content,destination:{region:content.id,...content.entry}};
 }
 export function leaveDungeon(hero){
  const session=hero?.dungeonSession,d=dungeonDefinition(session?.dungeonId);if(!d)return {ok:false,reason:'outside'};
- const point=session.returnLocation;const destination=point&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.region===d.region?{...point}:{region:d.region,x:d.x,y:d.y+80};
+ // Old saves may still contain the former roadside return point. Resolve
+ // the exit by stable dungeon ID, just like a newly opened visit.
+ const destination=outsideEntrance(d);
  hero.dungeonSession=null;hero.returnLocation=null;return {ok:true,destination};
 }
 export function recordDungeonBossKill(hero,id,difficulty,bossId,now=Date.now(),{deathRecordedAt}={}){

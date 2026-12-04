@@ -123,7 +123,10 @@ export function getRegionContent(id='forest'){
   // Attach authored routes only after encounters have finished generation.
   // Earlier attachment would alter geometry-based spawn placement.
   const access=AUR205_TRAILS[id];
-  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]),...approvedCrossingPaths(id)],accessApproaches:access?.approaches||[]});
+  const dungeonApproachIds=new Set((access?.paths||[]).filter(p=>p.goalKind==='dungeon').map(p=>p.goalId));
+  // Monster paths are unchanged. The former roadside dungeon stubs should
+  // no longer announce entrances or terminate at empty clearings.
+  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))});
  }
  return expandedActiveCache.get(id);
 }

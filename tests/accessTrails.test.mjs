@@ -39,7 +39,7 @@ for(const id of ids)test(`${id}: camp access preserves every decoration, joins t
   const [deck,west,east]=crossings;assert.deepEqual(west.points.at(-1),deck.points[0]);assert.deepEqual(east.points[0],deck.points.at(-1));
   for(const [path,end] of [[west,west.points[0]],[east,east.points.at(-1)]])assert.ok(network.filter(r=>!r.id?.startsWith('aur218-')).some(r=>segmentPointDistance(end,r.from,r.to)<r.width/2),`AUR218 bank endpoint inside original lane ${path.id}`);
  }
- const goals=[...content.camps,...content.dungeons];assert.equal(content.accessApproaches.length,goals.length);
+ const goals=content.camps;assert.equal(content.accessApproaches.length,goals.length);
  for(const goal of goals){const a=content.accessApproaches.find(a=>a.goalId===goal.id);assert.ok(a,goal.id);assert.ok(distance(a.point,goal)<=Math.max(180,(goal.radius||210)+45)+.03,goal.id);if(a.onward){assert.deepEqual(a.onward.at(-1),{x:goal.x,y:goal.y});for(let i=1;i<a.onward.length;i++)sample(a.onward[i-1],a.onward[i],walk);}}
  for(const road of regionRoads(original))sample(road.from,road.to,walk);
  for(const bridge of bridgeDescriptors(content))walk(bridge);

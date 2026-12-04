@@ -1,8 +1,14 @@
+import {dungeonDefinition} from '../dungeons/dungeonData.js';
 import {CAMP_ALIASES,LEGACY_QUEST_TARGETS} from '../world/campAliases.js';
 // Keep identity, prerequisites, rewards and saved counters. Only obsolete
 // encounter references/coordinates (including embedded camp IDs) are replaced.
 export function remapWorldObjectives(quests,regions){return quests.map(original=>{
  const q=structuredClone(original),c=regions[q.region];if(!c)return q;
+ if(q.type==='dungeon'){
+  const entry=dungeonDefinition(q.target);
+  if(entry)q.location={...q.location,region:entry.region,x:entry.x,y:entry.y};
+  return q;
+ }
  const requested=LEGACY_QUEST_TARGETS[q.id];let camp;
  if(q.type==='kill'&&requested)camp=c.camps.find(p=>p.id===requested.campId);
  else if(q.type==='explore'&&CAMP_ALIASES[q.region+':'+q.target]){

@@ -1,5 +1,5 @@
 import {climateAt} from './climate.js';
-import {DUNGEONS} from '../dungeons/dungeonData.js';
+import {LEGACY_DUNGEONS as DUNGEONS} from '../dungeons/dungeonData.js';
 const segmentDistance=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);};
 // Streets stop short of existing encounters/entrances, whose coordinates are a
 // save/quest contract. No world-sized collection of buildings is instantiated.

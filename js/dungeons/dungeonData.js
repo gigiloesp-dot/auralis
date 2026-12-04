@@ -1,21 +1,23 @@
 import {DESERT_DUNGEONS,createDesertDungeonContent} from './desertDungeons.js';
+import {overworldDungeonEntrance} from './overworldEntrances.js';
 const titles=[
  ['Корни под старой мельницей','Roots beneath the old mill','Raíces bajo el molino'],['Паутина каменного колодца','The stone well web','La telaraña del pozo'],['Гробница дубового короля','Tomb of the oak king','Tumba del rey del roble'],
  ['Тоннели морозного брода','Frostford tunnels','Túneles del vado helado'],['Рудник синего льда','Blue ice mine','Mina de hielo azul'],['Крепость белой бури','White storm fortress','Fortaleza de la tormenta'],['Предел северного дозора','The northern watch','La guardia del norte'],
  ['Забытый архив','The forgotten archive','El archivo olvidado'],['Храм расколотой луны','Temple of the shattered moon','Templo de la luna rota'],['Катакомбы вечного света','Catacombs of eternal light','Catacumbas de la luz eterna'],['Залы безмолвного суда','Halls of silent judgment','Salas del juicio silencioso'],['Сердце Ауралиса','Heart of Auralis','Corazón de Auralis']
 ];
-// Entrances lie beside the region roads. World geometry reserves these clearings.
+// Historical entrance coordinates are retained for immutable layouts and encounter generation.
 const locations=[['forest',5,1820,1780],['forest',10,4880,4860],['forest',18,9050,8950],['north',22,1960,2240],['north',25,4100,4460],['north',29,7500,7820],['north',33,10580,10870],['ancient',35,2060,2240],['ancient',36,4400,4440],['ancient',38,6940,6900],['ancient',40,9550,9300],['ancient',42,11960,11720]];
 // No ordinary creature respawns during a visit. A finite far-future value keeps
 // v2 saves compatible; the session killed-ID ledger is the authoritative rule.
 export const DUNGEON_MINION_RESPAWN_MS=8640000000000000;
 export const DIFFICULTIES=Object.freeze({easy:{id:'easy',multiplier:1,names:{ru:'Лёгкая',en:'Easy',es:'Fácil'}},medium:{id:'medium',multiplier:1.2,names:{ru:'Средняя',en:'Medium',es:'Media'}},hard:{id:'hard',multiplier:1.3,names:{ru:'Сложная',en:'Hard',es:'Difícil'}}});
 export const RELEASE21_DUNGEONS=Object.freeze(locations.map(([region,level,x,y],index)=>Object.freeze({id:'dungeon'+(index+1),number:index+1,region,level,x,y,names:{ru:titles[index][0],en:titles[index][1],es:titles[index][2]},size:index<3?'small':index<7?'medium':'large',bossCount:index<3?1:index<7?2:3})));
-export const DUNGEONS=Object.freeze([...RELEASE21_DUNGEONS,...DESERT_DUNGEONS]);
+export const LEGACY_DUNGEONS=Object.freeze([...RELEASE21_DUNGEONS,...DESERT_DUNGEONS]);
+export const DUNGEONS=Object.freeze(LEGACY_DUNGEONS.map(overworldDungeonEntrance));
 export const dungeonDefinition=id=>DUNGEONS.find(d=>d.id===id);
 export const dungeonName=(d,language='ru')=>d?.names?.[language]||d?.names?.ru||d?.id||'';
 export function createDungeonContent(id,difficulty='easy'){
- const definition=dungeonDefinition(id),mode=DIFFICULTIES[difficulty];
+ const definition=LEGACY_DUNGEONS.find(d=>d.id===id),mode=DIFFICULTIES[difficulty];
  if(!definition||!mode)throw new RangeError('Unknown dungeon or difficulty');
  if(definition.region==='desert')return createDesertDungeonContent(definition,difficulty,mode,DUNGEON_MINION_RESPAWN_MS);
  const count=definition.bossCount+3+(definition.number%2),rooms=[];
