@@ -9,7 +9,7 @@ import {ActorTextureCache} from '../assets/ActorTextureCache.js';
 import {GroundLootSystem} from '../loot/GroundLootSystem.js';
 import {DungeonExitPortal} from '../dungeons/DungeonExitPortal.js';
 import {heroMovementMultiplier} from '../monsters/movementProfiles.js';
-import {TargetState} from '../combat/targetState.js';
+import {TargetState,isBossHudCombat} from '../combat/targetState.js';
 import {TargetPanel} from '../ui/TargetPanel.js';
 import {InteractionController} from './InteractionController.js';
 import {SavePanel} from '../ui/SavePanel.js';
@@ -91,7 +91,7 @@ export class WorldScene extends Phaser.Scene{
    this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
   }
   const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index}:basicPose(swing);
-  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel();
+  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
    h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();
@@ -99,7 +99,14 @@ export class WorldScene extends Phaser.Scene{
   }
   if(now-this.lastHud>100){this.lastHud=now;this.refreshHud();this.battleHud.update();this.minimap.update();}
  }
- updateTargetPanel(){const previous=this.targetState.target,next=this.targetState.update(Date.now(),{hero:this.hero,monsters:this.monsters.monsters,visible:m=>this.monsters.canSee(m)});if(previous&&!next&&this.monsters.selected===previous)this.monsters.selected=null;this.targetPanel?.update(next);}
+ updateTargetPanel(inPlay=false){
+  const previous=this.targetState.target,next=this.targetState.update(Date.now(),{
+   hero:this.hero,monsters:this.monsters.monsters,visible:m=>this.monsters.canSee(m),
+   bossCombat:m=>inPlay&&isBossHudCombat(this.hero,m,t=>this.monsters.isCombatHot(t,this.playNow))
+  });
+  if(previous&&!next&&this.monsters.selected===previous)this.monsters.selected=null;
+  this.targetPanel?.update(next);
+ }
  enterDungeon(id,difficulty){return this.world.enterDungeon(id,difficulty);}
  leaveDungeon(){return this.world.leaveDungeon();}
  onTarget(m,now){if(this.hero?.hp>0){this.targetState?.engage(m,Date.now());this.targetPanel?.update(m);}}

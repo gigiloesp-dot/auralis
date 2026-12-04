@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {TargetState,TARGET_LINGER_MS} from '../js/combat/targetState.js';
+import {TargetState,TARGET_LINGER_MS,isBossHudCombat} from '../js/combat/targetState.js';
 import {targetPanelBounds} from '../js/ui/TargetPanel.js';
 const monster=(id,hp=100)=>({id,key:'forest:'+id,alive:true,active:true,hp,maxHp:100,level:4,kind:{names:{en:'Forest wolf'}}});
 const hero={hp:100};
@@ -28,4 +28,27 @@ test('target panel leaves room for upper controls and honor safe top inset',()=>
  const b=targetPanelBounds(640,{hudRight:210,minimapLeft:480,toolbarLeft:300,toolbarBottom:49,pauseBottom:50,safeTop:16});
  assert.equal(b.top,58);assert.equal(b.width,160);
  assert.equal(targetPanelBounds(844,{safeTop:16}).top,16);
+});
+
+const mini=()=>({...monster('mini'),x:190,y:80,kind:{boss:true,names:{en:'Miniboss'}}});
+test('mini-boss facing, windup and pursuit outlast the four-second attack timer, without disclosing obscured HP',()=>{
+ const state=new TargetState(),b=mini(),h={x:100,y:80,hp:100};
+ const updates=(now,hot=true,seen=true)=>state.update(now,{hero:h,monsters:[b],visible:()=>seen,bossCombat:m=>isBossHudCombat(h,m,()=>hot)});
+ state.engage(b,200);assert.equal(updates(4199),b);assert.equal(updates(8200),b);
+ b.hp=60;assert.equal(updates(8900).hp,60);b.hp=40;
+ assert.equal(updates(10100,true,false).hp,60,'last seen values only');
+ assert.equal(updates(10600).hp,40,'HP updates immediately when seen again');
+ b.returning=true;assert.equal(updates(14599),b);assert.equal(updates(14600),null);
+});
+test('a passive, distant, unloaded or paused boss cannot renew the timer; dead bosses vanish immediately',()=>{
+ const b=mini(),h={x:100,y:80,hp:100};
+ assert.equal(isBossHudCombat(h,b,()=>false),false);
+ assert.equal(isBossHudCombat({...h,x:1000},b,()=>true),false);
+ assert.equal(isBossHudCombat(h,{...b,active:false},()=>true),false);
+ assert.equal(isBossHudCombat(h,{...b,returning:true},()=>true),false);
+ const s=new TargetState();s.engage(b,100);
+ assert.equal(s.update(5000,{hero:h,monsters:[],bossCombat:()=>true}),null);
+ s.engage(b,6000);assert.equal(s.update(10100,{hero:h,monsters:[b]}),null);
+ s.engage(b,11000);assert.equal(s.update(16000,{hero:h,monsters:[b],bossCombat:()=>true}),b);
+ b.hp=0;assert.equal(s.update(16001,{hero:h,monsters:[b],bossCombat:()=>true}),null);
 });

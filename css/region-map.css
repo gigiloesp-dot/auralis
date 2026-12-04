@@ -27,3 +27,14 @@ section.world-map{position:fixed!important;inset:0!important;width:100vw!importa
    this one view-owned dismissal anchored to the actual viewport corner. */
 .world-map header button{position:absolute!important;right:8px!important;top:7px!important;left:auto!important;bottom:auto!important}
 @media(max-height:340px){.world-map header button{right:5px!important;top:3px!important}}
+.world-map .map-dungeon-pin{cursor:pointer;outline:none}
+.world-map .map-dungeon-hit{pointer-events:all}
+.world-map .map-dungeon-frame{filter:drop-shadow(0 1px 2px #0f101bdf)}
+.world-map .map-dungeon-pin:is(:focus-visible,[aria-pressed=true]) .map-dungeon-frame{stroke:#fff1cf;stroke-width:2.5;fill:#493661}
+.world-map .map-dungeon-info{position:absolute;z-index:3;left:max(56px,calc(env(safe-area-inset-left) + 52px));bottom:max(7px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;max-width:min(310px,calc(100% - 135px));min-height:27px;padding:3px 8px 3px 4px;box-sizing:border-box;border:1px solid #e8c8a487;border-radius:5px;background:#1a2030ee;color:#f5e8ff;font:11px/1.2 Georgia,serif;pointer-events:none}
+.world-map .map-dungeon-info>svg{width:24px;height:24px;flex:none}
+.world-map .map-dungeon-info strong,.world-map .map-dungeon-info small{display:block;overflow-wrap:anywhere}
+.world-map .map-dungeon-info small{color:#d9cae9;font-size:10px}
+.world-map .map-dungeon-info small:empty{display:none}
+.world-map .map-dungeon-info[data-selected=true]{border-color:#e8c8a4;background:#211b35f5}
+.map-legend [data-legend-kind=dungeon]>span:first-child{color:#e6ccff}
