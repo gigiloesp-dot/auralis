@@ -212,6 +212,7 @@ export function describeChunk(content,cx,cy){
    obstacles[i]=contact;
   }
   for(const town of content.towns||[]){
+   if(content.relocatedCapital&&town.id===content.relocatedCapital)continue;
    const center=town.spawn||town,positions=town.id==='forestVillage'?[{x:865,y:885},{x:990,y:885},{x:865,y:1010}]:[[-170,-150],[150,-170],[-170,150],[155,145]].map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
    for(const p of positions){if(!owned(p,cx,cy)||p.x<70||p.y<100||p.x>content.width-70||p.y>content.height-70)continue;
     if((content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;

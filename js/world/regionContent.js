@@ -1,3 +1,4 @@
+import {relocateCapital} from './capitalLocations.js';
 import {addCapital} from './capitalLayout.js';
 import {approvedCrossingPaths} from './approvedCrossings.js';
 import {AUR205_TRAILS} from './aur205TrailData.js';
@@ -16,9 +17,9 @@ import {curveRegionRoads} from './roadPaths.js';
 import {REGIONS} from './worldData.js';
 import {MONSTER_TYPES} from '../monsters/monsters.js';
 import {getRegionTowns} from './towns.js';
-import {getRegionNpcs} from '../npc/npcData.js';
+import {getRegionNpcs,PRE_RELOCATION_NPCS} from '../npc/npcData.js';
 import {TASK10_DESERT_OASIS_SAFE_RADIUS} from '../npc/task10NpcData.js';
-import {regionTravelReceivers} from './npcTravelData.js';
+import {regionTravelReceivers,PRE_RELOCATION_RECEIVERS} from './npcTravelData.js';
 import {RELEASE21_DUNGEONS as DUNGEONS,DUNGEONS as LIVE_DUNGEONS} from '../dungeons/dungeonData.js';
 import {movementProfile} from '../monsters/movementProfiles.js';
 import {regionRoads,distanceToSegment,worldWalkable} from './chunkGeometry.js';
@@ -113,7 +114,7 @@ export function getRelease21RegionContent(id='forest'){
 }
 
 const activeCache=new Map();
-export function getTask10RegionContent(id='forest'){if(!Object.hasOwn(REGIONS,id))throw new RangeError('Unknown region: '+id);if(!activeCache.has(id)){const c=TASK10_LAYOUT[id];activeCache.set(id,{...c,palette:REGIONS[id].palette,bosses:id==='desert'?[...c.bosses,...DESERT_BOSSES]:c.bosses,npcs:getRegionNpcs(id),receivers:regionTravelReceivers(id),towns:c.towns.map(t=>t.id==='caravanOasis'?{...t,safeRadius:TASK10_DESERT_OASIS_SAFE_RADIUS}:t),camps:c.camps.map(camp=>({...camp,speciesId:camp.plannedSpeciesId,temporaryBestiary:!uniqueSpeciesArt(camp.plannedSpeciesId),spawns:camp.spawns.map(s=>({...s,speciesId:s.plannedSpeciesId}))}))});}return activeCache.get(id);}
+export function getTask10RegionContent(id='forest'){if(!Object.hasOwn(REGIONS,id))throw new RangeError('Unknown region: '+id);if(!activeCache.has(id)){const c=TASK10_LAYOUT[id];activeCache.set(id,{...c,palette:REGIONS[id].palette,bosses:id==='desert'?[...c.bosses,...DESERT_BOSSES]:c.bosses,npcs:PRE_RELOCATION_NPCS.filter(n=>n.region===id),receivers:PRE_RELOCATION_RECEIVERS.filter(r=>r.region===id),towns:c.towns.map(t=>t.id==='caravanOasis'?{...t,safeRadius:TASK10_DESERT_OASIS_SAFE_RADIUS}:t),camps:c.camps.map(camp=>({...camp,speciesId:camp.plannedSpeciesId,temporaryBestiary:!uniqueSpeciesArt(camp.plannedSpeciesId),spawns:camp.spawns.map(s=>({...s,speciesId:s.plannedSpeciesId}))}))});}return activeCache.get(id);}
 
 // Preserve the complete Task10 prefix. Only fully registered art/type/material
 // records can activate an additive camp; unfinished84 candidates stay offline.
@@ -127,7 +128,7 @@ export function getRegionContent(id='forest'){
   const dungeonApproachIds=new Set((access?.paths||[]).filter(p=>p.goalKind==='dungeon').map(p=>p.goalId));
   // Monster paths are unchanged. The former roadside dungeon stubs should
   // no longer announce entrances or terminate at empty clearings.
-  expandedActiveCache.set(id,addCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},LIVE_DUNGEONS));
+  expandedActiveCache.set(id,addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},getRegionNpcs(id),regionTravelReceivers(id)),LIVE_DUNGEONS));
  }
  return expandedActiveCache.get(id);
 }

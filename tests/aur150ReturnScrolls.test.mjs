@@ -1,3 +1,4 @@
+import {getRegionContent} from '../js/world/regionContent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TOWNS} from '../js/world/towns.js';
@@ -48,8 +49,8 @@ test('out-of-combat scrolls return to the exact purchase town from another regio
  for(const t of towns){
   const origin=t.region==='forest'?'north':'forest';
   const h=createCharacter({x:2600,y:2400,region:origin,inventory:[item(t,2)],hp:72,mp:42,gold:321});h.quests={forestWolves:{state:'active',progress:2}};
-  const before=structuredClone(h.quests);let saves=0;
-  assert.ok(commitReturnScroll(h,0,()=>{saves++;assert.deepEqual([h.region,h.x,h.y,h.inventory[0].quantity],[t.region,t.x,t.y,1]);return true;}).ok);
+  const landing=getRegionContent(t.region).towns.find(p=>p.id===t.id).spawn,before=structuredClone(h.quests);let saves=0;
+  assert.ok(commitReturnScroll(h,0,()=>{saves++;assert.deepEqual([h.region,h.x,h.y,h.inventory[0].quantity],[t.region,landing.x,landing.y,1]);return true;}).ok);
   assert.deepEqual([h.gold,h.hp,h.mp,saves],[321,72,42,1]);assert.deepEqual(h.quests,before);
  }
 });

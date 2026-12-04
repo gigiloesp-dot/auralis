@@ -32,10 +32,10 @@ function lineSafe(from,to,clear){
 }
 function settlementCircuit(area,post,clear){
  const start=Math.atan2(post.y-area.y,post.x-area.x);
- const circles=Array.from({length:8},(_,i)=>[98,113,83,128,68,143,158,173].map(r=>xyp(area,start+i*Math.PI/4,r)).filter(clear));
+ const circles=Array.from({length:8},(_,i)=>[122,137,107,152,92,167,182,197,77].map(r=>xyp(area,start+i*Math.PI/4,r)).filter(clear));
  const joining=(a,b)=>{
   if(lineSafe(a,b,clear))return [a,b];
-  const d=distance(a,b);if(d>130||d<1)return null;
+  const d=distance(a,b);if(d>165||d<1)return null;
   for(const off of [16,-16,28,-28,42,-42]){
    const p={x:(a.x+b.x)*.5+(a.y-b.y)*off/d,y:(a.y+b.y)*.5+(b.x-a.x)*off/d};
    if(lineSafe(a,p,clear)&&lineSafe(p,b,clear))return [a,p,b];
@@ -88,7 +88,7 @@ function buildPlan(c){
     points=settlementCircuit(area,post,clear);if(points)kind='town-loop';
     // A compact circuit by this resident's own plot is the fallback where
     // settlement buildings interrupt a larger lap around the roads.
-    if(!points)for(const radius of [42,34,27]){
+    if(!points)for(const radius of [55,47,38,30]){
      for(const a of directions(8,roll%8)){
       const center=xyp(post,a,radius),ring=[post,...directions(8,0).slice(1).map(d=>xyp(center,a+Math.PI+d,radius)),post];
       if(ring.slice(1).every((p,i)=>lineSafe(ring[i],p,clear))){points=ring;kind='loop';break;}
@@ -96,9 +96,13 @@ function buildPlan(c){
      if(points)break;
     }
    }
-   if(!points&&clear(post))for(const a of directions(16,roll%16)){
-    const reach=24+(roll%7),end=xyp(post,a,reach);
-    if(lineSafe(post,end,clear)){points=[post,end,post];kind='pace';break;}
+   if(!points&&clear(post)){
+    // Prefer a noticeably longer walk where the street permits it, but never
+    // force it through another resident, a wall or out of the protected area.
+    pacing:for(const reach of [48+roll%9,44,37,29,24])for(const a of directions(16,roll%16)){
+     const end=xyp(post,a,reach);
+     if(lineSafe(post,end,clear)){points=[post,end,post];kind='pace';break pacing;}
+    }
    }
    result.set(n.id,{kind,points:points||[post],phase:(roll%7000)*.001,speed:kind==='loop'||kind==='town-loop'?22:13});
   }

@@ -6,7 +6,7 @@ import {mapPlaces,mapName} from '../js/world/mapPresentation.js';
 import {mapLegendEntries} from '../js/ui/mapLegend.js';
 import {createDungeonContent} from '../js/dungeons/dungeonData.js';
 
-const current=[['forest','riverhaven',5250,5200],['north','frostford',1500,1800],['ancient','dawncamp',1600,1800],['desert','caravanOasis',1600,1800]];
+const current=[['forest','riverhaven',8260,12800],['north','frostford',14580,17000],['ancient','dawncamp',7870,13300],['desert','caravanOasis',1780,9700]];
 const languages={ru:'Главный город',en:'Main city',es:'Ciudad principal'};
 for(const [id,town,x,y] of current)test(id+' world map distinguishes the real capital without altering travel',()=>{
  const c=getRegionContent(id),home=c.receivers.find(p=>p.home),places=mapPlaces(c),caps=places.filter(p=>p.capital);

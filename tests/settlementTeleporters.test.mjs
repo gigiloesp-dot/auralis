@@ -1,3 +1,4 @@
+import {relocatedCapitalResident} from '../js/world/capitalLocations.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NPCS,RELEASE29_NPCS} from '../js/npc/npcData.js';
@@ -20,7 +21,7 @@ const heroAt=n=>createCharacter({name:'TownTravel',classId:'warrior',level:56,re
 
 test('each of the eight real settlements has one additive or preserved pure teleporter, with no new receivers or links',()=>{
  assert.equal(RELEASE29_NPCS.length,40);assert.equal(NPCS.length,51);assert.equal(SETTLEMENT_TELEPORTERS.length,4);assert.equal(senders.length,8);assert.equal(new Set(NPCS.map(n=>n.id)).size,51);
- assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS,'all original NPC records and identities remain the exact same objects');
+ assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident),'all original NPC records retain identity; only capitals moved');
  assert.equal(NPC_TRAVEL_RECEIVERS.length,12);assert.deepEqual(NPC_TRAVEL_LINKS,{forest:['north','desert'],north:['forest','ancient'],ancient:['north','desert'],desert:['ancient','forest']});
  for(const town of Object.values(TOWNS)){const residents=senders.filter(n=>n.townId===town.id);assert.equal(residents.length,1,town.id);assert.equal(residents[0].region,town.region);assert.deepEqual(residents[0].roles,['teleporter']);assert.ok(!residents[0].shopCategories);assert.ok(!QUESTS.some(q=>q.npcId===residents[0].id));}
  for(const id of ['forest-teleporter','north-teleporter','ancient-teleporter','desert-teleporter'])assert.ok(senders.some(n=>n.id===id),'preserve '+id);
@@ -36,7 +37,7 @@ test('new residents occupy walkable safe clearings outside roads, buildings and 
  }
 });
 test('adding settlement services does not clear a single original tree, house or collision in the affected town chunks',()=>{
- for(const n of SETTLEMENT_TELEPORTERS){const current=getRegionContent(n.region),legacy={...current,npcs:RELEASE29_NPCS.filter(p=>p.region===n.region)},cx=Math.floor(n.x/512),cy=Math.floor(n.y/512);for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){const a=describeChunk(legacy,x,y),b=describeChunk(current,x,y);assert.deepEqual(b.decorations,a.decorations,n.id+'/'+x+','+y+' no existing art rerolled');assert.deepEqual(b.obstacles,a.obstacles,n.id+'/'+x+','+y+' no existing collider dropped');}}
+ for(const n of SETTLEMENT_TELEPORTERS){const current=getRegionContent(n.region),legacy={...current,npcs:RELEASE29_NPCS.filter(p=>p.region===n.region).map(relocatedCapitalResident)},cx=Math.floor(n.x/512),cy=Math.floor(n.y/512);for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){const a=describeChunk(legacy,x,y),b=describeChunk(current,x,y);assert.deepEqual(b.decorations,a.decorations,n.id+'/'+x+','+y+' no existing art rerolled');assert.deepEqual(b.obstacles,a.obstacles,n.id+'/'+x+','+y+' no existing collider dropped');}}
 });
 test('all eight settlement senders execute both ring choices and existing local arrivals with independent saved reloads',()=>{
  const store=new Map();globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};let routes=0;

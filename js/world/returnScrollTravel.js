@@ -6,12 +6,14 @@ import {DUNGEONS} from '../dungeons/dungeonData.js';
 
 export function returnScrollDestination(hero,index,{inCombat=false,occupied=()=>false}={}){
  if(!hero||!(hero.hp>0)||!Number.isInteger(index)||index<0)return {ok:false,reason:'invalid'};
- const item=hero.inventory?.[index],id=itemDefinition(item)?.returnTownId,town=Object.hasOwn(TOWNS,id)?TOWNS[id]:null;
- if(!town)return {ok:false,reason:'invalid'};
+ const item=hero.inventory?.[index],id=itemDefinition(item)?.returnTownId,record=Object.hasOwn(TOWNS,id)?TOWNS[id]:null;
+ if(!record)return {ok:false,reason:'invalid'};
  if(inCombat)return {ok:false,reason:'combat'};
  // Instance exit/reward rules are separate from outdoor city travel.
  if(hero.dungeonSession||hero.region==='arena'||!Object.values(TOWNS).some(t=>t.region===hero.region))return {ok:false,reason:'blocked'};
- const {x,y}=town.spawn,destination={region:town.region,x,y},base=getRegionContent(town.region);
+ const base=getRegionContent(record.region),town=base.towns.find(t=>t.id===id);
+ if(!town)return {ok:false,reason:'invalid'};
+ const {x,y}=town.spawn,destination={region:town.region,x,y};
  const content={...base,dungeons:DUNGEONS.filter(d=>d.region===town.region)};
  const safe=content.towns.some(t=>t.id===town.id&&Math.hypot(x-(t.spawn||t).x,y-(t.spawn||t).y)<t.safeRadius);
  if(!safe||!worldWalkable(content,x,y,18)||occupied(destination))return {ok:false,reason:'blocked'};

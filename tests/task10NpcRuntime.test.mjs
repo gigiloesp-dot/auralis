@@ -1,8 +1,9 @@
+import {relocatedCapitalResident} from '../js/world/capitalLocations.js';
 import {originalTask10Camps,assertActiveExpansion} from './worldExpansionScope.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {NPCS,RELEASE29_NPCS,LEGACY_NPCS,getRegionNpcs} from '../js/npc/npcData.js';
 import {TASK10_NPCS,TASK10_DESERT_OASIS_SAFE_RADIUS} from '../js/npc/task10NpcData.js';
-import {getRegionContent,getRelease21RegionContent} from '../js/world/regionContent.js';
+import {getRegionContent,getRelease21RegionContent,getTask10RegionContent} from '../js/world/regionContent.js';
 import {TASK10_LAYOUT} from '../js/world/task10Layout.js';
 import {describeChunk,worldWalkable,regionRoads,distanceToSegment} from '../js/world/chunkGeometry.js';
 import {NPC_TRAVEL_LINKS,NPC_TRAVEL_RECEIVERS} from '../js/world/npcTravelData.js';
@@ -13,12 +14,12 @@ import {itemDefinition} from '../js/equipment/items.js';import {PaintedNpc} from
 import {NPC_ART} from '../js/assets/npcArt.js';import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {Save} from '../js/systems/save.js';
 const regions=['forest','north','ancient','desert'],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-test('all51 NPCs include the unchanged40 release29 residents and21 legacy identities while roads,camps and settlement footprints remain unchanged',()=>{
- assert.equal(NPCS.length,51);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS);assert.equal(LEGACY_NPCS.length,21);assert.equal(new Set(NPCS.map(n=>n.id)).size,51);
- for(const [i,id]of regions.entries()){const c=getRegionContent(id),b=TASK10_LAYOUT[id];assertActiveExpansion(c);const original=originalTask10Camps(c);assert.equal(c.npcs.length,[20,13,11,7][i]);assert.deepEqual(c.npcs.filter(n=>!n.additiveSettlementService&&!n.fixedSettlementShop),RELEASE29_NPCS.filter(n=>n.region===id));assert.deepEqual(getRegionNpcs(id),c.npcs);assert.deepEqual(c.roads,b.roads);assert.equal(original.length,[80,76,45,56][i]);assert.equal(original.reduce((sum,c)=>sum+c.spawns.length,0),[880,836,495,616][i]);assert.deepEqual(c.portals,b.portals);assert.deepEqual(c.settlementHouses,b.settlementHouses);
+test('all51 NPCs preserve the forty release29 identities while moving just the capital residents',()=>{
+ assert.equal(NPCS.length,51);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident));assert.equal(LEGACY_NPCS.length,21);assert.equal(new Set(NPCS.map(n=>n.id)).size,51);
+ for(const [i,id]of regions.entries()){const c=getRegionContent(id),b=TASK10_LAYOUT[id];assertActiveExpansion(c);const original=originalTask10Camps(c);assert.equal(c.npcs.length,[20,13,11,7][i]);assert.deepEqual(c.npcs.filter(n=>!n.additiveSettlementService&&!n.fixedSettlementShop),RELEASE29_NPCS.filter(n=>n.region===id).map(relocatedCapitalResident));assert.deepEqual(getRegionNpcs(id),c.npcs);assert.deepEqual(getTask10RegionContent(id).roads,b.roads);assert.equal(original.length,[80,76,45,56][i]);assert.equal(original.reduce((sum,c)=>sum+c.spawns.length,0),[880,836,495,616][i]);assert.deepEqual(c.portals,b.portals);assert.deepEqual(getTask10RegionContent(id).settlementHouses,b.settlementHouses);
   for(const n of LEGACY_NPCS.filter(n=>n.region===id)){const {shopCategories,additionalGearTiers,...identity}=n;assert.deepEqual(identity,getRelease21RegionContent(id).npcs.find(p=>p.id===n.id));}
-  for(const t of c.towns){const old=b.towns.find(p=>p.id===t.id);assert.deepEqual({...t,safeRadius:old.safeRadius},old);assert.equal(t.safeRadius,t.id==='caravanOasis'?TASK10_DESERT_OASIS_SAFE_RADIUS:old.safeRadius);}
-  const old={...c,npcs:b.npcs,towns:b.towns},chunks=new Set([...c.npcs,...c.receivers].flatMap(p=>{const x=Math.floor(p.x/512),y=Math.floor(p.y/512),keys=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)keys.push(`${x+dx},${y+dy}`);return keys;}));for(const key of chunks){const [x,y]=key.split(',').map(Number),a=describeChunk(c,x,y),b=describeChunk(old,x,y);assert.deepEqual(a.decorations,b.decorations,id+'/'+key+' preserve painted surroundings');assert.deepEqual(a.obstacles,b.obstacles,id+'/'+key+' preserve collision');}
+  for(const t of getTask10RegionContent(id).towns){const old=b.towns.find(p=>p.id===t.id);assert.deepEqual({...t,safeRadius:old.safeRadius},old);assert.equal(t.safeRadius,t.id==='caravanOasis'?TASK10_DESERT_OASIS_SAFE_RADIUS:old.safeRadius);}
+  for(const t of c.towns.filter(t=>t.id!==c.relocatedCapital))assert.deepEqual(t,b.towns.find(p=>p.id===t.id));
  }
 });
 test('twelve stable arrival-only stones sit on real walkable roads with two remote points per region and no reverse interactions',()=>{

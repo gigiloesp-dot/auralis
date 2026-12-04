@@ -1,4 +1,5 @@
 import {SETTLEMENT_TELEPORTERS} from './settlementTeleporters.js';
+import {relocatedCapitalResident} from '../world/capitalLocations.js';
 import {TOWNS} from '../world/towns.js';
 import {TASK10_NPCS} from './task10NpcData.js';
 import {LEGACY_STOCK_TIERS,SETTLEMENT_GEAR_SHOPS} from './settlementShops.js';
@@ -31,6 +32,7 @@ export const LEGACY_NPCS=Object.freeze([
  npc('nyx','elderSanctum',85,25,['questGiver'],{ru:'Никс',en:'Nyx',es:'Nyx'},39,42)
 ]);
 export const RELEASE29_NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
-export const NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS,...SETTLEMENT_GEAR_SHOPS]);
+export const PRE_RELOCATION_NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS,...SETTLEMENT_GEAR_SHOPS]);
+export const NPCS=Object.freeze(PRE_RELOCATION_NPCS.map(relocatedCapitalResident));
 export const STARTER_NPCS=Object.freeze(NPCS.filter(npc=>npc.townId==='forestVillage'));
 export const getRegionNpcs=region=>NPCS.filter(npc=>npc.region===region);
