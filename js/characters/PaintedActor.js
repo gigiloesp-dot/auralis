@@ -1,3 +1,4 @@
+import {ArcherStarterWardrobe} from './ArcherStarterWardrobe.js';
 import {ARCHER_SKILL_POSE_KEY,archerSkillPose} from './animations/archerSkillPoses.js';
 import {ARCHER_COMBO_KEY,archerComboPose} from './animations/archerCombo.js';
 import {archerGaitTexture,archerGaitPace,advanceArcherGait,archerGaitPose} from './animations/archerGaits.js';
@@ -19,6 +20,7 @@ export class PaintedActor{
     this.contactShadow=scene.add.graphics();root.add(this.contactShadow);
    }
    root.add(this.sprite);
+   if(this.stride)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
    if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
    else this.gear=entry.equipment?scene.add.graphics():null;
    if(this.gear)root.add(this.gear);return true;
@@ -77,8 +79,9 @@ export class PaintedActor{
   if(state==='death'){this.deathTime+=dt;this.sprite.rotation=this.entry.drawnDeath?0:Math.min(1,this.deathTime/.5)*1.2;this.sprite.alpha=1-Math.min(1,this.deathTime/.5)*.35;}
   else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:basic?.lean||0;this.sprite.alpha=1;}
   if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special'&&!skillDrawn)this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
+  const fittedSlots=this.wardrobe?.update();
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
-  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn?null:runAnchors,attackAnchors:attackDrawn||skillDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
+  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn?null:runAnchors,attackAnchors:attackDrawn||skillDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
  }
  drawEquipment(direction,state){
@@ -106,5 +109,5 @@ export class PaintedActor{
  }
  get equipmentCommandCount(){return this.layers?this.layers.commandCount:this.gear?.commandBuffer?.length||0;}
  weaponMuzzleScreen(){if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
 }

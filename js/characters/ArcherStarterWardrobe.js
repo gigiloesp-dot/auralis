@@ -1,0 +1,51 @@
+import {ARCHER_COMBO_KEY} from './animations/archerCombo.js';
+import {ARCHER_SKILL_POSE_KEY} from './animations/archerSkillPoses.js';
+import {ARCHER_SIDE_GAIT,ARCHER_SIDE_RUN,ARCHER_VERTICAL_GAIT,ARCHER_DIAGONAL_GAIT} from './animations/archerGaits.js';
+
+export const ARCHER_WARDROBE_KEY='archer-starter-wardrobe';
+export const ARCHER_WARDROBE_DIR='assets/actors/heroes/base/archer-wardrobe/';
+const PIECES=Object.freeze({
+ chest:['chest_0','leatherVest'],pants:['pants_0','leatherPants'],
+ boots:['boots_0','leatherBoots'],gloves:['gloves_0','leatherGloves'],
+});
+const SHEETS={
+ 'actor-archer-base':['base',2],
+ [ARCHER_SIDE_GAIT]:['side-walk',2],[ARCHER_SIDE_RUN]:['side-run',2],
+ [ARCHER_VERTICAL_GAIT]:['vertical',2],[ARCHER_DIAGONAL_GAIT]:['diagonal',2],
+ [ARCHER_COMBO_KEY]:['combo',1],[ARCHER_SKILL_POSE_KEY]:['skill',1],
+};
+
+// Layers get their exact frame and transform from the already selected body.
+// They don't run on a second clock and don't change weapon anchors or timing.
+export class ArcherStarterWardrobe{
+ constructor(scene,parent,body,hero){
+  this.scene=scene;this.parent=parent;this.body=body;this.hero=hero;
+  this.views={};this.drawn=new Set();
+ }
+ update(){
+  this.drawn.clear();
+  const body=this.body;
+  const source=SHEETS[body.texture.key];
+  const atlas=source&&this.scene.textures.exists(ARCHER_WARDROBE_KEY)?this.scene.textures.get(ARCHER_WARDROBE_KEY):null;
+  for(const [slot,ids] of Object.entries(PIECES)){
+   let layer=this.views[slot];
+   const item=this.hero.equipment?.[slot];
+   const name=atlas&&ids.includes(item?.id)?slot+'/'+source[0]+'/'+body.frame.name:null;
+   if(!name||!atlas.has(name)){layer?.setVisible(false);continue;}
+   if(!layer){
+    layer=this.views[slot]=this.scene.add.image(0,0,ARCHER_WARDROBE_KEY,name);
+    // Append after the previously inserted wardrobe pieces, but below existing equipment/foreground bow.
+    const order=Object.keys(PIECES);
+    const before=order.slice(0,order.indexOf(slot)).filter(piece=>this.views[piece]).length;
+    this.parent.addAt(layer,this.parent.getIndex(body)+1+before);
+   }else if(layer.frame.name!==name)layer.setFrame(name);
+   layer.setPosition(body.x,body.y).setOrigin(body.originX,body.originY)
+    .setScale(body.scaleX*source[1],body.scaleY*source[1])
+    .setRotation(body.rotation).setFlipX(body.flipX).setAlpha(body.alpha).setVisible(true);
+   if(body.isTinted)layer.setTint(body.tintTopLeft);else layer.clearTint();
+   this.drawn.add(slot);
+  }
+  return this.drawn;
+ }
+ destroy(){for(const layer of Object.values(this.views))layer.destroy();}
+}

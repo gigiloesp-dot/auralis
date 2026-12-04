@@ -1,6 +1,7 @@
 import {CAPITAL_ARRIVAL_VERSION} from '../world/capitalLocations.js';
 import {migrateWorldLayout} from './worldLayoutMigration.js';
 import {normalizeGroundLoot} from '../loot/groundLoot.js';
+import {starterGiftClaims} from './starterGift.js';
 // Only plain persistent data may cross the save boundary. Phaser/runtime objects
 // are rejected rather than traversed, and oversized trees cannot exhaust storage.
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
@@ -49,6 +50,8 @@ export function normalizePersistentProgress(data={}){
   dungeonProgress:plain(data.dungeonProgress)?copyProgress(data.dungeonProgress)||{}:{},
   dungeonSession:plain(data.dungeonSession)?copyProgress(data.dungeonSession,{maxEntries:4000})||null:null,
   discoveredRegions:strings(data.discoveredRegions),discoveredLocations:strings(data.discoveredLocations),returnLocation:null};
+ const giftClaims=starterGiftClaims(data.starterGiftClaimed);
+ if(giftClaims)result.starterGiftClaimed=giftClaims;
  const location=data.returnLocation;
  if(plain(location)&&safeKey(location.region)&&Number.isFinite(location.x)&&Number.isFinite(location.y))result.returnLocation={region:location.region,x:location.x,y:location.y};
  return {...result,...migrateWorldLayout(data,result.worldState,result.discoveredLocations)};

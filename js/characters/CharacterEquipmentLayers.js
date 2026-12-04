@@ -62,7 +62,7 @@ export class CharacterEquipmentLayers{
   const valid=slot=>{const item=gear[slot],definition=itemDefinition(item);return definition?.slot===slot?{item,definition,color:COLORS[item.rarity]||COLORS.common}:null;};
   for(const [slot,node]of Object.entries(this.slots)){
    if(slot==='weapon')continue;
-   node.clear();const item=valid(slot);node.setVisible(!!item);if(!item)continue;if(this.reference?.replaces(slot)){node.setVisible(false);continue;}
+   node.clear();const item=valid(slot);node.setVisible(!!item);if(!item)continue;if(pose.fittedSlots?.has(slot)||this.reference?.replaces(slot)){node.setVisible(false);continue;}
    const color=item.color;
    if(slot==='chest'){
     polygon(node,color,[[a.chest.x-w*.4,a.neck.y],[a.chest.x+w*.4,a.neck.y],[a.hips.x+w*.29,a.hips.y-h*.035],[a.hips.x-w*.29,a.hips.y-h*.035]]);
