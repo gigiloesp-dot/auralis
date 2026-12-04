@@ -1,16 +1,18 @@
+import {sideWalkAnchors} from './archerSideWalkData.js';
 import {highKneeAnchors} from './archerHighKneeData.js';
 import {archerGroundProjection,wrapPhase} from './archerFootPlant.js';
 import {APPROVED_ARCHER_CELL,APPROVED_ARCHER_STEP} from './approvedArcherRun.js';
 import {diagonalAnchors} from './archerDiagonalAtlasData.js';
-import {sideAnchors,verticalAnchors} from './archerGaitAtlasData.js';
+import {verticalAnchors} from './archerGaitAtlasData.js';
 
 export const ARCHER_GAIT_CELL=APPROVED_ARCHER_CELL;
 export const ARCHER_SIDE_GAIT='actor-archer-side-smooth';
+export const ARCHER_SIDE_WALK_STEP=26;
 export const ARCHER_SIDE_RUN='actor-archer-side-lean';
 export const ARCHER_VERTICAL_GAIT='actor-archer-vertical-gaits';
 export const ARCHER_DIAGONAL_GAIT='actor-archer-diagonal-gaits';
 export const ARCHER_GAIT_SHEETS=Object.freeze({
- [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-smooth.webp',
+ [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-walk-natural.webp',
  [ARCHER_SIDE_RUN]:'assets/actors/heroes/base/archer-side-high-knee.webp',
  [ARCHER_VERTICAL_GAIT]:'assets/actors/heroes/base/archer-vertical-gaits.webp',
  [ARCHER_DIAGONAL_GAIT]:'assets/actors/heroes/base/archer-diagonal-gaits.webp'
@@ -23,7 +25,7 @@ export const archerGaitPace=magnitude=>magnitude>.5?'run':'walk';
 export function advanceArcherGait(phase,direction,pace,distance,angle){
  const delta=archerGroundProjection(angle,Math.max(0,distance));
  if(diagonal(direction))return wrapPhase(phase+Math.hypot(delta.x,delta.y)/(pace==='run'?68:64));
- return wrapPhase(phase+(lateral(direction)?Math.abs(delta.x)/(2*APPROVED_ARCHER_STEP):Math.abs(delta.y)/(pace==='run'?52:48)));
+ return wrapPhase(phase+(lateral(direction)?Math.abs(delta.x)/(2*(pace==='run'?APPROVED_ARCHER_STEP:ARCHER_SIDE_WALK_STEP)):Math.abs(delta.y)/(pace==='run'?52:48)));
 }
 export function archerGaitPose(direction,pace,phase,entryScale){
  const key=archerGaitTexture(direction,pace);
@@ -33,16 +35,16 @@ export function archerGaitPose(direction,pace,phase,entryScale){
  let frame,points,originX=0,toe;
  if(lateral(direction)){
   frame=Math.floor(cycle*64);
-  points=(key===ARCHER_SIDE_RUN?highKneeAnchors:sideAnchors)[frame];
+  points=(key===ARCHER_SIDE_RUN?highKneeAnchors:sideWalkAnchors)[frame];
   // The atlas bakes the portrait stabilization and the sampled foot pin.
   // Correct by the residual only, below one screen pixel, between samples.
   const stride=cycle*2-step;
-  originX=sign*APPROVED_ARCHER_STEP*(frame/32-step-stride);
-  const fast=key===ARCHER_SIDE_RUN;
+  const fast=key===ARCHER_SIDE_RUN,length=fast?APPROVED_ARCHER_STEP:ARCHER_SIDE_WALK_STEP;
+  originX=sign*length*(frame/32-step-stride);
   // The exact approved painted reach poses include a small flight phase.
   // Align the planted portions behind the centered torso.
-  const bias=fast?22*.82:0;
-  toe={x:sign*(APPROVED_ARCHER_STEP*(.5-stride)/entryScale-bias),y:0,planted:!fast||frame%32<24};
+  const bias=(fast?22:4)*.82;
+  toe={x:sign*(length*(.5-stride)/entryScale-bias),y:0,planted:!fast||frame%32<24};
  }else if(diagonal(direction)){
   // Front and rear three-quarter banks are distinct paintings; their left-facing
   // views use the exact mirrors shown in the approved comparison.

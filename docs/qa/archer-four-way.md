@@ -15,3 +15,6 @@ The existing long-draw first shot remains exactly as before. The Archer now alte
 
 ## Approved higher swing knee (fast lateral only)
 The December 4 comparison approved eight new lateral run drawings with more visible knee lift, forward torso inclination and folded rear leg. They replace only the fast left/right bank. The same stride clock, touch threshold, speed, collision and attacks are unchanged. Movement-based stance registration and a brief flight pose preserve the approved shape without a torso bounce.
+
+## Short natural side walk
+The separately reviewed slow lateral cycle replaces the old jog frames when the stick is at half deflection or less. It adds a mild, roughly three-degree upper-body lean and uses a shorter 26 px contact step at the same movement speed. No leg stretching, collision or combat changes; the faster higher-knee bank and the other six directions are untouched.

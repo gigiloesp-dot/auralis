@@ -53,7 +53,7 @@ const texture='actor-archer-side-smooth',sideRun='actor-archer-side-lean',vertic
    // One planted foot has the same screen-ground coordinate over its
    // stance even while the body advances and the art frame changes.
    if(side)for(let i=1;i<run.length;i++){
-    const a=run[i-1],b=run[i],x=f=>f.groundX+dir[0]*36*(.5-(f.phase*2%1));
+    const a=run[i-1],b=run[i],x=f=>f.groundX+dir[0]*(m>.5?36:26)*(.5-(f.phase*2%1));
     if(Math.floor(a.phase*2)===Math.floor(b.phase*2))assert.ok(Math.abs(x(a)-x(b))<.08,JSON.stringify([a,b]));
    }
    await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;return s.rig.animationState==='idle'&&a.approvedRunFrame===null&&a.sprite.x===0&&!a.sprite.flipX;});
