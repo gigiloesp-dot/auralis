@@ -81,7 +81,7 @@ export class HeroRig{
   this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
   const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
   this.basicAttackMove=basic?.move.id||null;
-  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance});this.renderBasic(basic,angle);return;}
+  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance,joystickMagnitude:Math.hypot(axis.x,axis.y)});this.renderBasic(basic,angle);return;}
   if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
