@@ -21,7 +21,7 @@ const traces={
  ne:[[[109,81],[103,113],[92,146],[64,128],[127,142],[72,168],[106,161],[46,198],[123,179]],
      [[109,77],[104,109],[92,143],[65,110],[126,124],[71,169],[111,154],[51,196],[109,168]]]
 };
-import {ARCHER_STRIDE_STEPS,archerContactPixels,archerGroundProjection} from './archerFootPlant.js';
+import {ARCHER_STRIDE_STEPS,archerContactPixels} from './archerFootPlant.js';
 export {ARCHER_STRIDE_STEPS,ARCHER_STRIDE_DISTANCE,archerStrideStep,advanceArcherStride} from './archerFootPlant.js';
 const srcWidth=192,srcHeight=256,width=128,height=192,artHeight=288,floor=222;
 const baseline=floor/artHeight;
@@ -49,34 +49,26 @@ function arrangeTrace(trace,angle,swapLead){
  if(handFront!==swapLead)swap(3,4);
  return copy;
 }
-// Two rigid leg segments meet in the stride plane before projection. A
-// support boot stays on its existing contact point while the knee folds.
-function strideKnee(along,lift,hipHeight){
- const thigh=21.5,shank=20.5,dx=along-2.6,dy=lift+3.3-hipHeight,actual=Math.hypot(dx,dy);
- const d=Math.min(thigh+shank-.08,Math.max(1.08,actual));
- const ax=dx/Math.max(.001,actual),ay=dy/Math.max(.001,actual);
- const middle=(thigh*thigh-shank*shank+d*d)/(2*d),bend=Math.sqrt(Math.max(0,thigh*thigh-middle*middle));
- return {along:ax*middle-ay*bend,height:hipHeight+ay*middle+ax*bend};
-}
 function composePose(step,angle,scale,a,b,fa,fb){
- const phase=step/ARCHER_STRIDE_STEPS,swing=Math.cos(phase*Math.PI*2);
- const load=(1-Math.cos(4*Math.PI*(phase-.11)))*.5;
+ const phase=step/ARCHER_STRIDE_STEPS,fall=Math.cos(phase*Math.PI*4),swing=Math.cos(phase*Math.PI*2);
  const toes=[archerContactPixels(phase,0,angle,scale),archerContactPixels(phase,1,angle,scale)];
  const torso=[0,1,2].map(i=>[lerp(a[i][0],b[i][0],.5),lerp(regY(a[i][1],fa),regY(b[i][1],fb),.5)]);
- const ux=Math.cos(angle),uy=Math.sin(angle),lean=2.7+1.3*load,hipHeight=29.3-1.6*load,bodyDrop=load*2.2;
- for(const [i,p] of torso.entries()){p[0]+=lean*ux*(1-i*.4);p[1]+=bodyDrop+lean*uy*(1-i*.4)*.50;}
+ const lean=1.5+1.6*fall;
+ torso[0][0]+=lean*Math.cos(angle);torso[1][0]+=lean*Math.cos(angle)*.55;
+ torso[2][1]+=.8*fall;
  const hips=torso[2];
  const feet=toes.map(q=>[srcWidth/2+q.x,floor+q.y]);
- const knees=toes.map(toe=>{
-  const g=archerGroundProjection(angle,toe.along),k=strideKnee(toe.along,toe.lift,hipHeight),kp=archerGroundProjection(angle,k.along);
-  const sideX=toe.x-g.x/scale,sideY=toe.y-(g.y-toe.lift)/scale;
-  return [srcWidth/2+sideX+kp.x/scale+(hips[0]-srcWidth/2)*.44,
-   floor+sideY+(kp.y-k.height)/scale+(hips[1]-floor+hipHeight/scale)*.44];
+ const knees=feet.map(([x,y],i)=>{
+  const side=(i?-1:1)*3;
+  const hipX=hips[0]+side*(-Math.sin(angle)),hipY=hips[1]+side*.5*Math.cos(angle);
+  const projectedBend=toes[i].planted?1:13;
+  return [lerp(hipX,x,.47)+Math.cos(angle)*projectedBend,
+   lerp(hipY,y,.48)+Math.sin(angle)*projectedBend*.55-(toes[i].planted?0:6)];
  });
  const hands=[0,1].map(i=>{
   const off=(i?1:-1)*swing,near=(i?1:-1)*5;
-  return [lerp(a[3+i][0],b[3+i][0],.5)+ux*off*17-uy*near+ux*lean*.4,
-   lerp(regY(a[3+i][1],fa),regY(b[3+i][1],fb),.5)+uy*off*9-off*4+bodyDrop];
+  return [lerp(a[3+i][0],b[3+i][0],.5)+Math.cos(angle)*off*14-Math.sin(angle)*near,
+   lerp(regY(a[3+i][1],fa),regY(b[3+i][1],fb),.5)+Math.sin(angle)*off*8-off*3];
  });
  return {points:[...torso,...hands,...knees,...feet],toes};
 }
@@ -85,10 +77,10 @@ const pixel=(x,y)=>{
 };
 function makePose(ctx,row,step,task,angle,scale){
  const upper=task.upper,geom=upper.context.createImageData(width,height),out=geom.data;
- const {a,footA,footB,traceA,traceB}=task;
+ const {a,b,footA,footB,traceA,traceB}=task;
  const {points,toes}=composePose(step,angle,scale,traceA,traceB,footA,footB);
- // One painted upper-body bank prevents a texture pop midway through a step.
- const source=a,trace=traceA,sourceSole=footA;
+ const phase=step/ARCHER_STRIDE_STEPS,fromA=phase<.25||phase>=.75;
+ const source=fromA?a:b,trace=fromA?traceA:traceB,sourceSole=fromA?footA:footB;
  const controls=points.slice(0,5).map(([x,y],i)=>{
   const [u,v]=trace[i];
   return {x,y,dx:u-x,dy:regY(v,sourceSole)-y,r:i<3?780:i>=7?160:190,force:i>=7?2.5:1};
@@ -121,7 +113,7 @@ function makePose(ctx,row,step,task,angle,scale){
  drawArcherLegs(ctx,task.limbs,points,angle,toes);
  ctx.restore();ctx.drawImage(upper.canvas,0,0);ctx.restore();
  const p=i=>({x:points[i][0]-srcWidth/2,y:points[i][1]-floor});
- return {sourceBank:'run-a',toes,anchors:{rightHand:p(3),leftHand:p(4),rightFoot:p(7),leftFoot:p(8)}};
+ return {sourceBank:fromA?'run-a':'run-b',toes,anchors:{rightHand:p(3),leftHand:p(4),rightFoot:p(7),leftFoot:p(8)}};
 }
 let serial=0;
 const next=cb=>typeof requestIdleCallback==='function'?requestIdleCallback(cb,{timeout:80}):setTimeout(cb,16);
