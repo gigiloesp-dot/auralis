@@ -22,7 +22,7 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
    assert.deepEqual(art.frames,['idle/e','idle/se','idle/s','idle/sw','idle/w','idle/nw','idle/n','idle/ne']);assert.notEqual(art.runA,art.runB);assert.equal(art.attack,'attack/s');assert.equal(art.hurt,'hurt');assert.equal(art.key,'actor-'+classId+'-base');assert.ok(art.width>40&&art.height>60&&art.visibleHeight>45&&art.visibleHeight<115);assert.equal(art.children,2,'Temporary joint rig must be replaced by painted body and gear');assert.ok(Number.isFinite(art.muzzle.x)&&Number.isFinite(art.muzzle.y));
    const equipment=await page.evaluate(async()=>{
     const s=Auralis.game.scene.getScene('world'),h=s.hero,{ITEM_DEFS,equipItem,unequipItem}=await import('/js/equipment/items.js'),originalGear=h.equipment,originalBag=h.inventory;
-    h.equipment={};h.inventory=[];const draw=()=>{s.rig.update(0,{x:0,y:0},{active:false},0);return s.rig.painted.equipmentCommandCount;},baseline=draw(),result=[];let previous=baseline;
+    const originalLevel=h.level;h.level=5;h.equipment={};h.inventory=[];const draw=()=>{s.rig.update(0,{x:0,y:0},{active:false},0);return s.rig.painted.equipmentCommandCount;},baseline=draw(),result=[];let previous=baseline;
     const painted=s.rig.painted,unarmedFrames=[];
     for(const state of ['idle','run','attack','special','hurt','death'])for(let i=0;i<8;i++){
      painted.update(state,i*Math.PI/4,.01,{progress:.6});
@@ -35,9 +35,9 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
      h.inventory=[{id:pair[0],rarity:'rare',quantity:1}];if(!equipItem(h,0).ok)throw Error('Real equipment rules rejected '+slot);const commands=draw();result.push({slot,previous,commands});previous=commands;
     }
     for(const slot of Object.keys(h.equipment))if(!unequipItem(h,slot))throw Error('Real unequip failed '+slot);
-    const cleared=draw();h.equipment=originalGear;h.inventory=originalBag;draw();return {baseline,cleared,result,baseOnly,unarmedFrames};
+    const cleared=draw();h.equipment=originalGear;h.inventory=originalBag;h.level=originalLevel;draw();return {baseline,cleared,result,baseOnly,unarmedFrames};
    });
-   assert.equal(equipment.baseOnly,true,'Only the selected neutral body is loaded; preserved dressed hero stays on disk');assert.equal(equipment.unarmedFrames.length,48);assert.equal(equipment.baseline,0);assert.ok(equipment.result.length>=8);for(const e of equipment.result)assert.ok(e.commands>e.previous,'Painted equipment layer did not change for '+classId+'/'+e.slot);assert.equal(equipment.cleared,equipment.baseline,'Unequipping must clear every visible gear layer');
+   assert.equal(equipment.baseOnly,true,'Only the selected neutral body is loaded; preserved dressed hero stays on disk');assert.equal(equipment.unarmedFrames.length,48);assert.equal(equipment.baseline,0);assert.deepEqual(equipment.result.map(e=>e.slot),['weapon','chest','gloves','pants','boots','ring','amulet',...(['warrior','paladin'].includes(classId)?['shield']:[])],'every supported active slot at the first shield level; retired headgear is excluded');for(const e of equipment.result)assert.ok(e.commands>e.previous,'Painted equipment layer did not change for '+classId+'/'+e.slot);assert.equal(equipment.cleared,equipment.baseline,'Unequipping must clear every visible gear layer');
    await page.screenshot({path:root+'/work/browser/painted-'+classId+'.png'});console.log('PASS actual painted class body,8directions,opposite strides,attack,hurt,socket and all allowed equipped slots',classId);
    if(classId==='warrior'){
     const checkResidency=async()=>{

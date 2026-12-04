@@ -1,3 +1,4 @@
+import {historicalRelease38Runtime} from './preservedRelease50Source.mjs';
 import {readBeforeCharacterTravel} from './preservedCharacterTravelSource.mjs';
 import {withoutMonsterMaterialRegistration} from './preservedItemRegistry.mjs';
 import test from 'node:test';
@@ -18,10 +19,21 @@ const sha=buffer=>createHash('sha256').update(buffer).digest('hex');
 test('the reference set uses seven existing IDs, real requirements and warrior-only appearance mapping',()=>{
  assert.equal(WARRIOR_REFERENCE_ITEMS.length,7);assert.deepEqual(WARRIOR_REFERENCE_ITEMS.map(id=>ITEM_DEFS[id].level),[4,1,1,1,1,1,5]);
  const hero=createCharacter({classId:'warrior',level:5,equipment:{},inventory:WARRIOR_REFERENCE_ITEMS.map(id=>({id,rarity:'common'}))});
- while(hero.inventory.length)assert.equal(equipItem(hero,0).ok,true);assert.equal(Object.keys(hero.equipment).length,7);
+ while(hero.inventory.length)assert.equal(equipItem(hero,0).ok,true);assert.equal(Object.keys(hero.equipment).length,6);assert.deepEqual(hero.retiredHeadgear,[{id:'helmet_0',rarity:'common'}],'approved retirement archives the historical seventh painted item without deleting it');
  for(const [slot,item]of Object.entries(hero.equipment)){assert.equal(warriorEquipmentArt(hero,slot).id,item.id);for(const other of ['archer','mage','paladin','assassin','cannoneer'])assert.equal(warriorEquipmentArt({...hero,classId:other},slot),null);}
  const under=createCharacter({classId:'warrior',level:4,inventory:[{id:'shield_1',rarity:'common'}]});assert.deepEqual(equipItem(under,0),{ok:false,reason:'level'});
  assert.equal(warriorEquipmentArt({...hero,equipment:{weapon:{id:'weapon_warrior_2'}}},'weapon'),null,'do not claim the next tier has its own painted set');
+});
+
+// The later owner-approved headgear retirement supersedes playability only.
+// Keep the original seven-item equip/unequip acceptance on the pinned prior runtime.
+test('pinned pre-retirement reference set retains its seven-item historical acceptance',async()=>{
+ const [{createCharacter:oldCharacter},{equipItem:oldEquip,unequipItem:oldUnequip}]=await Promise.all([historicalRelease38Runtime('js/characters/Character.js'),historicalRelease38Runtime('js/equipment/items.js')]);
+ const hero=oldCharacter({classId:'warrior',level:5,equipment:{},inventory:WARRIOR_REFERENCE_ITEMS.map(id=>({id,rarity:'common'}))});
+ while(hero.inventory.length)assert.equal(oldEquip(hero,0).ok,true);
+ assert.equal(Object.keys(hero.equipment).length,7);
+ for(const slot of Object.keys(hero.equipment))assert.equal(oldUnequip(hero,slot),true);
+ assert.equal(hero.inventory.length,7);assert.deepEqual(hero.equipment,{});
 });
 
 test('all seven runtime PNGs are distinct transparent images with nonempty bounded atlas frames',()=>{
@@ -56,7 +68,7 @@ test('normal equip, unequip and saved reload preserve the real catalogue stats w
  const map=new Map();globalThis.localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const hero=createCharacter({classId:'warrior',level:5,equipment:{},inventory:WARRIOR_REFERENCE_ITEMS.map(id=>({id,rarity:'rare'}))});while(hero.inventory.length)assert.equal(equipItem(hero,0).ok,true);
  const before=equipmentStats(hero);assert.equal(Save.write(hero,1),true);const loaded=Save.load(1);assert.deepEqual(loaded.equipment,hero.equipment);assert.deepEqual(equipmentStats(loaded),before);
- for(const slot of Object.keys(loaded.equipment))assert.equal(unequipItem(loaded,slot),true);assert.equal(loaded.inventory.length,7);assert.deepEqual(loaded.equipment,{});
+ for(const slot of Object.keys(loaded.equipment))assert.equal(unequipItem(loaded,slot),true);assert.equal(loaded.inventory.length,6);assert.deepEqual(loaded.retiredHeadgear,[{id:'helmet_0',rarity:'rare'}]);assert.deepEqual(loaded.equipment,{});
  const bare=createCharacter({equipment:{},inventory:[]});assert.equal(Save.write(bare,2),true);assert.deepEqual(Save.load(2).inventory,[],'no appearance module injects equipment into ordinary saves');
 });
 

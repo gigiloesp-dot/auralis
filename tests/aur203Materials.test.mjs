@@ -1,3 +1,4 @@
+import {currentMaterialDisplayName,historicalRelease38Runtime} from './preservedRelease50Source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -9,6 +10,7 @@ import {itemIcon,itemIconKind,RARITY_COLORS} from '../js/ui/itemIcons.js';
 import {insertStack,compactStacks} from '../js/equipment/stacking.js';
 import {pngAlpha} from './pngAlpha.mjs';
 
+const {localizedItemName:historicalItemName}=await historicalRelease38Runtime('js/i18n/entityNames.js');
 const entries=Object.entries(AUR203_MATERIALS),sha=data=>createHash('sha256').update(data).digest('hex');
 const expectedTypes=['aur203ChestnutCrab','aur203ReedHeron','aur203LanternSnail','aur203AcornHopper','aur203Sundew','aur203MossToad','aur203AmberDragonfly','aur203FernNewt','aur203RimeWalrus','aur203PowderMuskox','aur203ObsidianCentipede','aur203CrystalJelly','aur203PorcelainBellWalker','aur203MossAxolotl','aur203PrismCuttlefish','aur203ScrollTripod','aur203SandstoneTrilobite','aur203GlassJerboa','aur203PitcherCactus','aur203DuneSailray'];
 
@@ -21,7 +23,7 @@ test('twenty immutable additive materials have three distinct localized names an
   assert.equal(definition.level,index<8?1:index<12?22:index<16?35:42);
   for(const key of ['attack','defense','allowedClasses','tier','rarity','dropChance','craftingValue'])assert.equal(definition[key],undefined,id+'/'+key);
   assert.equal(definition.name,definition.names.ru);
-  for(const language of ['ru','en','es']){const name=localizedItemName({id},definition,language);assert.equal(name,definition.names[language]);assert.ok(name.length>=8&&name.length<90);if(language!=='ru')assert.doesNotMatch(name,/[А-Яа-яЁё]/);}
+  for(const language of ['ru','en','es']){const name=localizedItemName({id},definition,language);assert.equal(historicalItemName({id},definition,language),definition.names[language],'exact historical display contract');assert.equal(name,currentMaterialDisplayName(id,definition,language),'exact approved display-only correction');assert.ok(name.length>=8&&name.length<90);if(language!=='ru')assert.doesNotMatch(name,/[А-Яа-яЁё]/);}
  }
  for(const language of ['ru','en','es'])assert.equal(new Set(entries.map(([,def])=>def.names[language])).size,20);
 });

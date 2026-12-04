@@ -12,7 +12,7 @@ import {DESERT_BOSSES} from '../js/monsters/desertBossData.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {describeChunk,riverBlocked} from '../js/world/chunkGeometry.js';
-import {moveWithCollision,lineClear,segmentDistanceSquared} from '../js/combat/geometry.js';
+import {blocksPoint,moveWithCollision,lineClear,segmentDistanceSquared} from '../js/combat/geometry.js';
 import {combatSpec,skillEffect} from '../js/combat/skillRuntime.js';
 import {getSkills} from '../js/skills/skillData.js';
 import {AttackCycle} from '../js/combat/attackTiming.js';
@@ -40,7 +40,7 @@ export function stoneGiantArena(){
  const descriptor=DESERT_BOSSES.find(d=>d.id==='desert-world-stone-giant');assert.ok(descriptor);const home={x:descriptor.x,y:descriptor.y},content={...getRegionContent('desert'),dungeons:DUNGEONS.filter(d=>d.region==='desert')},obstacles=[];
  const bound=1150;for(let cy=Math.max(0,Math.floor((home.y-bound)/512));cy<=Math.min(Math.ceil(content.height/512)-1,Math.floor((home.y+bound)/512));cy++)for(let cx=Math.max(0,Math.floor((home.x-bound)/512));cx<=Math.min(Math.ceil(content.width/512)-1,Math.floor((home.x+bound)/512));cx++)obstacles.push(...describeChunk(content,cx,cy).obstacles);
  const cells=new Map(),cellSize=128;let largestRadius=0;for(const o of obstacles){largestRadius=Math.max(largestRadius,o.r||0);const key=Math.floor(o.x/cellSize)+','+Math.floor(o.y/cellSize);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(o);}
- const walkable=(x,y,radius=12,flight=false)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>content.width-radius||y>content.height-radius||riverBlocked(content,x,y,radius))return false;const pad=radius+largestRadius;for(let cy=Math.floor((y-pad)/cellSize);cy<=Math.floor((y+pad)/cellSize);cy++)for(let cx=Math.floor((x-pad)/cellSize);cx<=Math.floor((x+pad)/cellSize);cx++)for(const o of cells.get(cx+','+cy)||[]){if(flight&&!o.flightBlocked&&o.kind!=='house'&&o.kind!=='cliff'&&!(o.r>28))continue;if((x-o.x)**2+(y-o.y)**2<(radius+o.r)**2)return false;}return true;};
+ const walkable=(x,y,radius=12,flight=false)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>content.width-radius||y>content.height-radius||riverBlocked(content,x,y,radius))return false;const pad=radius+largestRadius;for(let cy=Math.floor((y-pad)/cellSize);cy<=Math.floor((y+pad)/cellSize);cy++)for(let cx=Math.floor((x-pad)/cellSize);cx<=Math.floor((x+pad)/cellSize);cx++)for(const o of cells.get(cx+','+cy)||[]){if(flight&&!o.flightBlocked&&o.kind!=='house'&&o.kind!=='cliff'&&!(o.r>28))continue;if(blocksPoint(o,x,y,radius))return false;}return true;};
  return {descriptor,home,content,obstacles,walkable,bakedChunkRadius:bound};
 }
 function geometryDanger(p,g,margin=16){

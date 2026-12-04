@@ -56,7 +56,7 @@ test('legacy overlays preserve all original residents, base kinds, names, drops 
 
 test('every legacy actor uses exact preserved origins for32 old poses and measured origins for16 new poses',async()=>{
  for(const row of fixture.entries){
-  const entry=upgrades[row.id],sprite={setOrigin(x,y){this.originX=x;this.originY=y;return this;},setScale(){return this;},setFrame(f){this.frame=f;return this;},setTint(){return this;},clearTint(){return this;},destroy(){}};
+  const entry=upgrades[row.id],sprite={texture:{key:entry.key},frame:{name:'idle/s'},setTexture(key,frame){this.texture={key};this.frame={name:frame};return this;},setOrigin(x,y){this.originX=x;this.originY=y;return this;},setScale(){return this;},setFrame(f){this.frame={name:f};return this;},setTint(){return this;},clearTint(){return this;},destroy(){}};
   let released=0;const scene={actorTextures:{acquire(){return{ready:Promise.resolve(true),release(){released++;}};}},add:{image(){return sprite;}}},root={scene,add(){}};
   const actor=new PaintedActor(scene,root,entry);assert.equal(await actor.ready,true);
   const seen=new Set();

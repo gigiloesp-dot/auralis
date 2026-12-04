@@ -1,3 +1,4 @@
+import {currentMaterialDisplayName,historicalRelease38Runtime} from './preservedRelease50Source.mjs';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -13,6 +14,7 @@ import {materialPrice,sellItem,merchantStock} from '../js/systems/trading.js';
 import {itemIcon,itemIconKind} from '../js/ui/itemIcons.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {pngAlpha} from './pngAlpha.mjs';
+const historicalLoot=await historicalRelease38Runtime('js/monsters/loot.js'),historicalIcons=await historicalRelease38Runtime('js/ui/itemIcons.js');
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 // Captured from the actual unmodified6df2a8c runtime before this feature.
 // 85groups x180seeded actualrolls cover all sixclasses,3levels,2luckvalues,
@@ -21,15 +23,17 @@ const baseline={"sourceCommit":"6df2a8c10bdea0ac2be78562c4574c2df23304f8","oldDe
 const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
 const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
 const sequence=(...values)=>()=>values.shift()??.99;
-function recordsFor(row){const records=[];for(const classId of classes)for(const level of [1,25,56])for(const luck of [5,50])for(const seed of [1,17,314,4096,0xdeadbeef]){
+function recordsFor(row,roll=rollMonsterLoot){const records=[];for(const classId of classes)for(const level of [1,25,56])for(const luck of [5,50])for(const seed of [1,17,314,4096,0xdeadbeef]){
  let state=seed>>>0,calls=0;const rng=()=>{calls++;state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
- const drops=rollMonsterLoot({classId,level,stats:{luck}},{level,loot:row.type,boss:!!row.bossType,bossType:row.bossType},rng),added=drops.filter(i=>Object.hasOwn(MONSTER_MATERIALS,i.id));
+ const drops=roll({classId,level,stats:{luck}},{level,loot:row.type,boss:!!row.bossType,bossType:row.bossType},rng),added=drops.filter(i=>Object.hasOwn(MONSTER_MATERIALS,i.id));
  if(!row.bossType&&Object.hasOwn(MONSTER_MATERIAL_BY_LOOT,row.type))calls-=1+added.length;
  else assert.equal(added.length,0,'wolf and bosses retain original drop sequence');
  records.push({classId,level,luck,seed,drops:drops.filter(i=>!Object.hasOwn(MONSTER_MATERIALS,i.id)),calls});
  }return records;}
-test('all old wolf and boss drops and RNG calls remain identical across12420seededrolls; old ordinary equipment outcomes stay identical in2880more',()=>{
- for(const row of baseline.rows)assert.equal(hash(JSON.stringify(recordsFor(row))),row.digest,(row.bossType||'ordinary')+'/'+row.type);
+test('historical seeded loot digests remain exact; current headgear retirement preserves RNG budgets, material outcomes and probability tables',()=>{
+ const bytes=readFileSync('tests/fixtures/thematic-release50-rolls.json');assert.equal(hash(bytes),'bed646f7df3af70f788daa297008e1a48e20d4a2389cae56ca98177a75380ab1');const current=JSON.parse(bytes);assert.equal(current.stage,'release50-with-retired-headgear');assert.equal(current.rows.length,baseline.rows.length);
+ for(const [index,row] of baseline.rows.entries()){const before=recordsFor(row,historicalLoot.rollMonsterLoot),now=recordsFor(row);assert.equal(hash(JSON.stringify(before)),row.digest,'exact historical '+(row.bossType||'ordinary')+'/'+row.type);assert.deepEqual([current.rows[index].bossType,current.rows[index].type],[row.bossType,row.type]);assert.equal(hash(JSON.stringify(now)),current.rows[index].digest,'exact current retired-headgear outcome');for(let i=0;i<now.length;i++){assert.equal(now[i].calls,before[i].calls,'retirement preserves RNG call budget');assert.deepEqual(now[i].drops.filter(d=>['wolfFang','wolfPelt'].includes(d.id)),before[i].drops.filter(d=>['wolfFang','wolfPelt'].includes(d.id)),'wolf materials unchanged');for(const d of now[i].drops)assert.notEqual(ITEM_DEFS[d.id]?.slot,'helmet','retired headgear never drops');}}
+ assert.deepEqual(MATERIAL_DROP_RATES,historicalLoot.MATERIAL_DROP_RATES);assert.deepEqual(NORMAL_EQUIPMENT_RATES,historicalLoot.NORMAL_EQUIPMENT_RATES);assert.deepEqual(BOSS_LOOT_TABLES,{...historicalLoot.BOSS_LOOT_TABLES,dungeon:{...historicalLoot.BOSS_LOOT_TABLES.dungeon,slots:['weapon','chest','pants','gloves','shield','weapon']}},'only explicit dungeon headgear replacement changes boss tables');
  for(const type of ['other','__proto__','constructor','toString']){let calls=0;assert.deepEqual(rollLoot(createCharacter(),{type},()=>{calls++;return .99;}),[]);assert.equal(calls,1,'unknown labels cannot create inherited material entries');}
  assert.deepEqual(MATERIAL_DROP_RATES,{wolfFang:.175,wolfPelt:.10});assert.deepEqual(NORMAL_EQUIPMENT_RATES,{common:.008,uncommon:.003,rare:.001,epic:.0001,legendary:0});
  assert.deepEqual(BOSS_LOOT_TABLES.mini.groups.map(g=>g.chance),[.20,.03,.007,.001]);assert.equal(BOSS_LOOT_TABLES.world.groups.at(-1).chance,.0001);
@@ -39,7 +43,7 @@ test('sixteen prior and eighty-four new non-equipment materials preserve every p
  assert.equal(Object.keys(original).length,baseline.oldDefs.count);assert.equal(hash(JSON.stringify(original)),baseline.oldDefs.sha256);assert.equal(Object.values(MONSTER_MATERIALS).filter(d=>!d.aur203Material).length,16);assert.equal(Object.keys(MONSTER_MATERIALS).length,100);
  assert.equal(Object.keys(ITEM_DEFS).length,baseline.oldDefs.count+16+84);
  const types=new Set(Object.values(MONSTER_TYPES).filter(k=>!k.boss&&k.loot!=='wolf').map(k=>k.loot));assert.deepEqual(new Set(Object.keys(MONSTER_MATERIAL_BY_LOOT)),types);
- for(const[id,d]of Object.entries(MONSTER_MATERIALS)){assert.equal(d.slot,null);assert.equal(d.saleValue,0);assert.equal(d.monsterMaterial,true);assert.equal(d.attack,undefined);assert.equal(d.defense,undefined);assert.equal(d.allowedClasses,undefined);assert.ok(itemDefinition({id}));for(const l of ['ru','en','es'])assert.equal(itemName({id},l),d.names[l]);assert.equal(new Set(Object.values(d.names)).size,3);}
+ for(const[id,d]of Object.entries(MONSTER_MATERIALS)){assert.equal(d.slot,null);assert.equal(d.saleValue,0);assert.equal(d.monsterMaterial,true);assert.equal(d.attack,undefined);assert.equal(d.defense,undefined);assert.equal(d.allowedClasses,undefined);assert.ok(itemDefinition({id}));for(const l of ['ru','en','es'])assert.equal(itemName({id},l),currentMaterialDisplayName(id,d,l));assert.equal(new Set(Object.values(d.names)).size,3);}
  for(const classId of classes){const h=createCharacter({classId,level:56});assert.deepEqual(h.inventory,[]);assert.ok(merchantStock(h,{role:'merchant'}).every(i=>!Object.hasOwn(MONSTER_MATERIALS,i.id)));}
 });
 test('every original ordinary species has an actual thematic drop while equipment remains its separate first roll',()=>{
@@ -58,9 +62,9 @@ test('thematic drops remain anonymouschests,stack,persist inall3slots,and never 
  const restored=createCharacter(Save.load(slot));assert.equal(restored.inventory.find(i=>i.id===id).quantity,5);assert.equal(groundLootState(restored).drops[drop.id],undefined);assert.equal(createGroundDrops(restored,corpse,[item],1000).reason,'duplicate');assert.equal(materialPrice(item),0);assert.equal(sellItem(restored,restored.inventory.findIndex(i=>i.id===id)).ok,false);assert.equal(restored.gold,123);
  }
 });
-test('all one hundred materials render distinct original transparent PNG icons and all unaffected original item/potion SVGs stay identical',()=>{
+test('all one hundred materials keep original transparent PNG icons; equipment SVGs remain exact and only two approved potion pictures change',()=>{
  const seen=new Set();for(const[id,def]of Object.entries(MONSTER_MATERIALS)){const png=pngAlpha(def.iconURL);assert.equal(png.width,128);assert.equal(png.height,128);assert.ok(png.alpha.filter(a=>a===0).length>png.alpha.length*.25);assert.ok(png.alpha.filter(a=>a>=128).length>500);for(let n=0;n<128;n++)assert.equal(png.alpha[n]+png.alpha[127*128+n]+png.alpha[n*128]+png.alpha[n*128+127],0);seen.add(hash(readFileSync(def.iconURL)));assert.equal(itemIconKind({id},def),id);assert.ok(itemIcon({id,rarity:'rare'},def).includes('href="'+def.iconURL+'"'));}
- assert.equal(seen.size,100);const icons=[];for(const[id,def]of Object.entries(ITEM_DEFS)){if(Object.hasOwn(MONSTER_MATERIALS,id))continue;for(const rarity of ['common','uncommon','rare','epic','legendary'])icons.push(itemIcon({id,rarity},itemIconKind({id},def)==='paladinSword'?{...def,allowedClasses:undefined}:def));}for(const id of ['hpPotion','mpPotion'])icons.push(itemIcon({id},undefined));assert.equal(hash(JSON.stringify(icons)),'284936a999ed4ac9e7655e5613b81700b394d0503f9f9cfe08f2b3c59a504e15');
+ assert.equal(seen.size,100);const icons=[];for(const[id,def]of Object.entries(ITEM_DEFS)){if(Object.hasOwn(MONSTER_MATERIALS,id))continue;for(const rarity of ['common','uncommon','rare','epic','legendary'])icons.push(itemIcon({id,rarity},itemIconKind({id},def)==='paladinSword'?{...def,allowedClasses:undefined}:def));}const historical=[];for(const[id,def]of Object.entries(ITEM_DEFS)){if(Object.hasOwn(MONSTER_MATERIALS,id))continue;for(const rarity of ['common','uncommon','rare','epic','legendary'])historical.push(historicalIcons.itemIcon({id,rarity},historicalIcons.itemIconKind({id},def)==='paladinSword'?{...def,allowedClasses:undefined}:def));}assert.deepEqual(icons,historical,'all original equipment art remains byte-identical');for(const id of ['hpPotion','mpPotion']){historical.push(historicalIcons.itemIcon({id},undefined));const current=itemIcon({id},undefined);assert.match(current,new RegExp('assets/icons/potions/'+(id==='hpPotion'?'health':'mana')+'\\.png'));icons.push(current);}assert.equal(hash(JSON.stringify(historical)),'284936a999ed4ac9e7655e5613b81700b394d0503f9f9cfe08f2b3c59a504e15');assert.equal(hash(JSON.stringify(icons)),'705632050ed0e988338ba7a83879ca11dbf0e7be770dd8cefd11b0872afadacb');
  for(const url of ['javascript:alert(1)','assets/icons/monster-materials/x.png" onload="alert(1)','assets/icons/monster-materials/../x.png','https://outside.example/icon.png'])assert.ok(!itemIcon({id:'unsafe'},{monsterMaterial:true,iconURL:url}).includes('href='));assert.ok(!itemIcon({id:'x" onload="bad'},{...MONSTER_MATERIALS.boarTusk}).includes('onload='));
 });
 

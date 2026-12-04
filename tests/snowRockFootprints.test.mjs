@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRegionContent} from '../js/world/regionContent.js';
-import {describeChunk,worldWalkable} from '../js/world/chunkGeometry.js';
+import * as currentGeometry from '../js/world/chunkGeometry.js';
+import {beforeGatheringRockRepair} from './preservedNorthGatheringRock.mjs';
+const {world:historicalWorld,geometry:{describeChunk,worldWalkable}}=await beforeGatheringRockRepair();
 import {blocksPoint} from '../js/combat/geometry.js';
 import {surfaceDepth} from '../js/world/surface.js';
 import {snowRockDrawDepth} from '../js/world/snowRockFootprints.js';
 import {recoverPosition} from '../js/world/recoverPosition.js';
 
-const c=getRegionContent('north');
+const c=historicalWorld.getRegionContent('north');
 const cases=[
  {p:{x:2456,y:2452},anchor:[2510,2415],blocked:false},
  {p:{x:2609,y:2511},anchor:[2650,2510],blocked:true},
@@ -33,4 +35,13 @@ test('ordinary northern boulders use a stone foundation when the local road is c
  const d=chunk.decorations.find(d=>d.x===other.x&&d.y===other.y);
  assert.ok(Number.isFinite(d.rockContactDepth));
  assert.ok(d.rockContactDepth<surfaceDepth(c,d.x,d.y),'contact is above the transparent bottom strip');
+});
+
+
+test('current northern gathering repair preserves all four reported feet outcomes and the full shifted boulder draw depth',()=>{
+ const live=getRegionContent('north');
+ for(const {p,blocked} of cases)assert.equal(currentGeometry.worldWalkable(live,p.x,p.y),!blocked,'the original reported feet outcome stays exact');
+ const chunk=currentGeometry.describeChunk(live,4,4),rock=chunk.decorations.find(d=>d.kind==='snowRock'&&Math.abs(d.x-2510.4146214723587)<1e-8),foot=chunk.obstacles.find(o=>o.x===rock.x&&o.y===rock.y);
+ assert.equal(rock.y,2318.9657994508743);assert.ok(foot.polygons);assert.ok(Number.isFinite(rock.rockContactDepth));
+ assert.ok(rock.rockContactDepth<surfaceDepth(live,2456,2452)+2,'the translated stone remains behind the originally reported hero feet');
 });

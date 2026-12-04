@@ -1,3 +1,4 @@
+import {readBeforeRelease50} from './preservedRelease50Source.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ assert.equal(sha(encounterBytes),'824e88a2735943bc8b0a184d77538816d691ced5356921
 const encounter=JSON.parse(encounterBytes);
 assert.equal(encounter.baseline,'774e32abb7024b65896feda29151446316723619');
 export function readBeforeAur211(path){
- const current=readFileSync(path),entry=encounter.files[path];if(!entry)return current;
+ const current=readBeforeRelease50(path),entry=encounter.files[path];if(!entry)return current;
  assert.equal(sha(current),entry.after,path+' exact authorized AUR211 balance source');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact v36 source');
