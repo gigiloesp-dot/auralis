@@ -12,7 +12,7 @@ export const ARCHER_SIDE_RUN='actor-archer-side-lean';
 export const ARCHER_VERTICAL_GAIT='actor-archer-vertical-gaits';
 export const ARCHER_DIAGONAL_GAIT='actor-archer-diagonal-gaits';
 export const ARCHER_GAIT_SHEETS=Object.freeze({
- [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-walk-natural.webp',
+ [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-walk-fixed.webp',
  [ARCHER_SIDE_RUN]:'assets/actors/heroes/base/archer-side-high-knee.webp',
  [ARCHER_VERTICAL_GAIT]:'assets/actors/heroes/base/archer-vertical-gaits.webp',
  [ARCHER_DIAGONAL_GAIT]:'assets/actors/heroes/base/archer-diagonal-gaits.webp'

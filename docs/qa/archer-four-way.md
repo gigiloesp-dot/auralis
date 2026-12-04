@@ -18,3 +18,6 @@ The December 4 comparison approved eight new lateral run drawings with more visi
 
 ## Short natural side walk
 The separately reviewed slow lateral cycle replaces the old jog frames when the stick is at half deflection or less. It adds a mild, roughly three-degree upper-body lean and uses a shorter 26 px contact step at the same movement speed. No leg stretching, collision or combat changes; the faster higher-knee bank and the other six directions are untouched.
+
+## Lateral walk swing-leg correction
+Keep a common character scale through the walk. The four raised/reaching poses rotate the swing thigh and shin at the measured joints with constant segment lengths, preserve the planted ankle and use the exact same speed, stride clock, and mild lean. This only changes the slow lateral atlas.
