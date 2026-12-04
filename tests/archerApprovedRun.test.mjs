@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {heroJoystickScale} from '../js/input/heroJoystickScale.js';
+import {heroJoystickScale,heroScreenPaceFactor,ARCHER_SIDE_PACE_FACTOR} from '../js/input/heroJoystickScale.js';
 import {APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_STEP,advanceApprovedArcherRun,approvedArcherRunPose} from '../js/characters/animations/approvedArcherRun.js';
 
 test('analog Archer pace ramps continuously and retains the previous full speed',()=>{
@@ -33,4 +33,15 @@ test('all eight exact approved side cells are ground-pinned for both facings',()
   }
   assert.equal(frames.size,8);
  }
+});
+
+test('Archer sideways movement matches diagonal screen pace and blends smoothly toward diagonals',()=>{
+ assert.ok(Math.abs(heroScreenPaceFactor('archer',1,0)-Math.sqrt(.4))<1e-12);
+ assert.equal(heroScreenPaceFactor('archer',-.4,0),ARCHER_SIDE_PACE_FACTOR);
+ assert.equal(heroScreenPaceFactor('archer',0,1),1);
+ for(const d of [-1,1])for(const a of [-1,1])assert.equal(heroScreenPaceFactor('archer',d,a),1);
+ assert.ok(heroScreenPaceFactor('archer',1,.15)>ARCHER_SIDE_PACE_FACTOR);
+ assert.ok(heroScreenPaceFactor('archer',1,.4)>.99);
+ assert.ok(Math.abs(heroScreenPaceFactor('archer',1,Math.tan(Math.PI/8)-1e-6)-1)<1e-9);
+ for(const id of ['warrior','mage','paladin','assassin','cannoneer'])assert.equal(heroScreenPaceFactor(id,1,0),1);
 });

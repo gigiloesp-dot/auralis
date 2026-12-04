@@ -3,3 +3,6 @@ The December 4 reviewed front/back comparisons provided distinct walk and run sp
 
 ## Diagonal extension
 The next approved comparison adds rear three-quarter (NE/NW) and front three-quarter (SE/SW) walk and run banks. NE and SE use the exact approved stage ordering and NW and SW mirror those frames with handed equipment sockets retained. The diagonal phase advances only on actual projected displacement. Cardinal art, motion, joystick threshold, save schema and combat are unchanged.
+
+## Sideways pace correction
+The owner's Android test found the Archer moving more quickly left/right. The horizontal world-speed modifier compensates for isometric stretch and makes horizontal and diagonal movement equally fast on-screen at the same touch magnitude. The modifier blends smoothly to 1 before a diagonal direction. Vertical/diagonal speeds, other classes, attack behavior and art are unchanged. Movement animation still follows actual displacement, including the planted foot.

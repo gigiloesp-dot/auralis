@@ -16,7 +16,7 @@ assert.equal(ledger.current,'7619de5b45bbfe37b9d0b69bc4e87f9988a6da63');
 // evidence. Reconstruct only the exact old bytes for the changed files,
 // verifying both sides against immutable source digests.
 const approvedBytes=readFileSync('tests/fixtures/post-release50-approved-deltas.json');
-assert.equal(sha(approvedBytes),'d2b1a27098928f1a626744fe7412856515367c4019266c3b6976d85e0d49189d');
+assert.equal(sha(approvedBytes),'69faf52f9cab3239cf7c6abc116e388fd5dd3da979ee1433cad39201af8707ab');
 const approved=JSON.parse(approvedBytes);
 assert.equal(approved.ledgerAnchor,ledger.current);
 assert.equal(approved.historical,'e899cafa75ab24d07ff3334499f7499c979ff4af');

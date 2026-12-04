@@ -1,5 +1,5 @@
 import {ARCHER_GAIT_CELL,ARCHER_GAIT_SHEETS} from '../characters/animations/archerGaits.js';
-import {heroJoystickScale} from '../input/heroJoystickScale.js';
+import {heroJoystickScale,heroScreenPaceFactor} from '../input/heroJoystickScale.js';
 import {APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL} from '../characters/animations/approvedArcherRun.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {EquipmentPanel} from '../ui/EquipmentPanel.js';
@@ -71,7 +71,7 @@ export class WorldScene extends Phaser.Scene{
   this.playNow+=dt*1000;this.world.tickTerrain(dt);
   const oldX=h.x,oldY=h.y;
   const joystickScale=heroJoystickScale(h.classId,this.axis.x,this.axis.y);
-  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,h.speed*joystickScale*heroMovementMultiplier(h,this.playNow),dt);
+  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,h.speed*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow),dt);
   const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;

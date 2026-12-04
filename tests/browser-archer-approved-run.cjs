@@ -29,7 +29,7 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',
       if(s.controls.pointerId===null)return;
       const a=s.rig.painted,v=a.sprite,h=s.hero;
       const ground=s.project(h.x,h.y);
-      window.approvedRecords.push({x:h.x,y:h.y,groundX:ground.x,t:s.playNow,tx:v.texture.key,
+      window.approvedRecords.push({x:h.x,y:h.y,groundX:ground.x,groundY:ground.y,t:s.playNow,tx:v.texture.key,
        frame:a.approvedRunFrame,phase:a.gaitPhase,pace:a.archerGaitPace,flip:v.flipX,bodyX:v.x,bodyY:v.y,state:s.rig.animationState});
      };
      s.events.on('postupdate',window.approvedListener);
@@ -57,21 +57,26 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',
     if(Math.floor(a.phase*2)===Math.floor(b.phase*2))assert.ok(Math.abs(x(a)-x(b))<.08,JSON.stringify([a,b]));
    }
    await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;return s.rig.animationState==='idle'&&a.approvedRunFrame===null&&a.sprite.x===0&&!a.sprite.flipX;});
-   return v;
+   return {world:v,screen:Math.hypot(z.groundX-a.groundX,z.groundY-a.groundY)*1000/(z.t-a.t)};
   }
   const low=await sample(.34,[1,0]),mid=await sample(.62,[1,0]),full=await sample(1,[1,0]),west=await sample(1,[-1,0]);
   const northWalk=await sample(.37,[0,-1]),northRun=await sample(1,[0,-1]),southWalk=await sample(.37,[0,1]),southRun=await sample(1,[0,1]);
-  assert.ok(northRun>northWalk*1.6&&southRun>southWalk*1.6);
+  assert.ok(northRun.world>northWalk.world*1.6&&southRun.world>southWalk.world*1.6);
   const diag=[];
   for(const [sx,sy] of [[1,-1],[-1,-1],[1,1],[-1,1]]){
    const vec=[sx*Math.SQRT1_2,sy*Math.SQRT1_2];
    const walk=await sample(.4,vec),run=await sample(1,vec);
-   assert.ok(run>walk*1.6,JSON.stringify({vec,walk,run}));
+   assert.ok(run.world>walk.world*1.6,JSON.stringify({vec,walk,run}));
    diag.push([sx,sy,walk,run]);
   }
   const base=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.speed);
-  assert.ok(low<mid*.8&&mid<full*.85,JSON.stringify({low,mid,full}));
-  assert.ok(full/base>.94&&full/base<=1.02&&Math.abs(west-full)<base*.06,JSON.stringify({base,full,west}));
+  assert.ok(low.world<mid.world*.8&&mid.world<full.world*.85,JSON.stringify({low,mid,full}));
+  assert.ok(Math.abs(full.world/base-Math.sqrt(.4))<.02&&Math.abs(west.world-full.world)<base*.03,JSON.stringify({base,full,west}));
+  for(const [,,walk,run] of diag){
+   assert.ok(Math.abs(run.world/base-1)<.02);
+   assert.ok(Math.abs(run.screen-full.screen)<2,JSON.stringify({run,full}));
+  }
+  assert.ok(Math.abs(northRun.world/base-1)<.02&&Math.abs(southRun.world/base-1)<.02);
   await lane([1,0]);
   const attack=await p.locator('#attack').boundingBox(),fire={id:2,x:attack.x+attack.width/2,y:attack.y+attack.height/2};
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(.62,[1,0])]});
