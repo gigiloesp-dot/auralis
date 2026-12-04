@@ -1,3 +1,4 @@
+import {archerRankValues} from '../skills/archerExpansion.js';
 // Values describe the actual rank effects; class-specific protection is not shared.
 const TEXT={
  ru:{damage:'Базовый множитель урона',duration:'Длительность',seconds:'сек.',heal:'Восстановление HP',guard:'Снижение входящего урона',evade:'Шанс уклонения',rage:'Бонус урона',focus:'Обычные атаки без промахов; критический шанс +20%',rank:'Параметры ранга',blocks:'Блоков',absorb:'Щит от максимального HP',aura:'Лечение в секунду от максимального HP',trap:'Ловушка ожидает цель до 12 секунд',pulses:'Волны',delay:'Задержка'},
@@ -6,7 +7,8 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
- if(effect==='heal')line=`${t.heal}: ${20+4*r}%`;
+ if(skill.expansion&&effect==='veil')line=`${t.guard}: ${archerRankValues(r).wardReduction}% · ${t.duration}: 5 ${t.seconds}`;
+ else if(effect==='heal')line=`${t.heal}: ${20+4*r}%`;
  else if(effect==='guard'){
   const reduction={warrior:45,paladin:65,cannoneer:35,mage:45}[classId]||45;line=`${t.guard}: ${reduction}%`;
   if(classId==='paladin')line+=` · ${t.blocks}: ${1+Math.floor(r/2)}`;
@@ -35,6 +37,24 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansion){
+  const v=archerRankValues(r),fmt=n=>Math.round(n*100),lang=language;
+  const trio=(ru,en,es)=>({ru,en,es}[lang]||ru);
+  const values={
+   pierce:[`${t.targets}: 3 · 100 / 70 / 48%`],
+   venomArrow:[`${t.periodic}: ${fmt(v.poisonPerTick)}% · ${v.poisonSeconds} ${t.s}`],
+   retreatShot:[trio('Шаг от цели','Step away from target','Retroceso desde el objetivo')+`: ${v.retreat} ${t.units}`],
+   huntMark:[trio('Урон по отмеченной цели','Damage against the marked enemy','Daño contra el objetivo marcado')+`: +${v.markBonus}% · ${v.markSeconds} ${t.s}`],
+   ricochet:[`${t.targets}: 3 · 100 / 64 / 42% · ${radius(108)}`],
+   frostBurst:[`${radius(85)} · ${t.nearbySlow}: ${v.slowSeconds} ${t.s}`,trio('Урон по соседним врагам: 38%','Damage to nearby enemies: 38%','Daño a enemigos cercanos: 38%')],
+   veil:[],
+   finishingArrow:[trio('Бонус ниже 30% ОЗ','Bonus below 30% HP','Bonificación con menos del 30% de HP')+`: +${v.finishBonus}%`],
+   bindCircle:[`${radius(110)} · ${trio('Подтягивает максимум на','Pull distance up to','Atracción de hasta')} ${v.pull} ${t.units}`],
+   emberField:[`${radius(104)} · ${t.wave}: 1 ${t.s} · 3 × 40%`],
+  };
+  return values[skill.effect]||[];
+ }
+
  if(index===0&&classId==='warrior')lines.push(`${t.armor}: 50% · ${3+r} ${t.s}`);
  if(index===1&&classId==='warrior')lines.push(`${t.counter}: ${r*2+Math.max(1,Math.round((hero.stats?.endurance||5)*.2))} · ${radius(80)}`);
  if(index===1&&classId==='mage')lines.push(`${t.nearbySlow}: 55% · 1.5 ${t.s} · ${radius(100)}`);
@@ -59,4 +79,16 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  if(classId==='mage'&&index===4)lines.push(`${radius(145)} · ${t.periodic}: ${r*4} · 3 ${t.s}`);
  if(classId==='cannoneer'&&index===4)lines.push(`${radius(165)} · ${t.stun}: 800 ${t.ms}`);
  return lines;
+}
+
+export function passiveRankDescription(key,r,language='ru'){
+ const l={
+  guard:[`+${r} физ. и маг. защиты`,`+${r} physical and magic defense`,`+${r} a las defensas física y mágica`],
+  style:[`+${r} п. п. шанса крита стоя`,`+${r} pp critical chance while stationary`,`+${r} p. p. de crítico al estar quieta`],
+  quiver:[`−${r} ОМ за новый навык`,`−${r} MP per new skill`,`−${r} PM por habilidad nueva`],
+  distance:[`+${r*3}% урона при дальнем попадании`,`+${r*3}% damage on long-range hits`,`+${r*3}% de daño en impactos lejanos`],
+  breath:[`+${r} ОМ за прямое добивание`,`+${r} MP for a direct finishing hit`,`+${r} PM por un golpe final directo`],
+  rhythm:[`−${r*.5} сек. перезарядки новых навыков`,`−${r*.5} sec. new-skill cooldown`,`−${r*.5} s de recarga de habilidades nuevas`],
+ };
+ return l[key]?.[language==='en'?1:language==='es'?2:0]||'';
 }

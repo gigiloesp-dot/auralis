@@ -1,3 +1,4 @@
+import {ARCHER_EXPANSION,ARCHER_PASSIVE_TRAITS,archerPassiveId} from './archerExpansion.js';
 import {skillIcon} from '../assets/skillIcons.js';
 import {SKILL_TRANSLATIONS} from '../i18n/skillNames.js';
 export const SKILL_DATA=Object.freeze({
@@ -8,6 +9,32 @@ export const SKILL_DATA=Object.freeze({
  assassin:[['Удар тени',1,'✥','Перемещение за спину цели и критический удар'],['Уклонение',5,'◈','Повышает уклонение'],['Ядовитый клинок',12,'☠','Отравляет цель'],['Теневой шаг',20,'➤','Быстрое перемещение'],['Смертельный удар',30,'✴','Добивает ослабленную цель, мгновенно нанося оставшийся урон яда']],
  cannoneer:[['Заряженный выстрел',1,'✹','Зарядка 1 секунду, взрыв и отбрасывание'],['Броня механика',5,'⬡','Снижает урон и замедляет близких атакующих'],['Картечь',12,'✷','Выстрел по области'],['Пороховой заряд',20,'◉','Усиливает урон и добавляет взрыв снарядам'],['Большой взрыв',30,'✺','Взрыв через 0,9 секунды, оглушающий врагов']]
 });
-export const getSkills=(classId,language='ru')=>(SKILL_DATA[classId]||SKILL_DATA.warrior).map(([name,level,icon,description],index)=>({id:classId+'_'+index,name:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[0]||name,level,icon,iconSvg:skillIcon({classId,index}),description:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[1]||description,index,mana:8+index*7,cooldown:Math.max(3,5+index*2),power:Math.round(120+index*30)}));
+const originalSkills=(classId,language='ru')=>(SKILL_DATA[classId]||SKILL_DATA.warrior).map(([name,level,icon,description],index)=>({id:classId+'_'+index,name:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[0]||name,level,icon,iconSvg:skillIcon({classId,index}),description:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[1]||description,index,mana:8+index*7,cooldown:Math.max(3,5+index*2),power:Math.round(120+index*30)}));
+export function getSkills(classId,language='ru'){
+ const original=originalSkills(classId,language);
+ if(classId!=='archer')return original;
+ return [...original,...ARCHER_EXPANSION.map((row,i)=>{
+  const index=i+5,[name,description]=row[language]||row.ru;
+  const {effect,level,mana,cooldown,power,branch,icon}=row;
+  return {id:'archer_'+index,index,name,description,effect,level,mana,cooldown,power,branch,icon,iconSvg:skillIcon({classId,index}),expansion:true};
+ })];
+}
+export function getRankedPassives(classId,language='ru'){
+ if(classId!=='archer')return [];
+ return ARCHER_PASSIVE_TRAITS.map(p=>{
+  const [name,description]=p[language]||p.ru;
+  return {id:archerPassiveId(p.key),classId,key:p.key,type:'passive',level:p.level,maxRank:5,automatic:true,ranked:true,name,description,iconSvg:skillIcon({classId,index:p.index})};
+ });
+}
+export const getLearnableSkills=(classId,language='ru')=>[...getSkills(classId,language),...getRankedPassives(classId,language)];
+export const EXPANDED_SKILL_RANK_CAP=54;
+const ARCHER_RANK_GAPS=[0,5,11,18,26];
+// First purchase requires the unlock level. Late skills compress the rank path
+// so even the level-40 skill reaches rank five at 54, before the final two levels.
+export function skillRankLevel(skill,rank=1){
+ const step=Math.max(0,Math.min(4,Math.floor(rank)-1));
+ if(!skill.id.startsWith('archer_')&&!skill.ranked)return skill.level;
+ return skill.level+Math.round(ARCHER_RANK_GAPS[step]*Math.min(1,(EXPANDED_SKILL_RANK_CAP-skill.level)/26));
+}
 export function skillRank(hero,id){return Math.max(0,Math.floor(Number(hero.learnedSkills?.[id])||0));}
-export function learnSkill(hero,id){const skill=getSkills(hero.classId).find(s=>s.id===id);if(!skill||hero.level<skill.level||(hero.skillPoints||0)<1||skillRank(hero,id)>=5)return false;hero.learnedSkills??={};hero.learnedSkills[id]=skillRank(hero,id)+1;hero.skillPoints--;return true;}
+export function learnSkill(hero,id){const skill=getLearnableSkills(hero.classId).find(s=>s.id===id);if(!skill||hero.level<skillRankLevel(skill,skillRank(hero,id)+1)||(hero.skillPoints||0)<1||skillRank(hero,id)>=5)return false;hero.learnedSkills??={};hero.learnedSkills[id]=skillRank(hero,id)+1;hero.skillPoints--;return true;}

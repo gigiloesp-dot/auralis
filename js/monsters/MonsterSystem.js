@@ -1,3 +1,5 @@
+import {archerPassiveRank} from '../skills/archerExpansion.js';
+import {castArcherExpansion,archerMarkedDamage,archerVeilDamage} from '../combat/archerSkillEffects.js';
 import {patrolCampRadius,patrolPointAllowed,patrolSegmentAllowed} from './patrolTerritory.js';
 import {updateAur203Tactics,aur203IncomingDamage,alertAur203Pack,cancelAur203Tactics} from './aur203Tactics.js';
 import {tickStoneGiantEncounter,cancelStoneGiantEncounter} from './stoneGiantEncounter.js';
@@ -101,11 +103,12 @@ export class MonsterSystem{
  hurtHero(attack,now,magic=false,source=null){
   if(this.hero.hp<=0||this.safe())return;
   if(source){source.lastEngagedAt=now;if(!this.selected?.alive||!this.canSee(this.selected)||this.selected===source)this.select(source,now);}this.lastCombat=now;const evade=this.buffs.evade>now&&Math.random()<.65,spec=combatSpec(this.hero.classId);
-  let damage=evade?0:calculateDamage({attack,defense:magic?Math.round(equipmentStats(this.hero).defense*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense):equipmentStats(this.hero).defense+derivedAttributes(this.hero).defense+spec.defense});
+  const trainedDefense=archerPassiveRank(this.hero,'guard');
+  let damage=evade?0:calculateDamage({attack,defense:trainedDefense+(magic?Math.round(equipmentStats(this.hero).defense*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense):equipmentStats(this.hero).defense+derivedAttributes(this.hero).defense+spec.defense)});
   if(this.buffs.guard>now)damage=Math.ceil(damage*(this.hero.classId==='paladin'?.35:this.hero.classId==='cannoneer'?.65:.55));
   if(this.buffs.aura>now)damage=Math.ceil(damage*.55);
   if(this.buffs.iceWard>0&&this.buffs.guard>now){const absorbed=Math.min(damage,this.buffs.iceWard);damage-=absorbed;this.buffs.iceWard-=absorbed;for(const m of this.monsters)if(distance(m,this.hero)<100)m.slowUntil=now+1500;}
-  damage=guardBlock(this,damage,now);this.hero.hp=Math.max(0,this.hero.hp-damage);guardResponse(this,now);if(this.hero.hp<=0)for(const m of this.monsters)cancelAur203Tactics(m);if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();
+  damage=archerVeilDamage(this.buffs,damage,now);damage=guardBlock(this,damage,now);this.hero.hp=Math.max(0,this.hero.hp-damage);guardResponse(this,now);if(this.hero.hp<=0)for(const m of this.monsters)cancelAur203Tactics(m);if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();
  }
  safe(){return (this.content?.towns||Object.values(TOWNS)).some(t=>t.region===this.hero.region&&distance(this.hero,t.spawn||t)<t.safeRadius)||(this.content?.portals||[]).some(p=>p.safeRadius&&distance(this.hero,p)<p.safeRadius);}
  label(x,y,text,color='#fff1a0'){
@@ -177,9 +180,16 @@ export class MonsterSystem{
     const due=!m.visitKilled&&Date.now()>=m.respawnAt;
     const spawn=due?this.respawnPoint(m,now):null;
     if(!spawn){m.painted?.update('death',projectAngle(m.facing||0),dt);const fraction=Math.max(0,Math.min(1,((m.dyingUntil||0)-now)/350));m.body.alpha=fraction;m.body.rotation=m.paintedActive?0:(1-fraction)*1.1;if(!fraction){m.body.setVisible(false);m.shadow.setVisible(false);}continue;}
-    m.body.alpha=1;m.body.rotation=0;m.dyingUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
+    m.body.alpha=1;m.body.rotation=0;m.dyingUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.archerMark=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
    }
-   if(this.hero.hp>0&&m.poison&&now<m.poison.until&&now>=m.poison.next){m.poison.next=now+1000;this.hit(m,m.poison.damage,now);if(!m.alive)continue;}
+   if(this.hero.hp>0&&m.poison&&now>=m.poison.next){
+    const poison=m.poison;
+    if(Number.isInteger(poison.ticks)){
+     if(poison.ticks>0){poison.ticks--;poison.next+=1000;this.hit(m,poison.damage,now);}
+     if(poison.ticks<=0)m.poison=null;
+    }else if(now<poison.until){poison.next=now+1000;this.hit(m,poison.damage,now);}
+    if(!m.alive)continue;
+   }
    const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)&&patrolSegmentAllowed(this.content,m,x,y,profile.collisionRadius)}),intent=this.tacticalIntent(m,now,baseIntent);
    let {x:tx,y:ty,speed}=intent;const engaged=intent.engaged;
    if(engaged){this.lastCombat=now;m.lastEngagedAt=now;if(!intent.aur203Tactic&&visible&&profile.preferredDistance){if(dist<profile.preferredDistance*.65){tx=m.x+(m.x-this.hero.x);ty=m.y+(m.y-this.hero.y);speed*=.65;}else if(dist<profile.preferredDistance){tx=m.x;ty=m.y;}}}
@@ -221,22 +231,23 @@ export class MonsterSystem{
   if(now-this.lastCombat>=10000&&this.hero.hp>0&&now-this.lastRegen>=1000){this.lastRegen=now;const h=this.hero,old=h.hp+h.mp;h.hp=Math.min(h.maxHp,h.hp+Math.max(1,Math.round(h.maxHp*.07)));h.mp=Math.min(h.maxMp,h.mp+Math.max(1,Math.round(h.maxMp*.04)));if(h.hp+h.mp!==old)this.onChange();}
  }
  removeProjectile(p){p.body.destroy();this.projectiles=this.projectiles.filter(x=>x!==p);}
- launch(target,impact){
+ launch(target,impact,visualColor){
   const spec=combatSpec(this.hero.classId),pSpec=projectileSpec(spec.projectile),angle=Math.atan2(target.y-this.hero.y,target.x-this.hero.x),p={x:this.hero.x+Math.cos(angle)*25,y:this.hero.y+Math.sin(angle)*25,target,impact,speed:pSpec.speed,radius:pSpec.radius};
   if(!this.sight(this.hero,p,p.radius))return false;
-  const screen=this.view(p.x,p.y),muzzle=this.scene.rig?.weaponMuzzleScreen?.();p.initialDistance=distance(p,target);p.visualOffset=muzzle?{x:muzzle.x-screen.x,y:muzzle.y-(screen.y-18)}:{x:0,y:0};p.body=this.scene.add.circle(screen.x+p.visualOffset.x,screen.y-18+p.visualOffset.y,pSpec.radius,spec.color).setDepth(this.depth(p.x,p.y)+5);this.projectiles.push(p);return true;
+  const screen=this.view(p.x,p.y),muzzle=this.scene.rig?.weaponMuzzleScreen?.();p.initialDistance=distance(p,target);p.visualOffset=muzzle?{x:muzzle.x-screen.x,y:muzzle.y-(screen.y-18)}:{x:0,y:0};p.body=this.scene.add.circle(screen.x+p.visualOffset.x,screen.y-18+p.visualOffset.y,pSpec.radius,visualColor??spec.color).setDepth(this.depth(p.x,p.y)+5);this.projectiles.push(p);return true;
  }
  damage(multiplier=1,guaranteed=false,now=0,magicOverride){
-  const attrs=derivedAttributes(this.hero),magic=magicOverride??this.hero.classId==='mage',spec=combatSpec(this.hero.classId),critical=guaranteed||Math.random()<(attrs.criticalChance+(this.buffs.focus>now?20:0))/100;
+  const attrs=derivedAttributes(this.hero),magic=magicOverride??this.hero.classId==='mage',spec=combatSpec(this.hero.classId);
   let attack=(12+this.hero.level*2+equipmentStats(this.hero).attack+(magic?attrs.magicAttack:attrs.physicalAttack))*spec.attackMultiplier;
   // A held stick against a wall is not movement. Older/dev scene adapters
   // without a displacement sample retain their input-based interpretation.
   const moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
+  const critical=guaranteed||Math.random()<(attrs.criticalChance+(this.buffs.focus>now?20:0)+(moving?0:archerPassiveRank(this.hero,'style')))/100;
   if(moving)attack*=1-(spec.movingPenalty||0);if(this.buffs.rage>now)attack*=1.35;
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical})+(critical?Math.round((magic?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
  hit(m,amount,now,critical=false){
-  if(!m.alive||!Number.isFinite(amount)||amount<=0)return;amount=aur203IncomingDamage(m,amount,now);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);m.hp=Math.max(0,m.hp-amount);m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
+  if(!m.alive||!Number.isFinite(amount)||amount<=0)return;amount=aur203IncomingDamage(m,archerMarkedDamage(this.hero,m,amount,now),now);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);m.hp=Math.max(0,m.hp-amount);m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
    const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
@@ -247,9 +258,9 @@ export class MonsterSystem{
    const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollAur203GroundConsumables(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
   }
  }
- strike(m,now,multiplier=1,critical=false,projectile=true,after=()=>{},magicOverride){
-  const roll=this.damage(multiplier,critical,now,magicOverride),impact=target=>{if(!this.sight(this.hero,target)&&!projectile)return;this.hit(target,Math.max(1,roll.damage-Math.round((target.kind[roll.magic?'magicDefense':'defense']||0)*(target.armorBreakUntil>(this.now??now)&&!roll.magic?.5:1)*.45)),this.now??now,roll.critical);if(this.hero.classId==='cannoneer'&&this.buffs.powder>(this.now??now))for(const other of this.monsters)if(other!==target&&other.alive&&distance(other,target)<55&&this.sight(target,other))this.hit(other,Math.max(1,Math.round(roll.damage*.25)),this.now??now);after(target);};
-  if(projectile&&combatSpec(this.hero.classId).projectile)this.launch(m,impact);else impact(m);
+ strike(m,now,multiplier=1,critical=false,projectile=true,after=()=>{},magicOverride,visualColor){
+  const rollAt=typeof multiplier==='function'?null:this.damage(multiplier,critical,now,magicOverride),impact=target=>{if(!target.alive||!this.sight(this.hero,target)&&!projectile)return;const roll=rollAt??this.damage(multiplier(target),critical,this.now??now,magicOverride);this.hit(target,Math.max(1,roll.damage-Math.round((target.kind[roll.magic?'magicDefense':'defense']||0)*(target.armorBreakUntil>(this.now??now)&&!roll.magic?.5:1)*.45)),this.now??now,roll.critical);if(this.hero.classId==='cannoneer'&&this.buffs.powder>(this.now??now))for(const other of this.monsters)if(other!==target&&other.alive&&distance(other,target)<55&&this.sight(target,other))this.hit(other,Math.max(1,Math.round(roll.damage*.25)),this.now??now);after(target);};
+  if(projectile&&combatSpec(this.hero.classId).projectile)this.launch(m,impact,visualColor);else impact(m);
  }
  basicAttackTarget(now){const spec=combatSpec(this.hero.classId);return this.preferred(spec.range+(this.buffs.focus>now?70:0));}
  attack(now,target){
@@ -266,10 +277,18 @@ export class MonsterSystem{
  useSkill(id,now){
   if(isMonsterStunned(this.hero,now))return {ok:false,reason:'stun'};
   const cast=prepareSkill(this.hero,id,now,this.cooldowns);if(!cast.ok)return cast;
-  const {effect,multiplier,duration}=cast,range=effect==='dash'?240:Math.max(combatSpec(this.hero.classId).range,140),noTarget=['guard','rage','focus','heal','aura','evade'].includes(effect),target=this.preferred(range);
+  const {effect,multiplier,duration}=cast,range=effect==='dash'?240:Math.max(combatSpec(this.hero.classId).range,140),noTarget=['guard','rage','focus','heal','aura','evade','veil'].includes(effect),target=this.preferred(range);
   if(!noTarget&&!target)return {ok:false,reason:'target'};if(effect==='heal'&&this.hero.hp>=this.hero.maxHp)return {ok:false,reason:'full'};
   if(target&&!noTarget)this.select(target,now);commitSkill(this.hero,cast,now,this.cooldowns);this.hero.castAnimation={startedAt:now,until:now+650,index:cast.skill.index%3};this.hero.combatCooldowns??={};this.hero.combatCooldowns[id]=Date.now()+cast.skill.cooldown*1000;this.lastCombat=now;
   const classId=this.hero.classId;
+  if(cast.skill.expansion){
+   castArcherExpansion(this,cast,target,now,range,amount=>{
+    const angle=this.scene.facing+Math.PI,h=this.hero;
+    const valid=(x,y)=>!this.scene.world?.isWalkable||this.scene.world.isWalkable(x,y,12);
+    moveWithCollision(h,h.x+Math.cos(angle)*amount,h.y+Math.sin(angle)*amount,amount,this.obstacles,12,valid);
+   });
+   this.onChange();return {ok:true};
+  }
   if(effect==='root'&&classId==='archer'){placeTrap(this,cast,target,now);this.onChange();return {ok:true};}
   if(effect==='backstab'){const facing=target.facing??Math.atan2(this.hero.y-target.y,this.hero.x-target.x),point={x:target.x-Math.cos(facing)*35,y:target.y-Math.sin(facing)*35};moveWithCollision(this.hero,point.x,point.y,distance(this.hero,point),this.obstacles,12,(x,y)=>!this.scene.world?.isWalkable||this.scene.world.isWalkable(x,y,12));}
   if(effect==='charged'){

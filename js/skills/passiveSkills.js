@@ -1,3 +1,4 @@
+import {getRankedPassives} from './skillData.js';
 import {CLASSES} from '../characters/classes.js';
 import {combatSpec} from '../combat/skillRuntime.js';
 import {skillIcon} from '../assets/skillIcons.js';
@@ -5,9 +6,9 @@ import {skillIcon} from '../assets/skillIcons.js';
 // These entries describe the existing class rules. They never add a modifier,
 // consume skill points or write to the character's saved active-skill ranks.
 const UI={
- ru:{active:'Активные',passive:'Пассивные',types:'Тип навыков',automatic:'Действует автоматически',hint:'Пассивные свойства класса действуют автоматически с 1-го уровня. Они не занимают боевые слоты.',rank:'Ранг 1 / 1'},
- en:{active:'Active',passive:'Passive',types:'Skill types',automatic:'Always active',hint:'Class passives work automatically from level 1. They do not occupy combat slots.',rank:'Rank 1 / 1'},
- es:{active:'Activas',passive:'Pasivas',types:'Tipos de habilidad',automatic:'Activa automáticamente',hint:'Las pasivas de clase funcionan automáticamente desde el nivel 1. No ocupan ranuras de combate.',rank:'Rango 1 / 1'}
+ ru:{active:'Активные',passive:'Пассивные',types:'Тип навыков',automatic:'Действует автоматически',hint:'Пассивные навыки действуют автоматически. Они не занимают боевые слоты.',rank:'Ранг 1 / 1'},
+ en:{active:'Active',passive:'Passive',types:'Skill types',automatic:'Always active',hint:'Class passives work automatically. They do not occupy combat slots.',rank:'Rank 1 / 1'},
+ es:{active:'Activas',passive:'Pasivas',types:'Tipos de habilidad',automatic:'Activa automáticamente',hint:'Las pasivas de clase se activan automáticamente. No ocupan ranuras de combate.',rank:'Rango 1 / 1'}
 };
 export function skillPanelText(key,language='ru'){return (UI[language]||UI.ru)[key]||key;}
 
@@ -49,5 +50,6 @@ const DESCRIPTIONS={
 export function getPassiveSkills(classId,language='ru'){
  const id=Object.hasOwn(CLASSES,classId)?classId:'warrior',lang=Object.hasOwn(NAMES,language)?language:'ru',spec=combatSpec(id),cls=CLASSES[id];
  const entry=(kind,index)=>({id:`passive_${id}_${kind}`,type:'passive',classId:id,level:1,rank:1,maxRank:1,automatic:true,name:NAMES[lang][kind==='guard'?'guard':id],description:DESCRIPTIONS[lang][kind==='guard'?'guard':id](spec,cls),iconSvg:skillIcon({classId:id,index})});
- return [entry('guard',1),entry('style',id==='archer'?3:0)];
+ if(id==='archer')return getRankedPassives(id,lang);
+ return [entry('guard',1),entry('style',0)];
 }

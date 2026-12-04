@@ -1,7 +1,8 @@
+import {archerSkillValues} from '../skills/archerExpansion.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
 import {skillEffect} from '../combat/skillRuntime.js';
-import {skillDescription,skillAdditionalDetails} from './skillDescriptions.js';
-import {getSkills,skillRank} from '../skills/skillData.js';
+import {skillDescription,skillAdditionalDetails,passiveRankDescription} from './skillDescriptions.js';
+import {getSkills,skillRank,skillRankLevel} from '../skills/skillData.js';
 import {getPassiveSkills,skillPanelText} from '../skills/passiveSkills.js';
 import {assignSkillSlot,removeSkillSlot,equippedSkillSlot,normalizeSkillSlots} from '../skills/skillSlots.js';
 import {createSkillDraft,draftSkillRank,draftSkillChanges,changeSkillDraft,saveSkillDraft} from '../skills/skillDraft.js';
@@ -28,13 +29,20 @@ export class SkillsPanel{
   const head=el('header',undefined,'skill-heading'),close=button('✕',()=>this.close());close.setAttribute('aria-label',this.tt('close'));head.append(el('h2',this.t('Навыки · ')+(h.name||this.t('Герой'))),el('span',this.t('Очки навыков: ')+this.draft.points),close);r.append(head);
   const tabs=el('nav',undefined,'skill-tabs skill-type-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',skillPanelText('types',this.language));
   for(const type of ['active','passive']){const tab=button(skillPanelText(type,this.language),()=>{this.selected=type;this.detailId=null;this.pendingSlot=null;this.render();},type===this.selected?'active':'');tab.id='skills-tab-'+type;tab.dataset.skillType=type;tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(type===this.selected));tab.setAttribute('aria-controls','skills-list-'+type);tab.tabIndex=type===this.selected?0:-1;tab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();this.selected=e.key==='Home'?'active':e.key==='End'?'passive':type==='active'?'passive':'active';this.detailId=null;this.pendingSlot=null;this.render();this.root.querySelector('#skills-tab-'+this.selected)?.focus();};tabs.append(tab);}r.append(tabs);
-  const passive=this.selected==='passive',group=passive?getPassiveSkills(h.classId,this.language):skills,tree=el('section',undefined,'skill-tree'),canvas=el('div',undefined,'skill-tree-canvas'+(passive?' skill-passive-canvas':''));tree.setAttribute('aria-label',this.tt('tree'));tree.append(canvas);r.append(tree);
+  const passive=this.selected==='passive',group=passive?getPassiveSkills(h.classId,this.language):h.classId==='archer'?[...skills].sort((a,b)=>a.level-b.level):skills,tree=el('section',undefined,'skill-tree'),canvas=el('div',undefined,'skill-tree-canvas'+(passive?' skill-passive-canvas':''));tree.setAttribute('aria-label',this.tt('tree'));tree.append(canvas);r.append(tree);
   canvas.id='skills-list-'+this.selected;canvas.setAttribute('role','tabpanel');canvas.setAttribute('aria-labelledby','skills-tab-'+this.selected);
   // These connectors group the existing presentation tiers only. They are not
   // prerequisite edges: unlock checks remain the original level/points rules.
   const connections=el('div',undefined,'skill-tree-connections');connections.setAttribute('aria-hidden','true');connections.dataset.visualOnly='true';connections.innerHTML=passive?'<svg viewBox="0 0 1000 178" preserveAspectRatio="none"><path d="M320 56 H680"/></svg>':'<svg viewBox="0 0 1000 178" preserveAspectRatio="none"><path d="M140 79 H290 V34 H440 M290 79 V124 H440 M440 34 H790 M440 124 H790"/></svg>';canvas.append(connections);
-  for(let index=0;index<group.length;index++)this.renderNode(canvas,group[index],index,passive);
-  const footer=el('footer',undefined,'skill-draft-footer'),note=el('span',this.message?this.tt(this.message):this.tt('visualGrouping'),'skill-draft-status');note.setAttribute('role','status');footer.append(note);const save=button(this.tt('save')+' ('+draftSkillChanges(this.draft)+')',()=>this.saveDraft(),'skill-save');save.disabled=draftSkillChanges(this.draft)===0;footer.append(save);r.append(footer);
+  const expanded=group.length>(passive?2:5),columns=passive?3:5;
+  if(expanded){
+   canvas.classList.add('skill-tree-expanded');
+   canvas.style.minWidth=(columns*157)+'px';
+   canvas.style.height=(Math.ceil(group.length/columns)*100+12)+'px';
+   connections.hidden=true;
+  }
+  for(let index=0;index<group.length;index++)this.renderNode(canvas,group[index],index,passive,expanded?columns:0);
+  const footer=el('footer',undefined,'skill-draft-footer'),note=el('span',this.message?this.tt(this.message):this.tt(expanded?'independent':'visualGrouping'),'skill-draft-status');note.setAttribute('role','status');footer.append(note);const save=button(this.tt('save')+' ('+draftSkillChanges(this.draft)+')',()=>this.saveDraft(),'skill-save');save.disabled=draftSkillChanges(this.draft)===0;footer.append(save);r.append(footer);
   const skill=group.find(s=>s.id===this.detailId);if(skill)this.renderPopup(skill,passive,normalizeSkillSlots(h),skills,scroll.detail);
   tree.scrollTop=scroll.top;tree.scrollLeft=scroll.left;tree.onscroll=()=>this.positionPopup();this.positionPopup();this.renderedDetailId=this.detailId;
  }
@@ -47,28 +55,43 @@ export class SkillsPanel{
   const top=Math.max(area.top+8,Math.min(area.bottom-size.height-8,at.top+at.height/2-size.height/2));
   for(const left of [at.right+12,at.left-size.width-12])if(left>=bounds.left+8&&left+size.width<=bounds.right-8){popup.style.left=(left-bounds.left)+'px';popup.style.top=(top-bounds.top)+'px';popup.style.transform='none';popup.dataset.placement='adjacent';return;}
  }
- renderNode(canvas,skill,index,passive){
-  const h=this.scene.hero,rank=passive?skill.rank:draftSkillRank(this.draft,skill.id),savedRank=passive?skill.rank:skillRank(h,skill.id),locked=h.level<skill.level,position=passive?[[32,32],[68,32]][index]:[[14,55],[44,10],[44,100],[79,10],[79,100]][index];
+ renderNode(canvas,skill,index,passive,columns=0){
+  const ranked=!passive||skill.ranked;
+  const h=this.scene.hero,rank=!ranked?(h.level>=skill.level?skill.rank:0):draftSkillRank(this.draft,skill.id),savedRank=!ranked?rank:skillRank(h,skill.id),locked=h.level<skill.level,position=columns?[(index%columns+.5)*100/columns,8+Math.floor(index/columns)*100]:passive?[[32,32],[68,32]][index]:[[14,55],[44,10],[44,100],[79,10],[79,100]][index];
   const node=el('article',undefined,'skill-node'+(locked?' skill-node-locked':''));node.dataset.skillNode=skill.id;node.style.left=position[0]+'%';node.style.top=position[1]+'px';const row=el('div',undefined,'skill-node-controls');
-  if(!passive){const minus=button('−',()=>this.change(skill.id,-1),'skill-node-minus skill-minus');minus.dataset.undoSkill=skill.id;minus.setAttribute('aria-label',this.tt('undo')+' · '+skill.name);minus.disabled=rank<=savedRank;row.append(minus);}
-  const icon=button('',()=>this.selectSkill(skill.id),'skill-select'+(this.detailId===skill.id?' selected':'')+(locked?' skill-locked':'')+(rank>0?' skill-learned':''));icon.dataset.skillId=skill.id;icon.dataset.rank=String(rank);icon.dataset.locked=String(locked);icon.setAttribute('aria-label',skill.name+' · '+this.tt('rank')+' '+rank+(locked?' · '+this.tt('locked'):''));icon.setAttribute('aria-pressed',String(this.detailId===skill.id));icon.title=skill.name;icon.append(iconNode(skill),el('span',rank+(passive?'/1':'/5'),'skill-rank'));row.append(icon);
-  if(!passive){const plus=button('+',()=>this.change(skill.id,1),'skill-node-plus skill-learn');plus.dataset.learnSkill=skill.id;plus.setAttribute('aria-label',this.t('Изучить / улучшить (+1)')+' · '+skill.name);plus.disabled=locked||rank>=5||this.draft.points<1;row.append(plus);}node.append(row);
-  const level=el('span',(locked?'🔒 ':'')+this.t('Уровень ')+skill.level+(rank!==savedRank?' · +'+(rank-savedRank):''),'skill-node-level');node.append(level);canvas.append(node);
+  if(ranked){const minus=button('−',()=>this.change(skill.id,-1),'skill-node-minus skill-minus');minus.dataset.undoSkill=skill.id;minus.setAttribute('aria-label',this.tt('undo')+' · '+skill.name);minus.disabled=rank<=savedRank;row.append(minus);}
+  const icon=button('',()=>this.selectSkill(skill.id),'skill-select'+(this.detailId===skill.id?' selected':'')+(locked?' skill-locked':'')+(rank>0?' skill-learned':''));icon.dataset.skillId=skill.id;icon.dataset.rank=String(rank);icon.dataset.locked=String(locked);icon.setAttribute('aria-label',skill.name+' · '+this.tt('rank')+' '+rank+(locked?' · '+this.tt('locked'):''));icon.setAttribute('aria-pressed',String(this.detailId===skill.id));icon.title=skill.name;icon.append(iconNode(skill),el('span',rank+'/'+(ranked?'5':'1'),'skill-rank'));row.append(icon);
+  if(ranked){const plus=button('+',()=>this.change(skill.id,1),'skill-node-plus skill-learn');plus.dataset.learnSkill=skill.id;plus.setAttribute('aria-label',this.t('Изучить / улучшить (+1)')+' · '+skill.name);const nextLevel=skillRankLevel(skill,rank+1);plus.disabled=h.level<nextLevel||rank>=5||this.draft.points<1;if(h.level<nextLevel&&rank<5)plus.title=this.tt('nextRankLevel')+' '+nextLevel;row.append(plus);}node.append(row);
+  const level=el('span',(locked?'🔒 ':'')+this.t('Уровень ')+skill.level+(rank!==savedRank?' · +'+(rank-savedRank):''),'skill-node-level');node.append(level);if(columns){const name=el('span',skill.name,'skill-node-level');name.style.cssText='display:block;margin:3px auto 0;max-width:145px';node.append(name);}canvas.append(node);
  }
  renderPopup(skill,passive,assigned,skills,scrollTop){
   const popup=el('aside',undefined,'skill-detail skill-popup');popup.setAttribute('role','dialog');popup.setAttribute('aria-label',this.t('Описание навыка'));popup.dataset.detailSkill=skill.id;
   const header=el('header',undefined,'skill-popup-heading'),close=button('✕',()=>this.closeDetail(),'skill-popup-close');close.setAttribute('aria-label',this.tt('close'));header.append(iconNode(skill),el('h3',skill.name),close);popup.append(header);
   const body=el('div',undefined,'skill-detail-body');popup.append(body);
-  if(passive)body.append(el('p',this.tt('type')+': '+skillPanelText('passive',this.language)),el('p',skill.description),el('p',this.t('Требуемый уровень: ')+skill.level,'skill-stat'),el('p',skillPanelText('rank',this.language),'skill-stat'),el('p',skillPanelText('hint',this.language),'skill-note'));
+  if(passive&&skill.ranked)this.renderRankedPassive(body,skill);
+  else if(passive)body.append(el('p',this.tt('type')+': '+skillPanelText('passive',this.language)),el('p',skill.description),el('p',this.t('Требуемый уровень: ')+skill.level,'skill-stat'),el('p',this.scene.hero.level>=skill.level?skillPanelText('rank',this.language):this.tt('locked'),'skill-stat'),el('p',skillPanelText('hint',this.language),'skill-note'));
   else this.renderActiveDetail(body,popup,skill,assigned,skills);
   this.root.append(popup);body.scrollTop=this.pendingSlot?body.scrollHeight:scrollTop;
  }
+ renderRankedPassive(body,skill){
+  const rank=draftSkillRank(this.draft,skill.id),saved=skillRank(this.scene.hero,skill.id);
+  body.append(el('p',this.tt('type')+': '+skillPanelText('passive',this.language),'skill-stat'),el('p',skill.description),
+   el('p',this.t('Требуемый уровень: ')+skill.level+' · '+this.t('Изучено: ')+saved+' / 5','skill-stat'),
+   el('p',skillPanelText('hint',this.language),'skill-note'),
+   el('h4',this.tt('current')),el('p',rank?passiveRankDescription(skill.key,rank,this.language):this.tt('unlearned'),'skill-current-rank'));
+  if(rank<5){
+   body.append(el('h4',this.tt('next')),el('p',passiveRankDescription(skill.key,rank+1,this.language),'skill-next-rank'),
+    el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
+  }else body.append(el('p',this.tt('max'),'skill-note'));
+ }
  renderActiveDetail(body,popup,skill,assigned,skills){
   const h=this.scene.hero,rank=draftSkillRank(this.draft,skill.id),savedRank=skillRank(h,skill.id),slot=equippedSkillSlot(h,skill.id),locked=h.level<skill.level,effect=skillEffect(h.classId,skill.index);
-  body.append(el('p',this.t('Мана: ')+skill.mana+' · '+this.t('Перезарядка: ')+skill.cooldown+this.t(' сек.'),'skill-cost-summary'));
+  const costs=archerSkillValues(skill,h);
+  body.append(el('p',this.t('Мана: ')+costs.mana+' · '+this.t('Перезарядка: ')+costs.cooldown+this.t(' сек.'),'skill-cost-summary'));
   body.append(el('p',this.tt('type')+': '+skillPanelText('active',this.language),'skill-stat'),el('p',this.t('Требуемый уровень: ')+skill.level+' · '+this.t('Изучено: ')+savedRank+' / 5'+(rank!==savedRank?' · '+this.tt('draft')+' '+rank:''),'skill-stat'),el('p',this.tt('purpose')+': '+skill.description));
   body.append(el('h4',this.tt('current')),el('p',rank?skillDescription(skill,rank,effect,this.language):this.tt('unlearned'),'skill-note skill-current-rank'));if(rank)for(const line of skillAdditionalDetails(skill,rank,h,this.language))body.append(el('p',line,'skill-note skill-current-value'));
   if(rank<5){body.append(el('h4',this.tt('next')),el('p',skillDescription(skill,rank+1,effect,this.language),'skill-note skill-next-rank'));for(const line of skillAdditionalDetails(skill,rank+1,h,this.language))body.append(el('p',line,'skill-note skill-next-value'));}else body.append(el('p',this.tt('max'),'skill-note'));
+  if(rank<5&&h.classId==='archer')body.append(el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
   if(locked)body.append(el('p',this.t('Навык пока недоступен по уровню.'),'skill-unavailable'));else if(rank<5&&this.draft.points<1)body.append(el('p',this.tt('noPoints'),'skill-unavailable'));
   if(savedRank>0&&!locked){
    body.append(el('h4',slot?this.t('Установлен в слот ')+slot:this.t('Добавить в слот')));

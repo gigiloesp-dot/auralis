@@ -8,9 +8,25 @@ const motifs={
  assassin:['M9 39L32 6l8 10-24 27M9 39l-3 4M12 29l11 9','M8 27Q24 7 40 27M12 28l-5 8M36 28l5 8M19 22l5 5 5-5M15 9l-5-4M33 9l5-4','M11 37L32 7l7 9-23 26M13 29l12 9M8 10q-8 13 1 14q9-1-1-14z','M6 30h15l-7 10M7 16h22l-7 10M23 6h18v18M41 6L20 27','M10 8l28 31M38 8L10 39M8 24h10M30 24h10M24 5v9M24 34v9'],
  cannoneer:['M9 29l7-17 25 10-7 17zM11 18l25 10M10 30l-6 9M33 8l4-4M40 14l5-1','M15 8h18l8 12-6 21H13L7 20zM16 17h16M18 25h12M21 8v9','M7 25l13-10 10 5-13 11zM28 10l12-5M32 20l13-1M28 30l12 6M21 33l8 11','M16 13h16v24H16zM19 7h10v6M20 22h8M24 18v8M9 19l-5-3M39 19l5-3','M24 5l5 12 13-7-6 14 9 7-15 2-6 12-6-12-15-2 9-7-6-14 13 7z']
 };
+motifs.archer.push(
+ 'M5 24h37m-9-8 9 8-9 8M14 13v22m9-22v22',
+ 'M24 7c7 10 13 16 13 23a13 13 0 0 1-26 0c0-7 6-13 13-23zM18 29q3 6 8 7',
+ 'M7 25h21m-13-8-8 8 8 8M30 12l10 12-10 12',
+ 'M24 7v9m0 16v9M7 24h9m16 0h9M16 24a8 8 0 1 0 16 0 8 8 0 1 0-16 0z',
+ 'M8 34l11-18 9 13 12-16m-9 0h9v9',
+ 'M24 6v36M8 15l32 18M8 33l32-18M21 11l3 5 3-5m-6 26 3-5 3 5',
+ 'M10 15l14-8 14 8v12c-2 8-8 13-14 16-6-3-12-8-14-16zM17 25q8-11 14 0',
+ 'M9 35l26-24m-13 1h14v14M11 14l4 4m15 17 4 4',
+ 'M11 8q18 5 18 17T17 41M37 8q-18 5-18 17t12 16M14 20h20M14 30h20',
+ 'M9 31h30m-25 8h20M24 6q14 15 5 22-13-3-5-22zM14 12l2 5m21 0-3 5',
+ 'M14 9l8 24 11-2 5-24m-16 9 15-6M11 15l3 12',
+ 'M7 28l10-15 6 8 6-11 12 18M14 34h20',
+ 'M6 22h8l6 12 8-20 5 8h9',
+ 'M9 25a15 15 0 1 1 6 12M9 25V14m0 11h11M24 14v10l6 4'
+);
 const cache=new Map();
 export function skillIcon(skill){
- const classId=skill.classId||String(skill.id||'warrior_0').split('_')[0],index=Math.max(0,Math.min(4,Number(skill.index)||0));
+ const classId=skill.classId||String(skill.id||'warrior_0').split('_')[0],index=Math.max(0,Math.min((motifs[classId]?.length||5)-1,Number(skill.index)||0));
  const key=classId+':'+index;if(cache.has(key))return cache.get(key);
  const path=motifs[classId]?.[index]||motifs.warrior[0],color=colors[classId]||colors.warrior;
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="10" fill="#172b26" stroke="${color}" stroke-width="2"/><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;cache.set(key,svg);return svg;
