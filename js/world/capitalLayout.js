@@ -57,7 +57,7 @@ export function addCapital(content,dungeons=[]){
   }
   return true;
  };
- const props=[],add=prop=>{if(fits(prop)){props.push(prop);return true;}return false;};
+ const props=[],add=(prop,clearance=12)=>{if(fits(prop,clearance)){props.push(prop);return true;}return false;};
  for(let side=0;side<4;side++){
   const horizontal=side%2===0,offset=side<2?-HALF:HALF;
   for(let n=0;n<2*HALF/SEGMENT;n++){
@@ -75,7 +75,8 @@ export function addCapital(content,dungeons=[]){
  for(const dy of [-350,-230,-110,110,230,350])for(const dx of [-345,-210,-75,75,210,345]){
   const hall=(dx===-210||dx===210)&&Math.abs(dy)===230;
   const p=makeProp(content,town,'capitalHouse',`building-${buildings}`,town.x+dx,town.y+dy,hall?102:76,hall?85:63,hall?116:72,hall?'hall':'house');
-  if(add(p))buildings++;
+  // Keep a full player-width lane between a new house and a legacy wall.
+  if(add(p,26))buildings++;
  }
  // One taller public landmark even when no wide hall plot fit (e.g. oasis).
  const houses=props.filter(p=>p.decoration.kind==='capitalHouse');
