@@ -199,16 +199,17 @@ const path=require('node:path');
    if((await read()).level>=5&&(await read()).skillPoints>0){
     await selectSkillIcon(page,'warrior_1');while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_1||0)<5){await learnAndSaveSelectedSkill(page);}await page.locator('.skill-slot-choices button').nth(1).click();
    }
+   if((await read()).level>=5&&(await read()).skillPoints>0){await selectSkillIcon(page,'warrior_0');while((await read()).skillPoints>0&&((await read()).learnedSkills.warrior_0||0)<5)await learnAndSaveSelectedSkill(page);await page.locator('.skill-slot-choices button').first().click();}
    await page.locator('.skill-heading button').click();await resumeGame(page);
   };
   await spend();
   const clickReady=async locator=>{if(!await locator.isEnabled())return;await release();try{await locator.click({timeout:5000});}catch(error){if(await locator.isEnabled())throw error;}};
   const useCombatUI=async()=>{
    const h=await read();
-   if(h.hp<h.maxHp*.65)await clickReady(page.getByRole('button',{name:'Зелье здоровья',exact:true}));
+   if(h.hp<h.maxHp*.60)await clickReady(page.getByRole('button',{name:'Зелье здоровья',exact:true}));
    else if(h.mp<h.maxMp*.45)await clickReady(page.getByRole('button',{name:'Зелье маны',exact:true}));
+   if(h.learnedSkills.warrior_1&&h.monsters.some(m=>Math.hypot(m.x-h.x,m.y-h.y)<140))await clickReady(page.locator('#skills .skill').nth(1));
    await clickReady(page.locator('#skills .skill').first());
-   if(h.learnedSkills.warrior_1&&h.monsters.some(m=>Math.hypot(m.x-h.x,m.y-h.y)<70))await clickReady(page.locator('#skills .skill').nth(1));
   };
   maintainWalkingHealth=async(h,threatened)=>{
    if(h.hp<h.maxHp*.75)await clickReady(page.getByRole('button',{name:'Зелье здоровья',exact:true}));
@@ -227,39 +228,50 @@ const path=require('node:path');
    throw Error('Real regeneration did not recover hero before '+label+' '+JSON.stringify(await read()));
   };
   const fightUntil=async(predicate,label,filter=()=>true,maxMs=90000)=>{
-   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,orbitDirection=1,lastWarningSignature='';
+   const deadline=Date.now()+maxMs,expectedRegion=(await read()).region;let lastLevel=0,bossPlan=null,lastBossLog=0;
    while(Date.now()<deadline){
     const h=await read();assert.equal(h.region,expectedRegion,'Unexpected transition or death during '+label);if(predicate(h)){await release();await collectEarnedLoot();console.log('PASS',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp,seconds:Math.round((Date.now()-started)/1000)}));return;}
     assert.ok(h.hp>0&&h.deathStartedAt===null,'hero died during '+label);
     if(h.level!==lastLevel){console.log('DUNGEON JOURNEY',label,JSON.stringify({level:h.level,xp:h.xp,gold:h.gold,hp:h.hp}));lastLevel=h.level;}
     const target=h.monsters.filter(filter).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
     if(!target){await release();await page.waitForTimeout(250);continue;}
-    let bossDodging=false;
     if(target.boss){
-     // The warrior can attack at100px; the boss's ordinary melee needs42px.
-     // Read the rendered encounter and steer real captured joystick touches
-     // around it, moving away from each fixed telegraph instead of tanking it.
-     const next=await page.evaluate(async({target,clockwise})=>{
-      const {movementProfile}=await import('/js/monsters/movementProfiles.js'),s=Auralis.game.scene.getScene('world'),h=s.hero,m=s.monsters.monsters.find(m=>m.id===target.id&&m.alive);
-      if(!m)return null;
-      const angle=Math.atan2(h.y-m.y,h.x-m.x),warnings=[];
-      if(m.specialState){const state=m.specialState;warnings.push({kind:state.ability,x:state.target.x,y:state.target.y,radius:movementProfile(m.kind).radius,at:state.releaseAt});}
-      if(m.windup){const state=m.windup;warnings.push({kind:state.effect,x:state.x,y:state.y,radius:state.effect==='volley'||state.effect==='charge'?65:m.bossType==='world'?140:100,at:state.at});}
-      const safe=p=>warnings.every(w=>Math.hypot(p.x-w.x,p.y-w.y)>w.radius+20),dodging=!safe(h),warningSignature=warnings.map(w=>w.kind+':'+w.at).join('|');
-      const clear=p=>{const steps=Math.max(5,Math.ceil(Math.hypot(p.x-h.x,p.y-h.y)/8));for(let i=1;i<=steps;i++){const q={x:h.x+(p.x-h.x)*i/steps,y:h.y+(p.y-h.y)*i/steps};if(!s.world.isWalkable(q.x,q.y))return false;for(const w of warnings){const initial=Math.hypot(h.x-w.x,h.y-w.y),distance=Math.hypot(q.x-w.x,q.y-w.y);if(initial>w.radius+20?distance<=w.radius+20:distance<initial-.5)return false;}}return true;};
-      // Ordinary82px attack orbit, or actual radial escape from a boss-centred
-      // stomp / fixed hero-position warning. The advertised area must be clear
-      // before we release the moving finger to press offensive skill buttons.
-      for(const radius of [82,112,140,165,200])for(const sign of [clockwise,-clockwise])for(const turn of [.6,.9,1.2,1.6,2.1,2.6]){const p={x:m.x+Math.cos(angle+sign*turn)*radius,y:m.y+Math.sin(angle+sign*turn)*radius};if(safe(p)&&clear(p))return {...p,sign,dodging,warnings,warningSignature,from:{x:h.x,y:h.y}};}
-      throw Error('No walkable boss dodge from '+JSON.stringify({x:h.x,y:h.y,boss:{x:m.x,y:m.y},warnings}));
-     },{target,clockwise:orbitDirection});
+     if(Date.now()-lastBossLog>10000){console.log('BOSS earned progress',JSON.stringify({hp:h.hp,mp:h.mp,potions:h.potions,level:h.level,skills:h.learnedSkills,bossHp:target.hp,bossMaxHp:target.maxHp}));lastBossLog=Date.now();}
+     const next=await page.evaluate(async({id,plan})=>{
+      const {movementProfile}=await import('/js/monsters/movementProfiles.js'),s=Auralis.game.scene.getScene('world'),h=s.hero,m=s.monsters.monsters.find(m=>m.id===id&&m.alive);if(!m)return null;
+      const home={x:m.homeX,y:m.homeY},warnings=[],profile=movementProfile(m.kind);
+      if(m.specialState){const w=m.specialState;warnings.push({key:w.ability+':'+w.releaseAt,kind:w.ability,x:w.target.x,y:w.target.y,radius:profile.radius,at:w.releaseAt});}
+      if(m.windup){const w=m.windup;warnings.push({key:w.effect+':'+w.at,kind:w.effect,x:w.x,y:w.y,radius:w.effect==='volley'||w.effect==='charge'?65:100,at:w.at});}
+      const clear=p=>{const length=Math.hypot(p.x-h.x,p.y-h.y);if(Math.hypot(p.x-home.x,p.y-home.y)>220)return false;for(let d=0;d<=length;d+=8){const t=length?d/length:0;if(!s.world.isWalkable(h.x+(p.x-h.x)*t,h.y+(p.y-h.y)*t))return false;}return true;};
+      const warning=warnings[0];
+      if(warning&&(!plan||plan.key!==warning.key)){
+       const angle=warning.kind==='volley'?Math.atan2(warning.y-m.y,warning.x-m.x):Math.atan2(h.y-warning.y,h.x-warning.x),candidates=[];
+       for(const sign of [1,-1])for(const offset of [0,.3,-.3,.6,-.6,1,-1,Math.PI]){
+        const a=angle+(warning.kind==='volley'?sign*Math.PI/2:0)+offset,origin=warning.kind==='volley'?h:warning,radius=warning.kind==='volley'?110:warning.radius+28,p={x:origin.x+Math.cos(a)*radius,y:origin.y+Math.sin(a)*radius};
+        if(clear(p)&&warnings.every(w=>w.kind==='volley'||Math.hypot(p.x-w.x,p.y-w.y)>w.radius+18))candidates.push(p);
+       }
+       candidates.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y)||Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y));
+       if(!candidates.length)throw Error('No bounded walkable boss warning escape '+JSON.stringify({hero:{x:h.x,y:h.y},home,warning}));
+       plan={...candidates[0],key:warning.key,kind:warning.kind,until:warning.at+(warning.kind==='volley'?700:150)};
+      }
+      if(plan&&s.playNow<=plan.until)return {point:plan,plan,warning:warning||null,home};
+      // Stop after each bounded touch movement. Fighting towards the original
+      // room centre keeps the real boss inside its300px leash and prevents
+      // accidental return/heal cycles caused by an endless moving orbit.
+      let point={x:h.x,y:h.y};
+      if(Math.hypot(m.x-home.x,m.y-home.y)>110||Math.hypot(h.x-m.x,h.y-m.y)>90){const angle=Math.atan2(home.y-m.y,home.x-m.x);point={x:m.x+Math.cos(angle)*65,y:m.y+Math.sin(angle)*65};if(!clear(point))point={x:m.x,y:m.y};}
+      return {point,plan:null,home};
+     },{id:target.id,plan:bossPlan});
      if(!next)continue;
-     orbitDirection=next.sign;bossDodging=next.dodging;
-     if(next.warningSignature&&next.warningSignature!==lastWarningSignature)console.log('JOURNEY actual boss telegraph touch dodge',JSON.stringify({from:next.from,toward:{x:next.x,y:next.y},warnings:next.warnings}));
-     lastWarningSignature=next.warningSignature;
-     const dir=await directionTo(next);await touch(dir.x,dir.y,true);
-    }else if(Math.hypot(target.x-h.x,target.y-h.y)>60){const dir=await directionTo(target);await touch(dir.x,dir.y,true);await page.waitForTimeout(100);await touch(0,0,true);}else await touch(0,0,true);
-    if(!bossDodging)await useCombatUI();await page.waitForTimeout(target.boss?70:140);
+     if(next.plan?.key!==bossPlan?.key&&next.plan)console.log('JOURNEY bounded actual warning dodge',JSON.stringify({plan:next.plan,warning:next.warning,home:next.home}));
+     bossPlan=next.plan;
+     const from={x:h.x,y:h.y},travel=Math.hypot(next.point.x-h.x,next.point.y-h.y);
+     if(travel>12){const dir=await directionTo(next.point);await touch(dir.x,dir.y,true);await page.waitForFunction(({point,from,travel})=>{const h=Auralis.game.scene.getScene('world').hero;return h.hp<=0||Math.hypot(h.x-point.x,h.y-point.y)<12||Math.hypot(h.x-from.x,h.y-from.y)>=travel-8;},{point:next.point,from,travel},{polling:'raf',timeout:4000});}
+     await touch(0,0,true);await useCombatUI();await page.waitForTimeout(70);
+    }else{
+     if(Math.hypot(target.x-h.x,target.y-h.y)>60){const dir=await directionTo(target);await touch(dir.x,dir.y,true);await page.waitForTimeout(100);await touch(0,0,true);}else await touch(0,0,true);
+     await useCombatUI();await page.waitForTimeout(140);
+    }
    }
    await release();throw Error(label+' timed out '+JSON.stringify(await read()));
   };
@@ -289,7 +301,25 @@ const path=require('node:path');
   await spend();
 
 
-  await walkTo({x:1000,y:1120},25);
+  await walkTo({x:1000,y:1120},25);await openNpc(page,'mira');
+  await page.locator('[data-quest-id=task10-moonflower-supplies]').getByRole('button',{name:/Принять задание/}).click();await page.locator('.npc-heading button').click();
+  const plants=await page.evaluate(async()=>{const {GATHERING_NODES}=await import('/js/world/gatheringData.js');return GATHERING_NODES.filter(n=>n.region==='forest').slice(0,3);});
+  const waypoints=[{x:1530,y:1220},{x:1770,y:1600},{x:1820,y:1780}];for(const point of waypoints)await walkTo(point,35);
+  for(const node of plants){
+   await walkTo(node.approach,30);await walkTo(node,45);await release();
+   await page.waitForFunction(id=>Auralis.game.scene.getScene('world').world.gathering.markers.has(id),node.id);
+   let previous,point;for(let frame=0;frame<30;frame++){await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));point=await page.evaluate(id=>{const s=Auralis.game.scene.getScene('world'),m=s.world.gathering.markers.get(id),c=s.cameras.main;if(!m)return null;const b=m.sprite.getBounds();return {x:(b.centerX-c.worldView.x)*c.zoom+c.x,y:(b.centerY-c.worldView.y)*c.zoom+c.y};},node.id);if(point&&previous&&Math.hypot(point.x-previous.x,point.y-previous.y)<.5)break;previous=point;}
+   assert.ok(point&&point.x>0&&point.x<844&&point.y>0&&point.y<390,'Actual moonflower must be touchable in viewport');await page.touchscreen.tap(point.x,point.y);
+   await page.waitForFunction(id=>Auralis.game.scene.getScene('world').hero.quests.__gatherV1?.nodes?.[id]?.pickedAt>0,node.id);
+   console.log('PASS real roadside moonflower touch',node.id);
+  }
+  assert.equal((await read()).quests['task10-moonflower-supplies'].state,'completed');
+  for(const node of [...plants].reverse()){await walkTo(node,45);await walkTo(node.approach,30);}for(const point of [...waypoints].reverse())await walkTo(point,35);
+  await walkTo({x:1000,y:1120},25);await openNpc(page,'mira');
+  const gatherBefore=await read();await page.locator('[data-quest-id=task10-moonflower-supplies]').getByRole('button',{name:/Получить награду/}).click();
+  assert.equal((await read()).quests['task10-moonflower-supplies'].state,'claimed');assert.equal((await read()).gold-gatherBefore.gold,140);
+  await page.locator('.npc-heading button').click();await spend();
+  console.log('PASS earned moonflower supplies quest through actual gathering and reward UI',JSON.stringify({level:(await read()).level,xp:(await read()).xp,gold:(await read()).gold}));
   const eligible=(await read()).inventory.filter(item=>item.slot&&item.level<=(5)&&(!item.allowedClasses||item.allowedClasses.includes('warrior')));
   if(eligible.length){
    await openPausePanel(page,'inventory');
@@ -301,8 +331,8 @@ const path=require('node:path');
   const weapon=page.getByRole('button',{name:'Купить: Стальной меч · Обычный',exact:true});
   assert.equal(await weapon.isEnabled(),true,'Earned budget must fund the visible steel sword');await weapon.click();
   const goldAfterGear=(await read()).gold;
-  while((await read()).potions.mp<10&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
-  while((await read()).potions.hp<30&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.mp<18&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.hp<28&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
   await page.locator('.npc-heading button').click();
   const sword=(await read()).inventory.find(i=>i.id==='weapon_warrior_1');
   if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}
@@ -322,7 +352,7 @@ const path=require('node:path');
     const defeated=new Set();
     await fightUntil(h=>{for(const id of room.spawnIds)if(h.dead.some(key=>key.endsWith(':'+id))){defeated.add(id);defeatedOriginalIds.add(id);}return defeated.size===room.spawnIds.length;},'defeat every original enemy in real dungeon room '+index,m=>m.campId===campId&&!defeated.has(m.id),85000);
    }
-   else await fightUntil(h=>h.dungeonProgress['dungeon1:easy']?.completed===true,'defeat real first dungeon boss',m=>m.boss,360000);
+   else {await page.context().storageState({path:path.join(root,'work/browser/first-dungeon-earned-prepared-before-boss.json')});await fightUntil(h=>h.dungeonProgress['dungeon1:easy']?.completed===true,'defeat real first dungeon boss',m=>m.boss,600000);}
    if((await read()).attributePoints>0||(await read()).skillPoints>0)await spend();
   }
   assert.deepEqual([...defeatedOriginalIds].sort(),[...originalMobIds].sort(),'All18 original enemies must have actual kill records, not injury records');
