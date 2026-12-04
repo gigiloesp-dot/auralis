@@ -17,7 +17,7 @@ const sender=region=>NPCS.find(n=>n.region===region&&n.roles.includes('teleporte
 const character=(region='forest')=>{const n=sender(region);return createCharacter({region,classId:'warrior',level:56,x:n.x,y:n.y,inventory:[{id:'wolfFang',quantity:7,rarity:'common'}],gold:123,quests:{forestWolves:{state:'active',progress:2},__trackingV1:{version:1,id:'forestWolves',disabled:false}}});};
 
 test('four existing senders remain exclusive and expose only two ring regions plus their two stable local zones',()=>{
- assert.equal(NPCS.length,44);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS);assert.equal(NPC_TRAVEL_RECEIVERS.length,12);
+ assert.equal(NPCS.length,51);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS);assert.equal(NPC_TRAVEL_RECEIVERS.length,12);
  for(const region of regions){const n=sender(region);assert.deepEqual(n.roles,['teleporter']);assert.ok(!n.shopCategories);assert.ok(!QUESTS.some(q=>q.npcId===n.id));const options=npcTravelOptions(character(region),n);assert.deepEqual(options.filter(r=>r.region!==region).map(r=>r.region).sort(),[...NPC_TRAVEL_LINKS[region]].sort());assert.equal(options.filter(r=>r.region===region).length,2);assert.ok(options.every(r=>r.arrivalOnly));assert.ok(!options.some(r=>r.region===region&&r.home));}
 });
 test('old regional gateways are neither rendered nor usable senders while combat-instance passages remain',()=>{

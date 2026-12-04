@@ -70,7 +70,7 @@ try{
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world')?.battleHud);
  assert.equal(await hp.locator('.potion-count').textContent(),'3');assert.equal(await mp.locator('.potion-count').textContent(),'3');assert.equal(await quest.getAttribute('data-quest-id'),'forestWolves');
  await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),npc=s.regionContent.npcs.find(n=>n.id==='mira');s.hero.level=6;s.hero.gold=10000;s.hero.x=npc.x;s.hero.y=npc.y;s.interactions.update();});
- await openNpc(p,'mira');await p.getByRole('button',{name:'Торговля',exact:true}).tap();await p.getByRole('button',{name:/^Купить:/}).first().tap({timeout:8000});
+ await openNpc(p,'mira');await p.getByRole('button',{name:'Купить',exact:true}).first().tap({timeout:8000});
  const timing=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return {npc:s.npcPanel.messageUntil-Date.now(),toast:s.noticeUntil-Date.now()};});
  assert.ok(timing.npc>2100&&timing.npc<=3000&&timing.toast>2100&&timing.toast<=3000,JSON.stringify(timing));assert.equal(await notice.isVisible(),true);
  await p.waitForFunction(()=>!document.getElementById('notice').textContent);

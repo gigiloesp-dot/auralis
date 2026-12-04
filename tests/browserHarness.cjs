@@ -11,6 +11,11 @@ async function openNpc(page,id){
  if(selected!==id)await page.locator('.npc-selector select').selectOption(id);
  await page.waitForFunction(id=>{const s=Auralis.game.scene.getScene('world');return s.npcPanel.opened&&s.npcPanel.npc?.id===id&&s.npcPanel.residents().some(n=>n.id===id);},id);
 }
+async function openQuestNpc(page,id){
+ await openNpc(page,id);
+ const action=page.locator('.npc-panel [data-npc-quests]');
+ if(await action.count())await action.click();
+}
 async function openStorage(page,id='borin'){
  await openNpc(page,id);
  const label=await page.evaluate(()=>Auralis.game.scene.getScene('world').npcPanel.t.storage);
@@ -78,4 +83,4 @@ async function pulseJoystick(page,cdp,centre,attackPoint,joyWidth,dx,dy,holdAtta
  if(movementError)throw movementError;
 }
 
-module.exports={startServer,launchOptions,root,openNpc,openStorage,tapGroundDrop,pickGroundDrop,collectNearbyLoot,pulseJoystick};
+module.exports={startServer,launchOptions,root,openNpc,openQuestNpc,openStorage,tapGroundDrop,pickGroundDrop,collectNearbyLoot,pulseJoystick};

@@ -29,9 +29,10 @@ function propAlphaMask(frame){
  return masks.get(frame);
 }
 
-export function propCoversHero({bounds,depth,image},feet,actorDepth){
+export function propCoversHero({bounds,depth,image,covered},feet,actorDepth){
  if(depth<=actorDepth||feet.x+9<bounds.x||feet.x-9>=bounds.right||
     feet.y-23<bounds.y||feet.y-76>=bounds.bottom)return false;
+ if(covered)return samples.some(([dx,dy])=>covered(feet.x+dx,feet.y+dy));
  const mask=propAlphaMask(image.frame);
  if(!mask)return false;
  return samples.some(([dx,dy])=>{

@@ -1,3 +1,4 @@
+import {npcShopCategory} from '../npc/shopCategories.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from '../quests/questReturnNpc.js';
 import {itemSummary} from './itemPresentation.js';
@@ -12,15 +13,6 @@ import {TASK10_QUEST_TEXT} from '../quests/task10QuestStrings.js';
 import {npcTravelOptions,isNpcTeleporter} from '../world/npcTravel.js';
 const element=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 const roles=npc=>npc.roles||[npc.role];
-const merchantRole=role=>role==='merchant'||role==='specialMerchant';
-const isMerchant=npc=>roles(npc).some(merchantRole);
-const shopMode=npc=>{
- const services=roles(npc);
- if(!isMerchant(npc))return null;
- if(services.some(role=>!merchantRole(role)))return 'mixed';
- return npc.shopCategories?.length>0?'specialized':'general';
-};
-const shopFirst=npc=>['specialized','general'].includes(shopMode(npc));
 const TRADE_TABS={
  ru:{goods:'Товары',empty:'В сумке нет предметов для продажи.'},
  en:{goods:'Goods',empty:'There are no items to sell in your bag.'},
@@ -57,7 +49,7 @@ export class NpcPanel{
   if(this.opened&&this.dailyViewKey!==dailyQuestViewKey(this.scene.hero))this.render();
   const blocked=['storagePanel','inventoryPanel','characterPanel','skillsPanel','savePanel','mapPanel','dungeonPanel','travelPanel'].some(key=>this.scene[key]?.opened);
   const npc=this.nearest();this.button.hidden=this.opened||blocked||!npc||this.scene.hero.hp<=0;
-  if(npc)this.button.textContent=npc.id==='mira'?this.text.talk:this.t.talk+': '+this.name(npc);
+  if(npc)this.button.textContent=this.t.talk+': '+this.name(npc);
   if(this.opened&&!this.residents().some(n=>n.id===this.npc?.id))this.close();
   if(this.scene.questTracker)this.scene.questTracker.update();
   else{const active=QUESTS.filter(q=>['active','completed'].includes(questProgress(this.scene.hero,q.id).state));this.journal.hidden=blocked||this.opened||!active.length;this.journal.textContent=active.slice(0,3).map(q=>{const p=questProgress(this.scene.hero,q.id);return `${questTitle(q,this.language)}: ${p.progress}/${p.required}`;}).join(' · ');}
@@ -67,7 +59,7 @@ export class NpcPanel{
   npc=this.residents().find(n=>n.id===npc.id);if(!npc)return;
   this.scene.closePanels?.(this);this.scene.interactions?.hide();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.controls?.reset?.();
   this.scene.inventoryPanel?.close();this.scene.characterPanel?.close();this.scene.skillsPanel?.close();this.npc=npc;
-  const openShop=shopFirst(npc);this.tab=isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;this.root.scrollTop=0;
+  const openShop=!!npcShopCategory(npc);this.tab=isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;this.root.scrollTop=0;
   if(recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.render();
  }
  close(){this.opened=false;this.root.hidden=true;}
@@ -77,10 +69,10 @@ export class NpcPanel{
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)),this.action(t.close,()=>this.close()));this.root.append(heading);
   const residents=this.residents();if(residents.length>1&&!isNpcTeleporter(npc)){const label=element('label',t.nearby,'npc-selector'),select=element('select');for(const resident of residents){const option=element('option',this.name(resident));option.value=resident.id;select.append(option);}select.value=npc.id;select.onchange=()=>this.show(residents.find(n=>n.id===select.value));label.append(select);this.root.append(label);}
   const tabs=element('div','','npc-tabs'),tradeTabs=TRADE_TABS[this.language]||TRADE_TABS.ru;
-  const hasShopOnlyTabs=shopFirst(npc);
+  const hasShopOnlyTabs=!!npcShopCategory(npc);
   const available=isNpcTeleporter(npc)?[['travel',t.travel]]:hasShopOnlyTabs?[['shop',tradeTabs.goods],['sell',t.sell]]:[
    ...(!npc.appearanceId||roles(npc).includes('questGiver')||questsForNpc(this.scene.hero,npc.id).length?[['quest',this.text.questsTab]]:[]),
-   ...(isMerchant(npc)?[['shop',this.text.shopTab],['sell',t.sell]]:[]),['info',t.info],
+   ['info',t.info],
   ];
   for(const [id,label]of available){const button=this.action(label,()=>{this.tab=id;this.root.scrollTop=0;this.render();});button.dataset.npcTab=id;button.setAttribute('aria-pressed',String(this.tab===id));tabs.append(button);}this.root.append(tabs);
   // Some shopkeepers are also quest destinations even without a quest role.
@@ -133,7 +125,7 @@ export class NpcPanel{
  }
  renderShop(message=''){
   const h=this.scene.hero,t=this.text,u=this.t;this.root.append(element('h3',`${t.gold}: ${h.gold||0}`));
-  for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){const row=element('div','','npc-shop-row');row.append(itemSummary({id:resource+'Potion',rarity:'common'},{language:this.language,definition:{level:1},name:resource==='hp'?t.hpPotion:t.mpPotion,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));const buy=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyPotion(h,resource),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:result.reason==='funds'?u.funds:u.limit);});buy.disabled=(h.gold||0)<POTION_PRICE||(h.potions?.[resource]||0)>=99;row.append(buy);this.root.append(row);}
+  for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){const row=element('div','','npc-shop-row');row.append(itemSummary({id:resource+'Potion',rarity:'common'},{language:this.language,definition:{level:1},name:resource==='hp'?t.hpPotion:t.mpPotion,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));const buy=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyPotion(h,resource,this.npc),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:result.reason==='funds'?u.funds:u.limit);});buy.disabled=(h.gold||0)<POTION_PRICE||(h.potions?.[resource]||0)>=99;row.append(buy);this.root.append(row);}
   const scroll=merchantReturnScroll(this.npc);
   if(scroll){
    const row=element('div','','npc-shop-row'),name=itemName(scroll,this.language);
@@ -150,7 +142,7 @@ export class NpcPanel{
   if(stock.length)this.root.append(element('h3',u.goods));
   for(const offer of stock){
    const row=element('div','','npc-shop-row'),definition=itemDefinition(offer);row.append(itemSummary(offer,{language:this.language,definition,quantity:1,price:offer.price,currency:t.gold}));
-   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+t[offer.rarity]);button.disabled=(h.gold||0)<offer.price||(h.level||1)<(this.npc.minLevel||1);row.append(button);this.root.append(row);
+   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+t[offer.rarity]);button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
   }
   if(message)this.root.append(element('p',message,'npc-status'));
  }

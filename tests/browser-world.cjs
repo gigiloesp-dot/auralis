@@ -24,7 +24,7 @@ const fs=require('node:fs'),path=require('node:path');
   });console.log('PASS full road routes',region);
  }
  // Task10 preserves the18 legacy outdoor bosses and adds11 in the desert.
- assert.deepEqual(totals,{normal:3751,bosses:29,camps:341,towns:8,npcs:44});
+ assert.deepEqual(totals,{normal:3751,bosses:29,camps:341,towns:8,npcs:51});
  let directedJourneys=0;
  for(const region of ['forest','north','ancient','desert']){
   for(const journey of await regionalNpcJourneys(p,region)){await travelByNpcDialog(p,journey);directedJourneys++;}

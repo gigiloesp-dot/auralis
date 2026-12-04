@@ -23,8 +23,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  for(const [width,height]of [[844,390],[640,360],[740,320],[915,412]]){
   await p.setViewportSize({width,height});
   await p.evaluate(async()=>{const s=Auralis.game.scene.getScene('world'),{createCharacter}=await import('/js/characters/Character.js'),{ITEM_DEFS}=await import('/js/equipment/items.js');s.closePanels();Object.assign(s.hero,createCharacter({...s.hero,name:'LongestHeroName99',level:42,gold:1000000,attributePoints:5,skillPoints:5,learnedSkills:{warrior_0:1},skillSlots:['warrior_0',null,null,null],equipment:{weapon:{id:'rustySword',rarity:'common'}},potions:{hp:3,mp:3},inventory:[{id:'ironSword',rarity:'rare'},{id:'wolfFang',rarity:'rare',quantity:37},{id:'wolfPelt',rarity:'common',quantity:22},...Object.entries(ITEM_DEFS).filter(([id,d])=>d.slot&&id!=='ironSword').slice(0,35).map(([id])=>({id,rarity:'common'}))]}));s.world.load({region:'forest',x:1000,y:1120});});
-  await openNpc('mira');await p.getByRole('button',{name:'Торговля',exact:true}).click();
-  const rows=await p.locator('.npc-shop-row').count();assert.ok(rows>20);assert.equal(await p.locator('.npc-shop-row svg[data-item-kind]').count(),rows,'Every purchase row has an icon');
+  await p.evaluate(async()=>{const s=Auralis.game.scene.getScene('world'),{LEGACY_NPCS}=await import('/js/npc/npcData.js'),n=LEGACY_NPCS.find(n=>n.id==='tera');s.world.load({region:n.region,x:n.x,y:n.y});});await openNpc('tera');
+  const rows=await p.locator('.npc-shop-row').count();assert.ok(rows>=3);assert.equal(await p.locator('.npc-shop-row svg[data-item-kind]').count(),rows,'Every purchase row has an icon');
   const kinds=()=>p.locator('.npc-shop-row svg[data-item-kind]').evaluateAll(nodes=>nodes.map(n=>n.dataset.itemKind));
   const stockKinds=await kinds();
   const offer=await p.evaluate(async()=>{const s=Auralis.game.scene.getScene('world'),{merchantStock}=await import('/js/systems/trading.js');return merchantStock(s.hero,s.npcPanel.npc).find(o=>o.id==='weapon_warrior_1'&&o.rarity==='common');});
@@ -32,7 +32,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const before=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.gold);await buy.click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.gold),before-offer.price);
   await p.locator('[data-npc-tab=sell]').click();
   assert.equal(await p.locator('.npc-shop-row svg[data-item-kind]').count(),await p.locator('.npc-shop-row').count(),'Every sale row has an icon');
-  assert.ok(new Set([...stockKinds,...await kinds()]).size>=11,'Shop and sale items use distinct categories');
+  assert.ok(new Set([...stockKinds,...await kinds()]).size>=6,'Shop and sale items use distinct categories');
   const fangRow=p.locator('.npc-shop-row').filter({has:p.locator('.item-summary-name',{hasText:'Клык волка'})}).first();assert.match(await fangRow.locator('.item-summary-meta').innerText(),/×37/);await fangRow.getByRole('button',{name:'Продать ×37 (+148)',exact:true}).click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.inventory.some(i=>i.id==='wolfFang')),false);assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.gold),before-offer.price+148);
   await p.locator('.item-summary-name').first().evaluate(n=>n.textContent='ОченьДлинноеНазваниеПредметаБезПробелов'.repeat(4));await check('.npc-panel','.npc-heading button');await p.screenshot({path:path.join(root,'work/browser/mobile-shop-'+width+'.png')});await p.locator('.npc-heading button').click();
   await openPausePanel(p,'inventory');await p.getByRole('button',{name:'Железный меч',exact:true}).click();assert.equal(await p.locator('.item-detail .item-art').count(),2,'Item info and equipped comparison have icons');assert.ok(await p.locator('.item-detail .item-sale-value').innerText());

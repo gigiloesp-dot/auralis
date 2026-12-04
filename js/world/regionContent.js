@@ -1,3 +1,4 @@
+import {addCapital} from './capitalLayout.js';
 import {approvedCrossingPaths} from './approvedCrossings.js';
 import {AUR205_TRAILS} from './aur205TrailData.js';
 import {buildReadyAur203Camps} from '../monsters/aur203Species.js';
@@ -18,7 +19,7 @@ import {getRegionTowns} from './towns.js';
 import {getRegionNpcs} from '../npc/npcData.js';
 import {TASK10_DESERT_OASIS_SAFE_RADIUS} from '../npc/task10NpcData.js';
 import {regionTravelReceivers} from './npcTravelData.js';
-import {RELEASE21_DUNGEONS as DUNGEONS} from '../dungeons/dungeonData.js';
+import {RELEASE21_DUNGEONS as DUNGEONS,DUNGEONS as LIVE_DUNGEONS} from '../dungeons/dungeonData.js';
 import {movementProfile} from '../monsters/movementProfiles.js';
 import {regionRoads,distanceToSegment,worldWalkable} from './chunkGeometry.js';
 const CONFIG={forest:{camps:94,monsters:425,types:['forestWolf','forestBat','wildBoar','forestRaider','thornSnake','bear','spider','forestOrc','skeleton']},north:{camps:85,monsters:380,types:['iceWolf','iceBat','snowRaider','snowBear','frostGolem','iceElemental','wraith']},ancient:{camps:75,monsters:340,types:['desertSnake','scarab','ancientSentinel','fallenKnight','arcaneWisp','ancientGargoyle','voidElemental']}};
@@ -126,7 +127,7 @@ export function getRegionContent(id='forest'){
   const dungeonApproachIds=new Set((access?.paths||[]).filter(p=>p.goalKind==='dungeon').map(p=>p.goalId));
   // Monster paths are unchanged. The former roadside dungeon stubs should
   // no longer announce entrances or terminate at empty clearings.
-  expandedActiveCache.set(id,{...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))});
+  expandedActiveCache.set(id,addCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},LIVE_DUNGEONS));
  }
  return expandedActiveCache.get(id);
 }

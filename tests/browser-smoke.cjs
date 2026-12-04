@@ -1,5 +1,5 @@
 const {openPausePanel,learnAndSaveSelectedSkill,resumeGame,closeToGame,openMap}=require('./panelNavigation.cjs');
-const {openNpc,openStorage}=require('./browserHarness.cjs');
+const {openNpc,openQuestNpc,openStorage}=require('./browserHarness.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -17,7 +17,7 @@ const server=http.createServer((request,response)=>{
 await p.route('https://**/*',route=>route.abort());await p.goto(url);await p.getByRole('button',{name:'Продолжить',exact:true}).click();await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().click();await p.locator('input').fill('Tester');await p.getByRole('button',{name:'Начать приключение',exact:true}).click();await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.hero?.name==='Tester');
 await run('create and enter',async()=>assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.name),'Tester'));
 await run('touch joystick movement and reset',async()=>{const before=await scene(()=>Auralis.game.scene.getScene('world').hero.x);const r=await p.locator('#joy').boundingBox();await down('#joy');await p.waitForFunction(before=>Auralis.game.scene.getScene('world').hero.x>before+30,before);await up();assert.ok(await scene(()=>Auralis.game.scene.getScene('world').hero.x)>before+30);assert.equal(await scene(()=>Auralis.game.scene.getScene('world').controls.axis.x),0)});
-await run('NPC quest accept',async()=>{await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.x=1030;s.hero.y=1140;});await p.waitForTimeout(150);await openNpc(p,'mira');await p.getByRole('button',{name:'Принять задание',exact:true}).click();assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.state),'active');await p.getByRole('button',{name:'Закрыть',exact:true}).click()});
+await run('NPC quest accept',async()=>{await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.x=1030;s.hero.y=1140;});await p.waitForTimeout(150);await openQuestNpc(p,'mira');await p.getByRole('button',{name:'Принять задание',exact:true}).click();assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.state),'active');await p.getByRole('button',{name:'Закрыть',exact:true}).click()});
 await run('tracked HUD opens real region map without quest or hunting overlays',async()=>{await p.getByRole('button',{name:'Открыть карту региона',exact:true}).click();assert.equal(await p.locator('.map-quest-objectives,.world-map [data-quest-id],.world-map [data-map-kind=objective]').count(),0,'AUR-197 forbids quest objectives even for accepted quests');assert.equal(await p.locator('.world-map [data-map-kind=camp],.world-map [data-map-kind=monster],.world-map [data-map-kind=boss]').count(),0);assert.equal(await p.locator('.world-map [data-map-kind=player]').count(),1);await p.locator('.map-legend summary').click();assert.equal(await p.locator('.map-legend').getAttribute('open'),'');assert.ok(await p.locator('.map-legend [data-legend-kind=player]').count());await p.locator('.world-map header button').click();assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.state),'active','map cannot alter an accepted quest');assert.equal(await p.locator('.quest-tracker').isVisible(),true)});
 await run('basic attack hold and loot',async()=>{await scene(()=>{const s=Auralis.game.scene.getScene('world');const m=s.monsters.monsters.find(m=>m.id==='forest-starter-wolf-0');s.hero.x=1300;s.hero.y=1240;m.x=m.homeX=1330;m.y=m.homeY=1240;m.hp=1;m.returning=false;m.patrolTarget=null;for(const other of s.monsters.monsters.filter(other=>other!==m)){other.x=2200;other.y=2200;}});await down('#attack');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.xp>=15,null,{timeout:20000});await up();assert.ok(await scene(()=>Auralis.game.scene.getScene('world').hero.xp)>=15);assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.progress),1)});
 await run('damage and death respawn',async()=>{await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.x=1450;s.hero.y=1320;const m=s.monsters.monsters.find(m=>m.id==='forest-starter-wolf-1');m.x=1450;m.y=1320;m.homeX=1450;m.homeY=1320;m.lastHit=-99999;m.returning=false;});const old=await scene(()=>Auralis.game.scene.getScene('world').hero.hp);await p.waitForFunction(old=>Auralis.game.scene.getScene('world').hero.hp<old,old);await scene(()=>Auralis.game.scene.getScene('world').hero.hp=0);await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.x===1030);assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.x),1030)});
@@ -31,7 +31,7 @@ await run('reload restores full hero',async()=>{await p.reload();await p.getByRo
 await run('mobile viewport no overflow and 44px skill targets',async()=>{for(const [width,height] of [[844,390],[640,360],[740,320]]){await p.setViewportSize({width,height});await p.waitForTimeout(150);assert.ok(await scene(()=>document.documentElement.scrollWidth<=innerWidth));const r=await p.locator('#skills .skill').first().boundingBox();assert.ok(r.width>=44&&r.height>=44)}});
 await run('quest completion, reward and merchant',async()=>{
  await p.evaluate(async()=>{const {recordKill}=await import('/js/quests/quests.js');const s=Auralis.game.scene.getScene('world');s.hero.x=1030;s.hero.y=1140;for(let i=0;i<4;i++)recordKill(s.hero,'wolf');});
- await p.waitForTimeout(200);await openNpc(p,'mira');await p.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Получить награду',exact:true}).click();
+ await p.waitForTimeout(200);await openQuestNpc(p,'mira');await p.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Получить награду',exact:true}).click();
  assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.state),'claimed');
  await p.locator('[data-npc-tab=sell]').click();
  await p.locator('.npc-shop-row').getByRole('button',{name:/^Продать ×/}).first().click();
@@ -61,7 +61,7 @@ await run('all game panels close by touch and portrait hint works',async()=>{
 });
 await run('pause closes overlays and resume restores active scene',async()=>{
  await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.x=935;s.hero.y=1080;});
- await openNpc(p,'mira');
+ await openQuestNpc(p,'mira');
  await p.locator('#pause-btn').click();assert.equal(await scene(()=>Auralis.game.scene.isPaused('world')),true);
  assert.equal(await scene(()=>Auralis.game.scene.getScene('world').npcPanel.opened),false);
  await p.getByRole('button',{name:'Продолжить',exact:true}).click();assert.equal(await scene(()=>Auralis.game.scene.isActive('world')),true);

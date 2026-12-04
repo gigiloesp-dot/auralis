@@ -20,7 +20,7 @@ test('invalid sale never mutates inventory or gold',()=>{
 
 test('normal equipment merchants never offer epic or legendary, and purchases are transactional',async()=>{
  const {merchantStock,buyEquipment}=await import('../js/systems/trading.js');
- const h={classId:'warrior',level:15,gold:999999,inventory:[]},npc={role:'merchant',minLevel:1,maxLevel:18};
+ const h={classId:'warrior',level:15,gold:999999,inventory:[]},npc={role:'merchant',shopCategories:['weapon'],minLevel:1,maxLevel:18};
  const stock=merchantStock(h,npc);assert.ok(stock.length>0);assert.ok(stock.every(item=>['common','uncommon','rare'].includes(item.rarity)));
  const offer=stock[0],before=h.gold;assert.equal(buyEquipment(h,npc,offer.offerId).ok,true);assert.equal(h.gold,before-offer.price);assert.deepEqual(h.inventory[0],{id:offer.id,rarity:offer.rarity,quantity:1});
  h.inventory=Array.from({length:60},()=>({id:'rustySword'}));const snapshot=JSON.stringify(h);assert.equal(buyEquipment(h,npc,offer.offerId).reason,'full');assert.equal(JSON.stringify(h),snapshot);
@@ -28,7 +28,7 @@ test('normal equipment merchants never offer epic or legendary, and purchases ar
 });
 test('special merchant has explicit high-cost legendary stock and equipment sale removes only owned item',async()=>{
  const {merchantStock,buyEquipment,sellItem,equipmentPrice}=await import('../js/systems/trading.js');
- const hero={classId:'mage',level:42,gold:9999999,inventory:[]},npc={role:'specialMerchant',minLevel:35,maxLevel:42};
+ const hero={classId:'mage',level:42,gold:9999999,inventory:[]},npc={role:'specialMerchant',shopCategories:['weapon'],minLevel:35,maxLevel:42};
  const offer=merchantStock(hero,npc).find(item=>item.rarity==='legendary');assert.ok(offer);assert.equal(buyEquipment(hero,npc,offer.offerId).ok,true);const price=equipmentPrice(hero.inventory[0]);const oldGold=hero.gold;assert.equal(sellItem(hero,0,1).ok,true);assert.equal(hero.inventory.length,0);assert.equal(hero.gold,oldGold+Math.floor(price*.25));assert.equal(sellItem(hero,0,1).ok,false);
 });
 test('failed trade persistence rolls back gold, potions and inventory before any success message',async()=>{
@@ -36,7 +36,7 @@ test('failed trade persistence rolls back gold, potions and inventory before any
  const h={gold:2000,classId:'warrior',level:1,potions:{hp:3,mp:3},inventory:[{id:'wolfFang',rarity:'common',quantity:4}]},snapshot=JSON.stringify(h);
  assert.equal(commitTrade(h,()=>buyPotion(h,'hp'),()=>false).reason,'storage');assert.equal(JSON.stringify(h),snapshot);
  assert.equal(commitTrade(h,()=>sellMaterial(h,0,4),()=>{throw Error('quota');}).reason,'storage');assert.equal(JSON.stringify(h),snapshot);
- assert.equal(commitTrade(h,()=>buyEquipment(h,{role:'merchant',minLevel:1,maxLevel:1},'weapon_warrior_0:common'),()=>false).reason,'storage');assert.equal(JSON.stringify(h),snapshot);
+ assert.equal(commitTrade(h,()=>buyEquipment(h,{role:'merchant',shopCategories:['weapon'],minLevel:1,maxLevel:1},'weapon_warrior_0:common'),()=>false).reason,'storage');assert.equal(JSON.stringify(h),snapshot);
  assert.equal(commitTrade(h,()=>buyPotion(h,'mp'),()=>true).ok,true);assert.equal(h.potions.mp,4);assert.equal(h.gold,1990);
 });
 
@@ -60,8 +60,8 @@ test('AUR-071: live merchants across all four maps retain the normal rarity cap 
    const roles=npc.roles||[npc.role];
    for(const level of [1,15,42,56])for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
     const stock=merchantStock({level,classId},npc);
-    if(roles.includes('specialMerchant')&&stock.some(i=>i.rarity==='legendary'))special++;
-    if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','rare'].includes(i.rarity)),npc.id);}
+    if(stock.some(i=>i.rarity==='legendary')){special++;assert.equal(npc.shopCategories?.[0],'weapon');}
+    if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&!npc.additionalGearTiers?.some(t=>t.legendary)&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','rare'].includes(i.rarity)),npc.id);}
    }
   }
  }
@@ -81,7 +81,7 @@ test('AUR-072: quoted, charged and resale prices agree at representative levels 
    for(const offer of merchantStock({level,classId},npc)){
     assert.equal(offer.price,equipmentPrice(offer));
     assert.ok(Number.isSafeInteger(offer.price)&&offer.price>0);
-    if(level<(npc.minLevel??1))continue;
+    if(level<offer.minLevel)continue;
     const player={level,classId,gold:offer.price,inventory:[]};
     assert.deepEqual(buyEquipment(player,npc,offer.offerId),{ok:true,price:offer.price});
     assert.equal(player.gold,0);

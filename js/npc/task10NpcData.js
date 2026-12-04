@@ -1,3 +1,5 @@
+import {LEGACY_STOCK_TIERS} from './settlementShops.js';
+
 // Additional Task10 residents. This data does not itself register NPCs, shops,
 // quests or teleport UI. All appearanceId values deliberately reuse real
 // existing NPC paintings; these are NOT nineteen newly produced models.
@@ -13,8 +15,15 @@ const services={
 };
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const TELEPORT_NAME=Object.freeze(local('Телепорт','Teleport','Teletransporte'));
+const additionalGearTiers={
+ 'forest-weaponsmith':[LEGACY_STOCK_TIERS.riverSella],
+ 'north-weaponsmith':[LEGACY_STOCK_TIERS.highpassTorvin],
+ 'north-armorsmith':[LEGACY_STOCK_TIERS.highpassTorvin],
+ 'ancient-weaponsmith':[LEGACY_STOCK_TIERS.sanctumOrion],
+ 'ancient-armorsmith':[LEGACY_STOCK_TIERS.sanctumOrion],
+};
 const npc=(id, townId, region, x, y, service, appearanceId, minLevel, maxLevel, names, dialogue)=>{
- const type=services[service];return {id, townId, region, x, y, role:type.roles[0], roles:[...type.roles], roleNames:{...type.roleNames},...(type.shopCategories?{shopCategories:[...type.shopCategories]}:{}), name:names.ru, names, dialogue, appearanceId, level:minLevel, minLevel, maxLevel};
+ const type=services[service];return {id, townId, region, x, y, role:type.roles[0], roles:[...type.roles], roleNames:{...type.roleNames},...(type.shopCategories?{shopCategories:[...type.shopCategories]}:{}), ...(additionalGearTiers[id]?{additionalGearTiers:additionalGearTiers[id]}:{}), name:names.ru, names, dialogue, appearanceId, level:minLevel, minLevel, maxLevel};
 };
 // The original seven settlements retain their existing radii. Only the new
 // oasis needs this proposal: its seven services are spread within245 units,

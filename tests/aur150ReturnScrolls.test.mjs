@@ -18,7 +18,7 @@ test('all eight towns have merchants selling only their own scroll for70; local 
  for(const [i,town] of towns.entries()){
   const n=shop(town),p=item(town);
   assert.ok(n,town.id);
-  for(const merchant of NPCS.filter(n=>n.townId===town.id&&n.roles.includes('merchant')))assert.deepEqual(merchantReturnScroll(merchant),{id:p.id,rarity:'common',price:70});
+  for(const resident of NPCS.filter(n=>n.townId===town.id))assert.deepEqual(merchantReturnScroll(resident),resident===n?{id:p.id,rarity:'common',price:70}:null,resident.id);
   assert.equal(merchantReturnScroll({...n,region:'arena'}),null);
   assert.equal(itemDefinition(p).returnTownId,town.id);
   assert.equal(itemName(p,'ru'),'Свиток возврата в '+ru[i]);

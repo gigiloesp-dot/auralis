@@ -1,13 +1,14 @@
+import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
 import {TOWNS} from '../world/towns.js';
 import {itemDefinition,itemCount,ITEM_DEFS,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
-export const merchantSellsPotions=npc=>!npc?.shopCategories||npc.shopCategories.includes('consumables');
+export const merchantSellsPotions=npc=>npcShopCategory(npc)==='consumables';
 const funds=hero=>Number.isSafeInteger(hero.gold)&&hero.gold>=0?hero.gold:0;
-export function buyPotion(hero,resource){
- if(!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
+export function buyPotion(hero,resource,npc){
+ if(npc!==undefined&&!merchantSellsPotions(npc)||!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
  const quantity=Number.isSafeInteger(hero.potions?.[resource])?Math.max(0,hero.potions[resource]):0;
  if(quantity>=POTION_LIMIT)return {ok:false,reason:'limit'};
  if(funds(hero)<POTION_PRICE)return {ok:false,reason:'funds'};
@@ -16,7 +17,7 @@ export function buyPotion(hero,resource){
 }
 export function merchantReturnScroll(npc){
  const town=Object.hasOwn(TOWNS,npc?.townId)?TOWNS[npc.townId]:null;
- if(!town||npc.region!==town.region||!(npc.roles||[npc.role]).includes('merchant'))return null;
+ if(!town||npc.region!==town.region||!merchantSellsPotions(npc))return null;
  return {id:returnScrollId(town.id),rarity:'common',price:RETURN_SCROLL_PRICE};
 }
 export function buyReturnScroll(hero,npc){
@@ -47,27 +48,36 @@ export function equipmentPrice(item){
  const definition=itemDefinition(item);if(!definition?.slot)return 0;
  return Math.round((25+definition.level*definition.level*12+(definition.attack||0)*8+(definition.defense||0)*10)*(rarityValue[item.rarity||'common']||1));
 }
-export function merchantStock(hero,npc){
- const roles=npc?.roles||[npc?.role];if(!roles.some(role=>['merchant','specialMerchant'].includes(role)))return [];
- const special=roles.includes('specialMerchant'),cap=Math.min(42,npc.maxLevel||42,Math.max(npc.minLevel||1,(hero.level||1)+3));
- const slots=EQUIPMENT_SLOTS;
- const stock=[];
- for(const slot of slots){
-  if(npc.shopCategories&&!npc.shopCategories.includes(slot==='weapon'?'weapon':'armor'))continue;
+function buildGearTier(hero,category,{minLevel,maxLevel,legendary}){
+ const cap=Math.min(42,maxLevel||42,Math.max(minLevel||1,(hero.level||1)+3));
+ const stock=[],levelRequired=minLevel||1;
+ const offer=(id,rarity)=>({id,rarity,offerId:id+':'+rarity,price:equipmentPrice({id,rarity}),minLevel:levelRequired});
+ for(const slot of EQUIPMENT_SLOTS){
+  if(category!==(slot==='weapon'?'weapon':'armor'))continue;
   const options=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot===slot&&d.level<=cap&&(!d.allowedClasses||d.allowedClasses.includes(hero.classId))).sort((a,b)=>b[1].level-a[1].level);
-  if(!options.length)continue;
-  for(const rarity of ['common','uncommon','rare']){const item={id:options[0][0],rarity};stock.push({...item,offerId:item.id+':'+rarity,price:equipmentPrice(item)});}
+  if(options.length)for(const rarity of ['common','uncommon','rare'])stock.push(offer(options[0][0],rarity));
  }
- if(special&&(!npc.shopCategories||npc.shopCategories.includes('weapon'))&&(hero.level||1)>=(npc.minLevel||1)){
-  const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level<=Math.min(42,npc.maxLevel||42)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
-  if(option){const item={id:option[0],rarity:'legendary'};stock.push({...item,offerId:item.id+':legendary',price:equipmentPrice(item)});}
+ if(category==='weapon'&&legendary&&(hero.level||1)>=levelRequired){
+  const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level<=Math.min(42,maxLevel||42)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
+  if(option)stock.push(offer(option[0],'legendary'));
  }
  return stock;
+}
+export function merchantStock(hero,npc){
+ const category=npcShopCategory(npc);
+ if(category!=='weapon'&&category!=='armor')return [];
+ const tiers=[{minLevel:npc.minLevel,maxLevel:npc.maxLevel,legendary:(npc.roles||[npc.role]).includes('specialMerchant')},...(npc.additionalGearTiers||[])];
+ const offers=new Map();
+ for(const tier of tiers)for(const offer of buildGearTier(hero,category,tier)){
+  const existing=offers.get(offer.offerId);
+  if(!existing||offer.minLevel<existing.minLevel)offers.set(offer.offerId,offer);
+ }
+ return [...offers.values()];
 }
 export function buyEquipment(hero,npc,offerId){
  const offer=merchantStock(hero,npc).find(item=>item.offerId===offerId);
  if(!offer)return {ok:false,reason:'invalid'};
- if((hero.level||1)<(npc.minLevel||1))return {ok:false,reason:'level'};
+ if((hero.level||1)<offer.minLevel)return {ok:false,reason:'level'};
  if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
  const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
  if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};

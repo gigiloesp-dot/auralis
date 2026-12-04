@@ -32,5 +32,5 @@ test('all names,service labels and substantive dialogues supportRU/EN/ES and all
  assert.equal(appearances.size,19,'separate existing appearances prevent all new services from sharing one face;none is counted as newly produced art');
 });
 test('all original21 NPC objects,positions and functions stay equal to the frozen release21 world while new specialist data introduces no items or merchant stat changes',()=>{
- const originals=legacyNpcs();for(const n of originals){const old=getRelease21RegionContent(n.region).npcs.find(p=>p.id===n.id);assert.deepEqual(n,old,n.id+' preserved identity/position/roles');}for(const n of TASK10_NPCS){assert.equal(n.items,undefined);assert.equal(n.catalog,undefined);assert.equal(n.rewards,undefined);assert.equal(n.stats,undefined);assert.equal(n.equipment,undefined);}
+ const originals=legacyNpcs();for(const n of originals){const old=getRelease21RegionContent(n.region).npcs.find(p=>p.id===n.id);const {shopCategories,additionalGearTiers,...identity}=n;assert.deepEqual(identity,old,n.id+' preserved identity/position/roles');}for(const n of TASK10_NPCS){assert.equal(n.items,undefined);assert.equal(n.catalog,undefined);assert.equal(n.rewards,undefined);assert.equal(n.stats,undefined);assert.equal(n.equipment,undefined);}
 });

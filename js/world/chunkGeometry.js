@@ -42,6 +42,7 @@ export function areaFor(hero,camera){const v=camera?.worldView;if(v&&v.width>0&&
 export function chunkDistance(cx,cy,area){const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,dx=Math.max(area.x-x-CHUNK_SIZE,x-area.x-area.width,0),dy=Math.max(area.y-y-CHUNK_SIZE,y-area.y-area.height,0);return Math.hypot(dx,dy);}
 export function visibleChunkCoordinates(content,area,radius=LOAD_DISTANCE){const result=[];for(let cy=Math.max(0,Math.floor((area.y-radius)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((area.y+area.height+radius)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((area.x-radius)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((area.x+area.width+radius)/CHUNK_SIZE));cx++)if(chunkDistance(cx,cy,area)<=radius)result.push({cx,cy,key:`${cx},${cy}`});return result;}
 function randomFor(region,cx,cy){let seed=2166136261;for(const char of `${region}:${cx}:${cy}`)seed=Math.imul(seed^char.charCodeAt(0),16777619);return ()=>{seed+=0x6D2B79F5;let t=seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
+export const capitalNaturalKey=d=>d.kind+':'+d.x+':'+d.y;
 const owned=(p,cx,cy)=>Math.floor(p.x/CHUNK_SIZE)===cx&&Math.floor(p.y/CHUNK_SIZE)===cy;
 function reserved(content,p,clearance=0){
  if(p.x<65||p.y<65||p.x>content.width-65||p.y>content.height-65)return true;
@@ -226,6 +227,16 @@ export function describeChunk(content,cx,cy){
  for(const landmark of content.landmarks||[]){
   const layout=[[-100,-35],[0,-90],[100,-10],[-40,80]];
   layout.forEach(([dx,dy],i)=>{const p={x:landmark.x+dx,y:landmark.y+dy};if(!owned(p,cx,cy)||reserved(content,p,25))return;const decoration={...p,kind:content.id==='desert'?(i===1?'tower':'wall'):['ruin','ruin1','ruin2'][i%3],scale:1,r:30};decorations.push(decoration);obstacles.push(safeBuildingObstacle(content,decoration,{...p,r:30,kind:'ruin',flightBlocked:true},placement()));});
+ }
+ const capital=content.capital;
+ if(capital&&Math.abs(x+width/2-capital.x)<=width/2+capital.halfSize+225&&Math.abs(y+height/2-capital.y)<=height/2+capital.halfSize+225){
+  // Apply after legacy placement, so clearing only the new stone lots cannot
+  // change neighboring anchors or consume random rolls.
+  for(let i=decorations.length-1;i>=0;i--){
+   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i])))continue;
+   decorations.splice(i,1);obstacles.splice(i,1);
+  }
+  for(const prop of content.capitalProps||[])if(owned(prop.decoration,cx,cy)){decorations.push(prop.decoration);obstacles.push(prop.obstacle);}
  }
  for(const obstacle of content.obstacles||[])if(obstacle.r&&owned(obstacle,cx,cy))obstacles.push({...obstacle});
  return {key:`${cx},${cy}`,cx,cy,x,y,width,height,decorations,obstacles,npcs:(content.npcs||[]).filter(p=>owned(p,cx,cy)),portals:(content.portals||[]).filter(p=>owned(p,cx,cy)),bridges:bridgeLayout(content).filter(p=>owned(p,cx,cy))};

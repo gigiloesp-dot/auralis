@@ -1,5 +1,5 @@
 const {openPausePanel,learnAndSaveSelectedSkill,selectSkillIcon,resumeGame}=require('./panelNavigation.cjs');
-const {startServer,launchOptions,root,openNpc,collectNearbyLoot,pulseJoystick}=require('./browserHarness.cjs');
+const {startServer,launchOptions,root,openNpc,openQuestNpc,collectNearbyLoot,pulseJoystick}=require('./browserHarness.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
@@ -25,7 +25,7 @@ const path=require('node:path');
    return {deathStartedAt:h.deathStartedAt??null,x:h.x,y:h.y,hp:h.hp,maxHp:h.maxHp,mp:h.mp,maxMp:h.maxMp,dead:Object.entries(h.worldState?.monsters||{}).filter(([,state])=>state.killedAt>0&&state.deadUntil>0).map(([id])=>id),level:h.level,xp:h.xp,gold:h.gold,liquidGold:h.gold+h.inventory.reduce((sum,item)=>sum+(itemDefinition(item)?.slot?Math.max(1,Math.floor(equipmentPrice(item)*.25)):materialPrice(item))*itemCount(item),0),attributePoints:h.attributePoints,skillPoints:h.skillPoints,stats:{...h.stats},potions:{...h.potions},quests:JSON.parse(JSON.stringify(h.quests)),learnedSkills:{...h.learnedSkills},skillSlots:[...h.skillSlots],region:h.region,dungeonProgress:JSON.parse(JSON.stringify(h.dungeonProgress||{})),inventory:h.inventory.map((item,index)=>({index,...item,...itemDefinition(item),name:itemName(item)})),equipment:JSON.parse(JSON.stringify(h.equipment)),monsters:s.monsters.monsters.filter(m=>m.alive).map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp,boss:!!m.kind.boss,maxHp:m.maxHp,attack:m.attack,windup:m.windup?{...m.windup}:null})),wolves:s.monsters.monsters.filter(m=>m.alive&&m.type==='forestWolf').map(m=>({id:m.id,campId:m.campId,x:m.x,y:m.y,hp:m.hp})),axis:{...s.controls.axis},pointerId:s.controls.pointerId,attackPointerId:s.controls.attackPointerId,attacking:s.controls.attacking};
   });
   assert.equal((await read()).level,1);assert.deepEqual((await read()).quests,{});
-  await openNpc(page,'mira');
+  await openQuestNpc(page,'mira');
   await page.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Принять задание',exact:true}).click();
   for(const id of ['forest_contract_1','forest_survey_1','forest_dispatch_1'])await page.locator('[data-quest-id='+id+']').getByRole('button',{name:/Принять задание/}).click();
   await page.locator('.npc-heading button').click();
@@ -158,7 +158,7 @@ const path=require('node:path');
   if((await read()).hp<(await read()).maxHp*.65&&await page.getByRole('button',{name:'Зелье здоровья',exact:true}).isEnabled())await page.getByRole('button',{name:'Зелье здоровья',exact:true}).click();
   console.log('JOURNEY physically collected anonymous drops',await collectEarnedLoot());
   await walkTo({x:1000,y:1120},25);
-  await openNpc(page,'mira');
+  await openQuestNpc(page,'mira');
   await page.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Получить награду',exact:true}).click();
   assert.equal((await read()).quests.forestWolves.state,'claimed');assert.ok((await read()).level>=2);
   for(const id of ['forest_contract_1','forest_survey_1'])await page.locator('[data-quest-id='+id+']').getByRole('button',{name:/Получить награду/}).click();
@@ -301,7 +301,7 @@ const path=require('node:path');
   await spend();
 
 
-  await walkTo({x:1000,y:1120},25);await openNpc(page,'mira');
+  await walkTo({x:1000,y:1120},25);await openQuestNpc(page,'mira');
   await page.locator('[data-quest-id=task10-moonflower-supplies]').getByRole('button',{name:/Принять задание/}).click();await page.locator('.npc-heading button').click();
   const plants=await page.evaluate(async()=>{const {GATHERING_NODES}=await import('/js/world/gatheringData.js');return GATHERING_NODES.filter(n=>n.region==='forest').slice(0,3);});
   const waypoints=[{x:1530,y:1220},{x:1770,y:1600},{x:1820,y:1780}];for(const point of waypoints)await walkTo(point,35);
@@ -315,7 +315,7 @@ const path=require('node:path');
   }
   assert.equal((await read()).quests['task10-moonflower-supplies'].state,'completed');
   for(const node of [...plants].reverse()){await walkTo(node,45);await walkTo(node.approach,30);}for(const point of [...waypoints].reverse())await walkTo(point,35);
-  await walkTo({x:1000,y:1120},25);await openNpc(page,'mira');
+  await walkTo({x:1000,y:1120},25);await openQuestNpc(page,'mira');
   const gatherBefore=await read();await page.locator('[data-quest-id=task10-moonflower-supplies]').getByRole('button',{name:/Получить награду/}).click();
   assert.equal((await read()).quests['task10-moonflower-supplies'].state,'claimed');assert.equal((await read()).gold-gatherBefore.gold,140);
   await page.locator('.npc-heading button').click();await spend();
@@ -328,10 +328,13 @@ const path=require('node:path');
   }
   await page.locator('.npc-interact').click();if(await page.locator('.npc-selector select').count())await page.locator('.npc-selector select').selectOption('mira');await page.locator('[data-npc-tab=sell]').click();
   while(await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).count())await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).first().click();
-  await page.locator('[data-npc-tab=shop]').click();
+  await page.locator('.npc-heading button').click();
+  await walkTo({x:885,y:1220},26);await openNpc(page,'tera');
   const weapon=page.getByRole('button',{name:'Купить: Стальной меч · Обычный',exact:true});
   assert.equal(await weapon.isEnabled(),true,'Earned budget must fund the visible steel sword');await weapon.click();
   const goldAfterGear=(await read()).gold;
+  await page.locator('.npc-heading button').click();
+  await walkTo({x:1000,y:1120},24);await openNpc(page,'mira');
   while((await read()).potions.mp<18&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
   while((await read()).potions.hp<28&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
   await page.locator('.npc-heading button').click();

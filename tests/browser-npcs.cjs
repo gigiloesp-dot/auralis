@@ -10,7 +10,7 @@ else if(npc.roles.some(r=>['merchant','specialMerchant'].includes(r))){
  if(npc.roles.every(r=>['merchant','specialMerchant'].includes(r))){
   assert.equal(await stock.getAttribute('aria-pressed'),'true');
   assert.equal(await p.locator('.npc-tabs button').count(),2);
- }else await stock.click();const before=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp);await p.locator('.npc-panel').getByRole('button',{name:'Купить',exact:true}).first().click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp),before+1);await p.locator('.npc-heading button').click();}
+ }else await stock.click();if(npc.shopCategories?.includes('weapon')){assert.ok(await p.locator('.npc-shop-row button').count()>0);await p.locator('.npc-heading button').click();continue;}const before=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp);await p.locator('.npc-panel').getByRole('button',{name:'Купить',exact:true}).first().click();assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.potions.hp),before+1);await p.locator('.npc-heading button').click();}
 else if(npc.roles.includes('resident')){await p.getByRole('button',{name:'Сведения',exact:true}).click();assert.ok((await p.locator('.npc-panel').innerText()).includes('Дороги ведут'));await p.locator('.npc-heading button').click();}
 else {
  // AUR-119/123: an unopened story chain must produce an empty dialog, never

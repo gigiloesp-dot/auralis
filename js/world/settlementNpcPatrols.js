@@ -8,7 +8,7 @@ const xyp=(p,angle,dist)=>({x:p.x+Math.cos(angle)*dist,y:p.y+Math.sin(angle)*dis
 const directions=(n,seed)=>Array.from({length:n},(_,i)=>(i+seed)*Math.PI*2/n);
 const fixedIds=new Set(['mira','aldric','forest-daily','north-daily','ancient-daily','desert-daily','desert-guide','torvin','orion']);
 const circuits=new Set(['elia','bram','ysra','nyx']);
-export const npcPatrolLocked=npc=>fixedIds.has(npc.id)||(npc.roles||[npc.role]).some(r=>r==='teleporter'||r==='storage');
+export const npcPatrolLocked=npc=>npc.fixedSettlementShop===true||fixedIds.has(npc.id)||(npc.roles||[npc.role]).some(r=>r==='teleporter'||r==='storage');
 function inside(town,p,margin=4){return distance(town.spawn||town,p)<town.safeRadius-margin;}
 const cache=new WeakMap();
 
