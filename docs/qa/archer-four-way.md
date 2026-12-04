@@ -6,3 +6,6 @@ The next approved comparison adds rear three-quarter (NE/NW) and front three-qua
 
 ## Sideways pace correction
 The owner's Android test found the Archer moving more quickly left/right. The horizontal world-speed modifier compensates for isometric stretch and makes horizontal and diagonal movement equally fast on-screen at the same touch magnitude. The modifier blends smoothly to 1 before a diagonal direction. Vertical/diagonal speeds, other classes, attack behavior and art are unchanged. Movement animation still follows actual displacement, including the planted foot.
+
+## Run-only lateral lean
+The reviewed stable side atlas remains the walking atlas. At greater than half stick deflection the lateral run uses a lean variant of the exact same gait frames. Only pixels above the hips tilt forward (about nine degrees); feet, planted contacts, frame clocks, movement speed and directional mirroring are unchanged. Weapon and equipment socket coordinates follow the same torso transform. The six other direction banks are unchanged.

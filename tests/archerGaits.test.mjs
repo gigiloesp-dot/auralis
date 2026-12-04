@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ARCHER_GAIT_SHEETS,ARCHER_DIAGONAL_GAIT,ARCHER_SIDE_GAIT,ARCHER_VERTICAL_GAIT,archerGaitPace,archerGaitPose,archerGaitTexture,advanceArcherGait} from '../js/characters/animations/archerGaits.js';
+import {ARCHER_GAIT_SHEETS,ARCHER_DIAGONAL_GAIT,ARCHER_SIDE_GAIT,ARCHER_SIDE_RUN,ARCHER_VERTICAL_GAIT,archerGaitPace,archerGaitPose,archerGaitTexture,advanceArcherGait} from '../js/characters/animations/archerGaits.js';
 const scale=80/184;
 test('exact midpoint divides walk from run; every walk/run atlas can load',()=>{
  assert.equal(archerGaitPace(.5),'walk');
@@ -27,10 +27,14 @@ test('side positions preserve the reviewed foot-contact cycle and mirror in plac
  for(let i=0;i<64;i++){
   const phase=i/64;
   const e=archerGaitPose('e','run',phase,scale),w=archerGaitPose('w','walk',phase,scale);
-  assert.equal(e.key,ARCHER_SIDE_GAIT);assert.equal(e.frame,i);assert.equal(w.frame,i);
+  assert.equal(e.key,ARCHER_SIDE_RUN);assert.equal(w.key,ARCHER_SIDE_GAIT);assert.equal(e.frame,i);assert.equal(w.frame,i);
   assert.equal(e.flipX,false);assert.equal(w.flipX,true);
   assert.equal(e.toes[0].x+w.toes[0].x,0);
-  assert.equal(e.anchors.leftHand.x+w.anchors.leftHand.x,0);
+  const walk=archerGaitPose('e','walk',phase,scale),westRun=archerGaitPose('w','run',phase,scale);
+  assert.equal(e.anchors.leftHand.x+westRun.anchors.leftHand.x,0);
+  assert.ok(e.anchors.neck.x>walk.anchors.neck.x);
+  assert.equal(e.anchors.rightFoot.x,walk.anchors.rightFoot.x);
+  assert.equal(e.anchors.leftFoot.x,walk.anchors.leftFoot.x);
   assert.ok(Math.abs(e.originX)<.01);
  }
  for(let phase=.01;phase<1;phase+=.01)assert.ok(Math.abs(archerGaitPose('e','run',phase,scale).originX)<1.125);

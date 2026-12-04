@@ -26,8 +26,8 @@ export class PaintedActor{
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
   const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
   if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
-  const gaitKey=state==='run'&&this.stride&&archerGaitTexture(p.direction);
-  const gaitPace=gaitKey?archerGaitPace(pose.joystickMagnitude??0):null;
+  const gaitPace=state==='run'&&this.stride?archerGaitPace(pose.joystickMagnitude??0):null;
+  const gaitKey=gaitPace&&(this.scene.textures.exists(archerGaitTexture(p.direction,gaitPace))?archerGaitTexture(p.direction,gaitPace):archerGaitTexture(p.direction,'walk'));
   const gaitReady=gaitKey&&this.scene.textures.exists(gaitKey);
   let gait=null;
   if(gaitReady){
@@ -35,7 +35,7 @@ export class PaintedActor{
    if(this.gaitDirection!==p.direction)this.gaitPhase=0;
    this.gaitDirection=p.direction;
    this.gaitPhase=advanceArcherGait(this.gaitPhase,p.direction,gaitPace,pose.travelDistance||0,angle);
-   gait=archerGaitPose(p.direction,gaitPace,this.gaitPhase,this.entry.scale);
+   gait=archerGaitPose(p.direction,gaitKey===archerGaitTexture(p.direction,gaitPace)?gaitPace:'walk',this.gaitPhase,this.entry.scale);
   }else this.gaitDirection=null;
   this.archerGaitPace=gait?gaitPace:null;
   const side=!gait&&state==='run'&&this.stride&&approvedArcherDirection(p.direction)&&this.scene.textures.exists(APPROVED_ARCHER_RUN_KEY);

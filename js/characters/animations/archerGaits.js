@@ -5,17 +5,19 @@ import {sideAnchors,verticalAnchors} from './archerGaitAtlasData.js';
 
 export const ARCHER_GAIT_CELL=APPROVED_ARCHER_CELL;
 export const ARCHER_SIDE_GAIT='actor-archer-side-smooth';
+export const ARCHER_SIDE_RUN='actor-archer-side-lean';
 export const ARCHER_VERTICAL_GAIT='actor-archer-vertical-gaits';
 export const ARCHER_DIAGONAL_GAIT='actor-archer-diagonal-gaits';
 export const ARCHER_GAIT_SHEETS=Object.freeze({
  [ARCHER_SIDE_GAIT]:'assets/actors/heroes/base/archer-side-smooth.webp',
+ [ARCHER_SIDE_RUN]:'assets/actors/heroes/base/archer-side-lean.webp',
  [ARCHER_VERTICAL_GAIT]:'assets/actors/heroes/base/archer-vertical-gaits.webp',
  [ARCHER_DIAGONAL_GAIT]:'assets/actors/heroes/base/archer-diagonal-gaits.webp'
 });
 const names=['neck','chest','hips','rightHand','leftHand','rightFoot','leftFoot'];
 const lateral=d=>d==='e'||d==='w';
 const diagonal=d=>d==='ne'||d==='nw'||d==='se'||d==='sw';
-export const archerGaitTexture=d=>lateral(d)?ARCHER_SIDE_GAIT:d==='n'||d==='s'?ARCHER_VERTICAL_GAIT:diagonal(d)?ARCHER_DIAGONAL_GAIT:null;
+export const archerGaitTexture=(d,pace)=>lateral(d)?pace==='run'?ARCHER_SIDE_RUN:ARCHER_SIDE_GAIT:d==='n'||d==='s'?ARCHER_VERTICAL_GAIT:diagonal(d)?ARCHER_DIAGONAL_GAIT:null;
 export const archerGaitPace=magnitude=>magnitude>.5?'run':'walk';
 export function advanceArcherGait(phase,direction,pace,distance,angle){
  const delta=archerGroundProjection(angle,Math.max(0,distance));
@@ -23,7 +25,7 @@ export function advanceArcherGait(phase,direction,pace,distance,angle){
  return wrapPhase(phase+(lateral(direction)?Math.abs(delta.x)/(2*APPROVED_ARCHER_STEP):Math.abs(delta.y)/(pace==='run'?52:48)));
 }
 export function archerGaitPose(direction,pace,phase,entryScale){
- const key=archerGaitTexture(direction);
+ const key=archerGaitTexture(direction,pace);
  if(!key)return null;
  const cycle=wrapPhase(phase),flipX=direction==='w'||direction==='nw'||direction==='sw',sign=flipX?-1:1;
  const step=Math.floor(cycle*2);
@@ -53,7 +55,11 @@ export function archerGaitPose(direction,pace,phase,entryScale){
   // Mirror the art and exchange the anatomical sockets, so the carried bow
   // stays on the left hand rather than changing hands when turning.
   const j=flipX&&diagonal(direction)&&i>=3?(i%2===1?i+1:i-1):i;
-  return [name,{x:points[2*j]*sign+originX/entryScale,y:points[2*j+1]}];
+  const y=points[2*j+1];
+  // The run-only raster tilts above the hips; carry equipment in the same
+  // coordinate space so the painted hand keeps its existing grip.
+  const lean=key===ARCHER_SIDE_RUN?Math.max(0,Math.min(20,(128-(y/.82+224))*.162))*.82:0;
+  return [name,{x:(points[2*j]+lean)*sign+originX/entryScale,y}];
  }));
  return {key,frame,flipX,originX,baseline:224/256,pixelScale:.82,sourceBank:step?'run-b':'run-a',anchors,toes:[toe]};
 }

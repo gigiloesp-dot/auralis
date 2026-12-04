@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
-const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',diagonal='actor-archer-diagonal-gaits';
+const texture='actor-archer-side-smooth',sideRun='actor-archer-side-lean',vertical='actor-archer-vertical-gaits',diagonal='actor-archer-diagonal-gaits';
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch(launchOptions);
@@ -13,7 +13,7 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',
   await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().tap();
   await p.locator('.class-card:has(.hero-archer)').tap();await p.locator('input').fill('AnalogStride');
   await p.getByRole('button',{name:'Начать приключение',exact:true}).tap();
-  await p.waitForFunction(keys=>Auralis.game.scene.getScene('world').rig?.paintedActive&&keys.every(key=>Auralis.game.textures.exists(key)),[texture,vertical,diagonal],{timeout:35000});
+  await p.waitForFunction(keys=>Auralis.game.scene.getScene('world').rig?.paintedActive&&keys.every(key=>Auralis.game.textures.exists(key)),[texture,sideRun,vertical,diagonal],{timeout:35000});
   const cdp=await p.context().newCDPSession(p),joy=await p.locator('#joy').boundingBox();
   const point=(m,[dx,dy])=>({id:1,x:joy.x+joy.width*.5+dx*m*joy.width*.25,y:joy.y+joy.height*.5+dy*m*joy.width*.25});
   async function lane(dir){
@@ -44,7 +44,7 @@ const texture='actor-archer-side-smooth',vertical='actor-archer-vertical-gaits',
    try{
     await p.waitForFunction(()=>window.approvedRecords.length>15&&window.approvedRecords.at(-1).t-window.approvedRecords[0].t>700,undefined,{timeout:9000});
    }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-   const diag=!!(dir[0]&&dir[1]),side=!!dir[0]&&!diag,expected=diag?diagonal:side?texture:vertical;
+   const diag=!!(dir[0]&&dir[1]),side=!!dir[0]&&!diag,expected=diag?diagonal:side?(m>.5?sideRun:texture):vertical;
    const run=await p.evaluate(()=>window.approvedRecords.slice(2));
    const a=run[0],z=run.at(-1);
    const v=Math.hypot(z.x-a.x,z.y-a.y)*1000/(z.t-a.t);
