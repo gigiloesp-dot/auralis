@@ -15,11 +15,13 @@ const volcanic=[
 ];
 const shapes={rock:{sections:ordinary,frame:environmentFrame('rock'),size:512},
  lavaRock:{sections:volcanic,frame:climateFrame('lavaRock'),size:384},
- snowRock:{sections:[snowRockContact],frame:climateFrame('snowRock'),size:384}};
+ snowRock:{frame:climateFrame('snowRock'),size:384}};
 
 export function rockObstacle(content,decoration,legacy){
  const shape=shapes[decoration.kind];if(!shape)return legacy;
- const {frame,size,sections}=shape,{x,y,scale}=decoration,anchor=projectSurface(x,y,content),zoom=scale*frame.scale;
+ // Select the snow trace when used; its surface imports can cycle back here
+ // while ChunkWorld is initializing. The contact geometry is unchanged.
+ const {frame,size}=shape,sections=decoration.kind==='snowRock'?[snowRockContact]:shape.sections,{x,y,scale}=decoration,anchor=projectSurface(x,y,content),zoom=scale*frame.scale;
  const polygons=sections.map(vertices=>vertices.map(([px,py])=>
   unprojectSurface(anchor.x+(px-frame.originX*size)*zoom,anchor.y+(py-frame.originY*size)*zoom,content)));
  const points=polygons.flat(),xs=points.map(p=>p.x),ys=points.map(p=>p.y);

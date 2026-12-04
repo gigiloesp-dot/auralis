@@ -174,6 +174,13 @@ export function describeChunk(content,cx,cy){
      placed.obstacle=footprint;placed.decoration={...decoration,rockContactDepth:rockDrawDepth(content,footprint)};
     }
    }
+   // Keep the repaired boulder's complete contact trace and original plot
+   // reservation, but leave the immutable frost-herb approach open. Applying
+   // this after placement preserves every other procedural anchor and RNG call.
+   if(placed&&content.id==='north'&&kind==='snowRock'&&Math.abs(p.x-2510.4146214723587)<1e-6&&Math.abs(p.y-2414.9657994508743)<1e-6){
+    const shifted={...placed.decoration,y:placed.decoration.y-96},footprint=rockObstacle(content,shifted,{...legacy,y:legacy.y-96});
+    placed.obstacle=footprint;placed.decoration={...shifted,rockContactDepth:rockDrawDepth(content,footprint)};
+   }
    if(placed){
     if(city)cityPlots.push(decorations.length);
     decorations.push(placed.decoration);obstacles.push(placed.obstacle);
