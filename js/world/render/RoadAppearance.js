@@ -88,7 +88,7 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
  if(!style||!roads?.length||!scene.textures.exists(ROAD_ART_KEY))return false;
  const image=scene.textures.get(ROAD_ART_KEY).getSourceImage();
  if(!image||image.width!==512||image.height!==1024)return false;
- const bridges=bridgeLayout(content),scratch=maskContext(chunk),painted=paintedRoadPlan(regionRoads(content),roads);
+ const bridges=bridgeLayout(content),scratch=maskContext(chunk),painted=paintedRoadPlan(regionRoads(content),roads,chunk);
  // Lay the narrower trail first. At the join it dissolves under the
  // feathered shoulder of the road rather than covering its paving.
  for(const part of [1,0]){
@@ -96,8 +96,8 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
   const pattern=scratch.createPattern(material(image,style,part),'repeat');
   pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
   for(const [extra,opacity,brush] of [[6,.25,style.edge[part]],[2.5,.58,pattern],[-1.2,1,pattern]]){
-   const path=new Path2D();for(const {road,fillets} of list){
-    roadShape(path,road,chunk,extra,bridges);
+   const path=new Path2D();for(const {road,fillets,filletOnly} of list){
+    if(!filletOnly)roadShape(path,road,chunk,extra,bridges);
     for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
    }
    scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);

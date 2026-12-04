@@ -1,3 +1,4 @@
+import {CAPITAL_ARRIVAL_VERSION} from '../world/capitalLocations.js';
 import {migrateWorldLayout} from './worldLayoutMigration.js';
 import {normalizeGroundLoot} from '../loot/groundLoot.js';
 // Only plain persistent data may cross the save boundary. Phaser/runtime objects
@@ -44,7 +45,7 @@ export function normalizeCooldowns(value){
 }
 const strings=value=>Array.isArray(value)?[...new Set(value.filter(x=>safeKey(x)))].slice(0,2000):[];
 export function normalizePersistentProgress(data={}){
- const result={worldState:normalizeWorldState(data.worldState),combatCooldowns:normalizeCooldowns(data.combatCooldowns),
+ const result={capitalArrivalVersion:CAPITAL_ARRIVAL_VERSION,worldState:normalizeWorldState(data.worldState),combatCooldowns:normalizeCooldowns(data.combatCooldowns),
   dungeonProgress:plain(data.dungeonProgress)?copyProgress(data.dungeonProgress)||{}:{},
   dungeonSession:plain(data.dungeonSession)?copyProgress(data.dungeonSession,{maxEntries:4000})||null:null,
   discoveredRegions:strings(data.discoveredRegions),discoveredLocations:strings(data.discoveredLocations),returnLocation:null};

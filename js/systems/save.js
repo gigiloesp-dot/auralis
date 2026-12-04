@@ -1,3 +1,4 @@
+import {migrateCapitalPosition} from '../world/capitalLocations.js';
 import {xpCurveState,XP_CURVE_VERSION} from './xpCurve.js';
 import {skillPointState} from './progressionPolicy.js';
 import {normalizePersistentProgress} from './progressState.js';
@@ -31,7 +32,7 @@ export const Save={
  key(s=this.activeSlot){if(!slotOK(s))throw new RangeError('Invalid slot');return PREFIX+s;},
  normalize(d){if(!obj(d)||!Number.isFinite(d.x)||!Number.isFinite(d.y))return null;
  return {...normalizePersistentProgress(d),version:3,updatedAt:num(d.updatedAt,Date.now()),name:typeof d.name==='string'?d.name.slice(0,16):'',region:typeof d.region==='string'?d.region:'forest',classId:typeof d.classId==='string'?d.classId:'warrior',
- x:d.x,y:d.y,level:Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),...xpCurveState(d,Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),{fromSave:true}),
+ ...migrateCapitalPosition(d),level:Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),...xpCurveState(d,Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),{fromSave:true}),
  hp:Math.max(0,num(d.hp,100)),mp:Math.max(0,num(d.mp,100)),gold:count(d.gold,0),storageTransaction:typeof d.storageTransaction==='string'?d.storageTransaction.slice(0,128):null,potions:{hp:count(d.potions?.hp,3),mp:count(d.potions?.mp,3)},
  ...retireEquippedHeadgear(d.equipment,d.inventory,d.retiredHeadgear),quests:obj(d.quests)?d.quests:{},
  stats:obj(d.stats)?d.stats:{},attributePoints:Math.max(0,num(d.attributePoints,Math.max(0,(num(d.level,1)-1)*3))),...skillPointState(d),skills:Array.isArray(d.skills)?d.skills:[],learnedSkills:obj(d.learnedSkills)?d.learnedSkills:{},skillSlots:Array.isArray(d.skillSlots)?d.skillSlots.slice(0,4):[null,null,null,null]};},

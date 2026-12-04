@@ -9,6 +9,15 @@ const capitals={
 const point=([x,y])=>Object.freeze({x,y});
 export const CAPITAL_LOCATIONS=Object.freeze(Object.fromEntries(Object.entries(capitals).map(([region,c])=>
  [region,Object.freeze({townId:c.townId,old:point(c.old),center:point(c.center),approach:Object.freeze(c.approach.map(point))})])));
+// A one-time upgrade for characters saved in the footprint of a former
+// capital. New saves can still walk and log out on the old road normally.
+export const CAPITAL_ARRIVAL_VERSION=1;
+export function migrateCapitalPosition(data){
+ const c=Object.hasOwn(CAPITAL_LOCATIONS,data.region)?CAPITAL_LOCATIONS[data.region]:null;
+ if(data.capitalArrivalVersion===CAPITAL_ARRIVAL_VERSION||!c||data.dungeonSession||
+   Math.hypot(data.x-c.old.x,data.y-c.old.y)>505)return {x:data.x,y:data.y};
+ return c.center;
+}
 const capitalByTown=new Map(Object.values(CAPITAL_LOCATIONS).map(c=>[c.townId,c]));
 const shift=(p,c)=>({...p,x:p.x+c.center.x-c.old.x,y:p.y+c.center.y-c.old.y});
 export function relocatedCapitalResident(npc){
