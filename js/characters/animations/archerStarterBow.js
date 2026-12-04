@@ -3,7 +3,7 @@ import {archerStarterBowData as orientations} from './archerStarterBowData.js';
 export const STARTER_BOW_ID='weapon_archer_0';
 export const STARTER_BOW_KEY='actor-archer-starter-bow-a';
 export const STARTER_BOW_URL='assets/actors/heroes/base/archer-starter-bow-a.webp';
-export const STARTER_BOW_CELL=Object.freeze({frameWidth:112,frameHeight:112});
+export const STARTER_BOW_CELL=Object.freeze({frameWidth:128,frameHeight:128});
 const rows=['e','se','s','sw','w','nw','n','ne'];
 const rearRight=new Set(['w','nw','sw']),rearLeft=new Set(['e','ne','se']);
 const clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
