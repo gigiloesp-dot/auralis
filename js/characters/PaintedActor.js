@@ -76,7 +76,7 @@ export class PaintedActor{
   else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:basic?.lean||0;this.sprite.alpha=1;}
   if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special')this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
-  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,runAnchors:attackDrawn?null:runAnchors,attackAnchors:attackDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
+  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,runAnchors:attackDrawn?null:runAnchors,attackAnchors:attackDrawn?runAnchors:null},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
  }
  drawEquipment(direction,state){

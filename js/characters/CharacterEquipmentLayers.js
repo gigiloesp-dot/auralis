@@ -1,3 +1,4 @@
+import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {itemDefinition} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
@@ -26,7 +27,7 @@ export class CharacterEquipmentLayers{
   this.reference=entry.key==='actor-warrior-base'&&context&&scene.textures?new WarriorReferenceLayers(scene,hero,entry,this.root,context.parent,context.sprite):null;
  }
  get commandCount(){return Object.entries(this.slots).reduce((n,[slot,node])=>n+(slot==='weapon'?this.weapon.primary.commandBuffer.length+this.weapon.secondary.commandBuffer.length:node.commandBuffer.length),0)+(this.reference?.visibleParts||0);}
- placeGearDepth(kind,direction,hasShield){
+ placeGearDepth(kind,direction,hasShield,starter=null){
   if(!this.depthContext)return;
   const {scene,parent,sprite}=this.depthContext;
   // Move the existing graphics instead of drawing a duplicate. This keeps
@@ -39,7 +40,7 @@ export class CharacterEquipmentLayers{
    const layer=showBehind?this.underlay:front;
    if(node.parentContainer!==layer)layer.add(node);
   };
-  if(kind||this.underlay)behind(this.weapon.primary,this.weapon.root,!!kind&&kind!=='cannon'&&equipmentHandIsRear(direction,kind==='bow'?'left':'right'));
+  if(kind||this.underlay)behind(this.weapon.primary,this.weapon.root,!!kind&&kind!=='cannon'&&(starter?starter.rear:equipmentHandIsRear(direction,kind==='bow'?'left':'right')));
   if(kind==='daggers'||this.underlay)behind(this.weapon.secondary,this.weapon.root,kind==='daggers'&&equipmentHandIsRear(direction,'left'));
   if(hasShield||this.underlay)behind(this.slots.shield,this.root,hasShield&&equipmentHandIsRear(direction,'left'));
   if(this.underlay&&!this.underlay.list.length){this.underlay.destroy();this.underlay=null;}
@@ -89,10 +90,12 @@ export class CharacterEquipmentLayers{
    }
   }
   const primary=this.weapon.primary,secondary=this.weapon.secondary;
-  primary.clear();secondary.clear();const weapon=valid('weapon');this.hasWeapon=!!weapon;
+  primary.clear();secondary.clear();this.starterBowArt?.setVisible(false);const weapon=valid('weapon');this.hasWeapon=!!weapon;
   this.weapon.root.setVisible(this.hasWeapon);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
-  this.placeGearDepth(kind,direction,!!valid('shield'));
+  const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
+   starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic}):null;
+  this.placeGearDepth(kind,direction,!!valid('shield'),archerBow);
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
@@ -106,7 +109,9 @@ export class CharacterEquipmentLayers{
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:.36);
-  if(kind==='bow'){
+  if(archerBow){
+   this.drawStarterBow(primary,archerBow,aim,h);
+  }else if(kind==='bow'){
    const radius=h*.22;
    line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-radius],[0,-radius*.6],[radius*.1,0],[0,radius*.6],[-radius*.32,radius]]);
    const draw=basic?.archerShot?basic.archerShot.draw:basic?Math.sin(Math.PI*Math.min(1,basic.progress/basic.impact))*(basic.move.shape==='draw'?.78:.48):0;
@@ -135,11 +140,32 @@ export class CharacterEquipmentLayers{
    blade(primary);if(kind==='daggers')blade(secondary);this.muzzlePoint={x:length,y:0};
   }
  }
+ drawStarterBow(primary,bow,aim,h){
+  const {scene}=this.depthContext,parent=primary.parentContainer;
+  if(!this.starterBowArt)this.starterBowArt=scene.add.image(0,0,STARTER_BOW_KEY,bow.frame);
+  const sprite=this.starterBowArt;
+  if(sprite.parentContainer!==parent)parent.addAt(sprite,Math.max(0,parent.getIndex(primary)));
+  primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=0;
+  sprite.setPosition(primary.x,primary.y).setScale(bow.scale).setFrame(bow.frame).setVisible(true);
+  if(bow.showString)line(primary,0xdfd5b9,1,[bow.tips[0],bow.nock,bow.tips[1]]);
+  if(bow.hasArrow){
+   const dx=-bow.nock[0],dy=-bow.nock[1],n=Math.hypot(dx,dy);
+   if(n>1){
+    const ux=dx/n,uy=dy/n,tip=[ux*5,uy*5];
+    line(primary,0xe5d8b5,1.35,[bow.nock,tip]);
+    polygon(primary,0xe8dfc7,[tip,[ux*1-uy*1.6,uy*1+ux*1.6],[ux*1+uy*1.6,uy*1-ux*1.6]]);
+   }
+  }
+  // Existing game aim still determines the actual flight. This is only its
+  // visual exit point, relative to the grip of the painted weapon.
+  const a=aim-this.root.rotation;
+  this.muzzlePoint={x:Math.cos(a)*h*.176,y:Math.sin(a)*h*.176};
+ }
  weaponMuzzleScreen(){
   if(this.destroyed)return null;
   const painted=this.reference?.weaponMuzzleScreen();if(painted)return painted;
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.underlay?.destroy();this.root.destroy();}
 }
