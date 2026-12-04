@@ -3,7 +3,7 @@ import {questTurnInNpcId} from '../quests/questReturnNpc.js';
 import {itemSummary} from './itemPresentation.js';
 import {text as message} from '../i18n/messages.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
-import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions} from '../systems/trading.js';
+import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions,merchantReturnScroll,buyReturnScroll} from '../systems/trading.js';
 import {itemCount,itemName,itemDefinition} from '../equipment/items.js';
 import {NPCS} from '../npc/npcData.js';
 import {REGIONS} from '../world/worldData.js';
@@ -106,6 +106,18 @@ export class NpcPanel{
  renderShop(message=''){
   const h=this.scene.hero,t=this.text,u=this.t;this.root.append(element('h3',`${t.gold}: ${h.gold||0}`));
   for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){const row=element('div','','npc-shop-row');row.append(itemSummary({id:resource+'Potion',rarity:'common'},{language:this.language,definition:{level:1},name:resource==='hp'?t.hpPotion:t.mpPotion,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));const buy=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyPotion(h,resource),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:result.reason==='funds'?u.funds:u.limit);});buy.disabled=(h.gold||0)<POTION_PRICE||(h.potions?.[resource]||0)>=99;row.append(buy);this.root.append(row);}
+  const scroll=merchantReturnScroll(this.npc);
+  if(scroll){
+   const row=element('div','','npc-shop-row'),name=itemName(scroll,this.language);
+   row.dataset.returnScroll=scroll.id;row.title=name;
+   row.append(itemSummary(scroll,{language:this.language,name,quantity:1,price:scroll.price,currency:t.gold}));
+   const buy=this.action(t.buy,()=>{
+    const result=commitTrade(h,()=>buyReturnScroll(h,this.npc),()=>this.scene.save());
+    if(result.ok)this.persistTrade(u.bought);
+    else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);
+   });
+   buy.setAttribute('aria-label',t.buy+': '+name);buy.disabled=(h.gold||0)<scroll.price;row.append(buy);this.root.append(row);
+  }
   h.inventory.forEach((item,index)=>{const price=itemDefinition(item)?.slot?Math.max(1,Math.floor(equipmentPrice(item)*.25)):materialPrice(item);if(!price)return;const quantity=itemCount(item),row=element('div','','npc-shop-row');row.append(itemSummary(item,{language:this.language,quantity,price,currency:t.gold}));const sell=this.action(`${t.sell} ×${quantity} (+${price*quantity})`,()=>{const result=commitTrade(h,()=>sellItem(h,index,quantity),()=>this.scene.save());if(result.ok)this.persistTrade(u.sold);else this.render(result.reason==='storage'?u.storageFailure:u.invalid);});row.append(sell);this.root.append(row);});
   this.root.append(element('p',u.equipped));
   const stock=merchantStock(h,this.npc);

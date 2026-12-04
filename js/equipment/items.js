@@ -1,3 +1,4 @@
+import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
 import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
@@ -18,7 +19,8 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  wolfPelt:{name:'Волчья шкура',slot:null,level:1},
  ...ENDGAME_MATERIALS,
  ...QUEST_MATERIALS,
- ...MONSTER_MATERIALS
+ ...MONSTER_MATERIALS,
+ ...RETURN_SCROLL_ITEMS
 });
 export const itemDefinition=item=>ITEM_DEFS[item?.id]||null;
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';

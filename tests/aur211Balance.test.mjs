@@ -12,16 +12,17 @@ test('AUR-211 scales regular HP only, starting at displayed level 10 inclusive',
  assert.deepEqual([l10.hp,l10.attack,l10.xp,l10.gold],[657,22,123,11]);
  assert.equal(encounterAttackFactor(false),1);
 });
-test('AUR-211 applies boss HP and damage after existing mode and bespoke tuning',()=>{
+test('boss damage is halved after mode and bespoke tuning while AUR-211 HP stays untouched',()=>{
  for(const t of ['mini','world','dungeon','arena']){
   const k=monsterKind({type:'forestWolf',level:1,bossType:t,maxHp:101,hpMultiplier:1.3,damageMultiplier:1.3});
-  assert.deepEqual([k.hp,k.attack,k.xp,k.gold],[1310,30,45,14],t);
+  assert.deepEqual([k.hp,k.attack,k.xp,k.gold],[1310,15,45,14],t);
  }
+ assert.equal(encounterAttackFactor(true),3);
  const native=monsterKind({type:'forestGuardian'});
- assert.deepEqual([native.hp,native.attack],[7500,120]);
+ assert.deepEqual([native.hp,native.attack],[7500,60]);
  const giant=getRegionContent('desert').bosses.find(d=>d.encounter==='stoneGiant');
  assert.equal(monsterKind(giant).hp,10950000);
- assert.equal(monsterKind(giant).attack,1746);
+ assert.equal(monsterKind(giant).attack,873);
  for(const d of DUNGEONS)for(const mode of ['easy','medium','hard'])for(const boss of createDungeonContent(d.id,mode).bosses){
   const k=monsterKind(boss);assert.equal(encounterHpFactor(k.boss,k.level),10);assert.ok(k.hp>=1000,mode);assert.equal(k.respawnMs,3600000);
  }

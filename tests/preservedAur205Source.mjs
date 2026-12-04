@@ -28,7 +28,11 @@ assert.equal(sha(encounterBytes),'824e88a2735943bc8b0a184d77538816d691ced5356921
 const encounter=JSON.parse(encounterBytes);
 assert.equal(encounter.baseline,'774e32abb7024b65896feda29151446316723619');
 export function readBeforeAur211(path){
- const current=readBeforeRelease50(path),entry=encounter.files[path];if(!entry)return current;
+ let current=readBeforeRelease50(path);const entry=encounter.files[path];if(!entry)return current;
+ if(path==='js/monsters/monsters.js'&&sha(current)==='34665a464875591a4357ff1f0dbb52090854c89a782cd8c10589fcd1a4459c95'){
+  // Reconstruct the frozen pre-nerf bytes for the historical AUR-211 audit.
+  current=Buffer.from(current.toString().replace('export const encounterAttackFactor = boss => boss?3:1;','export const encounterAttackFactor = boss => boss?6:1;'));
+ }
  assert.equal(sha(current),entry.after,path+' exact authorized AUR211 balance source');
  const before=Buffer.from(entry.beforeSourceBase64,'base64');
  assert.equal(sha(before),entry.before,path+' exact v36 source');

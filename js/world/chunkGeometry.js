@@ -1,3 +1,4 @@
+import {protectGroundContact} from './trimmedGroundContact.js';
 import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFootprints.js';
 import {rockObstacle,rockDrawDepth} from './rockFootprints.js';
 import {BUILDING_CHUNK_REACH,buildingObstacle,cityBuildingDrawDepth} from './buildingFootprints.js';
@@ -87,6 +88,7 @@ function buildingPlacementContext(content,cx,cy){
 // keep the existing safe obstacle on the exceptional trail/spawn overlap.
 function safeBuildingObstacle(content,decoration,legacy,nearby,o=buildingObstacle(content,decoration,legacy)){
  if(!o.polygons)return o;
+ if(content.aur205Revision===1)return protectGroundContact(o,legacy,nearby);
  if(nearby.points.some(p=>blocksPoint(o,p.x,p.y,25)&&!blocksPoint(legacy,p.x,p.y,25)))return legacy;
  if(nearby.roads.some(r=>!lineClear(r.from,r.to,[o],18)&&lineClear(r.from,r.to,[legacy],18)))return legacy;
  return o;
@@ -170,8 +172,9 @@ export function describeChunk(content,cx,cy){
       return !lineClear(r.from,r.to,[footprint],radius)&&lineClear(r.from,r.to,[legacy],radius)||
        !lineClear(r.from,r.to,[footprint],18)&&lineClear(r.from,r.to,[legacy],18);
      });
-    if(clear){
-     placed.obstacle=footprint;placed.decoration={...decoration,rockContactDepth:rockDrawDepth(content,footprint)};
+    const contact=clear?footprint:content.aur205Revision===1?protectGroundContact(footprint,legacy,{...near,roadWidth:true,reportPoints:content.id==='north'?reportedSnowRockClearances:[]}):legacy;
+    if(contact.polygons){
+     placed.obstacle=contact;placed.decoration={...decoration,rockContactDepth:rockDrawDepth(content,footprint)};
     }
    }
    // Keep the repaired boulder's complete contact trace and original plot

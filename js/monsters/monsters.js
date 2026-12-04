@@ -51,7 +51,7 @@ export function clearDashPosition(hero,target,obstacles=[],clearance=12){
 
 // Apply AUR-211 after the encounter's existing mode, override and rounding.
 export const encounterHpFactor = (boss,level) => boss?10:level>=10?3:1;
-export const encounterAttackFactor = boss => boss?6:1;
+export const encounterAttackFactor = boss => boss?3:1;
 export const applyEncounterBalance = kind => ({...kind,hp:kind.hp*encounterHpFactor(kind.boss,kind.level),attack:kind.attack*encounterAttackFactor(kind.boss)});
 
 export function monsterKind(descriptor){

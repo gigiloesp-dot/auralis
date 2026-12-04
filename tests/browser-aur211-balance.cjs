@@ -31,9 +31,9 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    const boss=s.monsters.monsters.find(m=>m.id===desc.id)||s.monsters.spawn(desc);
    return {refs,inside:s.regionContent.dungeon?.id??s.hero.region,dungeon:read(boss),bossType:boss.kind.bossType};
   });
-  assert.deepEqual(data.refs,[[193,20,193],[657,22,657],[1800,24,1800],[3600,24,3600]]);
+  assert.deepEqual(data.refs,[[193,20,193],[657,22,657],[1800,12,1800],[3600,12,3600]]);
   assert.equal(data.bossType,'dungeon');assert.ok(data.dungeon[0]>=1000&&data.dungeon[0]===data.dungeon[2]);
   assert.deepEqual(errors,[]);
-  console.log('PASS mobile world and dungeon spawned approved AUR-211 stats',JSON.stringify(data));
+  console.log('PASS mobile world and dungeon spawned unchanged boss HP and halved boss attack',JSON.stringify(data));
  }finally{if(browser)await browser.close();if(host)await host.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,7 @@
 import {potionSprite} from './potionPresentation.js';
 // Vector equipment icons: crisp at mobile sizes; item tier and rarity affect appearance.
 const shapes={
+ returnScroll:'<path d="M12 9Q14 5 19 6L34 7Q39 8 38 14L33 36Q32 43 26 42L11 41Q6 40 7 34Z" fill="#edce8f" stroke="#573923" stroke-width="2"/><path d="M12 9q4-6 10-2l14 1q-3 3-4 9H15q0-5-3-8ZM9 34q6 0 7 5l15 1q-2 3-5 3l-15-1Q6 41 9 34Z" fill="#c59a60" stroke="#795333" stroke-width="1.5"/><path d="M16 20h12m-13 5h10m-11 5h7" fill="none" stroke="#8f623b" stroke-linecap="round" stroke-width="1.7"/><path d="m30 30 1 4 4 2-4 2-1 4-2-4-4-2 4-2Z" fill="#78e0d4" stroke="#315b5e" stroke-width="1.6"/>',
  forestMoonflower:'<image href="assets/world/gathering/moonflower.png" x="4" y="4" width="40" height="40"/>',
  northFrostHerb:'<image href="assets/world/gathering/frost-herb.png" x="4" y="4" width="40" height="40"/>',
  ancientStarBloom:'<image href="assets/world/gathering/star-bloom.png" x="4" y="4" width="40" height="40"/>',
@@ -29,6 +30,7 @@ const shapes={
 export const RARITY_COLORS=Object.freeze({common:'#aca596',uncommon:'#62c07b',rare:'#6fa9e2',epic:'#bb83df',legendary:'#e6bc64'});
 const materialIconURL=def=>def?.monsterMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/monster-materials\/[a-z0-9-]+\.png$/.test(def.iconURL)?def.iconURL:null;
 export function itemIconKind(item,def){
+ if(def?.returnTownId)return 'returnScroll';
  if(materialIconURL(def)&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
  if(['hpPotion','mpPotion'].includes(item?.id))return item.id;
  if(def?.slot==='weapon'){

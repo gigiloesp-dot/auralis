@@ -1,3 +1,5 @@
+import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
+import {TOWNS} from '../world/towns.js';
 import {itemDefinition,itemCount,ITEM_DEFS,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 export const POTION_PRICE=10;
@@ -11,6 +13,20 @@ export function buyPotion(hero,resource){
  if(funds(hero)<POTION_PRICE)return {ok:false,reason:'funds'};
  hero.gold=funds(hero)-POTION_PRICE;hero.potions??={hp:0,mp:0};hero.potions[resource]=quantity+1;
  return {ok:true};
+}
+export function merchantReturnScroll(npc){
+ const town=Object.hasOwn(TOWNS,npc?.townId)?TOWNS[npc.townId]:null;
+ if(!town||npc.region!==town.region||!(npc.roles||[npc.role]).includes('merchant'))return null;
+ return {id:returnScrollId(town.id),rarity:'common',price:RETURN_SCROLL_PRICE};
+}
+export function buyReturnScroll(hero,npc){
+ const offer=merchantReturnScroll(npc);
+ if(!offer||!hero||hero.region!==npc.region)return {ok:false,reason:'invalid'};
+ if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
+ return {ok:true,price:offer.price,id:offer.id};
 }
 export function materialPrice(item){
  const definition=itemDefinition(item);if(!definition||definition.slot)return 0;

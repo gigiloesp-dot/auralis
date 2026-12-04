@@ -38,15 +38,24 @@ test('one full northern boulder shifts96px inside its original chunk; all other 
      for(let p=0;p<original.polygons.length;p++){assert.equal(obstacle.polygons[p].length,original.polygons[p].length);for(let i=0;i<original.polygons[p].length;i++){assert.ok(near(obstacle.polygons[p][i].x,original.polygons[p][i].x));assert.ok(near(obstacle.polygons[p][i].y,original.polygons[p][i].y-96),'complete measured contact translates rigidly');}}
      old.decorations[index]=d;old.obstacles[oi]=obstacle;
     }
-    // Later AUR-020 contact tracing derives collision and sort depth for
-    // cliffs/ice from these same anchors. Ignore only those derived fields;
-    // original prop positions/scale and all other collisions remain pinned.
+    // The later ground-contact pass is allowed to refine only older
+    // circular fallbacks. Pinned art anchors and untrimmed obstacles remain
+    // exact; accessTrails and GroundContactTrim verify the new physical shapes.
     const shapedKinds=new Set(['cliff','ice']);
+    const contactByPosition=new Map(now.obstacles.filter(o=>o.contactTrimmed).map(o=>[`${o.kind}/${o.x}/${o.y}`,o]));
     const decorations=now.decorations.map(d=>{
-     if(!shapedKinds.has(d.kind))return d;
+     if(!shapedKinds.has(d.kind)&&!contactByPosition.has(`${d.kind}/${d.x}/${d.y}`))return d;
      const {rockContactDepth,...anchor}=d;return anchor;
     });
-    const obstacles=now.obstacles.map(o=>{
+    const obstacles=now.obstacles.map((o,i)=>{
+     if(o.contactTrimmed){
+      const prior=old.obstacles[i];
+      assert.ok(prior&&!prior.polygons,'trimmed contact replaces only an old circle');
+      assert.equal(o.kind,prior.kind);assert.equal(o.id,prior.id);
+      assert.ok(near(o.x,prior.x)&&Math.abs(o.y-prior.y)<=14.0001,'foundation still uses the same art anchor');
+      assert.ok(o.polygons.length>=1);
+      return prior;
+     }
      if(!shapedKinds.has(o.kind)||!o.polygons)return o;
      const d=decorations.find(d=>d.x===o.x&&d.y===o.y&&d.kind===o.kind);
      const {polygons,minX,minY,maxX,maxY,...anchor}=o;

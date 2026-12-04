@@ -6,7 +6,7 @@ import {regionRoads} from '../js/world/chunkGeometry.js';
 import {blocksPoint,lineClear} from '../js/combat/geometry.js';
 import {reportedSnowRockClearances,reportedSnowRockObstacle} from '../js/world/snowRockFootprints.js';
 const rocks=new Set(['rock','lavaRock','snowRock','cliff','ice']);
-const legacyRock=(d,o)=>{const {polygons,minX,minY,maxX,maxY,...staticFields}=o;return {...staticFields,r:d.r};};
+const legacyRock=(d,o)=>{const {polygons,minX,minY,maxX,maxY,contactTrimmed,...staticFields}=o;return {...staticFields,r:d.r};};
 export const staticDecorations=decorations=>decorations.map(d=>{if(!rocks.has(d.kind))return d;const {rockContactDepth,...staticFields}=d;return staticFields;});
 export function staticObstacles(chunk){return chunk.obstacles.map(o=>{
  const d=chunk.decorations.find(d=>d.x===o.x&&d.y===o.y&&d.kind===o.kind);
@@ -36,6 +36,15 @@ export function assertCurrentRockGeometry(content,chunk){
   const safe=(content.id!=='north'||!reportedSnowRockClearances.some(p=>blocksPoint(footprint,p.x,p.y,12)))&&
    !points.some(p=>blocksPoint(footprint,p.x,p.y,25)&&!blocksPoint(legacy,p.x,p.y,25))&&
    !lanes.some(r=>(!lineClear(r.from,r.to,[footprint],Math.max(18,r.width/2))&&lineClear(r.from,r.to,[legacy],Math.max(18,r.width/2)))||(!lineClear(r.from,r.to,[footprint],18)&&lineClear(r.from,r.to,[legacy],18)));
+  if(o.contactTrimmed){
+   assert.equal(content.aur205Revision,1);assert.equal(safe,false);
+   for(const p of o.polygons.flat())assert.ok(blocksPoint(footprint,p.x,p.y,1e-4),'only original traced contact survives');
+   for(const p of points)if(!blocksPoint(legacy,p.x,p.y,25))assert.ok(!blocksPoint(o,p.x,p.y,25),'old safe anchor stays safe');
+   if(content.id==='north')for(const p of reportedSnowRockClearances)assert.ok(!blocksPoint(o,p.x,p.y,12),'reported rock approach stays open');
+   for(const r of lanes)for(const radius of [18,Math.max(18,r.width/2)])if(lineClear(r.from,r.to,[legacy],radius))assert.ok(lineClear(r.from,r.to,[o],radius),'old safe lane stays open');
+   assert.equal(d.rockContactDepth,rockDrawDepth(content,footprint));
+   continue;
+  }
   assert.equal(d.rockContactDepth!==undefined,safe,`${content.id} rock contact promotion follows actual roads/arrivals ${d.x},${d.y}`);
   assert.deepEqual(o,safe?footprint:legacy,'exact current rock contact geometry or exact original circle');
   if(safe)assert.equal(d.rockContactDepth,rockDrawDepth(content,footprint),'draw depth follows exact current contact polygon');

@@ -15,6 +15,7 @@ import {DUNGEONS,dungeonContentForHero,enterDungeon,leaveDungeon,recordDungeonBo
 import {generateArenaContent} from './arena.js';
 import {recordEvent} from '../quests/quests.js';
 import {commitNpcTravel} from './npcTravel.js';
+import {commitReturnScroll} from './returnScrollTravel.js';
 import {GatheringSystem} from './GatheringSystem.js';
 const validReturn=p=>p&&Object.hasOwn(REGIONS,p.region)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=20&&p.y>=20&&p.x<=REGIONS[p.region].width-20&&p.y<=REGIONS[p.region].height-20;
 const names={ru:{travel:'Перейти',exit:'Выход'},en:{travel:'Travel',exit:'Exit'},es:{travel:'Viajar',exit:'Salir'}};
@@ -56,6 +57,17 @@ export class WorldRuntime{
   const stagedLoad=()=>{const save=s.save;s.save=()=>true;try{this.load();}finally{s.save=save;}};
   const occupied=r=>r.region===h.region&&(s.monsters?.monsters||[]).some(m=>m.alive&&m.hp>0&&Math.hypot(m.x-r.x,m.y-r.y)<54);
   const result=commitNpcTravel(h,npcId,receiverId,()=>s.save(),{occupied,transition:stagedLoad,rollbackTransition:stagedLoad});
+  if(!result.ok){s.controls?.reset();s.questTracker?.update(true);}
+  return result;
+ }
+ useReturnScroll(index){
+  const s=this.scene,h=s.hero,now=s.playNow;
+  const inCombat=Number.isFinite(h.lastHitAt)&&now-h.lastHitAt>=0&&now-h.lastHitAt<4000
+    ||(s.monsters?.monsters||[]).some(m=>m.active!==false&&s.monsters.isCombatHot(m,now));
+  const stagedLoad=()=>{const save=s.save;s.save=()=>true;try{this.load();}finally{s.save=save;}};
+  const occupied=p=>p.region===h.region&&(s.monsters?.monsters||[]).some(m=>m.alive&&m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<44);
+  s.monsters?.persistCooldowns?.(now);
+  const result=commitReturnScroll(h,index,()=>s.save(),{inCombat,occupied,transition:stagedLoad,rollbackTransition:stagedLoad});
   if(!result.ok){s.controls?.reset();s.questTracker?.update(true);}
   return result;
  }
