@@ -34,3 +34,28 @@ test('capital stone walls, towers and four themed roofs align to the actual foot
  }
  assert.equal(new Set(finish).size,4,'each region has its own stone palette');
 });
+
+test('medieval designs use distinct silhouettes and become static sprites without losing the depth mask',()=>{
+ const styles={forest:'moss-keep',north:'snow-hold',ancient:'old-citadel',desert:'sand-fort'};
+ const silhouettes=new Set();
+ for(const [id,style] of Object.entries(styles)){
+  const content={id,minX:0,minY:0,width:1500,height:1500};
+  const d={...base,kind:'capitalHouse',style,height:103};
+  const g=graphics(),sprite={setOrigin(n){this.origin=n;return this;},setDepth(n){this.depth=n;return this;}};
+  let baked,dead=false;
+  g.generateTexture=(...args)=>{baked=args;return g;};
+  g.destroy=()=>{dead=true;};
+  const scene={textures:{},make:{graphics:options=>{assert.equal(options.add,false);return g;}},
+   add:{image:(x,y,key)=>Object.assign(sprite,{x,y,key})}};
+  const result=paintCapitalArchitecture(scene,content,d,700,'static-art');
+  assert.deepEqual(baked,['static-art',result.bounds.width,result.bounds.height]);
+  assert.equal(result.image,sprite);assert.equal(result.textureKey,'static-art');
+  assert.equal(sprite.depth,700);assert.equal(sprite.origin,0);assert.ok(dead);
+  assert.ok(g.paints.length>90,'masonry has individual stones');
+  assert.ok(g.paints.every(o=>o.points.every(p=>p.x>=0&&p.x<=result.bounds.width&&p.y>=0&&p.y<=result.bounds.height)),'no clipped pixels');
+  const at=projectSurface(d.x,d.y,content);
+  assert.ok(result.covered(at.x,at.y-53));
+  silhouettes.add(g.paints.map(p=>p.points.length).join(','));
+ }
+ assert.equal(silhouettes.size,4);
+});

@@ -23,8 +23,13 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital keep
  assert.ok(capital.halfSize>=480);
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalWall').length>=25);
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalHouse').length>=10);
- assert.ok(capitalProps.some(p=>p.decoration.kind==='capitalTower'));
- assert.ok(capitalProps.some(p=>p.decoration.style==='hall'));
+ const castles=capitalProps.filter(p=>p.decoration.id.endsWith('-capital-castle'));
+ assert.equal(castles.length,1);
+ assert.equal(castles[0].decoration.style,{forest:'moss-keep',north:'snow-hold',ancient:'old-citadel',desert:'sand-fort'}[id]);
+ const cottages=capitalProps.filter(p=>p.decoration.style.startsWith('cottage-'));
+ assert.ok(cottages.length>=10&&cottages.every(p=>p.decoration.height<.56*castles[0].decoration.height));
+ if(id==='north')assert.ok(capitalProps.some(p=>p.decoration.style==='timber'));
+ if(id==='forest'||id==='ancient')assert.ok(new Set(capitalProps.filter(p=>p.decoration.style==='fallen').map(p=>p.decoration.height)).size>=4);
  assert.equal(new Set(capitalProps.map(p=>p.decoration.id)).size,capitalProps.length);
  const newObstacles=capitalProps.map(p=>p.obstacle);
  const gates=new Set();

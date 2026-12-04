@@ -5,6 +5,13 @@ import {regionGatheringNodes} from './gatheringData.js';
 
 export const CAPITAL_TOWN_IDS=Object.freeze({forest:'riverhaven',north:'frostford',ancient:'dawncamp',desert:'caravanOasis'});
 const HALF=500,SEGMENT=100;
+// Same district and gates; different building traditions and outlines.
+const architecture={
+ forest:{castle:'moss-keep',w:118,d:87,h:104,fence:'fallen',wall:32},
+ north:{castle:'snow-hold',w:106,d:92,h:111,fence:'timber',wall:53},
+ ancient:{castle:'old-citadel',w:136,d:76,h:119,fence:'fallen',wall:39},
+ desert:{castle:'sand-fort',w:121,d:78,h:87,fence:'sandstone',wall:35}
+};
 const natural=new Set(['oak','pine','cypress','palm','charredTree','snowPine','rock','lavaRock','snowRock','cactus','cliff','ice']);
 const rectangle=(x,y,w,h)=>[
  {x:x-w/2,y:y-h/2},{x:x+w/2,y:y-h/2},{x:x+w/2,y:y+h/2},{x:x-w/2,y:y+h/2}
@@ -61,32 +68,41 @@ export function addCapital(content,dungeons=[]){
   }
   return true;
  };
- const props=[],add=(prop,clearance=12)=>{if(fits(prop,clearance)){props.push(prop);return true;}return false;};
+ const design=architecture[content.id],props=[];
+ const add=(prop,clearance=12)=>{
+  const o=prop.obstacle;
+  if(props.some(({obstacle:b})=>b.minX<o.maxX&&b.maxX>o.minX&&b.minY<o.maxY&&b.maxY>o.minY)||!fits(prop,clearance))return false;
+  props.push(prop);return true;
+ };
  for(let side=0;side<4;side++){
   const horizontal=side%2===0,offset=side<2?-HALF:HALF;
   for(let n=0;n<2*HALF/SEGMENT;n++){
    const along=-HALF+SEGMENT*(n+.5),x=town.x+(horizontal?along:offset),y=town.y+(horizontal?offset:along);
-   const acceptable=add(makeProp(content,town,'capitalWall',`wall-${side}-${n}`,x,y,horizontal?SEGMENT:24,horizontal?24:SEGMENT,47,'wall'));
-   if(!acceptable)for(const [i,d] of [-25,25].entries()){
-    add(makeProp(content,town,'capitalWall',`wall-${side}-${n}-${i}`,x+(horizontal?d:0),y+(horizontal?0:d),horizontal?50:24,horizontal?24:50,47,'wall'));
-   }
+   const broken=(n*7+side*3)%11,thickness=design.fence==='timber'?20:24;
+   // Demolished stretches are actually shorter or absent, not a painted hole
+   // in an invisible wall. Gaps left by existing roads still take priority.
+   if(design.fence==='fallen'&&broken===0)continue;
+   const height=design.wall-(design.fence==='fallen'?broken%5*5:design.fence==='sandstone'?broken%4*4:0);
+   const segment=(length,delta,label)=>add(makeProp(content,town,'capitalWall',label,x+(horizontal?delta:0),y+(horizontal?0:delta),horizontal?length:thickness,horizontal?thickness:length,height,design.fence));
+   const span=design.fence==='fallen'&&broken===3?54:100;
+   if(!segment(span,0,`wall-${side}-${n}`))for(const [i,d] of [-25,25].entries())segment(50,d,`wall-${side}-${n}-${i}`);
   }
  }
- for(const sx of [-1,1])for(const sy of [-1,1])add(makeProp(content,town,'capitalTower',`tower-${sx}-${sy}`,town.x+sx*HALF,town.y+sy*HALF,54,54,88,'tower'));
- // Inner stone district. Alternate ordinary buildings and substantial halls
- // with room between them for pedestrian approaches, NPCs and paved arteries.
- let buildings=0;
- for(const dy of [-350,-230,-110,110,230,350])for(const dx of [-345,-210,-75,75,210,345]){
-  const hall=(dx===-210||dx===210)&&Math.abs(dy)===230;
-  const p=makeProp(content,town,'capitalHouse',`building-${buildings}`,town.x+dx,town.y+dy,hall?102:76,hall?85:63,hall?116:72,hall?'hall':'house');
-  // Keep a full player-width lane between a new house and a legacy wall.
-  if(add(p,26))buildings++;
+ const plots=[-350,-230,-110,110,230,350].flatMap(dy=>[-345,-210,-75,75,210,345].map(dx=>({dx,dy})));
+ // Pick a central reachable plot on the same road network and keep exactly
+ // one fortified landmark, not a hall or a second corner keep.
+ const ranked=[...plots].sort((a,b)=>(a.dx*a.dx+a.dy*a.dy)-(b.dx*b.dx+b.dy*b.dy));
+ let castlePlot;
+ for(const scale of [1,.84,.72]){
+  castlePlot=ranked.find(({dx,dy})=>add(makeProp(content,town,'capitalHouse','castle',town.x+dx,town.y+dy,design.w*scale,design.d*scale,design.h,design.castle),26));
+  if(castlePlot)break;
  }
- // One taller public landmark even when no wide hall plot fit (e.g. oasis).
- const houses=props.filter(p=>p.decoration.kind==='capitalHouse');
- if(houses.length&&!houses.some(p=>p.decoration.style==='hall')){
-  const landmark=houses.reduce((a,b)=>Math.hypot(a.decoration.x-town.x,a.decoration.y-town.y)<Math.hypot(b.decoration.x-town.x,b.decoration.y-town.y)?a:b);
-  Object.assign(landmark.decoration,{style:'hall',height:101});
+ let buildings=0;
+ for(const {dx,dy} of plots){
+  if(castlePlot&&Math.abs(dx-castlePlot.dx)<95&&Math.abs(dy-castlePlot.dy)<75)continue;
+  const variant=(Math.abs(dx*3+dy*7)%7+(dx>0?1:0))%3;
+  const [w,d,h]=[[72,60,44],[66,62,47],[77,56,40]][variant];
+  if(add(makeProp(content,town,'capitalHouse',`building-${buildings}`,town.x+dx,town.y+dy,w,d,h,`cottage-${variant}`),26))buildings++;
  }
  const capitalClearedScenery=new Set();
  for(const {d,o} of scenery)if(props.some(p=>{
