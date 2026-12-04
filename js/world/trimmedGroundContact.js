@@ -27,10 +27,13 @@ function cut(poly,keepClear){
  const result=[];let inside=poly;
  for(let i=0;i<keepClear.length&&inside.length>=3;i++){
   const [yes,no]=split(inside,keepClear[i],keepClear[(i+1)%keepClear.length]);
+  // Until every half-plane passes, these pieces are only provisional.
+  // If the mask misses the base, keep its original polygon intact.
+  if(yes.length<3)return [poly];
   if(no.length>=3&&polygonArea(no)>4)result.push(no);
   inside=yes;
  }
- return result;
+ return polygonArea(inside)<EPS?[poly]:result;
 }
 const circle=(p,r)=>{const n=12,outer=(r+.25)/Math.cos(Math.PI/n);return Array.from({length:n},(_,i)=>({x:p.x+outer*Math.cos(i*2*Math.PI/n),y:p.y+outer*Math.sin(i*2*Math.PI/n)}));};
 
