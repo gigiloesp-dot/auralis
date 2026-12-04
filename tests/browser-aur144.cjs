@@ -23,6 +23,23 @@ async function resume(){
 }
 await resume();
 assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.level,h.xp,h.gold,h.quests.forestWolves.progress,Object.hasOwn(h.quests,'__trackingV1')];}),['AUR144-QA',5,migratedXP,123,2,false]);
+const obstruction=await p.evaluate(async()=>{
+ const s=Auralis.game.scene.getScene('world'),t=s.questTracker;
+ const {questCollisionProbe}=await import('/js/quests/questPathfinding.js');
+ const {projectSurface}=await import('/js/world/surface.js');
+ s.hero.quests={forest_contract_3:{state:'active',progress:0}};
+ s.world.load({region:'forest',x:7019,y:6900});t.update(true);
+ const c=s.regionContent,wp=t.navigation.waypoint,a=projectSurface(s.hero.x,s.hero.y,c),b=projectSurface(wp.x,wp.y,c);
+ const wanted=Math.atan2(b.y-a.y,b.x-a.x),matrix=new DOMMatrix(getComputedStyle(t.glyph).transform);
+ return {directClear:questCollisionProbe(c).clear(s.hero,wp),hidden:t.arrow.hidden,
+  angle:Number(t.arrow.dataset.angle),wanted,paintedAngle:Math.atan2(matrix.b,matrix.a),
+  state:t.arrow.dataset.routeState,visual:getComputedStyle(t.glyph).visibility,
+  wait:!!t.arrow.querySelector('.quest-route-wait'),steer:t.arrow.dataset.steerX};
+});
+assert.equal(obstruction.directClear,false,'fixture has a real obstruction between hero and target');
+assert.deepEqual([obstruction.hidden,obstruction.state,obstruction.visual,obstruction.wait,obstruction.steer],[false,'direction','visible',false,undefined]);
+assert.ok(Math.abs(obstruction.angle-obstruction.wanted)<1e-10);
+assert.ok(Math.abs(obstruction.paintedAngle-obstruction.wanted)<1e-5);
 for(const region of regions){
  const r=await p.evaluate(async region=>{
   const s=Auralis.game.scene.getScene('world');
@@ -75,6 +92,6 @@ await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.questTracke
 await p.reload();await resume();
 assert.deepEqual(await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return [s.hero.quests.forestWolves.state,s.hero.quests.__trackingV1.id,s.questTracker.navigation.objective.kind];}),['completed','forestWolves','npc']);
 assert.deepEqual(errors,[]);
-console.log('PASS '+cases.join(', ')+' | Android touch landscape 740x320 | arrival/exit | automatic stage retarget | legacy v2 and tracked reload | NPC names RU/EN/ES');
+console.log('PASS '+cases.join(', ')+' | Android touch landscape 740x320 | direct bearing through obstacle | arrival/exit | automatic stage retarget | legacy v2 and tracked reload | NPC names RU/EN/ES');
 } finally {await browser?.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

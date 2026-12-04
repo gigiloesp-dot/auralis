@@ -1,4 +1,7 @@
 import {bridgeCoordinates,bridgeLayout} from '../regionalBridges.js';
+import {regionRoads} from '../chunkGeometry.js';
+import {appendRoadFillet,isTrail,paintedRoadPlan,roadDisplayWidth} from './RoadCurves.js';
+export {isTrail,roadDisplayWidth} from './RoadCurves.js';
 
 export const ROAD_ART_KEY='auralis-approved-road-materials';
 export const ROAD_ART_URL='./assets/terrain/roads-approved.webp';
@@ -8,8 +11,6 @@ export const ROAD_STYLES=Object.freeze({
  ancient:Object.freeze({row:2,road:'B',trail:'A',scale:[1.02,.71],edge:['#777254','#93916e']}),
  desert:Object.freeze({row:3,road:'B',trail:'A',scale:[1.04,.83],edge:['#c7995d','#d5a467']})
 });
-export const isTrail=road=>road.secondary||road.accessTrail;
-export const roadDisplayWidth=road=>road.width*(isTrail(road)?1.4:1.2);
 const clamp=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{const t=clamp(n);return t*t*(3-2*t);};
 const ripple=(x,y)=>Math.sin((x+y*2)/21)*1.8+Math.sin((x*3-y)/71)*1.3;
@@ -87,15 +88,18 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
  if(!style||!roads?.length||!scene.textures.exists(ROAD_ART_KEY))return false;
  const image=scene.textures.get(ROAD_ART_KEY).getSourceImage();
  if(!image||image.width!==512||image.height!==1024)return false;
- const bridges=bridgeLayout(content),scratch=maskContext(chunk);
+ const bridges=bridgeLayout(content),scratch=maskContext(chunk),painted=paintedRoadPlan(regionRoads(content),roads);
  // Lay the narrower trail first. At the join it dissolves under the
  // feathered shoulder of the road rather than covering its paving.
  for(const part of [1,0]){
-  const list=roads.filter(r=>Number(!!isTrail(r))===part);if(!list.length)continue;
+  const list=painted.filter(({road})=>Number(!!isTrail(road))===part);if(!list.length)continue;
   const pattern=scratch.createPattern(material(image,style,part),'repeat');
   pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
   for(const [extra,opacity,brush] of [[6,.25,style.edge[part]],[2.5,.58,pattern],[-1.2,1,pattern]]){
-   const path=new Path2D();for(const r of list)roadShape(path,r,chunk,extra,bridges);
+   const path=new Path2D();for(const {road,fillets} of list){
+    roadShape(path,road,chunk,extra,bridges);
+    for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
+   }
    scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);
    scratch.globalCompositeOperation='source-in';scratch.fillStyle=brush;scratch.fillRect(0,0,chunk.width,chunk.height);
    scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();

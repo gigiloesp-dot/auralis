@@ -31,14 +31,15 @@ try{
    // Rasterize the same road-and-branch union from two chunk origins. Interior
    // shared pixels must have identical RGB and alpha after independent bakes.
    const custom=[{width:80,from:{x:0,y:180},to:{x:800,y:180}},{width:36,secondary:true,from:{x:300,y:180},to:{x:355,y:330}}];
-   const draw=x=>{
+   const draw=(x,shoulder=false)=>{
     const z=document.createElement('canvas');z.width=z.height=512;const cc=z.getContext('2d');
     if(!paintApprovedRoads(cc,s,c,{x,y:0,width:512,height:512},custom))throw Error('Terrain paint fallback used');
-    return cc.getImageData(280-x,159,80,40).data;
+    return shoulder?cc.getImageData(327-x,228,1,1).data[3]:cc.getImageData(280-x,159,80,40).data;
    },a=draw(0),b=draw(256);
    let different=0,painted=0;for(let i=0;i<a.length;i+=4){if(a[i+3]===255)painted++;if([0,1,2,3].some(j=>a[i+j]!==b[i+j]))different++;}
-   return {pick,bridge:bridgePoint(bridge,0),deckStart:bridgePoint(bridge,-8),deckEnd:bridgePoint(bridge,8),different,painted};
+   return {shoulder:draw(0,true),pick,bridge:bridgePoint(bridge,0),deckStart:bridgePoint(bridge,-8),deckEnd:bridgePoint(bridge,8),different,painted};
   },region);
+  assert.ok(cases.shoulder>90,region+' convex wash softens the branch mouth beyond the old crossing strips');
   assert.equal(cases.different,0,region+' world-aligned painting at cross-chunk overlap');
   assert.equal(cases.painted,3200,region+' solid connection without cracks');
   for(const [label,p] of [['junction',cases.pick],['bridge',cases.bridge]]){

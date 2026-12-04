@@ -1,10 +1,14 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
-const {startServer,launchOptions}=require('./browserHarness.cjs');
+const {launchOptions}=require('./browserHarness.cjs');
+const {startRoadServer}=require('./aur205BrowserHarness.cjs');
+// Historical AUR-207 browser evidence. v52 intentionally returns the HUD
+// to the direct compass; browser-aur144.cjs verifies the live behavior.
+const ROUTE_ARROW_BASELINE='e06fcf5129a16e129e7422f074259be51d99e382';
 const {regionalNpcJourneys,travelByNpcDialog}=require('./npcTravelHarness.cjs');
 
 (async()=>{
- const host=process.env.AURALIS_URL?null:await startServer();
+ const host=process.env.AURALIS_URL?null:await startRoadServer(ROUTE_ARROW_BASELINE);
  let browser;
  try{
   browser=await chromium.launch(launchOptions);

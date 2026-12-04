@@ -30,3 +30,26 @@ test('both approach shoulders taper smoothly near each deck without altering bri
   }
  }
 });
+
+test('turns follow tangents and T exits receive two curved shoulders without changing positions or widths',async()=>{
+ const {buildRoadRoundPlan,paintedRoadPlan}=await import('../js/world/render/RoadCurves.js');
+ const p=(x,y)=>({x,y}),r=(from,to,width=36,secondary=true)=>({from,to,width,secondary});
+ const main=r(p(0,200),p(700,200),80,false),branch=r(p(300,200),p(300,300)),bend=r(p(300,300),p(400,300)),dead=r(p(600,280),p(620,380));
+ const list=[main,branch,bend,dead],before=structuredClone(list),plan=buildRoadRoundPlan(list);
+ assert.equal(plan.get(branch).fillets.length,2);
+ assert.equal(plan.get(dead).fillets.length,0);
+ const curves=plan.get(branch).curves;
+ assert.ok(curves.length>=5);
+ assert.equal(curves[0].from.x,300);
+ assert.equal(curves.at(-1).to.y,300);
+ assert.ok(curves[0].to.y-curves[0].from.y>(curves[0].to.x-curves[0].from.x)*4);
+ assert.ok(curves.at(-1).to.x-curves.at(-1).from.x>(curves.at(-1).to.y-curves.at(-1).from.y)*4);
+ assert.ok(curves.every(c=>c.from.x>=300&&c.from.y<=300&&c.width===36));
+ assert.equal(paintedRoadPlan(list,list).length,list.length+curves.length,'round arc does not double-paint');
+ assert.deepEqual(list,before,'physical route data is not changed');
+ for(const id of Object.keys(ROAD_STYLES)){
+  const roads=regionRoads(getRegionContent(id)),styled=buildRoadRoundPlan(roads),values=[...styled.values()];
+  assert.ok(values.filter(x=>x.curves.length).length>20,id+' needs genuinely rounded turns');
+  assert.ok(values.filter(x=>x.fillets.length).length>4,id+' needs genuinely curved turnoffs');
+ }
+});
