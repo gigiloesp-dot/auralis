@@ -45,7 +45,7 @@ export class PaintedNpc{
   if(!this.sprite)return;
   this.time+=dt;
   const screen=Number.isFinite(this.root.x)&&Number.isFinite(this.root.y)?{x:this.root.x,y:this.root.y}:undefined;
-  const gait=npcGaitPose(this.gait,hero,pose,dt,screen);
+  const gait=npcGaitPose(this.gait,this.npc.facingAt||hero,pose,dt,screen);
   if(gait.moving&&this.walkFrame(gait)){this.walking=true;return;}
   if(this.walking)this.sprite.setTexture(this.entry.key,this.appearanceId+'/'+gait.dir);
   else this.sprite.setFrame(this.appearanceId+'/'+gait.dir);

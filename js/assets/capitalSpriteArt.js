@@ -3,6 +3,7 @@
 export const CAPITAL_SPRITE_REGIONS=Object.freeze({
  forest:Object.freeze({fenceSlope:-.025,fenceBase:.82,castleBase:.973}),
  north:Object.freeze({fenceSlope:-.101,fenceBase:.862,castleBase:.981}),
+ ancient:Object.freeze({fenceSlope:.085,fenceBase:.86,castleBase:.978}),
  desert:Object.freeze({fenceSlope:.088,fenceBase:.839,castleBase:.977})
 });
 const names=['castle','house-a','house-b','fence'];

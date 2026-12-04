@@ -1,3 +1,4 @@
+import {capitalTownLife} from './capitalTownLife.js';
 import {ROAD_ART_KEY,ROAD_STYLES,roadDisplayWidth} from './render/RoadAppearance.js';
 import {propCoversHero} from './propVisibility.js';
 import {snowRockDrawDepth} from './snowRockFootprints.js';
@@ -77,7 +78,8 @@ export class ChunkWorld{
  }
  npcPose(npc){
   this.npcPlans??=settlementNpcPatrols(this.content);
-  return npcPatrolPose(npc,this.npcPlans.get(npc.id),this.scene.playNow||0);
+  const plan=npc.ambient?capitalTownLife(this.content).routes.get(npc.id):this.npcPlans.get(npc.id);
+  return npcPatrolPose(npc,plan,this.scene.playNow||0);
  }
  npcResidents(){
   const time=this.scene.playNow||0;
@@ -211,14 +213,14 @@ export class ChunkWorld{
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
-  for(const npc of data.npcs){
+  for(const npc of [...data.npcs,...(capitalTownLife(c).chunks.get(cx+','+cy)||[])]){
    const pose=this.npcPose(npc),p=project(pose.x,pose.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,pose.x,pose.y));
    const torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);
-   const nameLabel=s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
-   nameLabel.npcLabelId=npc.id;
-   b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,nameLabel]);
+   const nameLabel=npc.ambient?null:s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
+   if(nameLabel)nameLabel.npcLabelId=npc.id;
+   b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,...(nameLabel?[nameLabel]:[])]);
    const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);
-   npcIndicators.push(new NpcQuestIndicator(s,b,npc));
+   if(!npc.ambient)npcIndicators.push(new NpcQuestIndicator(s,b,npc));
    npcRecords.push({npc,body:b,actor:painted,x:pose.x,y:pose.y});objects.push(b);
   }
   const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(p=>Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy),...(c.dungeon&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit].filter(p=>p&&Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy):[])];

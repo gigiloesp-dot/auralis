@@ -14,7 +14,7 @@ const cache=new WeakMap();
 
 // Absolute positions remain presentation-only: collision and quest/save
 // generation continue to use original authored NPC anchors.
-function checker(c){
+export function npcWalkableChecker(c){
  const chunks=new Map(),sample=(cx,cy)=>{const k=cx+','+cy;if(!chunks.has(k))chunks.set(k,describeChunk(c,cx,cy).obstacles);return chunks.get(k);};
  return p=>{
   const radius=9,reach=c.id==='forest'?400:130;
@@ -25,7 +25,7 @@ function checker(c){
   return true;
  };
 }
-function lineSafe(from,to,clear){
+export function npcLineClear(from,to,clear){
  const count=Math.max(1,Math.ceil(distance(from,to)/5));
  for(let i=0;i<=count;i++){const f=i/count;if(!clear({x:from.x+(to.x-from.x)*f,y:from.y+(to.y-from.y)*f}))return false;}
  return true;
@@ -34,11 +34,11 @@ function settlementCircuit(area,post,clear){
  const start=Math.atan2(post.y-area.y,post.x-area.x);
  const circles=Array.from({length:8},(_,i)=>[122,137,107,152,92,167,182,197,77].map(r=>xyp(area,start+i*Math.PI/4,r)).filter(clear));
  const joining=(a,b)=>{
-  if(lineSafe(a,b,clear))return [a,b];
+  if(npcLineClear(a,b,clear))return [a,b];
   const d=distance(a,b);if(d>165||d<1)return null;
   for(const off of [16,-16,28,-28,42,-42]){
    const p={x:(a.x+b.x)*.5+(a.y-b.y)*off/d,y:(a.y+b.y)*.5+(b.x-a.x)*off/d};
-   if(lineSafe(a,p,clear)&&lineSafe(p,b,clear))return [a,p,b];
+   if(npcLineClear(a,p,clear)&&npcLineClear(p,b,clear))return [a,p,b];
   }
   return null;
  };
@@ -61,7 +61,7 @@ function settlementCircuit(area,post,clear){
 function buildPlan(c){
  const result=new Map(),npcs=c.npcs||[],towns=c.towns||[];
  if(c.dungeon||c.arena||!npcs.length||!towns.length)return result;
- const walkable=checker(c);
+ const walkable=npcWalkableChecker(c);
  for(const town of towns){
   const area=town.spawn||town;
   const residents=npcs.filter(n=>n.townId===town.id).slice().sort((a,b)=>Number(npcPatrolLocked(b))-Number(npcPatrolLocked(a))||a.id.localeCompare(b.id));
@@ -70,11 +70,12 @@ function buildPlan(c){
    if(npcPatrolLocked(n)){posts.set(n.id,n);continue;}
    const near=residents.filter(p=>p.id!==n.id).map(p=>posts.get(p.id)||p);
    const roll=hash(n.id),gap=p=>Math.min(98,...near.map(q=>screenGap(p,q)));
-   const dirs=directions(12,roll%12),candidates=[n,...[10,20,30,40].flatMap(d=>dirs.map(a=>xyp(n,a,d)))];
+   const isCapital=town.id===c.capital?.townId,reach=isCapital?[20,40,65,90,120]:[10,20,30,40];
+   const dirs=directions(12,roll%12),candidates=[n,...reach.flatMap(d=>dirs.map(a=>xyp(n,a,d)))];
    let best=n,bestScore=-Infinity;
    for(const p of candidates){
     if(!inside(town,p)||!walkable(p))continue;
-    const score=gap(p)-distance(n,p)*.39;
+    const score=gap(p)-distance(n,p)*(isCapital?.26:.39);
     if(score>bestScore){bestScore=score;best=p;}
    }
    posts.set(n.id,best);
@@ -91,7 +92,7 @@ function buildPlan(c){
     if(!points)for(const radius of [55,47,38,30]){
      for(const a of directions(8,roll%8)){
       const center=xyp(post,a,radius),ring=[post,...directions(8,0).slice(1).map(d=>xyp(center,a+Math.PI+d,radius)),post];
-      if(ring.slice(1).every((p,i)=>lineSafe(ring[i],p,clear))){points=ring;kind='loop';break;}
+      if(ring.slice(1).every((p,i)=>npcLineClear(ring[i],p,clear))){points=ring;kind='loop';break;}
      }
      if(points)break;
     }
@@ -101,7 +102,7 @@ function buildPlan(c){
     // force it through another resident, a wall or out of the protected area.
     pacing:for(const reach of [48+roll%9,44,37,29,24])for(const a of directions(16,roll%16)){
      const end=xyp(post,a,reach);
-     if(lineSafe(post,end,clear)){points=[post,end,post];kind='pace';break pacing;}
+     if(npcLineClear(post,end,clear)){points=[post,end,post];kind='pace';break pacing;}
     }
    }
    result.set(n.id,{kind,points:points||[post],phase:(roll%7000)*.001,speed:kind==='loop'||kind==='town-loop'?22:13});
