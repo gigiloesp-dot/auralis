@@ -6,8 +6,9 @@ import {DUNGEONS,createDungeonContent} from '../js/dungeons/dungeonSystem.js';
 import {project,unproject,screenDirection} from '../js/world/projection.js';
 function sceneMock(){
  const textures=new Set(),alive=new Set(),context=new Proxy({},{get:(target,key)=>target[key]??(()=>context)});
+ const camera={backgroundColor:{rgba:'rgba(38,59,57,1)'},setBackgroundColor(value){this.backgroundColor.rgba=value;}};
  const object=()=>{const children=[],o=new Proxy({destroy(){if(!alive.has(o))return;alive.delete(o);for(const child of children)child.destroy();},add(nodes){children.push(...(Array.isArray(nodes)?nodes:[nodes]));return o;},generateTexture(key){textures.add(key);return o;}},{get:(target,key)=>key in target?target[key]:(...args)=>o});alive.add(o);return o;};
- return {language:'ru',add:new Proxy({},{get:()=>object}),make:{graphics:object},textures:{exists:k=>textures.has(k),remove:k=>textures.delete(k),get:()=>({getSourceImage:()=>({})}),createCanvas(key){textures.add(key);return {context,add(){},refresh(){}};}},texturesSet:textures,alive};
+ return {language:'ru',cameras:{main:camera},add:new Proxy({},{get:()=>object}),make:{graphics:object},textures:{exists:k=>textures.has(k),remove:k=>textures.delete(k),get:()=>({getSourceImage:()=>({})}),createCanvas(key){textures.add(key);return {context,add(){},refresh(){}};}},texturesSet:textures,alive};
 }
 test('isometric projection has exact inverse and touch axes match screen direction',()=>{
  for(const [x,y]of [[0,0],[12000,300],[14000,14000]]){const p=project(x,y,15000),back=unproject(p.x,p.y,15000);assert.ok(Math.abs(back.x-x)<1e-8&&Math.abs(back.y-y)<1e-8);}
@@ -26,7 +27,9 @@ test('full region traversal loads and evicts real chunk objects and textures wit
 test('all dungeon entry and exit rooms create and destroy bounded chunk scenes',()=>{
  for(const d of DUNGEONS)for(const difficulty of ['easy','medium','hard']){
   const c=createDungeonContent(d.id,difficulty),scene=sceneMock(),world=new ChunkWorld(scene,c);
+  const shared=scene.texturesSet.size;assert.equal(scene.cameras.main.backgroundColor.rgba,'#100e17');
   for(const room of c.rooms){const p={x:room.x+160,y:room.y+140};world.update(p);assert.equal(world.isWalkable(p.x,p.y),true);assert.ok(world.chunks.size<45);}
-  world.destroy();assert.equal(scene.alive.size,0);
+  world.destroy();assert.equal(scene.alive.size,0);assert.equal(scene.texturesSet.size,shared);
+  assert.equal(scene.cameras.main.backgroundColor.rgba,'rgba(38,59,57,1)');
  }
 });

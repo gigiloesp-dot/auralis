@@ -8,6 +8,7 @@ import {bridgeCoordinates,bridgeLayout,paintRegionalWater} from './regionalBridg
 import {isForestCrossingCanopy} from './approvedCrossings.js';
 import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
+import {DUNGEON_VOID,bakeDungeonInterior,dungeonInteriorStyle} from './render/DungeonInteriorArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {arrivalAppearance} from './arrivalAppearance.js';
 import {isRegionalGroundGate} from './mapPresentation.js';
@@ -25,7 +26,14 @@ const TREE_CANOPIES=new Set(['oak','pine','cypress','palm','charredTree','snowPi
 const CANOPY_CELL=160,canopyCell=(x,y)=>Math.floor(x/CANOPY_CELL)+':'+Math.floor(y/CANOPY_CELL);
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
 export class ChunkWorld{
- constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.bridgeCanopyProps=new Set();this.canopyCells=new Map();this.activeCanopies=new Set();this.canopyFrame=0;this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();}
+ constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.bridgeCanopyProps=new Set();this.canopyCells=new Map();this.activeCanopies=new Set();this.canopyFrame=0;this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();
+  const camera=scene.cameras?.main;
+  if(dungeonInteriorStyle(content)&&camera?.backgroundColor){
+   const previous=camera.backgroundColor.rgba;
+   camera.setBackgroundColor(DUNGEON_VOID);
+   this.restoreBackground=()=>camera.setBackgroundColor(previous);
+  }
+ }
  makeArt(){
   const scene=this.scene;this.paintedArt=scene.textures.exists(ENVIRONMENT_ART.key);const atlasKey='world-art-atlas-2',kinds=['oak','pine','cypress','rock','ruin','ruin1','ruin2','house','cliff','ice'];
   if(scene.textures.exists(atlasKey)){this.artTexture=atlasKey;return;}
@@ -142,24 +150,30 @@ export class ChunkWorld{
   const s=this.scene,c=this.content,data=describeChunk(c,cx,cy),key=`chunk-${c.id}-${cx}-${cy}-${this.serial++}`,g=s.make.graphics({add:false}),palette=c.palette||{ground:0x323b3a,road:0x777264,water:0x486e86};
   const textured=terrainAtlasAvailable(s,c),roads=c.dungeon?[]:roadsForChunk(c,data);
   const approved=textured&&ROAD_STYLES[c.id]&&s.textures.exists(ROAD_ART_KEY);
-  if(!textured)g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
-  if(c.dungeon){for(const r of c.walkableRects||[]){g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);g.lineStyle(2,c.desertDungeon?palette.detail:0xb5aa88,.4).strokeRect(r.x-data.x,r.y-data.y,r.width,r.height);}}
-  else{
-   if(textured){paintLavaPools(g,c,data);paintOasisPools(g,c,data);}
+  const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;
+  const interior=dungeonInteriorStyle(c);
+  if(interior&&bakeDungeonInterior(s,c,data,sourceKey)){
+   g.destroy();
+  }else{
+   if(!textured)g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
+   if(c.dungeon){for(const r of c.walkableRects||[]){g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);g.lineStyle(2,c.desertDungeon?palette.detail:0xb5aa88,.4).strokeRect(r.x-data.x,r.y-data.y,r.width,r.height);}}
    else{
-    paintBiomes(g,c,data);
-    for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
+    if(textured){paintLavaPools(g,c,data);paintOasisPools(g,c,data);}
+    else{
+     paintBiomes(g,c,data);
+     for(let i=0;i<70;i++){g.fillStyle(palette.detail||0x849078,.2).fillEllipse((i*149+cx*71)%512,(i*251+cy*41)%512,7,3);}
+    }
+    if(!approved)paintRoadSurface(g,c,data,roads.map(r=>({...r,width:roadDisplayWidth(r)})));
+    paintRegionalWater(g,c,data);
    }
-   if(!approved)paintRoadSurface(g,c,data,roads.map(r=>({...r,width:roadDisplayWidth(r)})));
-   paintRegionalWater(g,c,data);
+   paintRelief(g,c,data);
+   if(textured){
+    const overlay=key+'-decals';
+    bakeTexture(g,overlay,data.width,data.height);
+    try{composeTerrainChunk(s,c,data,sourceKey,overlay,approved?roads:[]);}
+    finally{s.textures.remove(overlay);}
+   }else bakeTexture(g,sourceKey,data.width,data.height);
   }
-  paintRelief(g,c,data);const relief=chunkHasRelief(c,data),sourceKey=relief?key+'-flat':key;
-  if(textured){
-   const overlay=key+'-decals';
-   bakeTexture(g,overlay,data.width,data.height);
-   try{composeTerrainChunk(s,c,data,sourceKey,overlay,approved?roads:[]);}
-   finally{s.textures.remove(overlay);}
-  }else bakeTexture(g,sourceKey,data.width,data.height);
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const objects=[ground],occluders=[],npcActors=[],npcIndicators=[];
   for(const d of data.decorations){const p=project(d.x,d.y,c),depth=d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
@@ -188,5 +202,5 @@ export class ChunkWorld{
  isWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius)||riverBlocked(c,x,y,radius))return false;return !this.obstacles.some(o=>blocksPoint(o,x,y,radius));}
  isFlightWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius))return false;return !blockingObstacles(this.obstacles,{movementProfile:'bat'}).some(o=>blocksPoint(o,x,y,radius));}
  get diagnostics(){return {loadedChunks:this.chunks.size,chunkTextures:this.chunks.size,objects:[...this.chunks.values()].reduce((n,c)=>n+c.objects.length,0)};}
- destroy(){for(const key of [...this.chunks.keys()])this.unload(key);}
+ destroy(){for(const key of [...this.chunks.keys()])this.unload(key);this.restoreBackground?.();this.restoreBackground=null;}
 }
