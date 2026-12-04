@@ -44,7 +44,7 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
    assert.equal(await panel.locator('.npc-heading h2').innerText(),{ru:'Расходники',en:'Consumables',es:'Consumibles'}[language]);
    const t=await labels();
    const goods=panel.locator('[data-npc-tab=shop]'),sell=panel.locator('[data-npc-tab=sell]');
-   assert.deepEqual(await panel.locator('.npc-tabs button').allInnerTexts(),[{ru:'Товары',en:'Goods',es:'Productos'}[language],t.sell]);
+   assert.deepEqual(await panel.locator('.npc-tabs button').allInnerTexts(),[{ru:'Товары',en:'Goods',es:'Productos'}[language],t.sell,{ru:'Задания',en:'Quests',es:'Misiones'}[language]]);
    assert.equal(await goods.getAttribute('aria-pressed'),'true');
    assert.equal(await rows.count(),3);
    await panel.locator('[data-npc-quests]').tap();

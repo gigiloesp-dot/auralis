@@ -22,7 +22,11 @@ const uiOnly=process.env.AURALIS_NPC_TRAVEL_UI_ONLY==='1';
     assert.ok((await p.locator('.npc-panel').innerText()).includes(npc.dialogue[language]));
    }
    if(npc.shopCategories){
-    assert.deepEqual(await p.locator('.npc-tabs button').evaluateAll(nodes=>nodes.map(n=>n.dataset.npcTab)),['shop','sell']);
+    const hasQuests=await p.evaluate(async()=>{
+     const {questsForNpc}=await import('/js/quests/quests.js'),s=Auralis.game.scene.getScene('world');
+     return questsForNpc(s.hero,s.npcPanel.npc.id).length>0;
+    });
+    assert.deepEqual(await p.locator('.npc-tabs button').evaluateAll(nodes=>nodes.map(n=>n.dataset.npcTab)),hasQuests?['shop','sell','quest']:['shop','sell']);
     assert.equal(await p.locator('[data-npc-tab=shop]').getAttribute('aria-pressed'),'true');
     const offer=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,n=s.npcPanel.npc;return{stock:s.npcPanel.root.querySelectorAll('.npc-shop-row').length,hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});
     const buy=p.locator('.npc-panel .npc-shop-row:not([data-return-scroll])').getByRole('button',{name:npc.shopCategories[0]==='consumables'?t.buy:new RegExp('^'+t.buy+':')}).first();await buy.tap();

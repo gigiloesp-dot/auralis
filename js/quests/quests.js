@@ -19,8 +19,20 @@ export const QUEST_TEXT=Object.freeze({
 // All104 identities and rewards remain the release21 contract.
 export const LEGACY_QUESTS=Object.freeze(RELEASE21_QUESTS);
 const regions=Object.fromEntries(Object.keys(REGIONS).map(id=>[id,getRegionContent(id)]));
+// Move offer desks for four optional courier quests. They already had a
+// separate explicit recipient, so an accepted/turned-in save keeps its exact
+// ID, state, target and turn-in. No XP gates or rewards are changed.
+const SETTLEMENT_QUEST_OFFER_DESKS=Object.freeze({
+ north_message:'frostford-weaponsmith',
+ north_dispatch_1:'frostford-armorsmith',
+ ancient_message:'dawncamp-weaponsmith',
+ ancient_dispatch_1:'dawncamp-armorsmith'
+});
 export const LEGACY_RUNTIME_QUESTS=Object.freeze(remapWorldObjectives(LEGACY_QUESTS,regions));
-export const QUESTS=Object.freeze([...LEGACY_RUNTIME_QUESTS,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS]);
+const currentLegacyOffers=LEGACY_RUNTIME_QUESTS.map(q=>
+ Object.hasOwn(SETTLEMENT_QUEST_OFFER_DESKS,q.id)&&q.turnInNpcId?{...q,npcId:SETTLEMENT_QUEST_OFFER_DESKS[q.id]}:q
+);
+export const QUESTS=Object.freeze([...currentLegacyOffers,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS]);
 export const MAX_ACTIVE_QUESTS=6;
 export const dailyQuestViewKey=hero=>dailyEpoch(hero,TASK10_DAILY_QUESTS)+':'+hero.level;
 export const STARTER_QUESTS=Object.freeze(QUESTS.filter(q=>q.id==='forestWolves'));

@@ -14,9 +14,9 @@ import {npcTravelOptions,isNpcTeleporter} from '../world/npcTravel.js';
 const element=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 const roles=npc=>npc.roles||[npc.role];
 const TRADE_TABS={
- ru:{goods:'Товары',empty:'В сумке нет предметов для продажи.'},
- en:{goods:'Goods',empty:'There are no items to sell in your bag.'},
- es:{goods:'Productos',empty:'No hay objetos para vender en la mochila.'},
+ ru:{goods:'Товары',quests:'Задания',empty:'В сумке нет предметов для продажи.'},
+ en:{goods:'Goods',quests:'Quests',empty:'There are no items to sell in your bag.'},
+ es:{goods:'Productos',quests:'Misiones',empty:'No hay objetos para vender en la mochila.'},
 };
 // Keep the live hero identity used by combat, but make quest acceptance and
 // rewards atomic with their durable save (including level-up side effects).
@@ -59,28 +59,31 @@ export class NpcPanel{
   npc=this.residents().find(n=>n.id===npc.id);if(!npc)return;
   this.scene.closePanels?.(this);this.scene.interactions?.hide();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.controls?.reset?.();
   this.scene.inventoryPanel?.close();this.scene.characterPanel?.close();this.scene.skillsPanel?.close();this.npc=npc;
-  const openShop=!!npcShopCategory(npc);this.tab=isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;this.root.scrollTop=0;
-  if(recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.render();
+  const openShop=!!npcShopCategory(npc);this.tab=isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;
+  if(recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.renderFromTop();
  }
- close(){this.opened=false;this.root.hidden=true;}
+ renderFromTop(){this.render();this.root.scrollTop=0;}
+ close(){this.opened=false;this.root.scrollTop=0;this.messageUntil=0;this.root.hidden=true;}
  action(label,fn){const button=element('button',label);button.type='button';button.onclick=fn;return button;}
  render(message=''){
   if(!this.npc)return;this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)),this.action(t.close,()=>this.close()));this.root.append(heading);
   const residents=this.residents();if(residents.length>1&&!isNpcTeleporter(npc)){const label=element('label',t.nearby,'npc-selector'),select=element('select');for(const resident of residents){const option=element('option',this.name(resident));option.value=resident.id;select.append(option);}select.value=npc.id;select.onchange=()=>this.show(residents.find(n=>n.id===select.value));label.append(select);this.root.append(label);}
   const tabs=element('div','','npc-tabs'),tradeTabs=TRADE_TABS[this.language]||TRADE_TABS.ru;
-  const hasShopOnlyTabs=!!npcShopCategory(npc);
-  const available=isNpcTeleporter(npc)?[['travel',t.travel]]:hasShopOnlyTabs?[['shop',tradeTabs.goods],['sell',t.sell]]:[
-   ...(!npc.appearanceId||roles(npc).includes('questGiver')||questsForNpc(this.scene.hero,npc.id).length?[['quest',this.text.questsTab]]:[]),
+  const isShop=!!npcShopCategory(npc),hasQuests=!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).length>0;
+  if(isShop&&this.tab==='quest'&&!hasQuests){this.tab='shop';this.root.scrollTop=0;}
+  const available=isNpcTeleporter(npc)?[['travel',t.travel]]:isShop?[
+   ['shop',tradeTabs.goods],['sell',t.sell],...(hasQuests?[['quest',tradeTabs.quests]]:[])
+  ]:[
+   ...(!npc.appearanceId||roles(npc).includes('questGiver')||hasQuests?[['quest',this.text.questsTab]]:[]),
    ['info',t.info],
   ];
-  for(const [id,label]of available){const button=this.action(label,()=>{this.tab=id;this.root.scrollTop=0;this.render();});button.dataset.npcTab=id;button.setAttribute('aria-pressed',String(this.tab===id));tabs.append(button);}this.root.append(tabs);
-  // Some shopkeepers are also quest destinations even without a quest role.
-  // Keep the quest action separate so the shop itself always has two tabs.
-  if(hasShopOnlyTabs&&questsForNpc(this.scene.hero,npc.id).length){
-   const questButton=this.action(this.text.questsTab,()=>{this.tab='quest';this.root.scrollTop=0;this.render();});
-   questButton.dataset.npcQuests='';this.root.append(questButton);
+  for(const [id,label]of available){
+   const button=this.action(label,()=>{this.tab=id;this.renderFromTop();});button.dataset.npcTab=id;
+   if(isShop&&id==='quest')button.dataset.npcQuests='';
+   button.setAttribute('aria-pressed',String(this.tab===id));tabs.append(button);
   }
+  this.root.append(tabs);
   if(!isNpcTeleporter(npc)&&roles(npc).includes('storage'))this.root.append(this.action(t.storage,()=>{this.close();this.scene.storagePanel?.show(npc);}));
   if(isNpcTeleporter(npc))this.tab='travel';
   if(this.tab==='shop')this.renderShop(message);else if(this.tab==='sell')this.renderSell(message);else if(this.tab==='travel')this.renderTravel(message);else if(this.tab==='info')this.renderInfo();else this.renderQuests(message);
