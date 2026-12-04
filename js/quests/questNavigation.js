@@ -56,17 +56,18 @@ function contentForHero(hero,content){
  const s=hero.dungeonSession;if(s?.dungeonId&&DUNGEONS.some(d=>d.id===s.dungeonId))return createDungeonContent(s.dungeonId,s.difficulty||'easy');
  return null;
 }
-const point=(p,region,kind,radius=100)=>finite(p)?{id:p.id||null,x:p.x,y:p.y,region:p.region&&REGIONS.includes(p.region)?p.region:region,kind,radius:p.radius||radius,names:isTeleportService(p)?TELEPORT_SERVICE_NAMES:p.names||null}:null;
+const point=(p,region,kind,radius=100)=>finite(p)?{id:p.id||null,x:p.x,y:p.y,region:p.region&&REGIONS.includes(p.region)?p.region:region,kind,radius:p.radius||radius,names:isTeleportService(p)?TELEPORT_SERVICE_NAMES:kind==='npc'?Object.fromEntries(['ru','en','es'].map(lang=>[lang,npcDisplayName(p,lang)])):p.names||null}:null;
 function matchingCamp(q){
  for(const region of REGIONS)for(const c of getRegionContent(region).camps)if(q.targetSpeciesId?c.speciesId===q.targetSpeciesId:q.targetCampId?c.id===q.targetCampId:c.type===q.target||q.target==='wolf'&&c.type==='forestWolf')return {c,region};
  return null;
 }
-export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],now=Date.now()}={}){
+export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],liveNpcs=[],now=Date.now()}={}){
  if(!hero||typeof hero!=='object')return null;
  const q=typeof quest==='string'?questDefinition(quest):quest;if(!q||!active(hero,q))return null;
  const progress=questProgress(hero,q.id),c=contentForHero(hero,content),ready=progress.state==='completed';
- if(ready){const n=NPCS.find(n=>n.id===questTurnInNpcId(q));return point(n,n?.region,'npc',140);}
- if(q.type==='talk'||q.type==='deliver'){const n=NPCS.find(n=>n.id===(q.target||q.turnInNpcId));if(n)return point(n,n.region,'npc',140);}
+ const resident=id=>liveNpcs.find(n=>n.id===id)||NPCS.find(n=>n.id===id);
+ if(ready){const n=resident(questTurnInNpcId(q));return point(n,n?.region,'npc',140);}
+ if(q.type==='talk'||q.type==='deliver'){const n=resident(q.target||q.turnInNpcId);if(n)return point(n,n.region,'npc',140);}
  if(q.type==='dungeon'){
   const d=DUNGEONS.find(d=>d.id===q.target);if(!d)return null;
   if(c?.dungeon&&c.dungeonId===d.id){
@@ -107,8 +108,8 @@ export function regionRoute(from,to){
 export function isQuestObjectiveReached(waypoint,objective,worldDistance){
  return !!objective&&waypoint===objective&&worldDistance<=objective.radius&&!objective.waitingUntil;
 }
-export function questNavigation(hero,{content,language='ru',liveMonsters=[],now=Date.now()}={}){
- const q=trackedQuest(hero);if(!q||!finite(hero))return null;const c=contentForHero(hero,content),objective=resolveQuestObjective(hero,q,{content:c,liveMonsters,now});if(!objective||!c)return null;
+export function questNavigation(hero,{content,language='ru',liveMonsters=[],liveNpcs=[],now=Date.now()}={}){
+ const q=trackedQuest(hero);if(!q||!finite(hero))return null;const c=contentForHero(hero,content),objective=resolveQuestObjective(hero,q,{content:c,liveMonsters,liveNpcs,now});if(!objective||!c)return null;
  const t=QUEST_NAV_TEXT[language]||QUEST_NAV_TEXT.ru,p=questProgress(hero,q.id),ready=p.state==='completed';let waypoint=objective,routeRegions=[hero.region],routeText='';
  if(c.dungeon&&objective.region!==c.id){if(!finite(c.exit))return null;waypoint={...point(c.exit,c.id,'dungeonExit',90),region:c.id};routeRegions=[c.id,c.region,objective.region].filter((x,i,a)=>i===0||x!==a[i-1]);routeText=t.exit;}
  else if(objective.region!==hero.region){

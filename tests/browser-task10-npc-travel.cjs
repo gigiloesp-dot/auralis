@@ -11,11 +11,21 @@ const uiOnly=process.env.AURALIS_NPC_TRAVEL_UI_ONLY==='1';
    await p.evaluate(n=>{const s=Auralis.game.scene.getScene('world');s.closePanels();s.world.load({region:n.region,x:n.x,y:n.y});},npc);
    await p.waitForFunction(id=>{const s=Auralis.game.scene.getScene('world');return [...s.world.chunkWorld.chunks.values()].flatMap(c=>c.npcActors||[]).some(a=>a.npc.id===id&&a.sprite);},npc.id);
    const art=await p.evaluate(id=>{const s=Auralis.game.scene.getScene('world'),a=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.npcActors||[]).find(a=>a.npc.id===id);return{painted:!!a.sprite,frame:a.sprite.frame.name,appearance:a.appearanceId,key:a.sprite.texture.key};},npc.id);assert.equal(art.painted,true);assert.equal(art.appearance,npc.appearanceId||npc.id);assert.ok(art.frame.startsWith((npc.appearanceId||npc.id)+'/'));
-   await openNpc(p,npc.id);const t=await p.evaluate(()=>{const n=Auralis.game.scene.getScene('world').npcPanel;return{info:n.t.info,close:n.t.close,storage:n.t.storage,shop:n.text.shopTab,buy:n.text.buy};});assert.equal(await p.locator('.npc-heading h2').innerText(),npc.roles.includes('teleporter')?{ru:'Телепорт',en:'Teleport',es:'Teletransporte'}[language]:npc.names[language]);
-   if(npc.appearanceId&&!npc.roles.includes('teleporter')){await p.locator('.npc-tabs').getByRole('button',{name:t.info,exact:true}).tap();assert.ok((await p.locator('.npc-panel').innerText()).includes(npc.dialogue[language]));}
+   await openNpc(p,npc.id);
+   const t=await p.evaluate(async()=>{
+    const n=Auralis.game.scene.getScene('world').npcPanel,{npcDisplayName}=await import('/js/npc/npcNames.js');
+    return {name:npcDisplayName(n.npc,n.language),info:n.t.info,close:n.t.close,storage:n.t.storage,buy:n.text.buy};
+   });
+   assert.equal(await p.locator('.npc-heading h2').innerText(),t.name);
+   if(npc.appearanceId&&!npc.roles.includes('teleporter')&&!npc.shopCategories){
+    await p.locator('.npc-tabs').getByRole('button',{name:t.info,exact:true}).tap();
+    assert.ok((await p.locator('.npc-panel').innerText()).includes(npc.dialogue[language]));
+   }
    if(npc.shopCategories){
-    await p.locator('.npc-tabs').getByRole('button',{name:t.shop,exact:true}).tap();const offer=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,n=s.npcPanel.npc;return{stock:s.npcPanel.root.querySelectorAll('.npc-shop-row').length,hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});
-    const buy=p.locator('.npc-panel').getByRole('button',{name:npc.shopCategories[0]==='consumables'?t.buy:new RegExp('^'+t.buy+':')}).first();await buy.tap();
+    assert.deepEqual(await p.locator('.npc-tabs button').evaluateAll(nodes=>nodes.map(n=>n.dataset.npcTab)),['shop','sell']);
+    assert.equal(await p.locator('[data-npc-tab=shop]').getAttribute('aria-pressed'),'true');
+    const offer=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,n=s.npcPanel.npc;return{stock:s.npcPanel.root.querySelectorAll('.npc-shop-row').length,hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});
+    const buy=p.locator('.npc-panel .npc-shop-row:not([data-return-scroll])').getByRole('button',{name:npc.shopCategories[0]==='consumables'?t.buy:new RegExp('^'+t.buy+':')}).first();await buy.tap();
     const after=await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return{hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});if(npc.shopCategories[0]==='consumables'){assert.equal(after.hp,offer.hp+1);assert.equal(after.gold,offer.gold-10);}else{assert.equal(after.inventory,offer.inventory+1);assert.equal(after.hp,offer.hp);assert.ok(after.gold<offer.gold);}
    }
    if(npc.id==='desert-storekeeper'){

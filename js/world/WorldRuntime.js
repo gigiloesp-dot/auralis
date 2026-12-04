@@ -47,6 +47,7 @@ export class WorldRuntime{
  }
  tickTerrain(dt){this.terrainEffects.update(dt,this.content.terrainRoads);}
  update(){const s=this.scene;this.chunkWorld.update(s.hero,s.cameras.main);s.obstacles=this.chunkWorld.obstacles;this.gathering?.update();this.portal=activeGroundPassages(this.content).find(p=>Math.hypot(p.x-s.hero.x,p.y-s.hero.y)<140);this.button.hidden=!this.portal||s.panelsOpen();if(this.portal){const t=names[s.language]||names.ru;this.button.textContent=t.travel+' · '+(this.portal.names?.[s.language]||REGIONS[this.portal.toRegion]?.names?.[s.language]||this.portal.toRegion);}}
+ npcResidents(){return this.chunkWorld.npcResidents();}
  occludes(target){return this.chunkWorld.occludes(target);}
  isFlightWalkable(x,y,r=12){return this.chunkWorld.isFlightWalkable(x,y,r);}
  isWalkable(x,y,r=12){return this.chunkWorld.isWalkable(x,y,r);}

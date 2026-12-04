@@ -326,8 +326,9 @@ const path=require('node:path');
    for(const item of eligible){await page.locator('.inventory-grid').getByRole('button',{name:item.name,exact:true}).first().click();await page.getByRole('button',{name:'Надеть',exact:true}).click();}
    await page.locator('.inventory-heading button').click();await resumeGame(page);
   }
-  await page.locator('.npc-interact').click();if(await page.locator('.npc-selector select').count())await page.locator('.npc-selector select').selectOption('mira');await page.getByRole('button',{name:'Торговля',exact:true}).click();
+  await page.locator('.npc-interact').click();if(await page.locator('.npc-selector select').count())await page.locator('.npc-selector select').selectOption('mira');await page.locator('[data-npc-tab=sell]').click();
   while(await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).count())await page.locator('.npc-shop-row').getByRole('button',{name:/^Продать/}).first().click();
+  await page.locator('[data-npc-tab=shop]').click();
   const weapon=page.getByRole('button',{name:'Купить: Стальной меч · Обычный',exact:true});
   assert.equal(await weapon.isEnabled(),true,'Earned budget must fund the visible steel sword');await weapon.click();
   const goldAfterGear=(await read()).gold;

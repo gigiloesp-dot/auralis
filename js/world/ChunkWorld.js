@@ -10,6 +10,7 @@ import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
 import {DUNGEON_VOID,bakeDungeonInterior,dungeonInteriorStyle} from './render/DungeonInteriorArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
+import {npcPatrolPose,settlementNpcPatrols} from './settlementNpcPatrols.js';
 import {arrivalAppearance} from './arrivalAppearance.js';
 import {isRegionalGroundGate} from './mapPresentation.js';
 import {climateFrame} from '../assets/climateArt.js';
@@ -73,8 +74,31 @@ export class ChunkWorld{
   // Include the hero even before a following camera has caught up after travel.
   return {x:Math.min(minX,hero.x-100),y:Math.min(minY,hero.y-100),width:Math.max(...corners.map(p=>p.x),hero.x+100)-Math.min(minX,hero.x-100),height:Math.max(...corners.map(p=>p.y),hero.y+100)-Math.min(minY,hero.y-100)};
  }
+ npcPose(npc){
+  this.npcPlans??=settlementNpcPatrols(this.content);
+  return npcPatrolPose(npc,this.npcPlans.get(npc.id),this.scene.playNow||0);
+ }
+ npcResidents(){
+  const time=this.scene.playNow||0;
+  if(this.npcSnapshot?.time!==time)this.npcSnapshot={time,points:(this.content.npcs||[]).map(npc=>{
+   const p=this.npcPose(npc);return p.x===npc.x&&p.y===npc.y?npc:{...npc,x:p.x,y:p.y};
+  })};
+  return this.npcSnapshot.points;
+ }
  update(hero,camera){
-  const now=this.scene.time?.now||0,dt=Math.min(.05,Math.max(0,(now-(this.npcLastUpdate??now))/1000));this.npcLastUpdate=now;for(const chunk of this.chunks.values())for(const actor of chunk.npcActors||[])actor.update(hero,dt);for(const chunk of this.chunks.values())for(const marker of chunk.npcIndicators||[])marker.update(hero);
+  const now=this.scene.time?.now||0,dt=Math.min(.05,Math.max(0,(now-(this.npcLastUpdate??now))/1000));
+  this.npcLastUpdate=now;
+  for(const chunk of this.chunks.values()){
+   for(const resident of chunk.npcRecords||[]){
+    const {npc,body,actor}=resident,pose=this.npcPose(npc);
+    if(pose.x!==resident.x||pose.y!==resident.y){
+     const at=project(pose.x,pose.y,this.content);body.setPosition(at.x,at.y).setDepth(surfaceDepth(this.content,pose.x,pose.y));
+     resident.x=pose.x;resident.y=pose.y;
+    }
+    actor?.update(hero,dt,pose);
+   }
+   for(const marker of chunk.npcIndicators||[])marker.update(hero);
+  }
   const area=this.area(hero,camera),stamp=[area.x,area.y,area.width,area.height].map(n=>Math.round(n/64)).join(',');
   if(stamp!==this.lastArea){
    this.lastArea=stamp;
@@ -175,11 +199,20 @@ export class ChunkWorld{
    }else bakeTexture(g,sourceKey,data.width,data.height);
   }
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
-  const objects=[ground],occluders=[],npcActors=[],npcIndicators=[];
+  const objects=[ground],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[];
   for(const d of data.decorations){const p=project(d.x,d.y,c),depth=d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
-  for(const npc of data.npcs){const p=project(npc.x,npc.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,npc.x,npc.y)),torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5)]);const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);npcIndicators.push(new NpcQuestIndicator(s,b,npc));objects.push(b);}
+  for(const npc of data.npcs){
+   const pose=this.npcPose(npc),p=project(pose.x,pose.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,pose.x,pose.y));
+   const torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);
+   const nameLabel=s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
+   nameLabel.npcLabelId=npc.id;
+   b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,nameLabel]);
+   const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);
+   npcIndicators.push(new NpcQuestIndicator(s,b,npc));
+   npcRecords.push({npc,body:b,actor:painted,x:pose.x,y:pose.y});objects.push(b);
+  }
   const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(p=>Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy),...(c.dungeon&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit].filter(p=>p&&Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy):[])];
   for(const marker of markers){
    const p=project(marker.x,marker.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,marker.x,marker.y));
@@ -194,7 +227,7 @@ export class ChunkWorld{
    // No input listener, collider or overlap trigger: this is a landing marker.
    b.add([s.add.ellipse(0,1,52,22,biome.glow,.13),s.add.ellipse(0,1,36,14,biome.glow,.28),s.add.image(0,-2,biome.texture,biome.frame).setOrigin(biome.originX,biome.originY).setScale(biome.scale).setTint(biome.tint),s.add.text(0,-31,'↧',{fontSize:'20px',color:biome.ink,stroke:'#263022',strokeThickness:3}).setOrigin(.5),s.add.text(0,19,named(receiver,s.language),{fontSize:'10px',color:biome.ink,stroke:'#263022',strokeThickness:3}).setOrigin(.5)]);objects.push(b);
   }
-  this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators});this.obstacleCache=null;
+  this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators,npcRecords});this.obstacleCache=null;
  }
  unload(key){const chunk=this.chunks.get(key);if(!chunk)return;for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders){this.cityRuins.delete(prop);this.transparentCityRuins.delete(prop);this.removeCanopy(prop);}for(const o of chunk.objects)o.destroy();this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
  occludes(target){const p=project(target.x,target.y,this.content),targetDepth=surfaceDepth(this.content,target.x,target.y);for(const chunk of this.chunks.values())for(const {decoration:d,depth,bounds:b}of chunk.occluders||[]){if((depth??snowRockDrawDepth(this.content,d))<=targetDepth+10)continue;const inset=d.kind==='cypress'?.36:d.kind==='pine'?.24:.12,x=p.x,y=p.y-28;if(x>b.x+b.width*inset&&x<b.x+b.width*(1-inset)&&y>b.y+b.height*.08&&y<b.y+b.height*(d.kind==='house'?.96:.78))return true;}return false;}

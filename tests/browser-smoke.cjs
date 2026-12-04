@@ -33,8 +33,9 @@ await run('quest completion, reward and merchant',async()=>{
  await p.evaluate(async()=>{const {recordKill}=await import('/js/quests/quests.js');const s=Auralis.game.scene.getScene('world');s.hero.x=1030;s.hero.y=1140;for(let i=0;i<4;i++)recordKill(s.hero,'wolf');});
  await p.waitForTimeout(200);await openNpc(p,'mira');await p.locator('[data-quest-id=forestWolves]').getByRole('button',{name:'Получить награду',exact:true}).click();
  assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.quests.forestWolves.state),'claimed');
- await p.getByRole('button',{name:'Торговля',exact:true}).click();
- await p.locator('.npc-panel').getByRole('button',{name:/Продать/}).first().click();
+ await p.locator('[data-npc-tab=sell]').click();
+ await p.locator('.npc-shop-row').getByRole('button',{name:/^Продать ×/}).first().click();
+ await p.locator('[data-npc-tab=shop]').click();
  await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.gold+=20;s.npcPanel.render();});
  const count=await scene(()=>Auralis.game.scene.getScene('world').hero.potions.hp);
  await p.locator('.npc-panel').getByRole('button',{name:'Купить',exact:true}).first().click();
