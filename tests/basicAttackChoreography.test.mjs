@@ -10,7 +10,7 @@ import {combatSpec} from '../js/combat/skillRuntime.js';
 const recorder=()=>{const out=[],g=new Proxy({},{get:(target,name)=>(...args)=>{out.push([name,...args]);return g;}});return {out,g};};
 for(const [id,moves] of Object.entries(BASIC_ATTACK_REPERTOIRE))test(id+' plays class-specific attack poses without changing cadence or gameplay impact count',()=>{
  const hero=createCharacter({classId:id}),cycle=new AttackCycle(),rendered=[];
- const expected=['warrior','paladin'].includes(id)?3:4;assert.equal(moves.length,expected);
+ const expected=id==='archer'?2:['warrior','paladin'].includes(id)?3:4;assert.equal(moves.length,expected);
  assert.equal(new Set(moves.map(m=>m.id)).size,expected);
  const interval=attackIntervalMs(hero);let start=1;
  for(const [index,move] of moves.entries()){
@@ -43,4 +43,17 @@ test('only actual motion reduces the already agreed archer/mage damage, not pres
    assert.ok(Math.abs(moving-standing*(1-want))<=1);
   }
  }finally{Math.random=previous;}
+});
+
+test('Archer uses the original shot then crouches before drawing for shot two',()=>{
+ const first=basicAttackMotion('archer',0,.52,.63);
+ assert.equal(first.move.id,'bow-long-draw');assert.equal(first.crouch,undefined);
+ const second=p=>basicAttackMotion('archer',1,p,.65);
+ assert.equal(second(0).move.id,'bow-crouch-shot');
+ assert.deepEqual(second(.25).crouch,{frame:1,draw:0,hasArrow:false});
+ assert.deepEqual(second(.38).crouch,{frame:2,draw:0,hasArrow:false});
+ assert.ok(second(.57).crouch.draw>0&&second(.57).crouch.hasArrow);
+ assert.equal(second(.65).crouch.draw,0);assert.equal(second(.65).crouch.hasArrow,false);
+ assert.equal(second(.65).crouch.frame,3);assert.equal(second(.99).crouch.frame,0);
+ assert.equal(basicAttackMotion('archer',2,.52,.63).move,first.move);
 });

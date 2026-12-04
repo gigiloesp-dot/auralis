@@ -9,3 +9,6 @@ The owner's Android test found the Archer moving more quickly left/right. The ho
 
 ## Run-only lateral lean
 The reviewed stable side atlas remains the walking atlas. At greater than half stick deflection the lateral run uses a lean variant of the exact same gait frames. Only pixels above the hips tilt forward (about nine degrees); feet, planted contacts, frame clocks, movement speed and directional mirroring are unchanged. Weapon and equipment socket coordinates follow the same torso transform. The six other direction banks are unchanged.
+
+## Alternating basic shots
+The existing long-draw first shot remains exactly as before. The Archer now alternates that shot and the new planted crouch pose in a two-shot cycle. The second keeps the existing second-slot clock: lower first, draw while crouched, fire on the usual impact tick, and stand in recovery. The painted crouch uses independent side, front/back and diagonal banks, with mirrored left-facing views and measured gear sockets. Weapon range, damage, movement penalty, skills and attack interval are unchanged.

@@ -4,7 +4,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
 const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
 const id='forest-starter-wolf-0';
 async function run(){
- const host=await startServer();
+ const host=process.env.AURALIS_URL?null:await startServer();
  let browser;
  try{
   browser=await chromium.launch(launchOptions);
@@ -13,7 +13,7 @@ async function run(){
    try{
     const p=await context.newPage(),errors=[];
     p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(classId,e.stack||e.message);});
-    await p.goto(host.url);
+    await p.goto(process.env.AURALIS_URL||host.url);
     await p.getByRole('button',{name:'Продолжить',exact:true}).tap();
     await p.getByRole('button',{name:'Создать персонажа',exact:true}).first().tap();
     await p.locator('.class-card:has(.hero-'+classId+')').tap();
@@ -73,7 +73,7 @@ async function run(){
      const b=await p.locator(selector).boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2,width:b.width};
     };
     const atk=await center('#attack'),joy=await center('#joy');
-    const attack={id:2,x:atk.x,y:atk.y},stick={id:1,x:joy.x+joy.width*.026,y:joy.y};
+    const attack={id:2,x:atk.x,y:atk.y},stick={id:1,x:joy.x+joy.width*(classId==='archer'?.15:.026),y:joy.y};
     const length=await p.evaluate(()=>testAttacks.moves.length);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[attack]});
     await p.waitForFunction(length=>{const s=Auralis.game.scene.getScene('world');return testAttacks.observations.length>=length&&s.attackCycle.impactDone&&testAttacks.rolls.length>=length;},length,{timeout:35000});
@@ -100,6 +100,6 @@ async function run(){
     console.log('PASS',classId,length+' rendered basic attacks, actual two-finger damage while moving, damage multiplier '+multiplier);
    }finally{await context.close();}
   }
- }finally{if(browser)await browser.close();await host.close();}
+ }finally{if(browser)await browser.close();await host?.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
