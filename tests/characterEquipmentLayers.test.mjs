@@ -87,16 +87,18 @@ test('unknown items and items stored in the wrong slot never create baked-equipm
  assert.notEqual(JSON.stringify(layers.primary.commandBuffer),common,'rarity visibly changes the weapon geometry styling');
 });
 
-test('projected screen aim is preserved by the visible weapon and the cannon support hand',()=>{
+test('projected screen aim is preserved by the cannon while its hand sockets stay on the painted pose',()=>{
  const aim=Math.atan2(.5,1),hero=createCharacter({classId:'cannoneer',level:42,inventory:[{id:'weapon_cannoneer_4',rarity:'rare'}]});
  assert.equal(equipItem(hero,0).ok,true);
  const layers=new CharacterEquipmentLayers(sceneFixture(),hero,ACTOR_ART.cannoneer);
  layers.update('attack/se','se','attack',{aimAngle:aim,progress:.6});
  assert.equal(layers.primary.rotation,aim,'do not project an already projected screen angle twice');
- const a=layers.anchors,offsetY=a.height*.055;
- assert.ok(Math.abs(Math.atan2(a.leftHand.y-a.rightHand.y-offsetY,a.leftHand.x-a.rightHand.x)-aim)<1e-10);
+ const {leftHand,rightHand}=layers.anchors;
+ assert.notDeepEqual(leftHand,rightHand,'two hands retain independent native socket positions');
+ assert.deepEqual({x:layers.primary.x,y:layers.primary.y},rightHand);
  layers.update('attack/se','se','attack',{progress:.6});
  assert.equal(layers.primary.rotation,Math.PI/4,'directional frame supplies the fallback angle');
+ assert.deepEqual(layers.anchors.leftHand,leftHand,'moving aim no longer pulls the support hand off its sprite');
 });
 
 test('anatomical right remains on the correct side front/back and pose heights register to the feet',()=>{

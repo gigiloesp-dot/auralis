@@ -10,7 +10,7 @@ export class MonsterStream{
  constructor(content,hero,create,remove,options={}){
   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
   this.project=options.project||((x,y)=>project(x,y,content.height||0));
-  this.descriptors=[...content.camps.flatMap(c=>c.spawns.map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius}))),...(content.bosses||[])];
+  this.descriptors=[...content.camps.flatMap(c=>c.spawns.map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(!content.dungeon&&!content.arena?{expandedPatrol:true}:{})}))),...(content.bosses||[])];
   this.created=0;this.removed=0;
   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
  }

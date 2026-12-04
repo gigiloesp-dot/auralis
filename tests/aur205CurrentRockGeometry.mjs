@@ -5,7 +5,7 @@ import {rockObstacle,rockDrawDepth} from '../js/world/rockFootprints.js';
 import {regionRoads} from '../js/world/chunkGeometry.js';
 import {blocksPoint,lineClear} from '../js/combat/geometry.js';
 import {reportedSnowRockClearances,reportedSnowRockObstacle} from '../js/world/snowRockFootprints.js';
-const rocks=new Set(['rock','lavaRock','snowRock']);
+const rocks=new Set(['rock','lavaRock','snowRock','cliff','ice']);
 const legacyRock=(d,o)=>{const {polygons,minX,minY,maxX,maxY,...staticFields}=o;return {...staticFields,r:d.r};};
 export const staticDecorations=decorations=>decorations.map(d=>{if(!rocks.has(d.kind))return d;const {rockContactDepth,...staticFields}=d;return staticFields;});
 export function staticObstacles(chunk){return chunk.obstacles.map(o=>{

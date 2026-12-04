@@ -48,6 +48,19 @@ try{
    await page.waitForTimeout(500);
    await page.screenshot({path:path.join(out,region+'-'+label+'.png')});
   }
+  const mapProof=await page.evaluate(async()=>{
+   const s=Auralis.game.scene.getScene('world'),panel=s.mapPanel;
+   const {regionRoads}=await import('/js/world/chunkGeometry.js');
+   const {roadDisplayWidth}=await import('/js/world/render/RoadCurves.js');
+   panel.show();
+   try{
+    const drawn=[...panel.svg.querySelectorAll('[data-map-kind=road]')],roads=regionRoads(s.regionContent),min=.65/panel.scales.sx;
+    return {roads:roads.length,drawn:drawn.length,main:roads.filter(r=>!r.secondary&&!r.accessTrail).length,
+     wrong:roads.filter((r,i)=>!drawn[i]||Math.abs(+drawn[i].getAttribute('stroke-width')-Math.max(min,roadDisplayWidth(r)))>1e-8).length};
+   }finally{panel.close();}
+  });
+  assert.equal(mapProof.drawn,mapProof.roads,region+' map preserves the connected network');
+  assert.equal(mapProof.wrong,0,region+' map uses the widened road and trail widths');
   const joy=await page.locator('#joy').boundingBox();
   await pulseJoystick(page,cdp,{x:joy.x+joy.width/2,y:joy.y+joy.height/2},{x:0,y:0},joy.width,cases.deckEnd.x-cases.deckStart.x,cases.deckEnd.y-cases.deckStart.y);
   assert.ok(await page.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return s.world.isWalkable(s.hero.x,s.hero.y);}));

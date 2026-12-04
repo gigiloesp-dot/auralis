@@ -1,3 +1,4 @@
+import {patrolCampRadius,patrolPointAllowed,patrolSegmentAllowed} from './patrolTerritory.js';
 import {updateAur203Tactics,aur203IncomingDamage,alertAur203Pack,cancelAur203Tactics} from './aur203Tactics.js';
 import {tickStoneGiantEncounter,cancelStoneGiantEncounter} from './stoneGiantEncounter.js';
 import {drawStoneGiantWarning} from './stoneGiantVisuals.js';
@@ -114,8 +115,8 @@ export class MonsterSystem{
  }
  canOccupy(m,x,y,radius=movementProfile(m.kind).collisionRadius){const world=this.scene.world,flight=movementProfile(m.kind).movement==='flight',check=flight?(world?.isFlightWalkable||world?.isWalkable):world?.isWalkable;return !check||check.call(world,x,y,radius);}
  move(m,x,y,amount){
-  const old={x:m.x,y:m.y},radius=movementProfile(m.kind).collisionRadius,home={x:m.homeX,y:m.homeY},limit=Math.max(leashRadius(m),distance(old,home)),camp={x:m.campX??m.homeX,y:m.campY??m.homeY},campLimit=Math.max(m.campRadius||90,distance(old,camp));
-  const allowed=(x,y)=>this.canOccupy(m,x,y,radius)&&distance({x,y},home)<=limit+.01&&(!['idle','patrol'].includes(m.behaviorState)||distance({x,y},camp)<=campLimit);
+  const old={x:m.x,y:m.y},radius=movementProfile(m.kind).collisionRadius,home={x:m.homeX,y:m.homeY},limit=Math.max(leashRadius(m),distance(old,home)),camp={x:m.campX??m.homeX,y:m.campY??m.homeY},patrolling=['idle','patrol'].includes(m.behaviorState),campLimit=Math.max(m.expandedPatrol?patrolCampRadius(m):m.campRadius||90,distance(old,camp));
+  const allowed=(x,y)=>this.canOccupy(m,x,y,radius)&&distance({x,y},home)<=limit+.01&&(!patrolling||(distance({x,y},camp)<=campLimit&&patrolPointAllowed(this.content,m,x,y,radius,old)));
   moveWithCollision(m,x,y,amount,blockingObstacles(this.obstacles,m.kind),radius,allowed);if(!this.canOccupy(m,m.x,m.y,radius))Object.assign(m,old);
  }
  respawnPoint(m,now){
@@ -179,7 +180,7 @@ export class MonsterSystem{
     m.body.alpha=1;m.body.rotation=0;m.dyingUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
    }
    if(this.hero.hp>0&&m.poison&&now<m.poison.until&&now>=m.poison.next){m.poison.next=now+1000;this.hit(m,m.poison.damage,now);if(!m.alive)continue;}
-   const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)}),intent=this.tacticalIntent(m,now,baseIntent);
+   const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)&&patrolSegmentAllowed(this.content,m,x,y,profile.collisionRadius)}),intent=this.tacticalIntent(m,now,baseIntent);
    let {x:tx,y:ty,speed}=intent;const engaged=intent.engaged;
    if(engaged){this.lastCombat=now;m.lastEngagedAt=now;if(!intent.aur203Tactic&&visible&&profile.preferredDistance){if(dist<profile.preferredDistance*.65){tx=m.x+(m.x-this.hero.x);ty=m.y+(m.y-this.hero.y);speed*=.65;}else if(dist<profile.preferredDistance){tx=m.x;ty=m.y;}}}
    const controlled=now<(m.rootUntil||0)||now<(m.stunUntil||0);if(controlled){cancelMonsterAbility(m);m.abilityBlockedUntil=Math.max(m.rootUntil||0,m.stunUntil||0)+250;}

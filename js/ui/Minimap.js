@@ -1,6 +1,7 @@
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {text} from '../i18n/messages.js';
 import {regionRoads} from '../world/chunkGeometry.js';
+import {roadDisplayWidth} from '../world/render/RoadCurves.js';
 import {climateAt} from '../world/climate.js';
 import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters} from '../world/mapPresentation.js';
 const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
@@ -13,7 +14,7 @@ export class Minimap{
   const xy=p=>({x:60+(p.x-h.x)/15,y:60+(p.y-h.y)/15});
   if(content.dungeon){c.fillStyle='#74705a';for(const rect of content.walkableRects||[]){const p=xy(rect);c.fillRect(p.x,p.y,rect.width/15,rect.height/15);}}
   else{const water=channelOutline(content,Math.max(0,h.y-900),Math.min(content.height,h.y+900),32,8);if(water.length){c.fillStyle='#4b8cad';c.beginPath();for(const [i,w] of water.entries()){const p=xy(w);if(i)c.lineTo(p.x,p.y);else c.moveTo(p.x,p.y);}c.closePath();c.fill();}}
-  c.lineCap='round';c.lineJoin='round';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.strokeStyle=road.accessTrail?'#d5bb86':road.secondary?'#e4c898':'#ffe1a0';c.globalAlpha=road.accessTrail?.65:.9;c.lineWidth=Math.max(1,road.width/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.globalAlpha=1;
+  c.lineCap='round';c.lineJoin='round';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.strokeStyle=road.accessTrail?'#d5bb86':road.secondary?'#e4c898':'#ffe1a0';c.globalAlpha=road.accessTrail?.65:.9;c.lineWidth=Math.max(1,roadDisplayWidth(road)/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.globalAlpha=1;
   if(content.id!=='desert')for(const b of bridgeLayout(content)){
    const at=xy(b);if(Math.hypot(at.x-60,at.y-60)>64)continue;
    c.save();c.translate(at.x,at.y);c.rotate(Math.atan2(b.uy,b.ux));c.strokeStyle='#ffdf9f';c.lineWidth=1;c.beginPath();c.moveTo(-4,-2);c.lineTo(4,-2);c.moveTo(-4,2);c.lineTo(4,2);c.moveTo(-3,-3);c.lineTo(-3,3);c.moveTo(3,-3);c.lineTo(3,3);c.stroke();c.restore();

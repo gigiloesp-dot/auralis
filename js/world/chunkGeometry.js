@@ -159,7 +159,7 @@ export function describeChunk(content,cx,cy){
    const legacy={...p,r,kind,flightBlocked:['oak','pine','cypress','palm','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(kind)};
    const placed=city?placeBuilding(content,decoration,legacy,cx,cy,placement(),true,decorations,scale):{decoration,obstacle:reportedSnowRockObstacle(content,decoration,buildingObstacle(content,decoration,legacy))};
    if(placed&&!city&&placed.obstacle.polygons)placed.obstacle=safeBuildingObstacle(content,decoration,legacy,placement(),placed.obstacle);
-   if(placed&&(kind==='rock'||kind==='lavaRock'||kind==='snowRock'&&!placed.obstacle.polygons)){
+   if(placed&&(kind==='rock'||kind==='lavaRock'||kind==='cliff'||kind==='ice'||kind==='snowRock'&&!placed.obstacle.polygons)){
     const footprint=rockObstacle(content,decoration,legacy),near=placement();
     // Keep procedural positions stable, and do not steal an existing full
     // road/trail lane or a valid old arrival/encounter approach.

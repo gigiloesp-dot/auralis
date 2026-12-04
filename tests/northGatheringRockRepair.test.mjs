@@ -38,7 +38,22 @@ test('one full northern boulder shifts96px inside its original chunk; all other 
      for(let p=0;p<original.polygons.length;p++){assert.equal(obstacle.polygons[p].length,original.polygons[p].length);for(let i=0;i<original.polygons[p].length;i++){assert.ok(near(obstacle.polygons[p][i].x,original.polygons[p][i].x));assert.ok(near(obstacle.polygons[p][i].y,original.polygons[p][i].y-96),'complete measured contact translates rigidly');}}
      old.decorations[index]=d;old.obstacles[oi]=obstacle;
     }
-    assert.deepEqual(now.decorations,old.decorations,id+' every other decoration exact');assert.deepEqual(now.obstacles,old.obstacles,id+' every other collision exact');
+    // Later AUR-020 contact tracing derives collision and sort depth for
+    // cliffs/ice from these same anchors. Ignore only those derived fields;
+    // original prop positions/scale and all other collisions remain pinned.
+    const shapedKinds=new Set(['cliff','ice']);
+    const decorations=now.decorations.map(d=>{
+     if(!shapedKinds.has(d.kind))return d;
+     const {rockContactDepth,...anchor}=d;return anchor;
+    });
+    const obstacles=now.obstacles.map(o=>{
+     if(!shapedKinds.has(o.kind)||!o.polygons)return o;
+     const d=decorations.find(d=>d.x===o.x&&d.y===o.y&&d.kind===o.kind);
+     const {polygons,minX,minY,maxX,maxY,...anchor}=o;
+     return {...anchor,r:d.r};
+    });
+    assert.deepEqual(decorations,old.decorations,id+' every other decoration exact');
+    assert.deepEqual(obstacles,old.obstacles,id+' every other legacy footprint exact');
    }
   }
   assert.equal(changes,1);assert.equal(trees,19896);

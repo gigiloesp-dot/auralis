@@ -1,6 +1,7 @@
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
 import {regionRoads} from '../world/chunkGeometry.js';
+import {roadDisplayWidth} from '../world/render/RoadCurves.js';
 import {mapPlaces,mapName,mapAreaLabels} from '../world/mapPresentation.js';
 import {RegionMapArt,mapPoint} from './RegionMapArt.js';
 const labels={ru:{title:'Карта региона',open:'Карта',close:'Закрыть',town:'Поселение',portal:'Переход',arrival:'Прибытие',hidden:'Место охоты не отмечается на карте'},en:{title:'Region map',open:'Map',close:'Close',town:'Settlement',portal:'Passage',arrival:'Arrival',hidden:'Hunting locations are not marked on the map'},es:{title:'Mapa de la región',open:'Mapa',close:'Cerrar',town:'Poblado',portal:'Paso',arrival:'Llegada',hidden:'Las zonas de caza no se marcan en el mapa'}};
@@ -20,7 +21,7 @@ export class MapPanel{
   if(c.dungeon){create('rect',{width:c.width,height:c.height,fill:'#211d21'},geography);for(const floor of c.walkableRects||[])create('rect',{...floor,fill:'#74705a','data-map-kind':'floor'},geography);}
   // The raster and every vector share this exact affine world projection.
   const water=channelOutline(c,0,c.height,40,Math.max(1/sx,1/sy)/2);if(water.length)create('polygon',{points:water.map(p=>p.x+','+p.y).join(' '),fill:'#8ed7de',opacity:.48,'data-map-kind':'river'},geography);
-  for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.accessTrail?'#d9b786':r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(r.width,.65/sx),opacity:r.accessTrail?.42:.58,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},geography);
+  for(const r of regionRoads(c))create('polyline',{points:[r.from,r.to].map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:r.accessTrail?'#d9b786':r.secondary?'#e9ca88':'#ffe0a2','stroke-width':Math.max(roadDisplayWidth(r),.65/sx),opacity:r.accessTrail?.42:.58,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},geography);
   if(c.id!=='desert')for(const b of bridgeLayout(c)){
    const at=mapPoint(c,b,W,H),angle=Math.atan2(b.uy*sy,b.ux*sx)*180/Math.PI;
    create('path',{d:'M-5-2H5M-5 2H5M-4-4V4M4-4V4',transform:`translate(${at.x} ${at.y}) rotate(${angle})`,fill:'none',stroke:'#ffdf9f','stroke-width':1.25,'data-map-crossing':b.id,'pointer-events':'none'},svg);

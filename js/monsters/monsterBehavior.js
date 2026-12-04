@@ -1,3 +1,4 @@
+import {patrolCampRadius,patrolRangeFactor} from './patrolTerritory.js';
 // Small deterministic decisions for streamed monsters. Patrols never run a
 // route search; pursuit searches only when a direct route is obstructed.
 export const MONSTER_AGGRO_MEMORY_MS=8000;
@@ -37,16 +38,16 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
  }
  if(monster.behaviorState==='chase'){monster.returning=true;monster.behaviorState='return';return {x:home.x,y:home.y,speed:62,engaged:false,returning:true};}
  if(monster.kind.boss){monster.behaviorState='idle';return {x:home.x,y:home.y,speed:62,engaged:false};}
- const camp={x:monster.campX??home.x,y:monster.campY??home.y},campRadius=Math.max(35,monster.campRadius||75);
+ const camp={x:monster.campX??home.x,y:monster.campY??home.y},campRadius=patrolCampRadius(monster),factor=patrolRangeFactor(monster);
  if(monster.patrolTarget&&(distance(monster,monster.patrolTarget)<=12||now>=(monster.patrolUntil??Infinity))){monster.patrolTarget=null;monster.nextPatrolAt=now+900+random(monster)*2200;}
  if(!monster.patrolTarget&&now>=(monster.nextPatrolAt??0)){
   // Local, irregular offsets keep a camp together without pulling every member
   // towards its centre, and the sampled points respect each locomotion profile.
   for(let attempt=0;attempt<8;attempt++){
-   const angle=random(monster)*Math.PI*2,radius=26+random(monster)*55;
+   const angle=random(monster)*Math.PI*2,radius=(26+random(monster)*55)*factor;
    const point={x:home.x+Math.cos(angle)*radius,y:home.y+Math.sin(angle)*radius};
    if(distance(point,camp)>campRadius-8||distance(point,home)>limit-30||!canOccupy(point.x,point.y))continue;
-   monster.patrolTarget=point;monster.patrolUntil=now+2500+random(monster)*2000;break;
+   monster.patrolTarget=point;monster.patrolUntil=now+(2500+random(monster)*2000)*factor;break;
   }
   if(!monster.patrolTarget)monster.nextPatrolAt=now+1200;
  }

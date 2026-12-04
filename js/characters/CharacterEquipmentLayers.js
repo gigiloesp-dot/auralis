@@ -2,6 +2,7 @@ import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {itemDefinition} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {bodyAttachments} from './bodyAttachments.js';
+import {equipmentHandIsRear} from './neutralHandSockets.js';
 const COLORS={common:0x95a2ac,uncommon:0x78a87c,rare:0x719fce,epic:0xad81cb,legendary:0xe2bf62};
 const EDGE=0x303945;
 const polygon=(g,color,points)=>{
@@ -21,13 +22,37 @@ export class CharacterEquipmentLayers{
   weaponRoot.add([primary,secondary]);this.root.add(weaponRoot);this.slots.weapon=weaponRoot;
   this.weapon={root:weaponRoot,primary,secondary};this.primary=primary;this.secondary=secondary;
   this.anchors=bodyAttachments(entry);this.muzzlePoint={x:0,y:0};this.hasWeapon=false;
+  this.depthContext=entry.baseBody&&entry.key!=='actor-warrior-base'&&context?.parent?.addAt?{scene,parent:context.parent,sprite:context.sprite}:null;
   this.reference=entry.key==='actor-warrior-base'&&context&&scene.textures?new WarriorReferenceLayers(scene,hero,entry,this.root,context.parent,context.sprite):null;
  }
  get commandCount(){return Object.entries(this.slots).reduce((n,[slot,node])=>n+(slot==='weapon'?this.weapon.primary.commandBuffer.length+this.weapon.secondary.commandBuffer.length:node.commandBuffer.length),0)+(this.reference?.visibleParts||0);}
+ placeGearDepth(kind,direction,hasShield){
+  if(!this.depthContext)return;
+  const {scene,parent,sprite}=this.depthContext;
+  // Move the existing graphics instead of drawing a duplicate. This keeps
+  // the exact visible weapon transform as the origin of its effect.
+  const behind=(node,front,showBehind)=>{
+   if(showBehind&&!this.underlay){
+    this.underlay=scene.add.container(0,0);
+    parent.addAt(this.underlay,Math.max(0,parent.getIndex(sprite)));
+   }
+   const layer=showBehind?this.underlay:front;
+   if(node.parentContainer!==layer)layer.add(node);
+  };
+  if(kind||this.underlay)behind(this.weapon.primary,this.weapon.root,!!kind&&kind!=='cannon'&&equipmentHandIsRear(direction,kind==='bow'?'left':'right'));
+  if(kind==='daggers'||this.underlay)behind(this.weapon.secondary,this.weapon.root,kind==='daggers'&&equipmentHandIsRear(direction,'left'));
+  if(hasShield||this.underlay)behind(this.slots.shield,this.root,hasShield&&equipmentHandIsRear(direction,'left'));
+  if(this.underlay&&!this.underlay.list.length){this.underlay.destroy();this.underlay=null;}
+  if(this.underlay){
+   this.underlay.rotation=this.root.rotation;this.underlay.y=this.root.y;
+   this.underlay.scaleY=this.root.scaleY;this.underlay.alpha=this.root.alpha;
+  }
+ }
  update(frame,direction,state,pose={},transform={}){
   if(this.destroyed)return;
   this.root.rotation=Number.isFinite(transform.rotation)?transform.rotation:0;
   this.root.y=Number.isFinite(transform.y)?transform.y:0;
+  if(this.depthContext)this.root.scaleY=Number.isFinite(transform.scaleY)?transform.scaleY:1;
   this.root.alpha=state==='death'?.5:state==='hurt'?.7:1;
   this.reference?.update(frame,direction,state,pose,transform);
   const a=this.anchors=bodyAttachments(this.entry,frame,direction,state,pose),h=a.height,w=a.width;
@@ -65,15 +90,17 @@ export class CharacterEquipmentLayers{
   }
   const primary=this.weapon.primary,secondary=this.weapon.secondary;
   primary.clear();secondary.clear();const weapon=valid('weapon');this.hasWeapon=!!weapon;
-  this.weapon.root.setVisible(this.hasWeapon);if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
-  const kind=weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword');
+  this.weapon.root.setVisible(this.hasWeapon);
+  const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
+  this.placeGearDepth(kind,direction,!!valid('shield'));
+  if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
   // HeroRig has already projected the world direction onto the screen. Do not
   // compress its vertical component a second time when orienting a weapon.
   const aim=Number.isFinite(pose.aimAngle)?pose.aimAngle:a.angle,basic=attack?pose.basic:null;
   const arc=basic?(basic.arc-(transform.rotation||0)):0;
-  primary.rotation=kind==='staff'?(attack?aim+arc:-Math.PI/2):kind==='bow'||kind==='cannon'?aim+arc:attack?aim+arc:Math.PI*.35;
+  primary.rotation=kind==='staff'?(attack?aim+arc:-Math.PI/2):kind==='bow'?(attack?aim+arc:Math.cos(aim)*.20):kind==='cannon'?aim+arc:attack?aim+arc:Math.PI*.35;
   secondary.rotation=attack?aim-arc:Math.PI*.65;
   if(basic?.move.id==='dagger-left')primary.rotation=aim+.7;
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
@@ -92,10 +119,12 @@ export class CharacterEquipmentLayers{
    primary.fillStyle(color,1).fillCircle(length,0,h*.065).lineStyle(1.2,0xe2f2ff,1).strokeCircle(length,0,h*.065);
    primary.fillStyle(0xe8faff,1).fillCircle(length-h*.015,-h*.015,h*.022);this.muzzlePoint={x:length,y:0};
   }else if(kind==='cannon'){
+   // With the attachment at the hand center, the barrel sits slightly
+   // above it and the hand encloses the stock instead of floating above it.
    polygon(primary,0x515e68,[[-h*.07,-h*.075],[length,-h*.065],[length,h*.065],[-h*.07,h*.075]]);
    primary.fillStyle(color,1).fillRect(length*.16,-h*.085,h*.055,h*.17).fillRect(length*.7,-h*.078,h*.04,h*.156);
    primary.fillStyle(0x202a31,1).fillEllipse(length,0,h*.055,h*.125);
-   polygon(primary,0x785738,[[-h*.05,h*.025],[h*.05,h*.025],[h*.025,h*.135],[-h*.055,h*.11]]);this.muzzlePoint={x:length,y:0};
+   polygon(primary,0x785738,[[-h*.046,-h*.008],[h*.047,-h*.006],[h*.025,h*.104],[-h*.05,h*.09]]);this.muzzlePoint={x:length,y:0};
   }else{
    const blade=(g)=>{
     polygon(g,0xd3e0e8,[[h*.055,-h*.025],[length-h*.055,-h*.025],[length,0],[length-h*.055,h*.025],[h*.055,h*.025]]);
@@ -112,5 +141,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.underlay?.destroy();this.root.destroy();}
 }
