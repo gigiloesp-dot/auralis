@@ -18,6 +18,11 @@ const dungeonIcon=(parent,{interactive=false}={})=>{
  create('path',{d:'M-7 6L-7-2L-3-7L2-8L7-3V6H3V0Q0-5-3 0V6Z',fill:'#bfa7e5',stroke:'#efdfff','stroke-width':.85,'stroke-linejoin':'round'},parent);
  create('path',{d:'M0-3L2 1L0 5L-2 1Z',fill:'#8cf4fb'},parent);
 };
+function capitalIcon(parent){
+ create('circle',{r:12,fill:'#242e2b',stroke:'#e8c378','stroke-width':1.5},parent);
+ create('path',{d:'M-8 7V-4H-6V-7H-3V-4H-1V-7H2V-4H4V-7H7V-4H9V7H3V3Q0-1-3 3V7Z',fill:'#efca7c',stroke:'#5b4227','stroke-width':1,'stroke-linejoin':'round'},parent);
+ create('path',{d:'M-7 0H7',fill:'none',stroke:'#fff0af','stroke-width':.85},parent);
+}
 export class MapPanel{
  constructor(scene){this.scene=scene;this.opened=false;this.button=document.createElement('button');this.button.className='map-open';this.button.type='button';this.button.textContent=(labels[scene.language]||labels.ru).open;this.button.onclick=()=>this.opened?this.close():this.show();document.querySelector('.rpg-toolbar').append(this.button);this.root=document.createElement('section');this.root.className='world-map';this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');document.body.append(this.root);this.escape=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.escape);
   this.onUpdate=now=>{if(!this.opened||now-(this.lastUpdate||-Infinity)<100)return;this.lastUpdate=now;if(this.stateKey()!==this.renderedKey)this.render();else this.updatePlayer();};scene.events.on('update',this.onUpdate);
@@ -37,7 +42,7 @@ export class MapPanel{
    const at=mapPoint(c,b,W,H),angle=Math.atan2(b.uy*sy,b.ux*sx)*180/Math.PI;
    create('path',{d:'M-5-2H5M-5 2H5M-4-4V4M4-4V4',transform:`translate(${at.x} ${at.y}) rotate(${angle})`,fill:'none',stroke:'#ffdf9f','stroke-width':1.25,'data-map-crossing':b.id,'pointer-events':'none'},svg);
   }
-  const places=mapPlaces(c),entryText=dungeonLabels[s.language]||dungeonLabels.ru;
+  const places=mapPlaces(c),capital=places.find(p=>p.capital),capitalText=mapLegendText(s.language).capital,entryText=dungeonLabels[s.language]||dungeonLabels.ru;
   const dungeonPins=create('g',{},svg),info=document.createElement('div'),detail=document.createElement('span'),entryName=document.createElement('strong'),entryLevel=document.createElement('small');let selected=null;
   info.className='map-dungeon-info';info.dataset.selected='false';info.setAttribute('role','status');
   const legendIcon=create('svg',{viewBox:'-14 -14 28 28','aria-hidden':'true'});dungeonIcon(legendIcon);
@@ -47,6 +52,7 @@ export class MapPanel{
    selected?.setAttribute('aria-pressed','false');selected=icon;icon.setAttribute('aria-pressed','true');info.dataset.selected='true';
    entryName.textContent=mapName(p,s.language);entryLevel.textContent=Number.isFinite(p.level)?entryText.level+' '+p.level:'';
   };
+  const capitalPins=create('g',{},svg);
   const marker=(p,kind)=>{
    const color=kind==='town'?'#eacf91':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';
    const anchor=create('circle',{cx:p.x,cy:p.y,r:4/sx,fill:color,opacity:kind==='dungeon'?0:1,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);
@@ -58,6 +64,12 @@ export class MapPanel{
     icon.addEventListener('click',()=>selectDungeon(p,icon));icon.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectDungeon(p,icon);}});
     return anchor;
    }
+   if(p.capital){
+    const name=capitalText+': '+mapName(p,s.language);
+    const icon=create('g',{transform:`translate(${at.x} ${at.y})`,'pointer-events':'none','data-capital-marker':p.id,role:'img','aria-label':name},capitalPins);
+    capitalIcon(icon);create('title',{},icon).textContent=name;
+    return anchor;
+   }
    const icon=create('g',{transform:`translate(${at.x} ${at.y})`,'pointer-events':'none'},svg);
    if(kind==='town'){create('path',{d:'M-7 1L0-6L7 1V8H-7ZM-2 8V3H2V8',fill:'#cba873',stroke:'#30291b','stroke-width':1.2},icon);create('path',{d:'M-9 1L0-8L9 1',fill:'none',stroke:'#fff0c0','stroke-width':2},icon);}
    else if(['portal','teleporter'].includes(kind)){create('path',{d:'M0-9L6 0L0 9L-6 0Z',fill:'#5be6ff',stroke:'#d5fbff','stroke-width':1.5},icon);create('path',{d:'M-9 7Q0 12 9 7',fill:'none',stroke:'#61d6ed','stroke-width':2},icon);}
@@ -65,16 +77,24 @@ export class MapPanel{
    else if(kind==='exit')create('path',{d:'M-7 7V-2Q0-13 7-2V7H2V-1Q0-5-2-1V7Z',fill:'#d3b3eb',stroke:'#281e31','stroke-width':1.3},icon);
    return anchor;
   };
-  const areas=mapAreaLabels(c),lettering=[];for(const p of places){marker(p,p.mapKind);const duplicateArea=areas.some(a=>mapName(a,s.language)===mapName(p,s.language)&&Math.hypot(a.x-p.x,a.y-p.y)<80);if(['town','portal','receiver','teleporter'].includes(p.mapKind)&&!duplicateArea)lettering.push({...p,kind:'place-label'});}
-  for(const a of areas)lettering.push({...a,kind:'area'});
+  const areas=mapAreaLabels(c),lettering=[];
+  const coversPlace=(a,p)=>mapName(a,s.language)===mapName(p,s.language)&&Math.hypot(a.x-p.x,a.y-p.y)<80;
+  const capitalArea=capital&&areas.find(a=>coversPlace(a,capital));
+  if(capital)lettering.push(capitalArea?{...capitalArea,kind:'area',capitalId:capital.id,x:capital.x,y:capital.y}:{...capital,kind:'place-label',capitalId:capital.id});
+  for(const p of places){
+   marker(p,p.mapKind);
+   const colocatedArrival=capital&&p.mapKind==='receiver'&&Math.hypot(p.x-capital.x,p.y-capital.y)<1;
+   if(p!==capital&&!colocatedArrival&&['town','portal','receiver','teleporter'].includes(p.mapKind)&&!areas.some(a=>coversPlace(a,p)))lettering.push({...p,kind:'place-label'});
+  }
+  for(const a of areas)if(a!==capitalArea)lettering.push({...a,kind:'area'});
   this.playerLayer=create('g',{'pointer-events':'none',transform:`scale(${sx} ${sy})`},svg);this.player=create('g',{'data-map-kind':'player'},this.playerLayer);create('circle',{r:11,fill:'#152929bb',stroke:'#f5eac9','stroke-width':1.3},this.player);create('path',{d:'M11 0L-7-6L-4 0L-7 6Z',fill:'#34edeb',stroke:'#072e3c','stroke-width':1.5},this.player);
-  const legend=document.createElement('details');legend.className='map-legend';const summary=document.createElement('summary');summary.textContent='?';summary.setAttribute('aria-label',mapLegendText(s.language).legend);summary.title=mapLegendText(s.language).legend;const legendItems=document.createElement('ul');for(const entry of mapLegendEntries(c,s.language)){const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('span');row.dataset.legendKind=entry.kind;icon.textContent=entry.icon;icon.setAttribute('aria-hidden','true');label.textContent=entry.label;row.append(icon,label);legendItems.append(row);}legend.append(summary,legendItems);this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);if(places.some(p=>p.mapKind==='dungeon'))this.root.append(info);this.layoutLabels(lettering);svg.append(this.playerLayer,dungeonPins);this.updatePlayer();
+  const legend=document.createElement('details');legend.className='map-legend';const summary=document.createElement('summary');summary.textContent='?';summary.setAttribute('aria-label',mapLegendText(s.language).legend);summary.title=mapLegendText(s.language).legend;const legendItems=document.createElement('ul');for(const entry of mapLegendEntries(c,s.language)){const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('span');row.dataset.legendKind=entry.kind;icon.textContent=entry.icon;icon.setAttribute('aria-hidden','true');label.textContent=entry.label;row.append(icon,label);legendItems.append(row);}legend.append(summary,legendItems);this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);if(places.some(p=>p.mapKind==='dungeon'))this.root.append(info);this.layoutLabels(lettering);svg.append(capitalPins,this.playerLayer,dungeonPins);this.updatePlayer();
  }
  layoutLabels(points){
   const svg=this.svg,c=this.scene.regionContent,W=this.width,H=this.height,hero=mapPoint(c,this.scene.hero,W,H),occupied=[{x:hero.x-15,y:hero.y-15,width:30,height:30},{x:(W-Math.min(W-110,300))/2,y:0,width:Math.min(W-110,300),height:32},{x:W-59,y:0,width:59,height:55},{x:0,y:H-55,width:W*.68,height:55},{x:W-140,y:H-24,width:140,height:24}];
   const fits=r=>r.x>=3&&r.y>=3&&r.x+r.width<=W-3&&r.y+r.height<=H-3&&!occupied.some(b=>r.x<b.x+b.width&&r.x+r.width>b.x&&r.y<b.y+b.height&&r.y+r.height>b.y);
-  for(const p of points){const at=mapPoint(c,p,W,H),font=p.kind==='area'?11:10.5,full=mapName(p,this.scene.language),text=full.length>29?full.slice(0,28)+'…':full,label=create('text',{'font-size':font,'text-anchor':'middle','data-map-kind':p.kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},svg);label.textContent=text;label.setAttribute('aria-label',full);const w=label.getComputedTextLength()+8,h=font+6;let chosen;
-   search:for(const dy of [21,-13,36,-29,52,-45,68,-61])for(const dx of [0,-40,40,-80,80,-120,120]){const r={x:Math.max(3,Math.min(W-w-3,at.x+dx-w/2)),y:Math.max(3,Math.min(H-h-3,at.y+dy-h)),width:w,height:h};if(fits(r)){chosen=r;break search;}}
+  for(const p of points){const at=mapPoint(c,p,W,H),font=p.capitalId?13:p.kind==='area'?11:10.5,full=mapName(p,this.scene.language),text=p.capitalId?full:full.length>29?full.slice(0,28)+'…':full,label=create('text',{'font-size':font,'text-anchor':'middle','data-map-kind':p.kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},svg);label.textContent=text;label.setAttribute('aria-label',full);if(p.capitalId){label.dataset.capitalLabel=p.capitalId;label.setAttribute('font-weight','bold');}const w=label.getComputedTextLength()+8,h=font+6;let chosen;
+   search:for(const dy of (p.capitalId?[32,-16,48,-34,64,-50,80,-66]:[21,-13,36,-29,52,-45,68,-61]))for(const dx of [0,-40,40,-80,80,-120,120]){const r={x:Math.max(3,Math.min(W-w-3,at.x+dx-w/2)),y:Math.max(3,Math.min(H-h-3,at.y+dy-h)),width:w,height:h};if(fits(r)){chosen=r;break search;}}
    if(!chosen){const candidates=[];for(let y=4;y+h<H-3;y+=h+3)for(let x=4;x+w<W-3;x+=16){const r={x,y,width:w,height:h};if(fits(r))candidates.push(r);}candidates.sort((a,b)=>Math.hypot(a.x+w/2-at.x,a.y+h/2-at.y)-Math.hypot(b.x+w/2-at.x,b.y+h/2-at.y));chosen=candidates[0];}
    if(!chosen){label.remove();continue;}occupied.push(chosen);label.setAttribute('x',chosen.x+w/2);label.setAttribute('y',chosen.y+font+1);if(Math.hypot(chosen.x+w/2-at.x,chosen.y+font-at.y)>22){const line=create('line',{x1:at.x,y1:at.y,x2:chosen.x+w/2,y2:chosen.y+font,stroke:'#fff2ba','stroke-width':.7,opacity:.5},null);svg.insertBefore(line,label);}
   }

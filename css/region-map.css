@@ -38,3 +38,6 @@ section.world-map{position:fixed!important;inset:0!important;width:100vw!importa
 .world-map .map-dungeon-info small:empty{display:none}
 .world-map .map-dungeon-info[data-selected=true]{border-color:#e8c8a4;background:#211b35f5}
 .map-legend [data-legend-kind=dungeon]>span:first-child{color:#e6ccff}
+
+.world-map svg text[data-capital-label]{fill:#ffe6a3;stroke:#25231bf0;stroke-width:4px}
+.map-legend [data-legend-kind=capital]>span:first-child{color:#efca7c}

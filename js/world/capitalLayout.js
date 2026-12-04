@@ -23,6 +23,9 @@ export function addCapital(content,dungeons=[]){
  if(!town)return content;
  const routes=regionRoads(content),around=a=>Math.hypot(a.x-town.x,a.y-town.y)<HALF*2;
  const nearbyRoutes=routes.filter(r=>Math.max(r.from.x,r.to.x)>=town.x-HALF-200&&Math.min(r.from.x,r.to.x)<=town.x+HALF+200&&Math.max(r.from.y,r.to.y)>=town.y-HALF-200&&Math.min(r.from.y,r.to.y)<=town.y+HALF+200);
+ // Dungeon approaches are intentionally off-road and not drawn as new
+ // trails. Preserve the existing Frostford approach through the south wall.
+ const unmarkedApproaches=town.id==='frostford'?[{from:{x:1750.73,y:2133.59},to:{x:1230,y:2850}}]:[];
  const areas=[
   {...town.spawn,r:108},
   ...(content.npcs||[]).filter(around).map(a=>({...a,r:90})),
@@ -48,6 +51,7 @@ export function addCapital(content,dungeons=[]){
   const o=prop.obstacle,{groundFootprint:c}=prop.decoration;
   if(c.some(p=>p.x<70||p.y<70||p.x>content.width-70||p.y>content.height-70))return false;
   if(nearbyRoutes.some(r=>!lineClear(r.from,r.to,[o],r.width/2+28)))return false;
+  if(unmarkedApproaches.some(r=>!lineClear(r.from,r.to,[o],24)))return false;
   if(areas.some(a=>blocksPoint(o,a.x,a.y,a.r)))return false;
   // Sample the foundation including its edges, preserving terrain and legacy
   // contacts rather than overwriting props or extending the clearing.

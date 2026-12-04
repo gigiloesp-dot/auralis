@@ -224,8 +224,9 @@ export class ChunkWorld{
   const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(p=>Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy),...(c.dungeon&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit].filter(p=>p&&Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy):[])];
   for(const marker of markers){
    const p=project(marker.x,marker.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,marker.x,marker.y));
-   const cave=!c.dungeon&&c.dungeons?.includes(marker)?paintDungeonEntrance(s,c.id):null;
-   if(cave){b.setData('dungeonEntrance',marker.id);b.add(cave);}
+   const arenaEntrance=!c.dungeon&&marker.toRegion==='arena';
+   const cave=!c.dungeon&&(arenaEntrance||c.dungeons?.includes(marker))?paintDungeonEntrance(s,c.id):null;
+   if(cave){b.setData(arenaEntrance?'arenaEntrance':'dungeonEntrance',marker.id);b.add(cave);}
    else b.add([s.add.ellipse(0,0,55,25,0x85cfca,.45),s.add.rectangle(0,-33,40,65,0x394d62).setStrokeStyle(3,0xd5c485),s.add.ellipse(0,-33,26,49,0x51a5bb,.7)]);
    b.add(s.add.text(0,cave?(c.id==='north'?-141:-127):-90,named(marker,s.language),{fontSize:'13px',color:'#b6f1ee',stroke:'#17232e',strokeThickness:3}).setOrigin(.5));objects.push(b);
   }

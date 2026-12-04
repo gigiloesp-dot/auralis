@@ -25,7 +25,7 @@ export function regionMapArrivals(content,regions=portalRegions){
 }
 export function mapPlaces(content){
  const result=[],append=(kind,list)=>{for(const p of list||[]){const point=p.spawn&&kind==='town'?{...p,x:p.spawn.x,y:p.spawn.y}:p;if(Number.isFinite(point.x)&&Number.isFinite(point.y)){const target=kind==='portal'&&TASK10_LAYOUT[point.toRegion],names=isTeleportService(point)?TELEPORT_SERVICE_NAMES:point.names||(target?{ru:`В ${target.names.ru}`,en:`To ${target.names.en}`,es:`A ${target.names.es}`}:undefined);result.push({...point,...(names?{names}:{}),mapKind:kind});}}};
- append('town',content.towns);append('landmark',content.landmarks);append('portal',activeGroundPassages(content));append('dungeon',content.dungeons);append('receiver',content.receivers);append('teleporter',(content.npcs||[]).filter(p=>p.role==='teleporter'||p.roles?.includes('teleporter')));if(content.exit)append('exit',[content.exit]);return result;
+ append('town',(content.towns||[]).map(t=>!content.dungeon&&t.id===content.capital?.townId?{...t,capital:true}:t));append('landmark',content.landmarks);append('portal',activeGroundPassages(content));append('dungeon',content.dungeons);append('receiver',content.receivers);append('teleporter',(content.npcs||[]).filter(p=>p.role==='teleporter'||p.roles?.includes('teleporter')));if(content.exit)append('exit',[content.exit]);return result;
 }
 export const mapAreaLabels=content=>biomeZones(content);
 export function currentMapArea(content,point,language='ru'){
