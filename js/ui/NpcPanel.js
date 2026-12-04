@@ -144,7 +144,7 @@ export class NpcPanel{
   const stock=merchantStock(h,this.npc);
   if(stock.length)this.root.append(element('h3',u.goods));
   for(const offer of stock){
-   const row=element('div','','npc-shop-row'),definition=itemDefinition(offer);row.append(itemSummary(offer,{language:this.language,definition,quantity:1,price:offer.price,currency:t.gold}));
+   const row=element('div','','npc-shop-row'),definition=itemDefinition(offer);row.append(itemSummary(offer,{language:this.language,definition,classId:h.classId,quantity:1,price:offer.price,currency:t.gold}));
    const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+t[offer.rarity]);button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
   }
   if(message)this.root.append(element('p',message,'npc-status'));
@@ -158,7 +158,7 @@ export class NpcPanel{
    if(!price)return;
    count++;
    const quantity=itemCount(item),row=element('div','','npc-shop-row');
-   row.append(itemSummary(item,{language:this.language,quantity,price,currency:t.gold}));
+   row.append(itemSummary(item,{language:this.language,classId:h.classId,quantity,price,currency:t.gold}));
    const sell=this.action(`${t.sell} ×${quantity} (+${price*quantity})`,()=>{
     const result=commitTrade(h,()=>sellItem(h,index,quantity),()=>this.scene.save());
     if(result.ok)this.persistTrade(u.sold);

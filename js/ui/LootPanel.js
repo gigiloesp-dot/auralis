@@ -48,7 +48,7 @@ export class LootPanel{
   const scroll=this.list.scrollTop,focus=document.activeElement?.closest?.('[data-loot-id]')?.dataset.lootId;this.list.replaceChildren();
   for(const d of ordered){
    const item=d.item,def=groundDropDefinition(item),color=COLORS[item.rarity]||COLORS.common,row=el('article',undefined,'loot-row auralis-card');row.dataset.lootId=d.id;row.dataset.rarity=item.rarity;row.style.borderColor=color;row.setAttribute('role','listitem');if(d===selected)row.setAttribute('aria-current','true');
-   const art=itemArt(item,def);art.querySelector('rect')?.setAttribute('stroke',color);const copy=el('div',undefined,'loot-copy'),name=el('strong',groundDropName(item,language));const meta=[t[item.rarity]||t.common];if(def?.slot)meta.push(t.level+' '+def.level);meta.push('×'+itemCount(item));copy.append(name,el('small',meta.join(' · ')));
+   const art=itemArt(item,def,this.scene.hero.classId);art.querySelector('rect')?.setAttribute('stroke',color);const copy=el('div',undefined,'loot-copy'),name=el('strong',groundDropName(item,language));const meta=[t[item.rarity]||t.common];if(def?.slot)meta.push(t.level+' '+def.level);meta.push('×'+itemCount(item));copy.append(name,el('small',meta.join(' · ')));
    if(def?.allowedClasses?.length)copy.append(el('small',t.classes+': '+def.allowedClasses.map(id=>className(id,language)).join(', '),'loot-classes'));
    const pick=this.button(t.pickup,()=>{const r=this.loot.tryPickup(d.id);this.status.textContent=r.ok?t.picked+': '+groundDropName(r.item,language):t[r.reason]||t.blocked;this.update();},'pickup');pick.setAttribute('aria-label',t.pickup+': '+groundDropName(item,language));row.append(art,copy,pick);this.list.append(row);if(d.id===focus)pick.focus({preventScroll:true});
   }

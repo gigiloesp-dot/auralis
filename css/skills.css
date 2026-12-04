@@ -81,3 +81,18 @@
 #skills-panel.skill-tree-panel .skill-remove:before{background:linear-gradient(#773a2b,#471e18)}
 #skills-panel.skill-tree-panel .skill-slot-icon{width:10px;height:10px;top:2px;left:2px}
 #skills-panel.skill-tree-panel .skill-slot-number{position:relative;pointer-events:none}
+
+/* Archer: only the card rail moves. Descriptions keep their own vertical
+   scroller and every +/- target retains the existing independent 44px zone. */
+#skills-panel.skill-tree-panel .skill-carousel{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain;overscroll-behavior-y:none;padding:0;scrollbar-width:thin;scrollbar-color:#a48650 #281c14;scroll-padding-inline:12px}
+#skills-panel.skill-tree-panel .skill-carousel .skill-carousel-track{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:max-content;max-width:none;min-width:100%;height:100%;margin:0;padding:4px 12px}
+#skills-panel.skill-tree-panel .skill-carousel .skill-node{position:relative;transform:none;display:flex;flex-direction:column;justify-content:center;flex:0 0 148px;box-sizing:border-box;min-height:110px;padding:8px 3px;border:1px solid #8e714d;border-radius:7px;background:linear-gradient(150deg,#493425,#312218);box-shadow:inset 0 0 0 1px #dcc39820,0 2px 6px #0005}
+#skills-panel.skill-tree-panel .skill-carousel .skill-node-locked{border-color:#6f5e49;background:#33271c}
+#skills-panel.skill-tree-panel .skill-carousel .skill-node-controls{gap:2px}
+#skills-panel.skill-tree-panel .skill-carousel .skill-node-level{display:block;margin:8px 0 0;background:none;color:#c6ab80}
+#skills-panel.skill-tree-panel .skill-carousel .skill-node-name{display:block;min-height:2.4em;margin-top:3px;padding:0 2px;color:#f1ddba;font-size:12px;font-weight:650;line-height:1.13;overflow-wrap:anywhere}
+#skills-panel.skill-tree-panel .skill-carousel-navigation{display:flex;align-items:center;gap:4px;flex:none;color:#ead6aa;font-variant-numeric:tabular-nums}
+#skills-panel.skill-tree-panel .skill-carousel-navigation button{flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:1px solid #99764c;border-radius:5px;font-size:24px;line-height:1}
+#skills-panel.skill-tree-panel .skill-carousel-navigation button:after{content:none!important}
+#skills-panel.skill-tree-panel .skill-carousel-range{min-width:54px;text-align:center;white-space:nowrap;font-size:11px}
+@media(max-height:350px){#skills-panel.skill-tree-panel .skill-carousel .skill-node{min-height:94px;padding-block:4px}}
