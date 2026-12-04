@@ -11,7 +11,7 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(process.env.AURALIS_URL||host.url);
   await p.locator('[data-menu-action=new]').tap();
-  await p.locator('input').fill('RelocatedCapitalQA');
+  await p.locator('input').fill('CapMoveQA');
   await p.locator('.menu-content>button.primary').tap();
   await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.world,undefined,{timeout:90000});
   const cdp=await p.context().newCDPSession(p);
@@ -71,7 +71,7 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
    console.log('PASS',region,language,'actual NPC teleport, touch through gate, former road, one scroll consumed');
   }
   await p.reload();await p.locator('[data-menu-action=continue]').tap();
-  await p.locator('.slot-row').filter({hasText:'RelocatedCapitalQA'}).locator('button.primary').tap();
+  await p.locator('.slot-row').filter({hasText:'CapMoveQA'}).locator('button.primary').tap();
   await p.waitForFunction(()=>Auralis.game.scene.getScene('world')?.hero?.region==='desert');
   const saved=await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.x,h.y,h.inventory[0].quantity,h.quests.forestWolves.progress];});
   assert.deepEqual(saved,[1780,9700,1,2]);assert.deepEqual(errors,[]);
