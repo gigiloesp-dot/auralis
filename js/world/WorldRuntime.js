@@ -33,20 +33,20 @@ export class WorldRuntime{
   const c=this.content;c.terrainRoads=regionRoads(c);s.project=(x,y)=>projectSurface(x,y,c);s.unproject=(x,y)=>unprojectSurface(x,y,c);s.depthAt=(x,y)=>surfaceDepth(c,x,y);
   h.x=Math.max(20,Math.min(c.width-20,h.x));h.y=Math.max(20,Math.min(c.height-20,h.y));
   this.chunkWorld=new ChunkWorld(s,c);
-  this.chunkWorld.update(h);
+  this.chunkWorld.update(h,undefined,true);
   if(!this.isWalkable(h.x,h.y)){
    const spawn=c.entry||c.spawn||{x:1030,y:1140},origin={x:h.x,y:h.y};
    const recovered=recoverPosition(origin,(x,y)=>Math.hypot(x-origin.x,y-origin.y)<=420?this.isWalkable(x,y):worldWalkable(c,x,y),spawn);
    h.x=recovered.x;h.y=recovered.y;
   }
   const p=s.project(h.x,h.y);s.body.setPosition(p.x,p.y);s.cameras.main.setBounds(0,0,(c.width+c.height)*Math.SQRT1_2,(c.width+c.height)*Math.SQRT1_2/2);s.cameras.main.centerOn(p.x,p.y);
-  this.chunkWorld.update(h);s.obstacles=this.chunkWorld.obstacles;
+  this.chunkWorld.update(h,undefined,true);s.obstacles=this.chunkWorld.obstacles;
   h.discoveredRegions??=[];if(!h.discoveredRegions.includes(h.region))h.discoveredRegions.push(h.region);
   s.monsters=new MonsterSystem(s,h,()=>{s.refreshHud();s.save();},c);
   s.attackCycle&&(s.attackCycle.startedAt=-Infinity);s.controls?.reset();s.refreshHud();s.battleHud?.update();s.mapPanel?.close();s.save();
  }
  tickTerrain(dt){this.terrainEffects.update(dt,this.content.terrainRoads);}
- update(){const s=this.scene;this.chunkWorld.update(s.hero,s.cameras.main);s.obstacles=this.chunkWorld.obstacles;this.gathering?.update();this.portal=activeGroundPassages(this.content).find(p=>Math.hypot(p.x-s.hero.x,p.y-s.hero.y)<140);this.button.hidden=!this.portal||s.panelsOpen();if(this.portal){const t=names[s.language]||names.ru;this.button.textContent=t.travel+' · '+(this.portal.names?.[s.language]||REGIONS[this.portal.toRegion]?.names?.[s.language]||this.portal.toRegion);}}
+ update(flush=false){const s=this.scene;this.chunkWorld.update(s.hero,s.cameras.main,flush);s.obstacles=this.chunkWorld.obstacles;this.gathering?.update();this.portal=activeGroundPassages(this.content).find(p=>Math.hypot(p.x-s.hero.x,p.y-s.hero.y)<140);this.button.hidden=!this.portal||s.panelsOpen();if(this.portal){const t=names[s.language]||names.ru;this.button.textContent=t.travel+' · '+(this.portal.names?.[s.language]||REGIONS[this.portal.toRegion]?.names?.[s.language]||this.portal.toRegion);}}
  npcResidents(){return this.chunkWorld.npcResidents();}
  occludes(target){return this.chunkWorld.occludes(target);}
  isFlightWalkable(x,y,r=12){return this.chunkWorld.isFlightWalkable(x,y,r);}

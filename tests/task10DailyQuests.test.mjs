@@ -11,7 +11,13 @@ const clock=fn=>{const real=Date.now;let now=base;Date.now=()=>now;try{return fn
 const finish=(hero,q)=>{for(let i=0;i<q.required;i++)recordKill(hero,q.target,{region:q.region,campId:q.targetCampId,speciesId:q.targetSpeciesId});assert.equal(questProgress(hero,q.id).state,'completed');};
 test('all104 original identities,XP,gold,item rewards and claimed prerequisite records survive the149-definition extension',()=>{
  assert.equal(QUESTS.length,149);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,149);
- for(const old of LEGACY_QUESTS){const q=questDefinition(old.id);for(const key of ['id','npcId','turnInNpcId','xp','gold','reward','requires'])assert.deepEqual(q[key],old[key],old.id+'/'+key);}
+ // Four shop quest desks deliberately moved offers without changing hand-in or rewards.
+ const approvedOfferDesks={north_message:'frostford-weaponsmith',north_dispatch_1:'frostford-armorsmith',ancient_message:'dawncamp-weaponsmith',ancient_dispatch_1:'dawncamp-armorsmith'};
+ for(const old of LEGACY_QUESTS){
+  const q=questDefinition(old.id);
+  for(const key of ['id','turnInNpcId','xp','gold','reward','requires'])assert.deepEqual(q[key],old[key],old.id+'/'+key);
+  assert.equal(q.npcId,Object.hasOwn(approvedOfferDesks,old.id)?approvedOfferDesks[old.id]:old.npcId,old.id+'/npcId');
+ }
  const hero=createCharacter({level:42,quests:{forestWolves:{state:'claimed',progress:5}}});assert.equal(questProgress(hero,'forestWolves').state,'claimed');assert.equal(questProgress(hero,'forestFangs').state,'available');assert.equal(acceptQuest(hero,'forestWolves'),false);
 });
 test('six accepted contracts include ready rewards;the seventh cannot mutate the save and claiming frees one slot',()=>{

@@ -19,7 +19,7 @@ test('full region traversal loads and evicts real chunk objects and textures wit
   const content={...getRegionContent(id),dungeons:DUNGEONS.filter(d=>d.region===id)},scene=sceneMock(),world=new ChunkWorld(scene,content);const shared=scene.texturesSet.size;let peak=0;
   const positions=[...content.npcs,...content.camps,...content.bosses,...content.portals,...content.dungeons];
   for(let x=100;x<content.width;x+=1600)for(let y=100;y<content.height;y+=1600)positions.push({x,y});
-  for(const p of positions){world.update(p);peak=Math.max(peak,world.chunks.size);assert.ok(world.chunks.size<45);const entrances=[...scene.texturesSet].filter(k=>k.startsWith('auralis-dungeon-cave-'));assert.ok(entrances.length<=1,'one shared entrance painting per region');assert.equal(scene.texturesSet.size,world.chunks.size+shared+entrances.length);}
+  for(const p of positions){world.update(p);peak=Math.max(peak,world.chunks.size);assert.ok(world.chunks.size<45);const entrances=[...scene.texturesSet].filter(k=>k.startsWith('auralis-dungeon-cave-'));assert.ok(entrances.length<=1,'one shared entrance painting per region');const props=new Set([...world.chunks.values()].flatMap(c=>c.propTextures||[]));for(const key of props)assert.ok(scene.texturesSet.has(key),'missing live prop texture '+key);assert.equal(scene.texturesSet.size,world.chunks.size+shared+entrances.length+props.size);}
   for(const npc of content.npcs){world.update(npc);assert.equal(world.isWalkable(npc.x,npc.y),true,npc.id);}
   const entrances=[...scene.texturesSet].filter(k=>k.startsWith('auralis-dungeon-cave-'));assert.equal(entrances.length,1);world.destroy();assert.equal(scene.texturesSet.size,shared+entrances.length);assert.equal(scene.alive.size,0);assert.ok(peak>0);
  }

@@ -194,7 +194,7 @@ export class WorldScene extends Phaser.Scene{
   // then build every chunk intersecting that measured viewport.
   await afterLoadingPaint();
   if(!live())return;
-  this.world.update();
+  this.world.update(true);
   this.monsters?.stream?.update();
   setWorldLoadProgress(ticket,'hero',88);
   const camera=this.cameras.main,view=camera.worldView,near=(x,y)=>x>=view.left-75&&x<=view.right+75&&y>=view.top-40&&y<=view.bottom+120;

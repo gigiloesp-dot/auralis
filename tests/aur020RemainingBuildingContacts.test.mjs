@@ -40,20 +40,28 @@ for(const [id,kind,x,y,solid,free] of simulations)test(id+': '+kind+' keeps its 
  assert.equal(worldWalkable(content,...free,12),true);
 });
 
-test('all four shared regions retain polygonal footprints for their original building art',()=>{
+test('all four shared regions retain polygonal footprints for surviving legacy buildings and relocated capitals',()=>{
  const buildingKinds=new Set(['house','wall','tower','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower']);
- const counts={forest:2464,north:8,ancient:355,desert:655};
+ // AUR-020's old totals predate intentional removal of buildings at former capitals.
+ const counts={forest:2460,north:4,ancient:349,desert:649};
  for(const [id,count] of Object.entries(counts)){
-  const content=region(id);let buildings=0;
+  const content=region(id),capitalIds=new Set(content.capitalProps.map(p=>p.decoration.id));let buildings=0;
   for(let y=0;y<Math.ceil(content.height/CHUNK_SIZE);y++)for(let x=0;x<Math.ceil(content.width/CHUNK_SIZE);x++){
    const chunk=describeChunk(content,x,y);
    for(const d of chunk.decorations){
+    if(d.kind==='capitalHouse'||d.kind==='capitalWall'){
+     const contact=chunk.obstacles.find(o=>o.id===d.id);
+     assert.ok(capitalIds.delete(d.id),id+' known unique capital prop '+d.id);
+     assert.deepEqual(contact?.polygons,[d.groundFootprint],id+' capital art has its exact ground contact '+d.id);
+     continue;
+    }
     if(!buildingKinds.has(d.kind))continue;
     const contact=chunk.obstacles.find(o=>d.id?o.id===d.id:o.x===d.x&&o.y===d.y);
     assert.ok(contact?.polygons?.length,id+' '+d.kind+' '+d.x+','+d.y);
     buildings++;
    }
   }
-  assert.equal(buildings,count,id+' no buildings moved out of the roster');
+  assert.equal(buildings,count,id+' surviving legacy building roster');
+  assert.equal(capitalIds.size,0,id+' all capital colliders were emitted');
  }
 });

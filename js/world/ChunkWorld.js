@@ -25,6 +25,7 @@ import {bakeTexture} from '../assets/bakeTexture.js';
 import {biomeZones,paintBiomes,paintLavaPools,paintOasisPools} from './biomes.js';
 import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForChunk,riverBlocked,dungeonFloorContains} from './chunkGeometry.js';
 import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief} from './surface.js';
+const CHUNK_PREFETCH=500, CHUNK_VISIBLE_GUARD=120, CHUNK_KEEP=700;
 const TREE_CANOPIES=new Set(['oak','pine','cypress','palm','charredTree','snowPine']);
 const CANOPY_CELL=160,canopyCell=(x,y)=>Math.floor(x/CANOPY_CELL)+':'+Math.floor(y/CANOPY_CELL);
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
@@ -88,7 +89,7 @@ export class ChunkWorld{
   })};
   return this.npcSnapshot.points;
  }
- update(hero,camera){
+ update(hero,camera,flush=false){
   const now=this.scene.time?.now||0,dt=Math.min(.05,Math.max(0,(now-(this.npcLastUpdate??now))/1000));
   this.npcLastUpdate=now;
   for(const chunk of this.chunks.values()){
@@ -103,11 +104,24 @@ export class ChunkWorld{
    for(const marker of chunk.npcIndicators||[])marker.update(hero);
   }
   const area=this.area(hero,camera),stamp=[area.x,area.y,area.width,area.height].map(n=>Math.round(n/64)).join(',');
-  if(stamp!==this.lastArea){
+  let loadedNear=false;
+  if(stamp!==this.lastArea||flush){
    this.lastArea=stamp;
-   for(const [key,c]of this.chunks)if(chunkDistance(c.data.cx,c.data.cy,area)>700)this.unload(key);
-   for(const coord of visibleChunkCoordinates(this.content,area,500))if(!this.chunks.has(coord.key))this.load(coord.cx,coord.cy);
+   for(const [key,c]of this.chunks)if(chunkDistance(c.data.cx,c.data.cy,area)>CHUNK_KEEP)this.unload(key);
+   // Near the measured camera there must never be missing ground, collision
+   // shapes, or foreground props. Further out, keep the same prefetch reach
+   // but don't synchronously bake a whole entering strip of textures.
+   this.prefetch=[];
+   for(const coord of visibleChunkCoordinates(this.content,area,CHUNK_PREFETCH)){
+    if(this.chunks.has(coord.key))continue;
+    const distance=chunkDistance(coord.cx,coord.cy,area);
+    if(flush||!camera?.worldView?.width||distance<=CHUNK_VISIBLE_GUARD){this.load(coord.cx,coord.cy);loadedNear=true;}
+    else this.prefetch.push({...coord,distance});
+   }
+   this.prefetch.sort((a,b)=>a.distance-b.distance);
   }
+  const next=!loadedNear&&this.prefetch?.shift();
+  if(next)this.load(next.cx,next.cy);
   this.updatePropVisibility(hero,dt);
  }
  updatePropVisibility(hero,dt){

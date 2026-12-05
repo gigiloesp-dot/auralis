@@ -4,6 +4,7 @@ import {blocksPoint,lineClear} from '../js/combat/geometry.js';
 import {describeChunk,worldWalkable} from '../js/world/chunkGeometry.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
+import {CAPITAL_LOCATIONS} from '../js/world/capitalLocations.js';
 import {protectGroundContact} from '../js/world/trimmedGroundContact.js';
 
 const circle={x:115,y:94,r:8};
@@ -24,7 +25,6 @@ test('partial seam adjusts stone feet without claiming roadway or original safe 
 });
 const cases=[
  ['forest','house',1030,1420,{x:954,y:1362},{x:981,y:1449}],
- ['north','house',1500,2080,{x:1424,y:2022},{x:1451,y:2109}],
  ['ancient','ruin2',10632.4384435,1038.33613145,{x:10577,y:1010},{x:10610,y:1076}],
  ['desert','wall',17913.7027926445,1337.6085715293884,{x:17841,y:1337},{x:17889,y:1364}]
 ];
@@ -36,4 +36,17 @@ for(const [id,kind,x,y,inside,free] of cases)test(id+': known building footprint
  assert.ok(!blocksPoint(obstacle,free.x,free.y,12),'empty area outside the contact no longer blocked by the old circle');
  assert.equal(worldWalkable(content,inside.x,inside.y,12),false);
  assert.equal(worldWalkable(content,free.x,free.y,12),true);
+});
+
+test('North: relocated Frostford keeps a walkable arrival and a solid castle foundation',()=>{
+ const id='north',base=getRegionContent(id),content={...base,dungeons:DUNGEONS.filter(d=>d.region===id)};
+ const former={x:1500,y:2080},location=CAPITAL_LOCATIONS[id];
+ assert.ok(worldWalkable(content,location.old.x,location.old.y,12),'former capital is open ground');
+ assert.ok(worldWalkable(content,location.center.x,location.center.y,12),'new capital arrival is open');
+ assert.ok(!describeChunk(content,Math.floor(former.x/512),Math.floor(former.y/512)).obstacles.some(o=>o.kind==='house'&&o.x===former.x&&o.y===former.y),'retired capital house is no longer placed');
+ const {decoration:d,obstacle}=content.capitalProps.find(p=>p.decoration.id===location.townId+'-capital-castle');
+ const chunk=describeChunk(content,Math.floor(d.x/512),Math.floor(d.y/512));
+ assert.equal(chunk.obstacles.find(o=>o.id===d.id),obstacle,'live castle footprint is emitted');
+ assert.deepEqual(obstacle.polygons,[d.groundFootprint],'ground and collider are aligned');
+ assert.ok(!worldWalkable(content,d.x,d.y,12),'the castle foundation stops walking');
 });
