@@ -3,14 +3,14 @@ import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiA
 import {className} from '../characters/classes.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
 import {itemArt,itemSaleText} from './itemPresentation.js';
+import {gearRows,gearValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
+import {RARITY_COLORS} from './itemIcons.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {INVENTORY_CAPACITY,itemName,itemDefinition,itemCount} from '../equipment/items.js';
 import {TOWNS} from '../world/towns.js';
 import {nextStarterGift,claimStarterGift} from '../systems/starterGift.js';
 import {starterGiftIcon,starterGiftText} from './starterGiftPresentation.js';
 const SLOT_NAMES={weapon:'Оружие',helmet:'Шлем',chest:'Броня',gloves:'Перчатки',pants:'Штаны',boots:'Обувь',ring:'Кольцо',amulet:'Амулет',shield:'Щит'};
-const RARITY_NAMES={common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'};
-const RARITY_COLORS={common:'#ded9c8',uncommon:'#6ed68b',rare:'#75b8ff',epic:'#d89aff',legendary:'#ffce62'};
 const RETURN_SCROLL_TEXT={
  ru:{type:'Расходник',destination:'Назначение',success:'Возврат: ',rules:'Одноразовый. Работает вне боя и только в открытом мире.',use:'Использовать',combat:'Нельзя использовать свиток в бою.',blocked:'Сейчас вернуться в этот город нельзя.',invalid:'Здесь нельзя использовать этот свиток.',instance:'Сначала покинь подземелье или арену.'},
  en:{type:'Consumable',destination:'Destination',success:'Returned to ',rules:'Single use. Works in the open world outside combat.',use:'Use',combat:'You cannot use a return scroll in combat.',blocked:'You cannot return to this town right now.',invalid:'You cannot use this scroll here.',instance:'Leave the dungeon or arena first.'},
@@ -22,7 +22,7 @@ const rarityRank={common:0,uncommon:1,rare:2,epic:3,legendary:4};
 export function sortedInventory(items,mode='type',language='ru'){
  if(!SORT_MODES.includes(mode))return [...items];
  const slot=item=>{const i=EQUIPMENT_SLOTS.indexOf(itemDefinition(item)?.slot);return i<0?EQUIPMENT_SLOTS.length:i;};
- const rarity=item=>rarityRank[item.rarity]??0,level=item=>itemDefinition(item)?.level||1;
+ const rarity=item=>rarityRank[itemUiRarity(item)]??0,level=item=>itemDefinition(item)?.level||1;
  return items.map((item,index)=>({item,index})).sort((a,b)=>{
   const x=a.item,y=b.item,type=slot(x)-slot(y),rare=rarity(y)-rarity(x),tier=level(y)-level(x);
   return (mode==='rarity'?rare||type||tier:mode==='level'?tier||type||rare:type||rare||tier)||itemName(x,language).localeCompare(itemName(y,language),language)||a.index-b.index;
@@ -73,22 +73,21 @@ export class InventoryPanel{
   const box=el('section',undefined,'item-detail');box.setAttribute('role','dialog');box.setAttribute('aria-label',this.t('Сведения о предмете'));this.root.append(box);
   box.append(el('div',this.selected.source==='equip'?this.t('ЭКИПИРОВАНО'):this.t('В РЮКЗАКЕ'),'detail-status'));
   const head=el('div',undefined,'detail-heading');head.append(itemArt(item,undefined,this.scene.hero.classId),el('h3',itemName(item,this.language)));box.append(head);
-  const rarity=el('p',this.t(RARITY_NAMES[item.rarity]||RARITY_NAMES.common));rarity.style.color=RARITY_COLORS[item.rarity]||'#fff';box.append(rarity);
+  const rarity=el('p',itemRarityLabel(item,this.language,def));rarity.style.color=RARITY_COLORS[itemUiRarity(item,def)]||'#fff';box.append(rarity);
   box.append(el('p',itemSaleText(item,this.language),'item-sale-value'));
   const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):town?scroll.type:this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / '+(def.stackLimit||100)]);
   if(town)props.push([scroll.destination,town.names[this.language]||town.names.ru]);
-  const multiplier={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;
-  if(wearable&&def.attack)props.push([this.t('Атака'),'+'+Math.round(def.attack*multiplier)]);
-  if(wearable&&def.defense)props.push([this.t('Защита'),'+'+Math.round(def.defense*multiplier)]);
+  const itemRows=wearable?gearRows(item,this.scene.hero,this.language):[];
+  for(const {key,label,value} of itemRows)if(value)props.push([label,gearValue(key,value,this.language,true)]);
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
   for(const [k,v] of props)box.append(el('p',k+': '+v));
   if(town)box.append(el('p',scroll.rules));
-  if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const old=itemDefinition(equipped),oldMult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[equipped.rarity]||1;for(const [label,key] of [[this.t('Атака'),'attack'],[this.t('Защита'),'defense']]){const oldVal=Math.round((old?.[key]||0)*oldMult),newVal=Math.round((def[key]||0)*multiplier);if(oldVal||newVal){const diff=newVal-oldVal;const line=el('p',label+': '+oldVal+' → '+newVal+' ('+(diff>0?'+':'')+diff+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
+  if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(({key,value})=>[key,value]));for(const {key,label,value:newVal} of itemRows){const oldVal=previous[key]||0;if(oldVal||newVal){const diff=newVal-oldVal,fmt=(n,signed=false)=>gearValue(key,n,this.language,signed);const line=el('p',label+': '+fmt(oldVal)+' → '+fmt(newVal)+' ('+fmt(diff,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
   const actions=el('div',undefined,'item-actions');box.append(actions);
   const h=this.scene.hero;
-  if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
-  if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.selected=null;this.anchor=null;this.render();},'primary'));
+  if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
+  if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='bag'&&town){const index=this.selected.key;actions.append(btn(scroll.use,()=>{
    if(this.scene.hero.inventory[index]!==item){this.closeDetail();return;}
    const result=this.scene.world?.useReturnScroll?.(index);

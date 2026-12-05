@@ -8,7 +8,7 @@ import {project} from '../js/world/projection.js';
 import {GroundLootSystem} from '../js/loot/GroundLootSystem.js';
 const hero=extra=>createCharacter({x:1000,y:1000,...extra});
 const corpse=(i=0)=>({id:'mob-'+i,key:'forest:mob-'+i,x:1000,y:1000});
-const sword={id:'rustySword',rarity:'rare',quantity:1};
+const sword={id:'rustySword',rarity:'epic',quantity:1};
 function drop(h,items=[sword],i=0){return createGroundDrops(h,corpse(i),items,1000+i);}
 function memoryStorage(){const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};return values;}
 
@@ -16,7 +16,7 @@ test('loot rolls preserve independent material/equipment checks without touching
  const h=hero(),before=JSON.stringify(h),items=rollMonsterLoot(h,{loot:'wolf',level:1},()=>0);
  assert.equal(items.length,3);assert.deepEqual(items.map(i=>i.id),['wolfFang','wolfPelt','weapon_warrior_0']);assert.ok(items.every(i=>i.rarity==='epic'));assert.equal(JSON.stringify(h),before);
  const sequence=(...values)=>()=>values.shift()??.99;
- for(const [r,rarity]of [[0,'epic'],[.0005,'rare'],[.002,'uncommon'],[.008,'common']])assert.equal(rollLoot(h,{type:'other',level:1},sequence(r,0,0))[0].rarity,rarity);
+ for(const [r,rarity]of [[0,'epic'],[.0005,'epic'],[.002,'uncommon'],[.008,'common']])assert.equal(rollLoot(h,{type:'other',level:1},sequence(r,0,0))[0].rarity,rarity);
  assert.deepEqual(rollLoot(h,{type:'other',level:1},()=>.99),[]);
 });
 test('weapon and armor families share anonymous silhouettes, remaining items use wooden chests',()=>{

@@ -1,4 +1,5 @@
 import {LootPanel} from '../ui/LootPanel.js';
+import {itemRarityLabel} from '../ui/gearLabels.js';
 import {createGroundDrops,materializeGroundDrops,groundLootState,expireGroundLoot,lootCategory,pickupGroundDrop,nearbyGroundDrops,pickupNearbyGroundDrops} from './groundLoot.js';
 import {groundDropName} from './groundConsumables.js';
 import {worldWalkable} from '../world/chunkGeometry.js';
@@ -58,7 +59,7 @@ export class GroundLootSystem{
  tryPickup(id){
   if(this.blocked())return {ok:false,reason:'blocked'};
   const result=pickupGroundDrop(this.hero,id,{save:()=>this.scene.save()}),t=labels[this.scene.language]||labels.ru;
-  if(result.ok){this.markers.get(id)?.root.destroy();this.markers.delete(id);this.scene.notify?.(t.picked+': '+groundDropName(result.item,this.scene.language)+' · '+t[result.item.rarity]);this.scene.refreshHud?.();this.panel?.update();}
+  if(result.ok){this.markers.get(id)?.root.destroy();this.markers.delete(id);this.scene.notify?.(t.picked+': '+groundDropName(result.item,this.scene.language)+' · '+itemRarityLabel(result.item,this.scene.language));this.scene.refreshHud?.();this.panel?.update();}
   else if(t[result.reason])this.scene.notify?.(t[result.reason]);return result;
  }
  nearbyDrops(){return nearbyGroundDrops(this.hero);}

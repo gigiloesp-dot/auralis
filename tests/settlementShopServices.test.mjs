@@ -46,7 +46,7 @@ test('eight towns have one of each localized shop with non-overlapping products;
  }
 });
 
-test('Oakwatch legacy consumables and equipment privileges moved without price or level changes',()=>{
+test('Oakwatch legacy consumables and equipment privileges stay at the right vendor without low-level gold',()=>{
  const npc=id=>NPCS.find(n=>n.id===id),hero={classId:'archer',level:25,gold:10000000,region:'forest',inventory:[]};
  const ron=npc('ronan'),smith=npc('oakwatch-weaponsmith'),armor=npc('forest-armorsmith');
  const previousTier={...ron,shopCategories:['weapon']};
@@ -54,7 +54,8 @@ test('Oakwatch legacy consumables and equipment privileges moved without price o
  assert.deepEqual(merchantStock(hero,smith),previousWeapons);
  assert.deepEqual(merchantStock(hero,ron),[]);
  assert.deepEqual(merchantStock(hero,armor).filter(i=>i.rarity==='legendary'),[]);
- const bow=previousWeapons.find(i=>i.rarity==='legendary');
+ assert.ok(previousWeapons.every(i=>i.rarity!=='legendary'),'level-25 merchant must not carry gold after the level 30 gate');
+ const bow=previousWeapons.find(i=>i.rarity==='common');
  assert.equal(bow.minLevel,18);
  assert.ok(bow);
  assert.deepEqual(buyEquipment(hero,ron,bow.offerId),{ok:false,reason:'invalid'});

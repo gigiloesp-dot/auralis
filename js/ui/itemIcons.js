@@ -27,7 +27,7 @@ const shapes={
  wolfPelt:'<path d="M7 4L15 10L24 7L33 10L41 4L39 18L45 35L35 32L31 44L24 38L17 44L13 32L3 35L9 18Z" fill="#8b6a4c" stroke="#392c24" stroke-width="2"/><path d="M12 15L17 21L24 16L31 21L36 15L34 29L28 26L24 34L20 26L14 29Z" fill="#c4a27a" stroke="#5d4736" stroke-width="1.5"/><path d="M7 5L14 12M41 5L34 12M13 33L17 39M35 33L31 39" stroke="#dbc09b" stroke-width="2"/>'
 
 };
-export const RARITY_COLORS=Object.freeze({common:'#aca596',uncommon:'#62c07b',rare:'#6fa9e2',epic:'#bb83df',legendary:'#e6bc64'});
+export const RARITY_COLORS=Object.freeze({common:'#b2b7bc',uncommon:'#62c07b',rare:'#6fa9e2',epic:'#bb83df',legendary:'#e6bc64'});
 const materialIconURL=def=>def?.monsterMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/monster-materials\/[a-z0-9-]+\.png$/.test(def.iconURL)?def.iconURL:null;
 export function itemIconKind(item,def){
  if(def?.returnTownId)return 'returnScroll';
@@ -47,6 +47,6 @@ export function itemIcon(item,def){
  const colors=['#96734c','#a5a8ad','#9aa9c8','#bca35c','#dfc780'];
  const fill=colors[tier],stroke=tier>=3?'#f8e3a5':'#332b25';
  const rarity=RARITY_COLORS[item?.rarity]||RARITY_COLORS.common;
- const marks=tier?'<path d="M16 46h'+(tier*4+8)+'" stroke="'+rarity+'" stroke-width="2"/>':'';
+ const marks=tier?'<path d="M16 46h'+(tier*4+8)+'" stroke="#999993" stroke-width="2"/>':'';
  return '<svg class="item-art" data-item-kind="'+kind+'" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="46" height="46" rx="7" fill="#1c2c27" stroke="'+rarity+'" stroke-width="1.5"/>'+shape.replaceAll('fill="F"','fill="'+fill+'"').replaceAll('stroke="S"','stroke="'+stroke+'"')+marks+'</svg>';
 }

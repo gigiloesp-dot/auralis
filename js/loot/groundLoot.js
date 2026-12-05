@@ -1,9 +1,9 @@
 import {insertStack} from '../equipment/stacking.js';
-import {addItem,itemDefinition,INVENTORY_CAPACITY} from '../equipment/items.js';
+import {addItem,itemDefinition,normalizeEquipmentItem,INVENTORY_CAPACITY} from '../equipment/items.js';
 import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
 export const LOOT_PICKUP_RADIUS=180;
 export const GROUND_LOOT_LIFETIME_MS=60000;
-const rarities=new Set(['common','uncommon','rare','epic','legendary']);
+const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix});
 const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;
@@ -21,14 +21,14 @@ export function normalizeGroundLoot(value,{now=Date.now()}={}){
  const state={nextId:Number.isSafeInteger(value?.nextId)&&value.nextId>0?value.nextId:1,drops:{},events:{},pending:{}};
  if(plain(value?.drops))for(const [id,d]of Object.entries(value.drops)){
   if(!safeKey(id)||!plain(d)||!safeKey(d.region)||!Number.isFinite(d.x)||!Number.isFinite(d.y)||d.x<0||d.y<0||d.x>100000||d.y>100000||!plain(d.item)||!groundDropDefinition(d.item)||!timestamp(d.createdAt))continue;
-  const item={id:d.item.id,rarity:rarities.has(d.item.rarity)?d.item.rarity:'common',quantity:Number.isInteger(d.item.quantity)?Math.max(1,Math.min(100,d.item.quantity)):1};
+  const item=cleanDropItem(d.item);
   state.drops[id]={id,region:d.region,x:d.x,y:d.y,item,createdAt:d.createdAt};
   const n=Number(id.replace(/^drop-/,''));if(Number.isSafeInteger(n))state.nextId=Math.max(state.nextId,n+1);
  }
  if(plain(value?.events))for(const [key,at]of Object.entries(value.events))if(safeKey(key)&&timestamp(at))state.events[key]=at;
  if(plain(value?.pending))for(const [key,job]of Object.entries(value.pending)){
   if(!safeKey(key)||!plain(job)||!safeKey(job.region)||!timestamp(job.deathAt)||!Number.isFinite(job.x)||!Number.isFinite(job.y)||job.x<0||job.y<0||job.x>100000||job.y>100000||!Array.isArray(job.items))continue;
-  const items=job.items.filter(item=>plain(item)&&groundDropDefinition(item)).map(item=>({id:item.id,rarity:rarities.has(item.rarity)?item.rarity:'common',quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1))}));
+  const items=job.items.filter(item=>plain(item)&&groundDropDefinition(item)).map(cleanDropItem);
   state.pending[key]={region:job.region,x:job.x,y:job.y,deathAt:job.deathAt,items};
  }
  expireState(state,now);
@@ -58,7 +58,7 @@ export function materializeGroundDrops(hero,job,{project,walkable,now=Date.now()
   if(!groundDropDefinition(raw))continue;
   const position=lootPosition(job,records,{project,walkable,seed:state.nextId});
   if(!position){for(const d of created)delete state.drops[d.id];return {ok:false,reason:'placement',ids:[]};}
-  const id='drop-'+state.nextId++,record={id,region,...position,item:{id:raw.id,rarity:rarities.has(raw.rarity)?raw.rarity:'common',quantity:Math.max(1,Math.min(100,Math.trunc(raw.quantity)||1))},createdAt:deathAt};
+  const id='drop-'+state.nextId++,record={id,region,...position,item:cleanDropItem(raw),createdAt:deathAt};
   records.push(record);created.push(record);state.drops[id]=record;
  }
  return {ok:true,ids:created.map(d=>d.id)};
@@ -67,7 +67,7 @@ export function createGroundDrops(hero,monster,items,deathAt,{region=hero.region
  const state=groundLootState(hero),eventKey=monster.key||region+':'+monster.id;
  if(!safeKey(eventKey)||!timestamp(deathAt))return {ok:false,reason:'invalid',ids:[]};
  if(Object.hasOwn(state.events,eventKey)&&state.events[eventKey]>=deathAt)return {ok:false,reason:'duplicate',ids:[]};
- const job={region,x:monster.x,y:monster.y,deathAt,items:items.map(i=>({...i}))};
+ const job={region,x:monster.x,y:monster.y,deathAt,items:items.filter(i=>groundDropDefinition(i)).map(cleanDropItem)};
  const result=materializeGroundDrops(hero,job,{project,walkable,now});
  state.events[eventKey]=deathAt;
  if(!result.ok&&result.reason!=='expired')state.pending['pending-'+state.nextId++]=job;

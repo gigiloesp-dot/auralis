@@ -13,10 +13,10 @@ export function createCharacter(data={}){
  const classId=Object.hasOwn(CLASSES,data.classId)?data.classId:'warrior';
  const x=number(data.x,1200),y=number(data.y,1200),level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.floor(number(data.level,1))));
  const stats=Object.fromEntries(Object.entries(DEFAULT_STATS).map(([key,value])=>[key,Math.max(0,number(data.stats?.[key],value))]));
- const resources=maxResources({level,stats});
+ const gear=retireEquippedHeadgear(data.equipment,data.inventory,data.retiredHeadgear);
+ const resources=maxResources({level,stats,classId,equipment:gear.equipment});
  const hp=Math.max(0,Math.min(resources.maxHp,number(data.hp,resources.maxHp))),mp=Math.max(0,Math.min(resources.maxMp,number(data.mp,resources.maxMp)));
  const points=skillPointState(data,{fresh:true});
- const gear=retireEquippedHeadgear(data.equipment,data.inventory,data.retiredHeadgear);
  return {
   ...normalizePersistentProgress(data),
   id,name:typeof data.name==='string'?data.name:'',classId,x,y,level,hp,mp,...xpCurveState(data,level),region,...points,attributePoints:Math.max(0,Math.floor(number(data.attributePoints,0))),

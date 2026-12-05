@@ -18,10 +18,10 @@ test('invalid sale never mutates inventory or gold',()=>{
  for(const [index,quantity] of [[0,3],[0,-1],[0,.5],[-1,1],[9,1]])assert.equal(sellMaterial(h,index,quantity).ok,false);assert.equal(JSON.stringify(h),before);
 });
 
-test('normal equipment merchants never offer epic or legendary, and purchases are transactional',async()=>{
+test('normal equipment merchants sell up to purple but never gold, and purchases are transactional',async()=>{
  const {merchantStock,buyEquipment}=await import('../js/systems/trading.js');
  const h={classId:'warrior',level:15,gold:999999,inventory:[]},npc={role:'merchant',shopCategories:['weapon'],minLevel:1,maxLevel:18};
- const stock=merchantStock(h,npc);assert.ok(stock.length>0);assert.ok(stock.every(item=>['common','uncommon','rare'].includes(item.rarity)));
+ const stock=merchantStock(h,npc);assert.ok(stock.length>0);assert.ok(stock.every(item=>['common','uncommon','epic'].includes(item.rarity)));
  const offer=stock[0],before=h.gold;assert.equal(buyEquipment(h,npc,offer.offerId).ok,true);assert.equal(h.gold,before-offer.price);assert.deepEqual(h.inventory[0],{id:offer.id,rarity:offer.rarity,quantity:1});
  h.inventory=Array.from({length:60},()=>({id:'rustySword'}));const snapshot=JSON.stringify(h);assert.equal(buyEquipment(h,npc,offer.offerId).reason,'full');assert.equal(JSON.stringify(h),snapshot);
  assert.equal(buyEquipment(h,npc,'forged:legendary').reason,'invalid');assert.equal(JSON.stringify(h),snapshot);
@@ -61,7 +61,7 @@ test('AUR-071: live merchants across all four maps retain the normal rarity cap 
    for(const level of [1,15,42,56])for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
     const stock=merchantStock({level,classId},npc);
     if(stock.some(i=>i.rarity==='legendary')){special++;assert.equal(npc.shopCategories?.[0],'weapon');}
-    if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&!npc.additionalGearTiers?.some(t=>t.legendary)&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','rare'].includes(i.rarity)),npc.id);}
+    if(roles.includes('merchant')&&!roles.includes('specialMerchant')&&!npc.additionalGearTiers?.some(t=>t.legendary)&&stock.length){normal++;assert.ok(stock.every(i=>['common','uncommon','epic'].includes(i.rarity)),npc.id);}
    }
   }
  }

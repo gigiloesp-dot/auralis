@@ -1,3 +1,4 @@
+import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
 import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from './PaladinStarterWardrobe.js';
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
 import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from './animations/assassinStarterDaggers.js';
@@ -141,7 +142,8 @@ export class CharacterEquipmentLayers{
   primary.clear();secondary.clear();this.starterBowArt?.setVisible(false);const weapon=valid('weapon');this.hasWeapon=!!weapon;
   this.weapon.root.setVisible(this.hasWeapon&&!pose.bakedCannoneer);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
-  const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
+  const archerBowTier=kind==='bow'&&classId==='archer'?archerTier(gear.weapon,'weapon'):0;
+  const archerBow=kind==='bow'&&classId==='archer'&&(gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)||archerBowTier&&this.depthContext?.scene.textures?.exists(ARCHER_TIER_KEY))?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
   const mageStaffB=kind==='staff'&&classId==='mage'&&gear.weapon.id===MAGE_STARTER_STAFF_ID;
   if(this.mageStarterStaffArt){
@@ -178,7 +180,7 @@ export class CharacterEquipmentLayers{
     this.placePaladinStarterArt('sword',primary,primary.x,primary.y,primary.rotation,length/.81,length/.81*.28)){
    this.muzzlePoint={x:length,y:0};
   }else if(archerBow){
-   this.drawStarterBow(primary,archerBow,aim,h);
+   this.drawStarterBow(primary,archerBow,aim,h,archerBowTier);
   }else if(kind==='bow'){
    const radius=h*.22;
    line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-radius],[0,-radius*.6],[radius*.1,0],[0,radius*.6],[-radius*.32,radius]]);
@@ -222,13 +224,17 @@ export class CharacterEquipmentLayers{
    blade(primary);if(kind==='daggers')blade(secondary);this.muzzlePoint={x:length,y:0};
   }
  }
- drawStarterBow(primary,bow,aim,h){
+ drawStarterBow(primary,bow,aim,h,tier=0){
   const {scene}=this.depthContext,parent=primary.parentContainer;
-  if(!this.starterBowArt)this.starterBowArt=scene.add.image(0,0,STARTER_BOW_KEY,bow.frame);
+  if(tier&&!this.tierBowFit)this.tierBowFit=new ArcherTierFit(scene);
+  const projected=tier?this.tierBowFit.bow(tier,bow):null;
+  const key=projected||STARTER_BOW_KEY,frame=projected?'__BASE':bow.frame;
+  if(!this.starterBowArt)this.starterBowArt=scene.add.image(0,0,key,frame);
   const sprite=this.starterBowArt;
+  if(sprite.texture.key!==key)sprite.setTexture(key,frame);
   if(sprite.parentContainer!==parent)parent.addAt(sprite,Math.max(0,parent.getIndex(primary)));
   primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=bow.rotation;
-  sprite.setPosition(primary.x,primary.y).setScale(bow.scaleX??bow.scale,bow.scaleY??bow.scale).setRotation(bow.rotation).setFrame(bow.frame).setVisible(true);
+  sprite.setPosition(primary.x,primary.y).setScale(bow.scaleX??bow.scale,bow.scaleY??bow.scale).setRotation(bow.rotation).setFrame(frame).setVisible(true);
   if(bow.showString)line(primary,bow.carry?0xcfc1a6:0xdfd5b9,bow.stringWidth??1,[bow.tips[0],bow.nock,bow.tips[1]]);
   if(bow.hasArrow){
    const dx=-bow.nock[0],dy=-bow.nock[1],n=Math.hypot(dx,dy);
@@ -249,5 +255,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.mageStarterStaffArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

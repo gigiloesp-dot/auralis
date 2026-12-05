@@ -1,3 +1,4 @@
+import {ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
 import {ARCHER_REFRESH_KEY} from './animations/archerRefresh.js';
 import {ARCHER_COMBO_KEY} from './animations/archerCombo.js';
 import {ARCHER_SKILL_POSE_KEY} from './animations/archerSkillPoses.js';
@@ -21,9 +22,9 @@ const SHEETS={
 export class ArcherStarterWardrobe{
  constructor(scene,parent,body,hero){
   this.scene=scene;this.parent=parent;this.body=body;this.hero=hero;
-  this.views={};this.drawn=new Set();
+  this.views={};this.drawn=new Set();this.tierFit=new ArcherTierFit(scene);
  }
- update(){
+ update(direction){
   this.drawn.clear();
   const body=this.body;
   const registered=body.texture.key===ARCHER_REFRESH_KEY;
@@ -33,15 +34,19 @@ export class ArcherStarterWardrobe{
   for(const [slot,ids] of Object.entries(PIECES)){
    let layer=this.views[slot];
    const item=this.hero.equipment?.[slot];
-   const name=atlas&&ids.includes(item?.id)?slot+'/'+(registered?'':source[0]+'/')+body.frame.name:null;
+   const tier=registered?archerTier(item,slot):0;
+   const name=atlas&&(tier||ids.includes(item?.id))?slot+'/'+(registered?'':source[0]+'/')+body.frame.name:null;
    if(!name||!atlas.has(name)){layer?.setVisible(false);continue;}
+   const projected=tier?this.tierFit.silhouette(slot,tier,atlas.get(name),direction):null;
+   if(tier&&!projected){layer?.setVisible(false);continue;}
+   const layerKey=projected||key, layerFrame=projected?'__BASE':name;
    if(!layer){
-    layer=this.views[slot]=this.scene.add.image(0,0,key,name);
+    layer=this.views[slot]=this.scene.add.image(0,0,layerKey,layerFrame);
     // Append after the previously inserted wardrobe pieces, but below existing equipment/foreground bow.
     const order=Object.keys(PIECES);
     const before=order.slice(0,order.indexOf(slot)).filter(piece=>this.views[piece]).length;
     this.parent.addAt(layer,this.parent.getIndex(body)+1+before);
-   }else if(layer.frame.name!==name)layer.setFrame(name);
+   }else if(layer.texture.key!==layerKey||layer.frame.name!==layerFrame)layer.setTexture(layerKey,layerFrame);
    layer.setPosition(body.x,body.y).setOrigin(body.originX,body.originY)
     .setScale(body.scaleX*source[1],body.scaleY*source[1])
     .setRotation(body.rotation).setFlipX(body.flipX).setAlpha(body.alpha).setVisible(true);
@@ -50,5 +55,5 @@ export class ArcherStarterWardrobe{
   }
   return this.drawn;
  }
- destroy(){for(const layer of Object.values(this.views))layer.destroy();}
+ destroy(){for(const layer of Object.values(this.views))layer.destroy();this.tierFit.destroy();}
 }

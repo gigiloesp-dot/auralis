@@ -1,7 +1,9 @@
 import {MONSTER_MATERIAL_BY_LOOT} from '../equipment/monsterMaterials.js';
-import {itemDefinition} from '../equipment/items.js';
+import {normalizeEquipmentItem} from '../equipment/items.js';
+import {isJewelry, LEGENDARY_ITEM_MIN_LEVEL} from '../equipment/rarity.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {GENERATED_ITEMS} from '../equipment/catalog.js';
+import {GAME_CONFIG} from '../config/gameConfig.js';
 
 // Equipment probabilities are exact, separate from materials and character luck.
 export const NORMAL_EQUIPMENT_RATES=Object.freeze({common:.008,uncommon:.003,rare:.001,epic:.0001,legendary:0});
@@ -11,7 +13,7 @@ const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
 const SLOTS=EQUIPMENT_SLOTS;
 const catalog=Object.entries(GENERATED_ITEMS);
 const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
-const enemyLevel=value=>Math.max(1,Math.min(42,Math.trunc(Number(value)||1)));
+const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
 const heroClass=hero=>CLASSES.includes(hero?.classId)?hero.classId:'warrior';
 
 // Material rarity distribution is unchanged. Legendary equipment has one source:
@@ -23,12 +25,13 @@ function materials(hero,type,rng){
  return drops;
 }
 function equipment(level,rarity,classId,rng,slot){
- const target=enemyLevel(level),minimum=Math.max(1,target-5),maximum=Math.min(42,target+5);
- const optionsFor=slot=>catalog.filter(([,d])=>d.slot===slot&&d.level>=minimum&&d.level<=maximum&&(!d.allowedClasses||d.allowedClasses.includes(classId)));
- let options=optionsFor(slot||SLOTS[index(rng,SLOTS.length)]);
+ const target=enemyLevel(level),minimum=Math.max(1,target-5),maximum=Math.min(GAME_CONFIG.maxLevel,target+5);
+ const optionsFor=slot=>catalog.filter(([,d])=>d.slot===slot&&d.level>=minimum&&d.level<=maximum&&(rarity!=='legendary'||(!isJewelry(d.slot)&&d.level>=LEGENDARY_ITEM_MIN_LEVEL))&&(!d.allowedClasses||d.allowedClasses.includes(classId)));
+ const selected=slot||SLOTS[index(rng,SLOTS.length)];
+ let options=optionsFor(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected))?'weapon':selected);
  if(!options.length)options=optionsFor('weapon');
  if(!options.length)return null;
- return {id:options[index(rng,options.length)][0],rarity,quantity:1};
+ return normalizeEquipmentItem({id:options[index(rng,options.length)][0],rarity,quantity:1},{rng});
 }
 function ordinaryEquipment(hero,level,rng){
  const r=rng();let bound=0;

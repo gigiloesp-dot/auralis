@@ -23,7 +23,7 @@ for(const cls of ['warrior','archer','mage','paladin','assassin','cannoneer']){
  });
  test(cls+': read-only character totals reuse existing derived and equipment stat functions',()=>{
   const hero=h(cls),before=structuredClone(hero),base=derivedAttributes(hero),gear=equipmentStats(hero),actual=equipmentSummary(hero);
-  assert.deepEqual(actual,{...base,physicalAttack:base.physicalAttack+gear.attack,magicAttack:base.magicAttack+gear.attack,defense:base.defense+gear.defense});assert.deepEqual(hero,before);
+  assert.deepEqual(actual,{...base,physicalAttack:base.physicalAttack+gear.attack,magicAttack:base.magicAttack+gear.attack,defense:base.defense+gear.defense,criticalChance:base.criticalChance+gear.criticalChance,attackSpeedBonus:base.attackSpeedBonus+gear.attackSpeedBonus,criticalDamageBonus:gear.criticalDamageBonus,lifeSteal:gear.lifeSteal});assert.deepEqual(hero,before);
  });
 }
 test('full bag blocks unequip while in-place equipment swap remains valid',()=>{

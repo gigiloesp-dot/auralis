@@ -1,3 +1,4 @@
+import {itemUiRarity,itemRarityLabel} from './gearLabels.js';
 import {fittedCannoneerItemArt} from './cannoneerStarterItemArt.js';
 import {fittedMageItemArt} from './mageStarterItemArt.js';
 import {fittedPaladinItemArt} from './paladinStarterItemArt.js';
@@ -15,21 +16,21 @@ const labels={
 };
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function itemArt(item,definition=itemDefinition(item),classId){
- const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=item?.rarity||'common';
+ const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=itemUiRarity(item,definition);
  const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId)||fittedWarriorItemArt(item,definition,classId)||fittedPaladinItemArt(item,definition,classId)||fittedMageItemArt(item,definition,classId)||fittedCannoneerItemArt(item,definition,classId);
  if(fitted){
   const rarity=RARITY_COLORS[art.dataset.rarity]||RARITY_COLORS.common;
   art.innerHTML='<svg class="item-art" data-item-kind="'+itemIconKind(item,definition)+'" data-fitted-art="'+(fitted.theme||'archer')+'-'+fitted.key+'" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
    '<rect x="1" y="1" width="46" height="46" rx="7" fill="#1c2c27" stroke="'+rarity+'" stroke-width="1.5"/>'+fitted.shape+'</svg>';
- }else art.innerHTML=itemIcon(item,definition);
+ }else art.innerHTML=itemIcon({...item,rarity:art.dataset.rarity},definition);
  return art;
 }
 // Shops, sale offers and storage share the same real icon and requirement text.
 // Price and quantities remain supplied by the transaction model, never inferred here.
 export function itemSummary(item,{language='ru',definition=itemDefinition(item),name=itemName(item,language),quantity=itemCount(item),price,currency='',classId}={}){
- const t=labels[language]||labels.ru,rarity=item.rarity||'common',root=node('span',undefined,'item-summary');root.dataset.rarity=rarity;
+ const t=labels[language]||labels.ru,rarity=itemUiRarity(item,definition),root=node('span',undefined,'item-summary');root.dataset.rarity=rarity;
  root.append(itemArt(item,definition,classId));const copy=node('span',undefined,'item-summary-copy');const title=node('strong',name,'item-summary-name');title.style.color=RARITY_COLORS[rarity]||RARITY_COLORS.common;copy.append(title);
- const requirements=[t[rarity]||t.common,`${t.level} ${definition?.level||1}`];
+ const requirements=[itemRarityLabel(item,language,definition),`${t.level} ${definition?.level||1}`];
  if(quantity!==undefined)requirements.push(`×${quantity}`);
  if(definition?.allowedClasses?.length)requirements.push(t.classes+': '+definition.allowedClasses.map(id=>className(id,language)).join(', '));
  copy.append(node('small',requirements.join(' · '),'item-summary-meta'));

@@ -1,5 +1,6 @@
 import {cannoneerHeatBonus} from './cannoneerSkillEffects.js';
 import {warriorRhythmBonus} from './warriorSkillEffects.js';
+import {equipmentStats} from '../equipment/items.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {BASIC_ATTACK_REPERTOIRE} from './attackChoreography.js';
 import {combatSpec} from './skillRuntime.js';
@@ -13,7 +14,7 @@ export const SWORD_SWINGS=Object.freeze([
 export function attackIntervalMs(hero,now){
  const level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Number(hero?.level)||1));
  const agility=Math.max(0,Number(hero?.stats?.agility)||5);
- const bonus=Math.max(0,Number(hero?.attackSpeedBonus)||0);
+ const bonus=Math.max(0,Number(hero?.attackSpeedBonus)||0)+(equipmentStats(hero||{}).attackSpeedBonus||0);
  return Math.max(480,Math.round(1250*combatSpec(hero?.classId).attackIntervalMultiplier/((1+(level-1)*.008+Math.max(0,agility-5)*.004+bonus)*(1+warriorRhythmBonus(hero,now)+cannoneerHeatBonus(hero,now)))));
 }
 export function swingPose(progress,index){

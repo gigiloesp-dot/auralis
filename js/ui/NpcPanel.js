@@ -2,6 +2,7 @@ import {npcShopCategory} from '../npc/shopCategories.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from '../quests/questReturnNpc.js';
 import {itemSummary} from './itemPresentation.js';
+import {itemRarityLabel} from './gearLabels.js';
 import {text as message} from '../i18n/messages.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
 import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions,merchantReturnScroll,buyReturnScroll} from '../systems/trading.js';
@@ -145,7 +146,7 @@ export class NpcPanel{
   if(stock.length)this.root.append(element('h3',u.goods));
   for(const offer of stock){
    const row=element('div','','npc-shop-row'),definition=itemDefinition(offer);row.append(itemSummary(offer,{language:this.language,definition,classId:h.classId,quantity:1,price:offer.price,currency:t.gold}));
-   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+t[offer.rarity]);button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
+   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+itemRarityLabel(offer,this.language,definition));button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
   }
   if(message)this.root.append(element('p',message,'npc-status'));
  }

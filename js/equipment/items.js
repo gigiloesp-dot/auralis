@@ -6,6 +6,7 @@ import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
+import {affixFor, gearPowerMultiplier, isJewelry, LEGENDARY_AFFIXES, normalizedRarity, normalizeItemRarity} from './rarity.js';
 export const INVENTORY_CAPACITY=60;
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  paladinStarterShield:{name:'Щит послушницы',names:{en:'Novice shield',es:'Escudo de novicia'},slot:'shield',defense:2,level:1,allowedClasses:['paladin']},
@@ -23,7 +24,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...MONSTER_MATERIALS,
  ...RETURN_SCROLL_ITEMS
 });
-export const itemDefinition=item=>ITEM_DEFS[item?.id]||null;
+export const itemDefinition=item=>(Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:null);
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
 // Keep old ownership only in save metadata; legacy helmets no longer appear
 // as inventory items or equipment, even when there is backpack space.
@@ -34,11 +35,14 @@ export function retireEquippedHeadgear(equipment,inventory,reserve){
  retired.push(...oldBag.filter(isRetiredHeadgear));
  if(isRetiredHeadgear(gear.helmet))retired.push(gear.helmet);
  delete gear.helmet;
- return {equipment:gear,inventory:oldBag.filter(item=>!isRetiredHeadgear(item)),...(retired.length?{retiredHeadgear:retired}:{})};
+ for(const slot of Object.keys(gear))if(itemDefinition(gear[slot])?.slot)gear[slot]=normalizeEquipmentItem(gear[slot]);
+ return {equipment:gear,inventory:oldBag.filter(item=>!isRetiredHeadgear(item)).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),...(retired.length?{retiredHeadgear:retired}:{})};
 }
 export const itemName=(item,language='ru')=>localizedItemName(item,itemDefinition(item),language);
-export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,{...item,rarity:item.rarity||'common'},itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
-export function normalizeInventory(items){return compactStacks(items,itemDefinition,INVENTORY_CAPACITY);}
+export const equipmentRarity=item=>normalizedRarity(item?.rarity,itemDefinition(item));
+export const normalizeEquipmentItem=(item,options)=>normalizeItemRarity(item,itemDefinition(item),options);
+export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
+export function normalizeInventory(items){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,INVENTORY_CAPACITY);}
 export {itemCount};
 export function equipItem(hero,index){
  if(!Number.isInteger(index)||index<0||index>=hero.inventory.length)return {ok:false,reason:'invalid'};
@@ -48,11 +52,41 @@ export function equipItem(hero,index){
  if(!canEquip(def,hero))return {ok:false,reason:'class'};
  const previous=hero.equipment[def.slot];
  hero.inventory.splice(index,1);if(previous)hero.inventory.push(previous);
- hero.equipment[def.slot]=item;return {ok:true,slot:def.slot};
+ const normalized=normalizeEquipmentItem(item);
+ hero.equipment[def.slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix?item:normalized;return {ok:true,slot:def.slot};
 }
 export function unequipItem(hero,slot){
  if(!EQUIPMENT_SLOTS.includes(slot)||!hero.equipment[slot])return false;
  if(hero.inventory.length>=INVENTORY_CAPACITY)return false;
  hero.inventory.push(hero.equipment[slot]);delete hero.equipment[slot];return true;
 }
-export function equipmentStats(hero){let attack=0,defense=0;for(const [slot,item] of Object.entries(hero.equipment||{})){const def=itemDefinition(item);if(!def||slot==='helmet'||def.slot==='helmet')continue;const mult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;attack+=Math.round((def.attack||0)*mult);defense+=Math.round((def.defense||0)*mult);}return {attack,defense};}
+const DEFENSE_PROFILE=Object.freeze({paladin:1.12,warrior:1.07,assassin:1.02,archer:.98,mage:.93,cannoneer:.88});
+const ATTACK_PROFILE=Object.freeze({mage:1.12,cannoneer:1.12,archer:1.06,assassin:1.01,warrior:.96,paladin:.91});
+const ZERO_STATS=Object.freeze({attack:0,defense:0,maxHpBonus:0,attackSpeedBonus:0,criticalChance:0,criticalDamageBonus:0,lifeSteal:0});
+const rounded=n=>Math.round(n*10000)/10000;
+export function equipmentItemStats(item,heroOrClass){
+ const def=itemDefinition(item),base={...ZERO_STATS};
+ if(!def?.slot||def.slot==='helmet')return base;
+ if(isJewelry(def.slot))return {...base,attack:def.attack||0};
+ const weapon=def.slot==='weapon',requested=typeof heroOrClass==='string'?heroOrClass:heroOrClass?.classId;
+ const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
+ const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;
+ const defense=weapon?Math.max(1,(def.level||1)*.07):def.defense||0;
+ const hp=weapon?Math.max(1,(def.level||1)*.22):Math.max(2,2+defense*.38);
+ const speed=rarity!=='common'?(weapon ? .01 : .005):0;
+ const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
+ const affix=affixFor(item,def);
+ return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power),
+  defense:rounded(defense*protection*power),maxHpBonus:rounded(hp*power),attackSpeedBonus:speed,criticalChance:crit,
+  ...(affix?LEGENDARY_AFFIXES[affix]:{})};
+}
+export function equipmentStats(hero){
+ const total={...ZERO_STATS};
+ for(const [slot,item] of Object.entries(hero?.equipment||{})){
+  if(slot==='helmet')continue;
+  const stats=equipmentItemStats(item,hero);
+  for(const key of Object.keys(total))total[key]+=stats[key];
+ }
+ for(const key of Object.keys(total))total[key]=rounded(total[key]);
+ return total;
+}

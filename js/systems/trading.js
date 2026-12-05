@@ -1,8 +1,10 @@
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
 import {TOWNS} from '../world/towns.js';
-import {itemDefinition,itemCount,ITEM_DEFS,addItem} from '../equipment/items.js';
+import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,normalizeEquipmentItem,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
+import {allowedGearRarities, LEGENDARY_ITEM_MIN_LEVEL} from '../equipment/rarity.js';
+import {GAME_CONFIG} from '../config/gameConfig.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
 export const merchantSellsPotions=npc=>npcShopCategory(npc)==='consumables';
@@ -25,7 +27,7 @@ export function buyReturnScroll(hero,npc){
  if(!offer||!hero||hero.region!==npc.region)return {ok:false,reason:'invalid'};
  if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
  const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
- if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
  return {ok:true,price:offer.price,id:offer.id};
 }
@@ -43,22 +45,24 @@ export function sellMaterial(hero,index,quantity=1){
  hero.gold=funds(hero)+price*quantity;return {ok:true,gold:price*quantity};
 }
 
-const rarityValue={common:1,uncommon:2,rare:4,epic:9,legendary:25};
+// Purple now occupies the old top regular shop tier; keep its established
+// 4× price rather than quietly raising price/resale to old epic 9×.
+const rarityValue={common:1,uncommon:2,epic:4,legendary:25};
 export function equipmentPrice(item){
  const definition=itemDefinition(item);if(!definition?.slot)return 0;
- return Math.round((25+definition.level*definition.level*12+(definition.attack||0)*8+(definition.defense||0)*10)*(rarityValue[item.rarity||'common']||1));
+ return Math.round((25+definition.level*definition.level*12+(definition.attack||0)*8+(definition.defense||0)*10)*(rarityValue[equipmentRarity(item)]||1));
 }
 function buildGearTier(hero,category,{minLevel,maxLevel,legendary}){
- const cap=Math.min(42,maxLevel||42,Math.max(minLevel||1,(hero.level||1)+3));
+ const cap=Math.min(GAME_CONFIG.maxLevel,maxLevel||GAME_CONFIG.maxLevel,Math.max(minLevel||1,(hero.level||1)+3));
  const stock=[],levelRequired=minLevel||1;
- const offer=(id,rarity)=>({id,rarity,offerId:id+':'+rarity,price:equipmentPrice({id,rarity}),minLevel:levelRequired});
+ const offer=(id,rarity)=>({...normalizeEquipmentItem({id,rarity}),offerId:id+':'+rarity,price:equipmentPrice({id,rarity}),minLevel:levelRequired});
  for(const slot of EQUIPMENT_SLOTS){
   if(category!==(slot==='weapon'?'weapon':'armor'))continue;
   const options=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot===slot&&d.level<=cap&&(!d.allowedClasses||d.allowedClasses.includes(hero.classId))).sort((a,b)=>b[1].level-a[1].level);
-  if(options.length)for(const rarity of ['common','uncommon','rare'])stock.push(offer(options[0][0],rarity));
+  if(options.length)for(const rarity of allowedGearRarities(options[0][1]).filter(r=>r!=='legendary'))stock.push(offer(options[0][0],rarity));
  }
  if(category==='weapon'&&legendary&&(hero.level||1)>=levelRequired){
-  const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level<=Math.min(42,maxLevel||42)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
+  const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level>=LEGENDARY_ITEM_MIN_LEVEL&&d.level<=Math.min(GAME_CONFIG.maxLevel,maxLevel||GAME_CONFIG.maxLevel)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
   if(option)stock.push(offer(option[0],'legendary'));
  }
  return stock;
@@ -80,7 +84,7 @@ export function buyEquipment(hero,npc,offerId){
  if((hero.level||1)<offer.minLevel)return {ok:false,reason:'level'};
  if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
  const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
- if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;return {ok:true,price:offer.price};
 }
 export function sellItem(hero,index,quantity=1){

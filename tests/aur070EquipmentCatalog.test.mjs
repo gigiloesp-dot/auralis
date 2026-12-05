@@ -2,20 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GENERATED_ITEMS,equipmentForLevel} from '../js/equipment/catalog.js';
 import {EQUIPMENT_SLOTS,RARITIES} from '../js/equipment/armor.js';
-import {ITEM_DEFS,equipItem,equipmentStats,itemName,unequipItem} from '../js/equipment/items.js';
+import {ITEM_DEFS,equipItem,equipmentStats,equipmentItemStats,equipmentRarity,itemName,unequipItem} from '../js/equipment/items.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {itemIconKind} from '../js/ui/itemIcons.js';
 import {rollLoot} from '../js/monsters/loot.js';
 
 const classes={warrior:'sword',archer:'bow',mage:'staff',paladin:'sword',assassin:'daggers',cannoneer:'cannon'};
-const weapons=[1,4,8,15,22,27,33,38,42],armor=[1,5,9,14,21,28,32,37,42];
+const weapons=[1,4,8,15,22,27,33,38,42,48,52,56],armor=[1,5,9,14,21,28,32,37,42,48,52,56];
 const gear=Object.entries(ITEM_DEFS).filter(([,d])=>EQUIPMENT_SLOTS.includes(d.slot));
 const protectedClasses=['warrior','paladin'];
 const unrestricted=EQUIPMENT_SLOTS.filter(s=>s!=='weapon'&&s!=='shield');
 
-test('AUR-070: the current approved catalog has all nine weapon tiers for six classes and all armor and accessory tiers',()=>{
- assert.equal(Object.keys(GENERATED_ITEMS).length,125);
- assert.equal(gear.length,123);
+test('AUR-070: the current approved catalog has all twelve weapon tiers for six classes and all armor and accessory tiers',()=>{
+ assert.equal(Object.keys(GENERATED_ITEMS).length,164);
+ assert.equal(gear.length,163);
  assert.equal(Object.values(ITEM_DEFS).filter(d=>d.slot==='helmet').length,9,'legacy definitions for old saves');
  for(const [classId,kind] of Object.entries(classes))for(const [i,level] of weapons.entries()){
   const id='weapon_'+classId+'_'+i,d=ITEM_DEFS[id];
@@ -61,8 +61,8 @@ test('AUR-070: every current gear ID has RU/EN/ES name and correct icon, and equ
    if(d.level>1){h.level=d.level-1;assert.deepEqual(equipItem(h,0),{ok:false,reason:'level'});h.level=d.level;}
    assert.deepEqual(equipItem(h,0),{ok:true,slot:d.slot});
    assert.equal(h.equipment[d.slot].id,id);assert.equal(h.inventory.length,0);
-   const multiplier={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[rarity];
-   assert.deepEqual(equipmentStats(h),{attack:Math.round((d.attack||0)*multiplier),defense:Math.round((d.defense||0)*multiplier)});
+   assert.equal(h.equipment[d.slot].rarity,equipmentRarity(item));
+   assert.deepEqual(equipmentStats(h),equipmentItemStats(item,classId));
    assert.equal(unequipItem(h,d.slot),true);assert.equal(h.inventory[0].id,id);assert.equal(h.equipment[d.slot],undefined);
   }
  }
@@ -76,9 +76,10 @@ test('AUR-070: every generated gear ID is reachable from a regular monster at it
   const scope=Object.entries(GENERATED_ITEMS).filter(([,candidate])=>candidate.slot===d.slot&&Math.abs(candidate.level-d.level)<=5&&(!candidate.allowedClasses||candidate.allowedClasses.includes(classId)));
   const index=scope.findIndex(([candidate])=>candidate===id);
   assert.ok(index>=0,id);
-  const rolls=[0.009,(slot+.5)/EQUIPMENT_SLOTS.length,(index+.5)/scope.length];
+  const jewelry=d.slot==='ring'||d.slot==='amulet';
+  const rolls=[jewelry?0.00005:0.009,(slot+.5)/EQUIPMENT_SLOTS.length,(index+.5)/scope.length];
   const loot=rollLoot({classId},{type:'equipment-audit',level:d.level},()=>rolls.shift());
-  assert.deepEqual(loot,[{id,rarity:'common',quantity:1}]);
+  assert.deepEqual(loot,[{id,rarity:jewelry?'epic':'common',quantity:1}]);
   assert.equal(rolls.length,0);
  }
 });

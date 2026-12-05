@@ -10,6 +10,7 @@ const LEGACY={en:{rustySword:'Rusty sword',ironSword:'Iron sword',leatherVest:'L
 const MATERIAL_NAMES={ru:{aur203Ancient061Material:'Маховое перо из коры'},es:{sandstoneTrilobiteShell:'Caparazón de trilobite de arenisca'}};
 export function localizedItemName(item,definition,language='ru'){
  const corrected=MATERIAL_NAMES[language]?.[item?.id];if(corrected)return corrected;
+ if(definition?.tier>=9&&definition?.names?.[language])return definition.names[language];
  if(language==='ru'||!WEAPONS[language])return definition?.name||item?.id||'Предмет';
  if(LEGACY[language][item?.id])return LEGACY[language][item.id];
  if(definition?.slot==='weapon'){const classId=definition.allowedClasses?.[0];return WEAPONS[language][classId]?.[definition.tier]||definition.name;}

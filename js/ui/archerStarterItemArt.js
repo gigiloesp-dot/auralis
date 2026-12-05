@@ -1,3 +1,4 @@
+import {archerTier,archerTierIcon} from '../characters/ArcherTierEquipment.js';
 // Orthographic item portraits of the approved starter wardrobe (not rarity-colored).
 // The same physical item keeps its portrait anywhere the Archer sees it.
 const arts=Object.freeze({
@@ -13,6 +14,8 @@ const archerClothing=Object.freeze({
 });
 export function fittedArcherItemArt(item,definition,classId){
  if(item?.id==='weapon_archer_0'&&definition?.slot==='weapon')return {key:'shortbow-a',shape:arts.bow};
+ const slot=definition?.slot,tier=(slot==='weapon'||classId==='archer')?archerTier(item,slot):0;
+ if(tier)return {key:'tier-'+tier+'-'+slot,shape:archerTierIcon(tier,slot)};
  const id=item?.id;
  if(classId!=='archer'||!Object.hasOwn(archerClothing,id))return null;
  const part=archerClothing[id];
