@@ -21,7 +21,7 @@ def work(job):
   hip=(v(legs[0]['hip'])+v(legs[1]['hip']))*.5
   neck=rig.neck+(hip-rig.pelvis)*v((.75,.84))
  ri=RIGHT[d]
- if role=='gait' and d=='w':ri=0
+ if role=='idle' and d=='w':ri=0
  points=[neck+v((0,-27)),neck,hip]
  points.extend(v(arms[i][key])for key in ('shoulder','elbow','hand')for i in(ri,1-ri))
  points.extend(v(legs[i][key])for key in ('hip','knee','toe','ankle')for i in(ri,1-ri))

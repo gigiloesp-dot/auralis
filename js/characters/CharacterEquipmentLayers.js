@@ -151,6 +151,7 @@ export class CharacterEquipmentLayers{
   primary.rotation=kind==='staff'?(attack?aim+arc:-Math.PI/2):kind==='bow'?(attack?aim+arc:Math.cos(aim)*.20):kind==='cannon'?aim+arc:attack?aim+arc:Math.PI*.35;
   secondary.rotation=attack?aim-arc:Math.PI*.65;
   if(kind==='bow'&&pose.skillGesture)primary.rotation=pose.skillGesture.angle;
+  if(kind==='staff'&&classId==='mage'&&Number.isFinite(pose.mageStaffAngle))primary.rotation=pose.mageStaffAngle;
   if(basic?.move.id==='dagger-left')primary.rotation=aim+.7;
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
   if(kind==='daggers'&&pose.daggerAngles){[primary.rotation,secondary.rotation]=pose.daggerAngles;}

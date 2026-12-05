@@ -23,10 +23,9 @@ const repertoire={
   move('bow-backstep-shot','backstep',0,0,0,48,string,quill),
   move('bow-folded-knee-shot','folded-knee',0,0,0,50,string,quill)],
  mage:[
-  move('staff-sigil','sigil',-.35,0,.09,21,azure,ice),
-  move('staff-pulse','pulse',.40,0,-.07,29,azure,ice),
-  move('staff-spiral','spiral',-.55,0,.13,27,azure,ice),
-  move('staff-fan','fan',.59,0,-.12,28,azure,ice)],
+  move('staff-outside','sigil',-.75,.45,.09,23,azure,ice),
+  move('staff-inside','spiral',.75,-.45,-.08,24,azure,ice),
+  move('staff-free-hand','pulse',0,0,.06,18,azure,ice)],
  cannoneer:[
   move('cannon-braced','blast',-.08,0,.13,34,ember,flame),
   move('cannon-recoil','recoil',.16,0,-.07,43,ember,flame),

@@ -19,6 +19,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.classId,h.level,h.gold,h.xp];}),['MageLegacy','mage',5,123,44]);
  const cases=await p.evaluate(async()=>{
   const {mageGaitPose,MAGE_DIRECTIONS,MAGE_PREVIOUS_CASTS}=await import('/js/characters/animations/mageGait.js');
+  const {mageComboPose,MAGE_COMBO_KEY}=await import('/js/characters/animations/mageCombo.js');
   const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;
   const eq=s.hero.equipment;
   Object.assign(eq,{weapon:{id:'weapon_mage_0',rarity:'common'},chest:{id:'chest_0',rarity:'common'}});
@@ -27,14 +28,22 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    for(const [state,m] of [['idle',0],['run',.36],['run',1],['attack',0],['special',0],['hurt',0],['death',0]]){
     a.magePhase=.19;
     a.update(state,i*Math.PI/4,.016,{joystickMagnitude:m,travelDistance:0,progress:.52});
-    const oldCast=state==='special'||state==='attack',g=state==='run'?(m>.5?'run':'walk'):null;
-    const frame=mageGaitPose(d,g,a.magePhase??0,a.entry.scale);
+    const oldCast=state==='special',g=state==='run'?(m>.5?'run':'walk'):null;
+    const frame=state==='attack'?mageComboPose(d,{progress:.52},a.entry.scale):mageGaitPose(d,g,a.magePhase??0,a.entry.scale);
     if(a.sprite.texture.key!==(oldCast?MAGE_PREVIOUS_CASTS.key:frame.key)||
        a.currentFrame!==(oldCast?'attack/'+d:frame.frame))throw Error('Wrong Mage pose '+d+'/'+state);
     if(!a.layers.hasWeapon)throw Error('Lost staff');
     if(!oldCast&&Math.abs(a.layers.weapon.primary.x-frame.anchors.rightHand.x)>.01)throw Error('Detached staff '+d+'/'+state);
     count++;
    }
+  }
+  for(const [i,d] of MAGE_DIRECTIONS.entries())for(let j=0;j<3;j++){
+   a.update('attack',i*Math.PI/4,.016,{index:j,progress:.63,impactAt:.63});
+   const combo=mageComboPose(d,{index:j,progress:.63},a.entry.scale),muzzle=a.weaponMuzzleScreen();
+   const h=combo.anchors.leftHand,w=a.root.getWorldTransformMatrix().transformPoint(h.x,h.y,{});
+   if(a.currentFrame!==combo.frame||Number(a.mageCombo?.move)!==j)throw Error('Missing combo animation');
+   if(j===2?(Math.hypot(w.x-muzzle.x,w.y-muzzle.y)>.001):Math.hypot(w.x-muzzle.x,w.y-muzzle.y)<.001)
+    throw Error('Wrong projectile emitter '+d+'/'+j);
   }
   return count;
  });
@@ -69,9 +78,11 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    await p.waitForFunction(()=>!Auralis.game.scene.getScene('world').rig.painted.mageGaitPace);
   }
  }
- await p.locator('#attack').tap();
- await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.painted.sprite.texture.key==='actor-mage-previous-casts');
- await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.animationState==='idle');
+ for(const index of [0,1,2,0]){
+  await p.locator('#attack').tap();
+  await p.waitForFunction(index=>Auralis.game.scene.getScene('world').rig.painted.mageCombo?.move===index,index);
+  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.animationState==='idle');
+ }
  await openPausePanel(p,'character');
  await p.locator('#character-panel').waitFor({state:'visible'});
  await p.reload();await p.locator('[data-menu-action=continue]').tap();
