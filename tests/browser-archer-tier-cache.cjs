@@ -40,10 +40,16 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     withGear(0);const starter=runs(60);
     withGear(11);
     const cold=runs(60),repeat=runs(220),newDirection=runs(60,Math.PI/2),newDirectionRepeat=runs(220,Math.PI/2);
-    for(let d=0;d<8;d++){runs(60,d*Math.PI/4,.5);runs(60,d*Math.PI/4,1);}
+    function sweep(){
+     const results=[];
+     for(let d=0;d<8;d++){results.push(runs(65,d*Math.PI/4,.5),runs(65,d*Math.PI/4,1));}
+     return results.reduce((sum,value)=>sum+value.newTex,0);
+    }
+    sweep();sweep();
+    const warmedSweep=sweep();
     const maximum=fitKeys().length;
     withGear(null);runs(1);const afterUnequip=fitKeys().length;
-    return {noGear,starter,cold,repeat,newDirection,newDirectionRepeat,maximum,afterUnequip};
+    return {noGear,starter,cold,repeat,newDirection,newDirectionRepeat,maximum,afterUnequip,warmedSweep};
    }finally{C.refresh=refresh;M.addImage=add;gl.texImage2D=texImage;gl.texSubImage2D=texSub;}
   });
   assert.equal(result.noGear.newTex,0);
@@ -60,7 +66,8 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    assert.equal(period.glImages,0);
    assert.equal(period.glSubImages,0);
   }
-  assert.ok(result.maximum<=4*112+16,JSON.stringify(result));
+  assert.equal(result.warmedSweep,0,JSON.stringify(result));
+  assert.ok(result.maximum<=4*(320+8)+16,JSON.stringify(result));
   assert.equal(result.afterUnequip,0);
   assert.deepEqual(errors,[]);
   console.log('PASS cold poses upload once; repeated Archer movement does not upload to WebGL; bounded and released on unequip',JSON.stringify(result));

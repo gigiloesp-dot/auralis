@@ -27,7 +27,7 @@ export function archerTierIcon(tier,slot){
 }
 
 const WALK_START=8, WALK_SAMPLES=20, WALK_END=328;
-const IDLE_POSES=8, MAX_MOVE_POSES=112, MAX_ACTION_POSES=32, MAX_BOW_POSES=16;
+const IDLE_POSES=8, MAX_ACTION_POSES=32, MAX_BOW_POSES=16;
 const MAX_WARM_POSES=12;
 const DIRECTIONS=['e','se','s','sw','w','nw','n','ne'];
 const validFrame=f=>f?.source?.image&&f.cutWidth&&f.cutHeight;
@@ -78,9 +78,10 @@ const cancelIdle=id=>{
 const runIdle=fn=>globalThis.requestIdleCallback?
  globalThis.requestIdleCallback(fn):setTimeout(()=>fn({timeRemaining:()=>5}),80);
 
-// One cache per live Archer or preview. Movement poses have their own
-// reservation: fighting cannot evict them. Inactive/remounted gear releases
-// its pages when the slot changes. Exceptional poses have a small LRU.
+// One cache per live Archer or preview. The authored movement atlas has
+// only 320 poses per slot (all directions and both paces). Keep them until
+// the piece changes so turning cannot evict the earlier gait and cause
+// another burst of uploads. Attacks and skill poses still use a small LRU.
 export class ArcherTierFit{
  constructor(scene){this.scene=scene;this.layers={};this.bowPoses=new Map();this.activeBow=0;this.warmQueue=[];this.idleId=null;this.warmSignature='';}
  source(){return this.scene.textures.exists(ARCHER_TIER_KEY)?this.scene.textures.get(ARCHER_TIER_KEY).getSourceImage():null;}
@@ -127,14 +128,21 @@ export class ArcherTierFit{
   const source=this.source();
   if(!source||!validFrame(poseFrame))return null;
   const layer=this.layer(slot,tier,poseFrame.texture),name=poseFrame.name;
-  const m=/^\w+\/(\d+)$/.exec(name);
-  const id=m?Number(m[1]):-1;
+  const m=/^(\w+)\/(0|[1-9]\d*)$/.exec(name);
+  const id=m?.[1]===slot?Number(m[2]):-1;
   const moving=id>=WALK_START&&id<WALK_END,idle=id>=0&&id<IDLE_POSES;
-  const signature=name+':'+direction,pages=moving?layer.walk:idle?layer.idle:layer.actions;
-  const hit=this.fromCache(pages,signature);
+  const pages=moving?layer.walk:idle?layer.idle:layer.actions;
+  // A registered frame names its facing already. Keep exactly one cached
+  // projection per authored idle or gait pose, not per caller argument.
+  const facing=moving?DIRECTIONS[Math.floor((id-WALK_START)/(2*WALK_SAMPLES))]:idle?DIRECTIONS[id]:direction;
+  const signature=moving||idle?name:name+':'+facing;
+  const hit=moving||idle?pages.get(signature):this.fromCache(pages,signature);
   if(hit)return hit;
-  const page=this.createPage(source,slot,tier,poseFrame,direction);
-  if(page)this.insert(pages,signature,page,moving?MAX_MOVE_POSES:idle?IDLE_POSES:MAX_ACTION_POSES);
+  const page=this.createPage(source,slot,tier,poseFrame,facing);
+  if(page){
+   if(moving||idle)pages.set(signature,page);
+   else this.insert(pages,signature,page,MAX_ACTION_POSES);
+  }
   return page;
  }
  bow(tier,bow){
@@ -172,8 +180,8 @@ export class ArcherTierFit{
    const layer=this.layer(slot,currentTiers[slot],atlas);
    // Warm distributed phases, not all the nearby samples a fast stride may skip.
    const pose=WALK_START+(lead*2+pace)*WALK_SAMPLES+Math.floor(i*WALK_SAMPLES/MAX_WARM_POSES);
-   const name=slot+'/'+pose,signature=name+':'+direction;
-   if(atlas.has(name)&&!layer.walk.has(signature))this.warmQueue.push([slot,layer,name,direction]);
+   const name=slot+'/'+pose;
+   if(atlas.has(name)&&!layer.walk.has(name))this.warmQueue.push([slot,layer,name,direction]);
   }
   this.schedule();
  }
