@@ -16,7 +16,6 @@ const nearer={
  w:['left'],nw:['left'],n:[],ne:['right'],
 };
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-const between=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 // Draw the same little painted textile pieces at the registered skeleton
@@ -54,51 +53,9 @@ export class WarriorLinenWardrobe{
   const c=this.render.context,src=this.scene.textures.get(WARRIOR_LINEN_KEY).getSourceImage();
   const A=Object.fromEntries(Object.entries(a).map(([k,p])=>[k,{x:W*.5+p.x/scale,y:H+p.y/scale}]));
   c.save();c.clearRect(0,0,W,H);c.imageSmoothingEnabled=true;
-  const front=!direction.startsWith('n'),side=direction==='e'||direction==='w';
-  const image=(name,p,ang,w,h,ox=.5,oy=.1,fade=1,flip=false)=>{
-   const q=atlas[name];if(!q||w<1||h<1)return;
-   c.save();c.translate(p.x,p.y);c.rotate(ang);if(flip)c.scale(-1,1);
-   if(fade<1)c.filter='brightness('+fade+')';
-   c.drawImage(src,q.x,q.y,q.w,q.h,-w*ox,-h*oy,w,h);
-   c.restore();
-  };
-  const chain=(name,a,b,w,factor=1,offset=.13,minH=5,shade=1)=>
-   image(name,a,angle(a,b)-Math.PI/2,w,Math.max(minH,dist(a,b)*factor),.5,offset,shade);
   const sample=this.sampleBody(body);
   if(this.slots.has('pants')||this.slots.has('boots'))this.paintLegs(c,A,sample);
-  if(this.slots.has('chest')){
-   const n=A.neck,h=A.hips;
-   const bodyAxis=angle(n,h)-Math.PI/2,span=Math.abs(A.rightShoulder.x-A.leftShoulder.x);
-   const sides=nearer[direction]||[];
-   const sleeve=s=>{
-    const a=A[s+'Shoulder'],b=A[s+'Elbow'];
-    chain('sleeve',between(a,b,-.08),between(a,b,.68),24,1.05,.08,17,sides.includes(s)?1:.93);
-   };
-   for(const s of ['right','left'])if(!sides.includes(s))sleeve(s);
-   const name=side?'tunic-side':front?'tunic':'tunic-back';
-   const width=side?43:clamp(span+18,51,75);
-   image(name,between(n,h,.023),bodyAxis,width,clamp(dist(n,h)+15,65,95),.5,.077,1,direction==='w');
-   for(const s of sides)sleeve(s);
-   // Clip the shoulder area, not the hanging hem, to the actual posed
-   // body. This keeps the shirt attached instead of floating as the arm turns.
-   if(sample){
-    const limit=clamp(Math.round(A.neck.y+dist(n,h)*.54),0,H);
-    c.save();c.beginPath();c.rect(0,0,W,limit);c.clip();c.globalCompositeOperation='destination-in';
-    c.drawImage(sample.canvas,0,0);c.restore();
-   }
-   // Shoulder cloth never paints over the exposed forearm and fingers
-   // when the game sprite crosses them in front of the chest.
-   const crossed=state==='attack'||state==='special';
-   if(front&&crossed){
-    c.globalCompositeOperation='destination-out';c.strokeStyle='#000';c.fillStyle='#000';c.lineJoin='round';c.lineCap='round';
-    for(const s of sides){
-     const e=A[s+'Elbow'],f=A[s+'Hand'],start=between(e,f,.2);
-     c.beginPath();c.moveTo(start.x,start.y);c.lineTo(f.x,f.y);c.lineWidth=9.0;c.stroke();
-     c.beginPath();c.ellipse(f.x,f.y,6.1,5.25,angle(e,f)-Math.PI/2,0,Math.PI*2);c.fill();
-    }
-    c.globalCompositeOperation='source-over';
-   }
-  }
+  if(this.slots.has('chest'))this.paintTunic(c,src,A,sample,direction,state);
   if(this.slots.has('gloves'))this.paintGloves(c,A,sample,direction,state);
   c.restore();this.render.refresh();
   return this.slots;
@@ -115,6 +72,86 @@ export class WarriorLinenWardrobe{
    f.cutWidth*sc,f.cutHeight*sc);
   return c;
  }
+ paintTunic(out,src,A,sample,direction,state){
+  const n=A.neck,h=A.hips,axis=angle(n,h),len=dist(n,h);
+  const sx=Math.sin(axis),sy=-Math.cos(axis),dx=Math.cos(axis),dy=Math.sin(axis);
+  const back=direction.startsWith('n'),side=direction==='e'||direction==='w';
+  const arms=['right','left'].map(s=>[A[s+'Shoulder'],A[s+'Elbow'],A[s+'Hand'],s]);
+  const offset=p=>(p.x-n.x)*sx+(p.y-n.y)*sy;
+  const span=Math.abs(offset(arms[0][0])-offset(arms[1][0]));
+  const radius=side?23:clamp(span*.5+17,30,44);
+  const frontNear=nearer[direction]||[];
+  const foreCut=state==='special'||state==='attack'||state==='idle'||state==='run';
+  // This is a linen shirt, sewn across both shoulders. First match its
+  // upper fabric and both short sleeves to the exact painted body pixels.
+  const x0=clamp(Math.floor(Math.min(n.x,h.x,...arms.map(a=>a[0].x),...arms.map(a=>a[1].x))-22),0,W-1);
+  const x1=clamp(Math.ceil(Math.max(n.x,h.x,...arms.map(a=>a[0].x),...arms.map(a=>a[1].x))+22),x0+1,W);
+  const y0=clamp(Math.floor(Math.min(n.y,...arms.map(a=>a[0].y),...arms.map(a=>a[1].y))-17),0,H-1);
+  const y1=clamp(Math.ceil(h.y+30),y0+1,H);
+  if(!this.clothMask){this.clothMask=document.createElement('canvas');this.clothMask.width=W;this.clothMask.height=H;}
+  const g=this.clothMask.getContext('2d');g.clearRect(0,0,W,H);
+  // Retain the approved brown belt and welt, but only on the tail of the tunic.
+  const name=side?'tunic-side':back?'tunic-back':'tunic',q=atlas[name];
+  g.save();g.translate(n.x,n.y);g.rotate(axis-Math.PI/2);
+  if(direction==='w')g.scale(-1,1);
+  const width=side?43:clamp(span+19,52,75),height=clamp(len+15,65,95);
+  const top=height*.65-height*.067;
+  g.drawImage(src,q.x,q.y+q.h*.65,q.w,q.h*.35,-width*.5,top,width,height*.35);
+  g.restore();
+  const cell=sample.getImageData(x0,y0,x1-x0,y1-y0),px=cell.data;
+  const patch=new ImageData(cell.width,cell.height),rgb=patch.data;
+  const seg=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;return [a.x,a.y,dx,dy,1/Math.max(1,dx*dx+dy*dy)];};
+  const records=arms.map(([a,b,c,hand])=>({upper:seg(a,b),lower:seg(b,c),hand,front:frontNear.includes(hand)}));
+  for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){
+   const k=(y*cell.width+x)*4;
+   if(!px[k+3])continue;
+   const r=px[k],g0=px[k+1],b=px[k+2];
+   if(r-b<19||r-g0<8)continue; // do not recolor the blade, hair or garment shadows
+   const X=x0+x,Y=y0+y,u=(X-n.x)*sx+(Y-n.y)*sy,v=(X-n.x)*dx+(Y-n.y)*dy;
+   const edge=Math.abs(u),neckRadius=side?8:12;
+   const collarEdge=(back?4:9)*Math.sqrt(Math.max(0,1-(u*u/(neckRadius*neckRadius))));
+   const neckline=edge<neckRadius?collarEdge:-clamp((edge-neckRadius)*.35,0,9);
+   const taper=radius-(radius-(side?17:23))*clamp((v-len*.28)/(len*.46),0,1);
+   const body=v>=neckline&&v<=len*.80&&edge<taper;
+   if(v<neckline&&edge<neckRadius+1)continue;
+   let sleeve=false,cuff=false,fore=false;
+   for(const a of records){
+    const [x0,y0,tx,ty,inv]=a.upper,ox=X-x0,oy=Y-y0;
+    const t=(ox*tx+oy*ty)*inv,nu=clamp(t,-.12,.70);
+    const rr=(ox-tx*nu)**2+(oy-ty*nu)**2;
+    if(t>-.56&&t<.77&&rr<180){sleeve=true;cuff||=t>.65;}
+    if(foreCut&&a.front){
+     const [a0,b0,fx,fy,fi]=a.lower,wx=X-a0,wy=Y-b0;
+     const e=(wx*fx+wy*fy)*fi,cl=clamp(e,.04,1.10);
+     if(e>.04&&e<1.17&&(wx-fx*cl)**2+(wy-fy*cl)**2<109)fore=true;
+    }
+   }
+   if((!body&&!sleeve)||fore)continue;
+   const mix=body&&!sleeve?clamp((len*.80-v)/Math.max(5,len*.16),0,1):1;
+   const luma=.38*r+.43*g0+.19*b;
+   const crease=Math.sin(u*.39+v*.063)*4.8+Math.cos(u*.81+v*.08)*1.3+Math.sin(v*.78+u*.22)*1.5;
+   const seam=(body&&Math.abs(v-neckline)<1.9&&edge<neckRadius+1?-13:0)+(cuff&&!body?-10:0);
+   const shade=clamp(.26*luma+139+crease+seam,98,220);
+   rgb[k]=shade;rgb[k+1]=shade*.855;rgb[k+2]=shade*.66;rgb[k+3]=px[k+3]*mix;
+  }
+  if(!this.matte){this.matte=document.createElement('canvas');this.matte.width=W;this.matte.height=H;}
+  const a=this.matte.getContext('2d');a.clearRect(0,0,W,H);a.putImageData(patch,x0,y0);
+  g.drawImage(this.matte,0,0);
+  // A continuous narrow belt joins the draped upper shirt to its hanging tail.
+  g.save();g.translate(n.x,n.y);g.rotate(axis-Math.PI/2);
+  const waist=width*(side?.37:.36),wy=len*.792;
+  g.fillStyle='#594030';g.beginPath();g.moveTo(-waist,wy-1);g.quadraticCurveTo(0,wy+2,waist,wy-1);
+  g.lineTo(waist,wy+5);g.quadraticCurveTo(0,wy+8,-waist,wy+5);g.closePath();g.fill();
+  g.strokeStyle='#916a45';g.lineWidth=.85;g.beginPath();g.moveTo(-waist,wy);g.quadraticCurveTo(0,wy+3,waist,wy);g.stroke();
+  if(!back){g.strokeStyle='#b49b73';g.lineWidth=1.25;g.strokeRect(side?waist*.51:-3.3,wy+.7,6.6,4.7);}
+  g.restore();
+  // Preserve the silhouette of a near arm sitting in front of the belt.
+  for(const [a,b,c,hand] of arms)if(frontNear.includes(hand)){
+   g.save();g.globalCompositeOperation='destination-out';g.strokeStyle='#000';g.lineCap='round';g.lineWidth=8.5;
+   g.beginPath();g.moveTo(b.x+(c.x-b.x)*.18,b.y+(c.y-b.y)*.18);g.lineTo(c.x,c.y);g.stroke();g.restore();
+  }
+  out.drawImage(this.clothMask,0,0);
+ }
  paintGloves(out,A,sample,direction,state){
   const front=!direction.startsWith('n'),crossed=state==='attack'||state==='special';
   // Fingers and leather follow the painted hand; never hang a rectangle
@@ -129,11 +166,12 @@ export class WarriorLinenWardrobe{
    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=4*(y*w+x);if(!px[i+3])continue;
     const dx=x+left-hand.x,dy=y+top-hand.y,pos=dx*cx+dy*sy,span=dx*sy-dy*cx;
-    const cap=(pos+.5)**2/96+span**2/54;
+    const cap=(pos+3.1)**2/123+span**2/46;
     const skin=px[i]>px[i+2]+24&&px[i]>px[i+1]+10;
-    if(cap>1.03||pos>7.5||!skin){px[i+3]=0;continue;}
-    const v=.39*px[i]+.37*px[i+1]+.24*px[i+2],seam=pos<-5?pos<-7?-5:7:0;
-    px[i]=Math.round(30+.50*v+seam);px[i+1]=Math.round(18+.34*v+seam);px[i+2]=Math.round(12+.25*v+seam);
+    if(cap>1.04||pos>4.65||!skin){px[i+3]=0;continue;}
+    const v=.39*px[i]+.37*px[i+1]+.24*px[i+2],seam=pos<-5?pos<-8?-8:8:0;
+    px[i]=Math.round(37+.47*v+seam);px[i+1]=Math.round(23+.35*v+seam);px[i+2]=Math.round(16+.26*v+seam);
+    px[i+3]*=clamp((4.8-pos)/1.8,0,1)*clamp((1.05-cap)*8,0,1);
    }
    // Source-over keeps the tunic under the new glove mask where they overlap.
    if(!this.gloveMask){this.gloveMask=document.createElement('canvas');this.gloveMask.width=27;this.gloveMask.height=27;}
