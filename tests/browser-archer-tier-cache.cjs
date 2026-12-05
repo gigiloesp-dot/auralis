@@ -14,6 +14,7 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
   await p.locator('input').fill('TextureCacheQA');
   await p.locator('.menu-content>button.primary').tap();
   await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.rig?.paintedActive);
+  await p.locator("#world-loading").waitFor({state:"hidden"});
   const result=await p.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world'),h=s.hero,rig=s.rig,renderer=s.game.renderer,gl=renderer.gl;
    if(renderer.type!==Phaser.WEBGL||!gl)throw Error('real WebGL renderer required');
@@ -81,6 +82,7 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
   await p.reload();await p.locator('[data-menu-action=continue]').tap();
   await p.locator('.slot-row').filter({hasText:'TextureCacheQA'}).locator('button.primary').tap();
   await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.rig?.paintedActive);
+  await p.locator("#world-loading").waitFor({state:"hidden"});
   const loaded=await p.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world'),h=s.hero,w=s.rig.painted.wardrobe;
    return {items:Object.values(h.equipment).map(item=>item.id).sort(),fits:[...w.drawn].sort(),

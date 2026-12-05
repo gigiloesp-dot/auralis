@@ -23,6 +23,7 @@ else {
   };
   game.events.once(Phaser.Core.Events.READY,()=>{fit();});
   window.addEventListener('resize',()=>requestAnimationFrame(fit));
+  document.addEventListener('fullscreenchange',()=>requestAnimationFrame(()=>{syncOrientation();fit();}));
   window.addEventListener('orientationchange',()=>{requestAnimationFrame(fit);setTimeout(fit,250);setTimeout(fit,700);});
   game.scene.add('world',WorldScene,false);
   let pauseInterface;

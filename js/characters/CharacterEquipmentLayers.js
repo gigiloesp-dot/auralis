@@ -1,3 +1,4 @@
+import {MAGE_TIER_KEY,mageTier,mageTierStaffPose} from './MageTierProfile.js';
 import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
 import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from './PaladinStarterWardrobe.js';
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
@@ -86,6 +87,31 @@ export class CharacterEquipmentLayers{
   this.muzzlePoint=muzzle;
   return true;
  }
+ placeMageTierStaff(primary,length,tier){
+  const scene=this.depthContext?.scene,parent=primary.parentContainer;
+  if(!parent||!scene?.textures?.exists(MAGE_TIER_KEY))return false;
+  const posed=mageTierStaffPose(tier,primary.rotation,length);
+  const art=this.mageTierStaffArt??=scene.add.image(0,0,MAGE_TIER_KEY,posed.frame);
+  const spark=this.mageTierGlow??=scene.add.graphics();
+  if(art.parentContainer!==parent)parent.addAt(art,parent.getIndex(primary)+1);
+  if(spark.parentContainer!==parent)parent.addAt(spark,parent.getIndex(art)+1);
+  if(this.mageTierEquipped!==tier){
+   art.setFrame(posed.frame);
+   // Light stays visible even against bright snow, but won't overwhelm
+   // the miniature silhouette of the approved crystal at normal zoom.
+   spark.clear().fillStyle(posed.glow,.16).fillCircle(0,0,6.1)
+    .fillStyle(posed.glow,.34).fillCircle(0,0,3.8)
+    .fillStyle(0xffffff,.52).fillCircle(0,0,1.35);
+   spark.setBlendMode(Phaser.BlendModes.ADD);
+   this.mageTierEquipped=tier;
+  }
+  art.setPosition(primary.x,primary.y).setOrigin(posed.originX,posed.originY)
+   .setRotation(posed.rotation).setScale(posed.scale).setVisible(true);
+  spark.setPosition(primary.x+Math.cos(posed.rotation)*length,primary.y+Math.sin(posed.rotation)*length)
+   .setAlpha(.72+.14*Math.sin(this.depthContext.scene.time.now*.005)).setVisible(true);
+  this.muzzlePoint=posed.muzzle;
+  return true;
+ }
  update(frame,direction,state,pose={},transform={}){
   if(this.destroyed)return;
   this.root.rotation=Number.isFinite(transform.rotation)?transform.rotation:0;
@@ -147,6 +173,8 @@ export class CharacterEquipmentLayers{
   const archerBow=kind==='bow'&&classId==='archer'&&(gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)||archerBowTier&&this.depthContext?.scene.textures?.exists(ARCHER_TIER_KEY))?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
   const mageStaffB=kind==='staff'&&classId==='mage'&&gear.weapon.id===MAGE_STARTER_STAFF_ID;
+  const mageStaffTier=kind==='staff'&&classId==='mage'?mageTier(gear.weapon,'weapon'):0;
+  this.mageTierStaffArt?.setVisible(false);this.mageTierGlow?.setVisible(false);
   if(this.mageStarterStaffArt){
    this.mageStarterStaffArt.setVisible(false);
    if(!mageStaffB&&this.mageStarterStaffArt.parentContainer!==this.weapon.root)this.weapon.root.add(this.mageStarterStaffArt);
@@ -202,6 +230,8 @@ export class CharacterEquipmentLayers{
     drawAssassinDaggerA(blade,length,h,!hilt);
    }
    this.muzzlePoint={x:length,y:0};
+  }else if(mageStaffTier&&this.placeMageTierStaff(primary,length,mageStaffTier)){
+   // Existing cast angle and grip now drive the approved higher-tier art.
   }else if(mageStaffB&&this.placeMageStarterStaff(primary,length)){
    // The draw node and shot origin share the same transform as the staff.
   }else if(kind==='staff'){
@@ -264,5 +294,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

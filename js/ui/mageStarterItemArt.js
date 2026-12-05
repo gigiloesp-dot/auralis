@@ -1,3 +1,4 @@
+import {mageTier,mageTierIcon} from '../characters/MageTierProfile.js';
 import {MAGE_WARDROBE_PIECES} from '../characters/MageStarterWardrobe.js';
 import {MAGE_STARTER_STAFF_ID,MAGE_STARTER_STAFF_URL} from '../characters/animations/mageStarterStaff.js';
 
@@ -9,6 +10,8 @@ const slots={
 };
 export function fittedMageItemArt(item,definition,classId){
  const slot=definition?.slot;
+ const tier=slot==='weapon'||classId==='mage'?mageTier(item,slot):0;
+ if(tier)return {theme:'mage',key:slot+'-tier-'+tier,shape:mageTierIcon(tier,slot)};
  if(item?.id===MAGE_STARTER_STAFF_ID&&slot==='weapon')
   return {theme:'mage',key:'amber-staff-b',shape:'<g transform="rotate(-42 24 24)"><image href="'+MAGE_STARTER_STAFF_URL+'" x="10" y="1" width="28" height="46"/></g>'};
  if(classId==='mage'&&MAGE_WARDROBE_PIECES[slot]?.includes(item?.id))

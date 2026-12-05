@@ -176,7 +176,7 @@ export class PaintedActor{
   if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=drawn?.bank??a.bank;this.directionAngle=angle;this.mageGaitPace=pace;
   const registeredAnchors=drawn?.anchors??a.anchors;
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots:this.wardrobe?.update(),aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots:this.wardrobe?.update(direction,registeredAnchors),aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
   if(skill){
    if(!this.mageSkillEffects){this.mageSkillEffects=this.scene.add.graphics();this.root.add(this.mageSkillEffects);}
    this.mageSkillEffects.clear().setVisible(true);
