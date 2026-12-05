@@ -17,16 +17,20 @@ export function tierMaterials(n){
   trousers:material(cloth,.26,1.4),boots:material(n===4||n===6?edge:cloth,.23,1.16),
   wraps:material(n===4||n===6?edge:body,.2,1.27),belt:material(edge,.25,1.3),edge:material(edge,.35,1.62)};
 }
+const swatchCache=new WeakMap();
 export function readTierSwatches(image){
+ const cached=swatchCache.get(image);
+ if(cached)return cached;
  const c=Object.assign(document.createElement('canvas'),{width:image.width,height:image.height});
  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
  const n=CANNONEER_TIER_CELL;
- return Array.from({length:11},(_,tier)=>Object.fromEntries(Object.entries(CANNONEER_TIER_COLUMNS).map(([slot,col])=>{
+ const mapped=Array.from({length:11},(_,tier)=>Object.fromEntries(Object.entries(CANNONEER_TIER_COLUMNS).map(([slot,col])=>{
   const data=ctx.getImageData(col*n,tier*n,n,n).data;
   let left=n,top=n,right=0,bottom=0;
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(data[(y*n+x)*4+3]>100){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
   return [slot,{data,left,top,right,bottom}];
  })));
+ swatchCache.set(image,mapped);return mapped;
 }
 function index(s,u,v){
  if(u<0||u>1||v<0||v>1)return -4;

@@ -1,5 +1,6 @@
 import {CANNONEER_TIER_KEY,cannoneerTier} from './CannoneerTierProfile.js';
 import {fitTierCannon,readTierSwatches,tierDetail,tierMaterials} from './CannoneerTierMaterials.js';
+import {cannoneerGpuMaterial,cannoneerTierPipeline} from './CannoneerTierPipeline.js';
 // Forge apprentice A. The pose's original pigment and alpha are the shading
 // and occlusion source. Four independent masks paint material on the body,
 // never an opaque plate over a hand, clipped limb, hair or painted cannon.
@@ -170,6 +171,7 @@ export class CannoneerStarterWardrobe{
  }
  update(anchors,{direction='s',armed=false,frames=null}={}){
   const b=this.body,a=anchors;
+  this.gpuLayer?.setVisible(false);
   this.drawn.clear();
   let selected=0;
   const tiers=Object.fromEntries([...slots,'weapon'].map(slot=>[slot,cannoneerTier(this.hero.equipment?.[slot],slot)]));
@@ -186,6 +188,25 @@ export class CannoneerStarterWardrobe{
   }
   if((!selected&&!(fitted&&armed&&tiers.weapon))||!valid(a)||!manage?.createCanvas||!b.frame?.source?.image){this.layer?.setVisible(false);this.drawn.clear();for(const slot of slots)this.layers[slot].visible=false;return this.drawn;}
   if(fitted&&!this.swatches)this.swatches=readTierSwatches(manage.get(CANNONEER_TIER_KEY).getSourceImage());
+  if(fitted&&(this.gpuPipeline??=cannoneerTierPipeline(this.scene))){
+   if(!this.gpuLayer){
+    this.gpuLayer=this.scene.add.image(0,0,'__WHITE').setPipeline(this.gpuPipeline);
+    this.parent.addAt(this.gpuLayer,this.parent.getIndex(b)+1);
+   }
+   this.layer?.setVisible(false);
+   if(this.gpuSignature!==signature){
+    this.gpuMaterial=cannoneerGpuMaterial(tiers,this.swatches);
+    this.gpuSignature=signature;
+   }
+   const layer=this.gpuLayer,f=b.frame;
+   layer.pipelineData.cannoneerFit={body:b,anchors:a,direction,armed,selected,material:this.gpuMaterial};
+   layer.setPosition(b.x,b.y).setOrigin(b.originX,b.originY)
+    .setDisplaySize(b.scaleX*f.realWidth,b.scaleY*f.realHeight)
+    .setRotation(b.rotation).setAlpha(b.alpha).setVisible(true);
+   if(b.isTinted)layer.setTint(b.tintTopLeft);else layer.clearTint();
+   return this.drawn;
+  }
+
   const pack=fitted&&frames?.length;
   const stamp=b.texture.key+':'+(pack?frames[0].frame:b.frame.name)+':'+direction+':'+Number(armed);
   let prev=this.cache.get(stamp);
@@ -224,7 +245,7 @@ export class CannoneerStarterWardrobe{
   return this.drawn;
  }
  destroy(){
-  this.layer?.destroy();
+  this.layer?.destroy();this.gpuLayer?.destroy();
   for(const entry of this.cache.values())this.scene.textures.remove(entry.name);
   this.cache.clear();this.drawn.clear();this.layers={};
  }

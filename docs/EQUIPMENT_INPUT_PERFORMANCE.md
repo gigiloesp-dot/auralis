@@ -58,3 +58,22 @@ warm-loop check. The combat regression uses the actual attack touch control and
 a real live wolf's projectile impact path, plus an air-shot control. The visual
 comparison covers front, profile, rear and diagonal masks across all four
 equipment regions, movement, basic shots, and skills.
+
+## Cannoneer follow-up (v120)
+
+The v119 Cannoneer test exposed the same cache-miss pattern: in a browser with
+4x CPU throttling, a first turn while walking could spend 251 ms compiling a
+four-frame wardrobe page. A repeated loop had zero uploads, which alone
+would have missed it. The next revision moves live higher-tier material
+and painted cannon overlays to the GPU using the existing pose atlas, gear
+sheet and registered body points. Startup/new gear still shares one decoded
+art sheet. The original CPU fitter is retained only for an unsupported renderer.
+
+The regression renders the same class and existing approved starter outfit,
+11 distinct higher-tier looks, all equipment slots and icon bindings, four
+representative poses across the eight facings, and the same visual inputs on
+CPU and GPU. A level-56 save with mixed systems (gear, ring and amulet) is
+reopened, followed by first turns, slow/fast movement, firing, and skills.
+No runtime wardrobe pages or texture uploads should occur in the WebGL first
+or repeated pass. No stats, visuals selected by the user, draw anchors, iron
+cannonball, recoil, or assets are replaced.

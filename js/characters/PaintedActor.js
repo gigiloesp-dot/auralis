@@ -144,7 +144,7 @@ export class PaintedActor{
   this.currentFrame=frame;this.poseBank=drawn.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
   this.cannoneerMuzzle=armed?(drawn.muzzle??drawn.anchors?.muzzle):null;
   this.cannoneerSkill=ability;
-  const frames=gaitReady&&drawn.key===CANNONEER_GAIT_KEY?cannoneerGaitWardrobePage(drawn,pace,this.entry.scale,armed):null;
+  const frames=!this.wardrobe?.gpuPipeline&&gaitReady&&drawn.key===CANNONEER_GAIT_KEY?cannoneerGaitWardrobePage(drawn,pace,this.entry.scale,armed):null;
   const liveFit=this.wardrobe?.update(fitting?null:drawn.anchors,{direction,armed,frames});
   this.cannoneerPaintedOutfit=!!fitting;
   this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,fittedSlots:fitting?CANNONEER_OUTFIT_SLOTS:liveFit,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
