@@ -39,13 +39,13 @@ def attack(d,index,p):
   # The arm lengths stay attached to the sockets. Only a short angle
   # moves the hands through low-to-high, high-to-low, and inward-to-outward.
   if sword and index<2:
-   v0,v1=(.27,.91) if index==0 else (.82,.27)
+   v0,v1=(.23,1.78) if index==0 else (1.62,.39)
    upper=-frontSign*(v0*wind+(v1-v0)*hit)*recover
-   flex=-frontSign*((.22 if index==0 else .30)*wind+(.41 if index==0 else -.05)*hit)*recover
+   flex=-frontSign*((.18 if index==0 else .35)*wind+(.50 if index==0 else -.17)*hit)*recover
   elif index==2 and not sword:
    pushSign=frontSign if abs(dx)>.12 else -frontSign
-   upper=-pushSign*(-.13*wind+.89*hit)*recover
-   flex=pushSign*(.39*wind-.49*hit)*recover
+   upper=-pushSign*(-.30*wind+1.78*hit)*recover
+   flex=pushSign*(.52*wind-.65*hit)*recover
   else:
    upper=-frontSign*.18*wind*recover
    flex=-frontSign*.25*wind*recover

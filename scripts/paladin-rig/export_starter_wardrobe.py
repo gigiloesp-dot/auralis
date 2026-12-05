@@ -12,7 +12,8 @@ PALETTE=np.array([[255,0,0],[0,255,0],[0,0,255],[255,255,255]],dtype=float)
 P=Path(__file__).resolve().parent
 R=P.parents[1]
 OUT=R/'assets/actors/heroes/base/paladin-linen'
-DIST=Path(os.environ['PALADIN_BODY_ASSETS']) if 'PALADIN_BODY_ASSETS' in os.environ else OUT.parent
+DIST=Path(os.environ.get('PALADIN_BODY_ASSETS',OUT.parent))
+GAIT_SOURCE=Path(os.environ.get('PALADIN_GAIT_ASSETS',DIST/'paladin-gait'))
 yy,xx=np.mgrid[:256,:192]
 XY=np.stack([xx,yy],axis=-1)
 
@@ -118,7 +119,7 @@ def bake_neutral(d):
 @lru_cache(maxsize=12)
 def load_atlas(group):
  if group=='g':
-  folder=DIST/'paladin-gait'
+  folder=GAIT_SOURCE
   return {str(f['filename']):(t['image'],f) for t in json.loads((folder/'atlas.json').read_text())['textures'] for f in t['frames']}
  folder=DIST/'paladin-skills'
  meta=json.loads((folder/f'skills-{group}.json').read_text())
@@ -130,7 +131,7 @@ def load_page(p):
 
 def painted(group,idx):
  file,f=load_atlas(group)[str(idx)]
- img=load_page(DIST/('paladin-gait' if group=='g' else 'paladin-skills')/file)
+ img=load_page((GAIT_SOURCE if group=='g' else DIST/'paladin-skills')/file)
  box=f['frame'];x,y,w,h=[box[k] for k in ('x','y','w','h')]
  cell=Image.new('RGBA',(96,131))
  origin=f.get('spriteSourceSize',{'x':0,'y':0})

@@ -5,7 +5,9 @@ import {PALADIN_DIRECTIONS,PALADIN_GAIT_DIR,paladinGaitPose} from '../js/charact
 import {heroNominalSpeed,heroJoystickScale,heroScreenPaceFactor} from '../js/input/heroJoystickScale.js';
 import {nextStarterGift} from '../js/systems/starterGift.js';
 import {itemDefinition} from '../js/equipment/items.js';
-test('Paladin pose atlas uses approved gait in all facings and three distinct short strikes',()=>{
+test('Paladin pose atlas uses approved gait in all facings and three distinct wider strikes',()=>{
+ // Measured upper-arm angular extents in the previous released three-hit cycle.
+ const priorAngles=[[0.9071, 0.7851, 0.8896], [0.6841, 0.597, 0.6701], [0.4704, 0.4159, 0.4594], [0.6844, 0.5949, 0.665], [0.9119, 0.7876, 0.8833], [0.6946, 0.6021, 0.668], [0.4711, 0.4101, 0.4582], [0.6905, 0.5968, 0.6791]];
  const ids=new Set(JSON.parse(readFileSync(PALADIN_GAIT_DIR+'atlas.json')).textures.flatMap(p=>p.frames.map(f=>f.filename)));
  assert.equal(ids.size,936);
  for(const d of PALADIN_DIRECTIONS){
@@ -18,6 +20,17 @@ test('Paladin pose atlas uses approved gait in all facings and three distinct sh
   assert.ok(Number.isFinite(contact[2].shieldAngle));
   assert.notDeepEqual(contact[0].anchors.rightHand,contact[1].anchors.rightHand);
   assert.notDeepEqual(contact[1].anchors.leftHand,contact[2].anchors.leftHand);
+  const oldArcs=priorAngles[PALADIN_DIRECTIONS.indexOf(d)];
+  for(let i=0;i<3;i++){
+   const hand=i===2?'left':'right';
+   const upperAngles=Array.from({length:12},(_,k)=>{
+    const t=k/11,progress=t<=.64?t*.63/.64:.63+(t-.64)*.37/.36;
+    const a=s('attack',0,null,i,progress).anchors,shoulder=a[hand+'Shoulder'],elbow=a[hand+'Elbow'];
+    return Math.atan2(elbow.x-shoulder.x,elbow.y-shoulder.y);
+   });
+   const extent=Math.max(...upperAngles)-Math.min(...upperAngles);
+   assert.ok(extent>oldArcs[i]*1.86&&extent<oldArcs[i]*2.15,d+':'+i+' angle '+extent);
+  }
  }
 });
 test('Paladin walks and runs on the shared joystick pace, and starter shield is Paladin-only',()=>{

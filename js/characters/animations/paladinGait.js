@@ -26,16 +26,16 @@ export function paladinGaitPose(direction,state,phase,pace,pose,scale){
   const impact=Math.max(.15,Math.min(.9,pose.impactAt??.63)),p=clamp(pose.progress??0);
   const t=p<=impact?p/impact*.64:.64+(p-impact)/(1-impact)*.36;
   art=8+(d*3+i)*AUTO+Math.round(t*(AUTO-1));bank='attack';
-  // The weapon angles follow the same brief contact arc as the body.
+  // The expanded arcs keep the original contact and recovery timings.
   const wind=ease(t/.32),cut=ease((t-.32)/.32),rest=1-ease((t-.68)/.31);
   const aim=d*yaw,side=Math.cos(aim)<0?-1:1;
-  const [low,high]=[.62,-.69];
+  const [low,high]=[1.02,-1.60];
   if(i<2){
    const start=i===0?low:high,end=i===0?high:low;
    bladeAngle=aim+side*(start*wind+(end-start)*cut)*rest;
   }else{
    bladeAngle=aim+side*.47;
-   shieldAngle=side*(-.28*wind+.51*cut)*rest;
+   shieldAngle=side*(-.56*wind+1.02*cut)*rest;
   }
  }
  const anchors=Object.fromEntries(FIELDS.map((key,i)=>{
