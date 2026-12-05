@@ -79,10 +79,13 @@ export class WarriorReferenceLayers{
    }
   }
   if(available('shield')){
-   const n=this.image('shield','shield',frame,!depth.leftNear),hand=a.leftHand,elbow=a.leftElbow;n.setOrigin(.5,.45).setPosition((hand.x+elbow.x)/2,(hand.y+elbow.y)/2+3*scale).setScale(scale*.72);
+   const stowed=pose.warriorGreatsword&&state==='attack',backFacing=direction.startsWith('n');
+   const n=this.image('shield','shield',frame,stowed?!backFacing:!depth.leftNear),hand=a.leftHand,elbow=a.leftElbow;
+   n.setOrigin(.5,.45).setPosition(stowed?a.chest.x:(hand.x+elbow.x)/2,stowed?a.chest.y:(hand.y+elbow.y)/2+3*scale).setScale(scale*.72);
   }
   this.weaponImage=null;
-  if(available('weapon')){
+  if(pose.warriorGreatsword)this.active.add('weapon');
+  else if(available('weapon')){
    const n=this.image('sword','weapon',frame,!depth.rightNear),p=WARRIOR_SWORD_PIVOTS[frame];
    n.setOrigin(p.grip[0]/n.frame.realWidth,p.grip[1]/n.frame.realHeight).setPosition(a.rightHand.x,a.rightHand.y).setScale(scale*1.08).setRotation((['attack','special'].includes(state)&&frame.startsWith('attack')?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0)+(pose.basic?pose.basic.arc-(transform.rotation||0):0):Math.PI*idleAngles[direction])-p.angle);this.weaponImage=n;this.weaponTip=p.tip;
   }

@@ -170,7 +170,7 @@ export class HeroRig{
   this.renderBasic(basic,angle);
  }
  renderBasic(motion,angle){
-  if(!motion||motion.pulse<.04){if(this.basicEffects?.visible)this.basicEffects.clear().setVisible(false);return;}
+  if(!motion||motion.pulse<.04||this.painted?.swordsmanGreatsword?.move!=null){if(this.basicEffects?.visible)this.basicEffects.clear().setVisible(false);return;}
   if(!this.scene.add.graphics)return;
   const g=this.basicEffects??this.scene.add.graphics();
   if(!g.clear||!g.setDepth)return; // Minimal rig test double.

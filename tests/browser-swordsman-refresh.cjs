@@ -25,6 +25,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.painted.layers.reference.visibleParts>=12);
  const fits=await p.evaluate(async()=>{
   const {swordsmanPose}=await import('/js/characters/animations/swordsmanGait.js');
+  const {swordsmanGreatswordPose}=await import('/js/characters/animations/swordsmanGreatsword.js');
   const dirs=['e','se','s','sw','w','nw','n','ne'];
   const s=Auralis.game.scene.getScene('world'),a=s.rig.painted,ref=a.layers.reference;
   const states=['idle','run','attack','special','hurt','death'];let count=0;
@@ -33,20 +34,22 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    if(state==='run')a.swordsmanPhase=.19;
    a.update(state,angle,.016,{joystickMagnitude:.80,travelDistance:0,progress:.52});
    const base=state==='attack'||state==='special'?'attack':'idle',pace=state==='run'?'run':null;
-   const sample=swordsmanPose(dirs[i],base,pace,a.swordsmanPhase??0,a.entry.scale);
-   if(a.sprite.texture.key!=='actor-swordsman-registered'||a.currentFrame!==sample.frame)throw Error('Legacy body '+state+' '+dirs[i]);
-   if(!ref.weaponImage?.visible||Math.abs(ref.weaponImage.x-sample.anchors.rightHand.x)>.01||
-    Math.abs(ref.weaponImage.y-sample.anchors.rightHand.y)>.01)throw Error('Sword missed the registered hand '+state+' '+dirs[i]);
+   const pose=swordsmanGreatswordPose(dirs[i],state,pace,a.swordsmanPhase??0,{progress:.52},a.entry.scale);
+   const sample=pose||swordsmanPose(dirs[i],base,pace,a.swordsmanPhase??0,a.entry.scale);
+   if(a.sprite.texture.key!==sample.key||a.currentFrame!==sample.frame)throw Error('Unexpected atlas '+state+' '+dirs[i]);
+   if(pose?(ref.weaponImage?.visible||a.layers.weapon.root.visible):(!ref.weaponImage?.visible||Math.abs(ref.weaponImage.x-sample.anchors.rightHand.x)>.01||
+    Math.abs(ref.weaponImage.y-sample.anchors.rightHand.y)>.01))throw Error('Wrong sword layer '+state+' '+dirs[i]);
    if(!ref.replaces('chest')||!ref.replaces('pants')||!ref.replaces('boots')||!ref.replaces('gloves')||!ref.replaces('shield'))throw Error('Prior equipment missing');
    count++;
   }
   const eq=s.hero.equipment;
   delete eq.weapon;a.update('idle',0,0);
-  if(ref.weaponImage?.visible||a.layers.hasWeapon)throw Error('Unequipped sword still visible');
+  if(ref.weaponImage?.visible||a.layers.hasWeapon||a.sprite.texture.key!=='actor-swordsman-registered')throw Error('Unequipped sword still visible');
   return count;
  });
  assert.equal(fits,48);
  const cdp=await p.context().newCDPSession(p),joy=await p.locator('#joy').boundingBox();
+ await p.evaluate(()=>{Auralis.game.scene.getScene('world').hero.equipment.weapon={id:'weapon_warrior_0',rarity:'common'};});
  const vecs=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
  for(const [di,[x,y]] of vecs.entries()){
   const norm=Math.hypot(x,y);
@@ -68,16 +71,18 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    try{
     await p.waitForFunction(()=>window.swordsmanTrace.length>9&&window.swordsmanTrace.at(-1)[4]-window.swordsmanTrace[0][4]>360);
     const trace=await p.evaluate(()=>window.swordsmanTrace.slice(2)),col=di+pi*8;
-    assert.ok(trace.every(a=>a[0]===pace&&a[1]==='actor-swordsman-registered'&&Math.floor((a[2]-16)/40)===di*2+pi&&a[3]===0),JSON.stringify({di,pace,trace}));
+    assert.ok(trace.every(a=>a[0]===pace&&a[1]==='actor-swordsman-greatsword'&&Math.floor(a[2]/145)===di&&Math.floor(((a[2]%145)-97)/24)===pi&&a[3]===0),JSON.stringify({di,pace,trace}));
     assert.ok(new Set(trace.map(a=>a[2])).size>=4);
     if(process.env.AURALIS_SWORDSMAN_QA&&di===1&&pi===1)await p.screenshot({path:process.env.AURALIS_SWORDSMAN_QA});
    }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
    await p.waitForFunction(()=>!Auralis.game.scene.getScene('world').rig.painted.swordsmanGaitPace);
   }
  }
- await p.locator('#attack').tap();
- await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.rig.animationState==='attack'&&s.rig.painted.sprite.texture.key==='actor-swordsman-registered';});
- await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.animationState==='idle');
+ for(const i of [0,1,2,0]){
+  await p.locator('#attack').tap();
+  await p.waitForFunction(i=>{const s=Auralis.game.scene.getScene('world');return s.rig.animationState==='attack'&&s.rig.painted.swordsmanGreatsword?.move===i;},i);
+  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.animationState==='idle');
+ }
  await openPausePanel(p,'character');
  await p.locator('#character-panel').waitFor({state:'visible'});
  await p.reload();await p.locator('[data-menu-action=continue]').tap();
@@ -86,6 +91,6 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.classId),'warrior');
  assert.ok(!requests.some(r=>/\/heroes\/(?:base\/)?warrior\.(png|json)/.test(r)));
  assert.deepEqual(errors,[]);
- console.log('PASS swordsman: 8 directions × 2 touch paces, old save, new portrait, combat, character panel, reload, no legacy requests');
+ console.log('PASS swordsman: 8 directions × 2 touch paces, old save, new portrait, three rotating touch attacks, character panel, reload, no legacy requests');
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

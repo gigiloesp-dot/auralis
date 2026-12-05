@@ -1,0 +1,3 @@
+# Warrior greatsword motion
+
+Run `OPENBLAS_NUM_THREADS=1 python scripts/swordsman-rig/greatsword/export_greatsword.py /tmp/auralis-greatsword` from the repository with Pillow, NumPy and SciPy installed. Results are one trimmed atlas (copy to `assets/actors/heroes/base/swordsman-greatsword`) and socket data (copy to `js/characters/animations`). The 3 strikes use the approved left-hand reach and return; walking/running samples the same grounded gait for all eight facings. Weapon art is provisional, transcribed from the preview; a separate starter appearance can be approved later. In-game combat timing and gear definitions are unchanged.

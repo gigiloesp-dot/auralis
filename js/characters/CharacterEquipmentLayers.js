@@ -47,7 +47,7 @@ export class CharacterEquipmentLayers{
    this.daggerHilts=null;
   }
  }
- placeGearDepth(kind,direction,hasShield,starter=null){
+ placeGearDepth(kind,direction,hasShield,starter=null,stowedShield=false){
   if(!this.depthContext)return;
   // Move the existing graphics instead of drawing a duplicate. This keeps
   // the exact visible weapon transform as the origin of its effect.
@@ -57,7 +57,7 @@ export class CharacterEquipmentLayers{
   };
   if(kind||this.underlay)behind(this.weapon.primary,this.weapon.root,!!kind&&kind!=='cannon'&&(starter?starter.rear:equipmentHandIsRear(direction,kind==='bow'?'left':'right')));
   if(kind==='daggers'||this.underlay)behind(this.weapon.secondary,this.weapon.root,kind==='daggers'&&equipmentHandIsRear(direction,'left'));
-  if(hasShield||this.underlay)behind(this.slots.shield,this.root,hasShield&&equipmentHandIsRear(direction,'left'));
+  if(hasShield||this.underlay)behind(this.slots.shield,this.root,hasShield&&(stowedShield?!direction.startsWith('n'):equipmentHandIsRear(direction,'left')));
   if(this.underlay&&!this.underlay.list.length){this.underlay.destroy();this.underlay=null;}
   if(this.underlay){
    this.underlay.rotation=this.root.rotation;this.underlay.y=this.root.y;
@@ -99,8 +99,10 @@ export class CharacterEquipmentLayers{
     line(node,color,Math.max(1,h*.012),[[a.neck.x-w*.13,a.neck.y],[a.chest.x,a.chest.y-h*.02],[a.neck.x+w*.13,a.neck.y]]);
     plate(node,color,a.chest.x,a.chest.y,w*.13,h*.055);
    }else if(slot==='shield'){
-    plate(node,color,a.leftHand.x,a.leftHand.y-h*.045,w*(dwarf?.65:.76),h*.31);
-    node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(a.leftHand.x,a.leftHand.y-h*.045,w*.13);
+    const stowed=pose.warriorGreatsword&&state==='attack';
+    const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);
+    plate(node,color,p.x,cy,w*(dwarf?.65:.76),h*.31);
+    node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(p.x,cy,w*.13);
     if(classId==='paladin')line(node,0xe9dcae,2,[[a.leftHand.x,a.leftHand.y-h*.17],[a.leftHand.x,a.leftHand.y+h*.06]]);
    }
   }
@@ -113,7 +115,7 @@ export class CharacterEquipmentLayers{
   const daggerA=kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS;
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
-  this.placeGearDepth(kind,direction,!!valid('shield'),archerBow);
+  this.placeGearDepth(kind,direction,!!valid('shield'),archerBow,pose.warriorGreatsword&&state==='attack');
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'&&(!pose.registeredAnchors||state==='attack'||pose.skillGesture)?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
