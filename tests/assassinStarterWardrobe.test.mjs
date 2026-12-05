@@ -6,7 +6,7 @@ import {ITEM_DEFS} from '../js/equipment/items.js';
 import {itemIcon} from '../js/ui/itemIcons.js';
 import {nextStarterGift} from '../js/systems/starterGift.js';
 import {ASSASSIN_WARDROBE_DIR,ASSASSIN_A_DAGGERS,ASSASSIN_A_PIECES} from '../js/characters/AssassinStarterWardrobe.js';
-import {drawAssassinDaggerA} from '../js/characters/animations/assassinStarterDaggers.js';
+import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from '../js/characters/animations/assassinStarterDaggers.js';
 const node=()=>({dataset:{},children:[],style:{},append(...children){this.children.push(...children);}});
 globalThis.document={createElement:node};
 const classes=['archer','assassin','mage','warrior','cannoneer','paladin'];
@@ -70,4 +70,21 @@ test('the paired straight blade art has a steel edge, bronze crossguard and wood
  assert.ok(calls.some(([f,a,b])=>f==='lineStyle'&&b===0xc69a63));
  assert.ok(calls.some(([f,a,b])=>f==='lineStyle'&&b===0x69513e));
  assert.ok(calls.some(([f,a,b])=>f==='lineTo'&&a===19.2&&b===0));
+});
+
+test('hilt occlusion can leave steel visible without drawing any wood over the palm',()=>{
+ const calls=[];const g={};for(const fn of ['fillStyle','lineStyle','beginPath','moveTo','lineTo','closePath','fillPath','strokePath'])
+  g[fn]=(...x)=>{calls.push([fn,...x]);return g;};
+ drawAssassinDaggerA(g,19.2,80,false);
+ assert.ok(calls.some(([f,a])=>f==='fillStyle'&&a===0xb7aa9c));
+ assert.ok(!calls.some(([f,a,b])=>f==='lineStyle'&&b===0x69513e));
+ calls.length=0;drawAssassinDaggerHilt(g,80);
+ assert.ok(calls.some(([f,a,b])=>f==='lineStyle'&&b===0x69513e));
+ assert.ok(!calls.some(([f])=>f==='fillStyle'));
+ for(const [d,rx,lx] of [['s',-14,13],['n',13,-14]]){
+  const [a,b]=restingAssassinDaggers(d,{x:rx},{x:lx});
+  assert.equal(Math.sign(Math.cos(a)),Math.sign(rx));assert.equal(Math.sign(Math.cos(b)),Math.sign(lx));
+  assert.ok(Math.sin(a)>.97&&Math.sin(b)>.97);
+ }
+ assert.equal(restingAssassinDaggers('e',{x:-14},{x:13}),null);
 });

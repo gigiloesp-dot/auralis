@@ -1,5 +1,5 @@
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
-import {drawAssassinDaggerA} from './animations/assassinStarterDaggers.js';
+import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from './animations/assassinStarterDaggers.js';
 import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {itemDefinition} from '../equipment/items.js';
@@ -29,17 +29,30 @@ export class CharacterEquipmentLayers{
   this.reference=entry.key==='actor-warrior-base'&&context&&scene.textures?new WarriorReferenceLayers(scene,hero,entry,this.root,context.parent,context.sprite):null;
  }
  get commandCount(){return Object.entries(this.slots).reduce((n,[slot,node])=>n+(slot==='weapon'?this.weapon.primary.commandBuffer.length+this.weapon.secondary.commandBuffer.length:node.commandBuffer.length),0)+(this.reference?.visibleParts||0);}
+ equipmentUnderlay(){
+  if(!this.underlay){
+   const {scene,parent,sprite}=this.depthContext;
+   this.underlay=scene.add.container(0,0);
+   parent.addAt(this.underlay,Math.max(0,parent.getIndex(sprite)));
+  }
+  return this.underlay;
+ }
+ syncDaggerHiltNodes(split){
+  if(split&&!this.daggerHilts){
+   const under=this.equipmentUnderlay();
+   const add=this.depthContext.scene.add;this.daggerHilts=[add.graphics(),add.graphics()];
+   under.add(this.daggerHilts);
+  }else if(!split&&this.daggerHilts){
+   for(const hilt of this.daggerHilts)hilt.destroy();
+   this.daggerHilts=null;
+  }
+ }
  placeGearDepth(kind,direction,hasShield,starter=null){
   if(!this.depthContext)return;
-  const {scene,parent,sprite}=this.depthContext;
   // Move the existing graphics instead of drawing a duplicate. This keeps
   // the exact visible weapon transform as the origin of its effect.
   const behind=(node,front,showBehind)=>{
-   if(showBehind&&!this.underlay){
-    this.underlay=scene.add.container(0,0);
-    parent.addAt(this.underlay,Math.max(0,parent.getIndex(sprite)));
-   }
-   const layer=showBehind?this.underlay:front;
+   const layer=showBehind?this.equipmentUnderlay():front;
    if(node.parentContainer!==layer)layer.add(node);
   };
   if(kind||this.underlay)behind(this.weapon.primary,this.weapon.root,!!kind&&kind!=='cannon'&&(starter?starter.rear:equipmentHandIsRear(direction,kind==='bow'?'left':'right')));
@@ -97,6 +110,9 @@ export class CharacterEquipmentLayers{
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture}):null;
+  const daggerA=kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS;
+  const splitDagger=daggerA&&!!this.depthContext;
+  this.syncDaggerHiltNodes(splitDagger);
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow);
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'?a.leftHand:a.rightHand,attack=a.bank==='attack';
@@ -123,8 +139,18 @@ export class CharacterEquipmentLayers{
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
    if(attack&&!pose.skillGesture&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
-  }else if(kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS){
-   drawAssassinDaggerA(primary,length,h);drawAssassinDaggerA(secondary,length,h);this.muzzlePoint={x:length,y:0};
+  }else if(daggerA){
+   const rest=state==='idle'?restingAssassinDaggers(direction,a.rightHand,a.leftHand):null;
+   if(rest)[primary.rotation,secondary.rotation]=rest;
+   for(const [i,blade] of [primary,secondary].entries()){
+    const hilt=this.daggerHilts?.[i];
+    if(hilt){
+     hilt.clear();hilt.setPosition(blade.x,blade.y).setRotation(blade.rotation);
+     drawAssassinDaggerHilt(hilt,h);
+    }
+    drawAssassinDaggerA(blade,length,h,!hilt);
+   }
+   this.muzzlePoint={x:length,y:0};
   }else if(kind==='staff'){
    line(primary,0x785738,Math.max(3,h*.045),[[-h*.13,0],[length,0]]);
    primary.fillStyle(color,1).fillCircle(length,0,h*.065).lineStyle(1.2,0xe2f2ff,1).strokeCircle(length,0,h*.065);

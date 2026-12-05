@@ -41,6 +41,40 @@ const slots=['chest','gloves','pants','boots','weapon'];
    assert.equal(await icon.evaluate(n=>n.innerHTML),portraits[i],slot);
   }
   if(classId==='assassin'){
+   const avatar=panel.locator('.equipment-avatar');const armed=await avatar.getAttribute('src');
+   const points=await p.evaluate(()=>{
+    const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;
+    a.update('idle',Math.PI/2,0);
+    return ['rightHand','leftHand'].map(side=>{
+     const h=a.layers.anchors[side];
+     return [Math.round(160+2.65*h.x),Math.round(246+2.65*h.y)];
+    });
+   });
+   await p.evaluate(()=>{
+    const s=Auralis.game.scene.getScene('world');
+    window.fixtureWeapon=s.hero.equipment.weapon;delete s.hero.equipment.weapon;s.equipmentPanel.render();
+   });
+   await p.waitForFunction(()=>{const a=document.querySelector('.equipment-avatar');return a?.dataset.previewStatus==='ready'&&!JSON.parse(a.dataset.previewEquipment||'{}').weapon;});
+   const bare=await avatar.getAttribute('src');
+   const strokes=await p.evaluate(async({armed,bare,points})=>{
+    async function pixels(url){const i=new Image();i.src=url;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;
+     const ctx=c.getContext('2d');ctx.drawImage(i,0,0);return {p:ctx.getImageData(0,0,c.width,c.height).data,w:c.width};}
+    const [a,b]=await Promise.all([pixels(armed),pixels(bare)]);
+    let diff=0;for(let i=0;i<a.p.length;i+=4)if(a.p[i+3]>35&&b.p[i+3]<8)diff++;
+    return {diff,grips:points.map(([x,y])=>{let samples=0,changed=0;
+     for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+      const n=((y+j)*b.w+x+k)*4;
+      if(b.p[n+3]<250)continue;
+      samples++;if(a.p.slice(n,n+4).some((v,i)=>Math.abs(v-b.p[n+i])>1))changed++;
+     }return {samples,changed};
+    })};
+   },{armed,bare,points});
+   if(process.env.ASSASSIN_GRIP_PNG)require('node:fs').writeFileSync(process.env.ASSASSIN_GRIP_PNG,Buffer.from(armed.split(',')[1],'base64'));
+   assert.ok(strokes.diff>100,JSON.stringify(strokes));
+   assert.ok(strokes.grips.every(g=>g.samples>=8&&g.changed===0),JSON.stringify({strokes,points}));
+   await p.evaluate(()=>{
+    const s=Auralis.game.scene.getScene('world');s.hero.equipment.weapon=window.fixtureWeapon;delete window.fixtureWeapon;s.equipmentPanel.render();
+   });
    await panel.locator('header button').tap();await resumeGame(p);
    await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.painted?.wardrobe?.drawn.size===4);
    const fit=await p.evaluate(async()=>{
@@ -56,7 +90,13 @@ const slots=['chest','gloves','pants','boots','weapon'];
        o.originY!==body.originY||o.rotation!==body.rotation||o.x!==body.x||o.y!==body.y||a.layers.slots[slot].visible)
        throw Error(slot+' did not fit '+state+' '+String(body.frame.name));
      }
-     if(!a.layers.weapon.primary.commandBuffer.length||!a.layers.weapon.secondary.commandBuffer.length)throw Error('Missing matching daggers');
+     const {primary,secondary}=a.layers.weapon;
+     if(!primary.commandBuffer.length||!secondary.commandBuffer.length)throw Error('Missing matching daggers');
+     for(const [i,blade] of [primary,secondary].entries()){
+      const grip=a.layers.daggerHilts?.[i];
+      if(!grip?.commandBuffer.length||grip.x!==blade.x||grip.y!==blade.y||grip.rotation!==blade.rotation||a.root.getIndex(grip.parentContainer)>=a.root.getIndex(body))
+       throw Error('Hilt does not follow the hand under the body '+state+' '+String(body.frame.name));
+     }
      tested++;
     }
     for(let d=0;d<8;d++){
@@ -72,7 +112,7 @@ const slots=['chest','gloves','pants','boots','weapon'];
     for(const slot of [...order,'weapon']){
      delete h.equipment[slot];a.update('idle',Math.PI/4,.016);
      if(slot==='weapon'){
-      if(a.layers.hasWeapon||a.layers.weapon.primary.commandBuffer.length||a.layers.weapon.secondary.commandBuffer.length)throw Error('Bare fists still render weapons');
+      if(a.layers.hasWeapon||a.layers.daggerHilts||a.layers.weapon.primary.commandBuffer.length||a.layers.weapon.secondary.commandBuffer.length)throw Error('Bare fists still render weapons');
      }else if(w.views[slot].visible||a.layers.slots[slot].visible||order.some(k=>k!==slot&&!w.views[k].visible))throw Error('Removed wrong piece '+slot);
      h.equipment[slot]=original[slot];
     }
