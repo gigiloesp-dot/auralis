@@ -1,3 +1,4 @@
+import {ASSASSIN_TIER_KEY,assassinTier,assassinDaggerPose,registerAssassinDaggers} from './AssassinTierProfile.js';
 import {PALADIN_TIER_KEY,paladinTier,paladinWeaponPose} from './PaladinTierProfile.js';
 import {MAGE_TIER_KEY,mageTier,mageTierStaffPose} from './MageTierProfile.js';
 import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
@@ -69,6 +70,25 @@ export class CharacterEquipmentLayers{
    this.underlay.scaleY=this.root.scaleY;this.underlay.alpha=this.root.alpha;
   }
  }
+ placeAssassinTierDaggers(tier,nodes,length){
+  const scene=this.depthContext?.scene;
+  if(!scene?.textures.exists(ASSASSIN_TIER_KEY)||nodes.some(n=>!n.parentContainer))return false;
+  registerAssassinDaggers(scene.textures.get(ASSASSIN_TIER_KEY));
+  const parts=this.assassinTierArt??={};
+  // Keep the rear hilt beneath the painted fist; only the blade follows the
+  // front/back depth of the hand. Both halves share the same exact grip.
+  const under=this.equipmentUnderlay();
+  under.setPosition(this.root.x,this.root.y).setRotation(this.root.rotation).setScale(this.root.scaleX,this.root.scaleY).setAlpha(this.root.alpha);
+  for(const [side,node] of nodes.entries())for(const part of ['hilt','blade']){
+   const {frame,originX,scale}=assassinDaggerPose(tier,side,part,length);
+   const id=side+'-'+part,im=parts[id]??(parts[id]=scene.add.image(0,0,ASSASSIN_TIER_KEY,frame).setOrigin(originX,.5));
+   const parent=part==='hilt'?under:node.parentContainer;
+   if(im.parentContainer!==parent)parent.add(im);
+   if(im.frame.name!==frame)im.setFrame(frame);
+   im.setPosition(node.x,node.y).setRotation(node.rotation).setScale(scale).setVisible(true);
+  }
+  return true;
+ }
  placePaladinStarterArt(part,node,x,y,rotation,width,height,edge=1){
   const scene=this.depthContext?.scene,art=PALADIN_WEAPON_ART[part],parent=node.parentContainer;
   if(!parent||!scene?.textures.exists(art.key))return false;
@@ -133,6 +153,7 @@ export class CharacterEquipmentLayers{
   this.reference?.update(frame,direction,state,pose,transform);
   if(this.paladinStarterArt)for(const im of Object.values(this.paladinStarterArt))im.setVisible(false);
   if(this.paladinTierArt)for(const im of Object.values(this.paladinTierArt))im.setVisible(false);
+  if(this.assassinTierArt)for(const im of Object.values(this.assassinTierArt))im.setVisible(false);
   const a=this.anchors=bodyAttachments(this.entry,frame,direction,state,pose),h=a.height,w=a.width;
   const gear=this.hero?.equipment||{},classId=this.hero?.classId||'warrior';
   const light=['archer','assassin','mage'].includes(classId),dwarf=this.entry.bodyDwarf||this.entry.bodyType==='adult-dwarf';
@@ -193,6 +214,7 @@ export class CharacterEquipmentLayers{
    if(!mageStaffB&&this.mageStarterStaffArt.parentContainer!==this.weapon.root)this.weapon.root.add(this.mageStarterStaffArt);
   }
   const daggerA=kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS;
+  const daggerTier=kind==='daggers'&&classId==='assassin'&&this.depthContext?.scene.textures.exists(ASSASSIN_TIER_KEY)?assassinTier(gear.weapon,'weapon'):0;
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow,pose.warriorGreatsword&&state==='attack');
@@ -239,10 +261,11 @@ export class CharacterEquipmentLayers{
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
    if(attack&&!pose.skillGesture&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
-  }else if(daggerA){
+  }else if(daggerA||daggerTier){
    const rest=state==='idle'?restingAssassinDaggers(direction,a.rightHand,a.leftHand):null;
    if(rest)[primary.rotation,secondary.rotation]=rest;
-   for(const [i,blade] of [primary,secondary].entries()){
+   const nodes=[primary,secondary];
+   if(!daggerTier||!this.placeAssassinTierDaggers(daggerTier,nodes,length))for(const [i,blade] of nodes.entries()){
     const hilt=this.daggerHilts?.[i];
     if(hilt){
      hilt.clear();hilt.setPosition(blade.x,blade.y).setRotation(blade.rotation);
@@ -315,5 +338,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of [...Object.values(this.paladinStarterArt||{}),...Object.values(this.paladinTierArt||{})])im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of [...Object.values(this.paladinStarterArt||{}),...Object.values(this.paladinTierArt||{}),...Object.values(this.assassinTierArt||{})])im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

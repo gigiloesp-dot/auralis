@@ -114,7 +114,7 @@ export class PaintedActor{
   if(state==='death'){this.deathTime+=dt;this.sprite.rotation=this.entry.drawnDeath?0:Math.min(1,this.deathTime/.5)*1.2;this.sprite.alpha=1-Math.min(1,this.deathTime/.5)*.35;}
   else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:elfAttack?0:basic?.lean||0;this.sprite.alpha=1;}
   if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special'&&!skillDrawn)this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
-  const fittedSlots=this.wardrobe?.update();
+  const fittedSlots=this.wardrobe?.update(p.direction);
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
   if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn||elfAttack?null:runAnchors,attackAnchors:attackDrawn||skillDrawn||elfAttack?runAnchors:null,daggerAngles:elfAttack?.daggerAngles},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);

@@ -1,3 +1,4 @@
+import {assassinTier,assassinTierIcon} from '../characters/AssassinTierProfile.js';
 import {ASSASSIN_A_DAGGERS,ASSASSIN_A_PIECES} from '../characters/AssassinStarterWardrobe.js';
 // Item views preserve the same cloth, neutral steel, bronze and wooden grips
 // as the equipped A sprite; rarity colors only the surrounding frame.
@@ -11,8 +12,9 @@ const art={
 };
 export function fittedAssassinItemArt(item,definition,classId){
  if(item?.id===ASSASSIN_A_DAGGERS&&definition?.slot==='weapon')return {key:'daggers-a',shape:art.weapon,theme:'assassin'};
+ const slot=definition?.slot,tier=classId==='assassin'||slot==='weapon'?assassinTier(item,slot):0;
+ if(tier)return {theme:'assassin',key:slot+'-tier-'+tier,shape:assassinTierIcon(tier,slot)};
  if(classId!=='assassin')return null;
- const slot=definition?.slot;
  if(!ASSASSIN_A_PIECES[slot]?.includes(item?.id))return null;
  return {key:slot,shape:art[slot],theme:'assassin'};
 }
