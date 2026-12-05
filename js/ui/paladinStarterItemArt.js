@@ -1,3 +1,4 @@
+import {paladinTier,paladinTierIcon} from '../characters/PaladinTierProfile.js';
 import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART,PALADIN_LINEN_PIECES} from '../characters/PaladinStarterWardrobe.js';
 
 const image=(url,body)=>'<image href="'+url+'" '+body+'/>';
@@ -9,6 +10,8 @@ const art={
 };
 export function fittedPaladinItemArt(item,definition,classId){
  const slot=definition?.slot;
+ const tier=classId==='paladin'||slot==='weapon'?paladinTier(item,slot):0;
+ if(tier)return {theme:'paladin',key:slot+'-tier-'+tier,shape:paladinTierIcon(tier,slot)};
  if(item?.id===PALADIN_STARTER_SWORD&&slot==='weapon')
   return {theme:'paladin',key:'sword-a',shape:'<g transform="rotate(-45 24 24)">'+image(PALADIN_WEAPON_ART.sword.url,'x="1" y="17" width="46" height="14"')+'</g>'};
  if(item?.id===PALADIN_STARTER_SHIELD&&slot==='shield')

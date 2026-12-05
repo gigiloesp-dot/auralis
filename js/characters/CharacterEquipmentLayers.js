@@ -1,3 +1,4 @@
+import {PALADIN_TIER_KEY,paladinTier,paladinWeaponPose} from './PaladinTierProfile.js';
 import {MAGE_TIER_KEY,mageTier,mageTierStaffPose} from './MageTierProfile.js';
 import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
 import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from './PaladinStarterWardrobe.js';
@@ -77,6 +78,17 @@ export class CharacterEquipmentLayers{
   im.setPosition(x,y).setRotation(rotation).setDisplaySize(width*edge,height).setVisible(true);
   return true;
  }
+ placePaladinTierArt(part,tier,node,length,edge=1){
+  const scene=this.depthContext?.scene,parent=node.parentContainer;
+  if(!parent||!scene?.textures.exists(PALADIN_TIER_KEY))return false;
+  const {frame,origin,size}=paladinWeaponPose(part,tier,length,edge);
+  const views=this.paladinTierArt??={};
+  const im=views[part]??(views[part]=scene.add.image(0,0,PALADIN_TIER_KEY,frame).setOrigin(...origin));
+  if(im.parentContainer!==parent)parent.addAt(im,parent.getIndex(node)+1);
+  if(im.frame.name!==frame)im.setFrame(frame);
+  im.setPosition(node.x,node.y).setRotation(node.rotation).setDisplaySize(...size).setVisible(true);
+  return true;
+ }
  placeMageStarterStaff(primary,length){
   const scene=this.depthContext?.scene,parent=primary.parentContainer;
   if(!parent||!scene?.textures?.exists(MAGE_STARTER_STAFF_KEY))return false;
@@ -119,7 +131,8 @@ export class CharacterEquipmentLayers{
   if(this.depthContext)this.root.scaleY=Number.isFinite(transform.scaleY)?transform.scaleY:1;
   this.root.alpha=state==='death'?.5:state==='hurt'?.7:1;
   this.reference?.update(frame,direction,state,pose,transform);
-  for(const im of Object.values(this.paladinStarterArt||{}))im.setVisible(false);
+  if(this.paladinStarterArt)for(const im of Object.values(this.paladinStarterArt))im.setVisible(false);
+  if(this.paladinTierArt)for(const im of Object.values(this.paladinTierArt))im.setVisible(false);
   const a=this.anchors=bodyAttachments(this.entry,frame,direction,state,pose),h=a.height,w=a.width;
   const gear=this.hero?.equipment||{},classId=this.hero?.classId||'warrior';
   const light=['archer','assassin','mage'].includes(classId),dwarf=this.entry.bodyDwarf||this.entry.bodyType==='adult-dwarf';
@@ -183,6 +196,11 @@ export class CharacterEquipmentLayers{
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow,pose.warriorGreatsword&&state==='attack');
+  const shieldTier=classId==='paladin'?paladinTier(gear.shield,'shield'):0;
+  if(shieldTier&&pose.registeredAnchors){
+   const node=this.slots.shield,edge=['e','w'].includes(direction)?.77:1;
+   if(this.placePaladinTierArt('shield',shieldTier,node,h*.30,edge))node.clear();
+  }
   if(classId==='paladin'&&pose.registeredAnchors&&gear.shield?.id===PALADIN_STARTER_SHIELD){
    const node=this.slots.shield,shieldH=h*.28,edge=['e','w'].includes(direction)?.82:1;
    if(!this.placePaladinStarterArt('shield',node,node.x,node.y,node.rotation,shieldH*57/82,shieldH,edge))
@@ -205,7 +223,10 @@ export class CharacterEquipmentLayers{
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   if(classId==='paladin'&&Number.isFinite(pose.paladinBladeAngle))primary.rotation=pose.paladinBladeAngle;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:classId==='paladin'?.29:.36);
-  if(classId==='paladin'&&gear.weapon.id===PALADIN_STARTER_SWORD&&pose.registeredAnchors&&
+  const swordTier=classId==='paladin'&&kind==='sword'?paladinTier(gear.weapon,'weapon'):0;
+  if(swordTier&&pose.registeredAnchors&&this.placePaladinTierArt('sword',swordTier,primary,length)){
+   this.muzzlePoint={x:length,y:0};
+  }else if(classId==='paladin'&&gear.weapon.id===PALADIN_STARTER_SWORD&&pose.registeredAnchors&&
     this.placePaladinStarterArt('sword',primary,primary.x,primary.y,primary.rotation,length/.81,length/.81*.28)){
    this.muzzlePoint={x:length,y:0};
   }else if(archerBow){
@@ -294,5 +315,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of [...Object.values(this.paladinStarterArt||{}),...Object.values(this.paladinTierArt||{})])im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

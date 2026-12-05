@@ -46,9 +46,9 @@ export function fittedClothPipeline(scene,{pipelineName,textureKey,cell,columns,
    this.cloth=source.glTexture;
    this.set1i('uClothSampler',1);
    this.set4f('uMaskBounds',frame.u0,frame.v0,1/(frame.u1-frame.u0),1/(frame.v1-frame.v0));
-   const {width:w,height:h}=cell,[padX,padY]=padding(fit.slot);
+   const {width:w,height:h}=cell,[padX,padY,right=padX,bottom=padY]=padding(fit.slot);
    this.set4f('uClothBounds',(w*columns[fit.slot]+padX)/source.width,((fit.tier-1)*h+padY)/source.height,
-    (w-2*padX)/source.width,(h-2*padY)/source.height);
+    (w-padX-right)/source.width,(h-padY-bottom)/source.height);
    this.set2f('uWardrobeFacing',fit.side,fit.rear);
   }
   onBeforeFlush(){

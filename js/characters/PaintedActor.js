@@ -203,7 +203,7 @@ export class PaintedActor{
   sprite.alpha=1-fall*.35;
   if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!active)sprite.setTint(0xffedb5);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.paladinGaitPace=pace;this.paladinSkillFrame=active?.frame??null;
-  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,fittedSlots:this.wardrobe?.update(),registeredAnchors:a.anchors,aimAngle:angle,paladinBladeAngle:a.bladeAngle,paladinShieldAngle:a.shieldAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,fittedSlots:this.wardrobe?.update(direction,a.anchors),registeredAnchors:a.anchors,aimAngle:angle,paladinBladeAngle:a.bladeAngle,paladinShieldAngle:a.shieldAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
  }
  updateRefreshedSwordsman(p,state,angle,dt,pose){
   const hasAtlas=this.scene.textures.exists(SWORDSMAN_TEXTURE);
