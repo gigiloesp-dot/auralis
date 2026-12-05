@@ -12,7 +12,7 @@ import {derivedAttributes} from '../js/systems/attributes.js';
 
 test('Expanded class passives are trainable; no passive is assignable to a combat slot',()=>{
  for(const classId of Object.keys(CLASSES)){
-  const ranked=['archer','assassin','warrior','paladin'].includes(classId);
+  const ranked=['archer','assassin','warrior','paladin','mage'].includes(classId);
   const hero=createCharacter({classId,level:42,skillPoints:10,learnedSkills:{[classId+'_0']:2},skillSlots:[classId+'_0',null,null,null]}),before=JSON.stringify(hero);
   for(const passive of getPassiveSkills(classId)){
    assert.equal(passive.type,'passive');assert.equal(passive.automatic,true);assert.ok(passive.level>=1&&passive.level<=56);if(ranked)assert.equal(passive.maxRank,5);else assert.equal(passive.rank,1);
@@ -28,7 +28,7 @@ test('displayed class defense is already applied by real incoming-damage rules w
  for(const classId of Object.keys(CLASSES)){
   const hero=createCharacter({classId}),spec=combatSpec(classId),guard=getPassiveSkills(classId)[0];
   // Warrior and Paladin now show six learned traits, not the two automatic reference cards.
-  if(!['warrior','paladin'].includes(classId)){assert.ok(guard.description.includes(String(spec.defense)));assert.ok(guard.description.includes(String(spec.magicDefense)));}
+  if(!['warrior','paladin','mage'].includes(classId)){assert.ok(guard.description.includes(String(spec.defense)));assert.ok(guard.description.includes(String(spec.magicDefense)));}
   assert.deepEqual(hero.learnedSkills,{});assert.deepEqual(normalizeSkillSlots(hero),[null,null,null,null]);
   const system={hero,buffs:{},safe:()=>false,label:()=>{},onChange:()=>{}};
   for(const magic of [false,true]){
@@ -51,5 +51,5 @@ test('all six class passive entries and their tabs have complete RU/EN/ES text a
    assert.notEqual(skillPanelText('active',language),skillPanelText('passive',language));
   }
  }
- assert.equal(ids.size,28);
+ assert.equal(ids.size,32);
 });

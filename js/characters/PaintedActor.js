@@ -1,6 +1,7 @@
+import {MAGE_SKILL_KEY,mageSkillPose} from './animations/mageSkillPoses.js';
+import {paintMageSkill} from './animations/mageSkillVfx.js';
 import {MAGE_COMBO_KEY,mageComboPose} from './animations/mageCombo.js';
-import {MAGE_GAIT_KEY,MAGE_PREVIOUS_CASTS,mageGaitPace,advanceMageGait,mageGaitPose} from './animations/mageGait.js';
-import {nativeHandSockets} from './neutralHandSockets.js';
+import {MAGE_GAIT_KEY,mageGaitPace,advanceMageGait,mageGaitPose} from './animations/mageGait.js';
 import {PaladinStarterWardrobe} from './PaladinStarterWardrobe.js';
 import {PALADIN_GAIT_KEY,paladinGaitPace,advancePaladinGait,paladinGaitPose} from './animations/paladinGait.js';
 import {paladinSkillPose} from './animations/paladinSkillPoses.js';
@@ -112,26 +113,29 @@ export class PaintedActor{
   const pace=state==='run'&&gaitReady?mageGaitPace(pose.joystickMagnitude??0):null;
   if(pace)this.magePhase=advanceMageGait(this.magePhase??0,direction,pace,pose.travelDistance??0,angle);
   const a=mageGaitPose(direction,pace,this.magePhase??0,this.entry.scale);
-  // Until the new combat pack is approved, keep the exact original casting
-  // sprite and its staff socket for the original active portion of a cast.
   const combo=state==='attack'&&this.scene.textures.exists(MAGE_COMBO_KEY)?mageComboPose(direction,pose,this.entry.scale):null;
-  const casting=!combo&&p.bank==='attack'&&this.scene.textures.exists(MAGE_PREVIOUS_CASTS.key);
-  this.mageCombo=combo;
-  const key=combo?.key??(casting?MAGE_PREVIOUS_CASTS.key:gaitReady?a.key:this.entry.key);
-  const frame=combo?.frame??(casting?p.frame:gaitReady?a.frame:'idle/'+direction);
+  const skill=state==='special'&&this.scene.textures.exists(MAGE_SKILL_KEY)?mageSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
+  const drawn=skill||combo;this.mageCombo=combo;this.mageSkill=skill;
+  const key=drawn?.key??(gaitReady?a.key:this.entry.key);
+  const frame=drawn?.frame??(gaitReady?a.frame:'idle/'+direction);
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,combo?.baseline??(casting?MAGE_PREVIOUS_CASTS.baseline:gaitReady?a.baseline:a.nativeBaseline));
+  sprite.setOrigin(.5,drawn?.baseline??(gaitReady?a.baseline:a.nativeBaseline));
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0;
-  const scale=casting?MAGE_PREVIOUS_CASTS.scale:this.entry.scale*((combo||gaitReady)?2:1);
-  sprite.setScale(scale,scale*(1+breath));
+  const scale=this.entry.scale*(drawn?.pixelScale??((drawn||gaitReady)?2:1));
+  sprite.setScale(scale,this.entry.scale*(drawn?.pixelScaleY??scale/this.entry.scale)*(1+breath));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:state==='attack'&&!combo?pose.basic?.lean||0:0;
   sprite.alpha=1-fall*.35;
-  if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special')sprite.setTint(0xc9e8ff);else sprite.clearTint();
-  this.currentFrame=frame;this.poseBank=combo?.bank??(casting?'attack':a.bank);this.directionAngle=angle;this.mageGaitPace=pace;
-  const registeredAnchors=combo?.anchors??(casting?nativeHandSockets({...this.entry,scale:MAGE_PREVIOUS_CASTS.scale},p.frame):a.anchors);
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,aimAngle:angle,mageStaffAngle:combo?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
+  this.currentFrame=frame;this.poseBank=drawn?.bank??a.bank;this.directionAngle=angle;this.mageGaitPace=pace;
+  const registeredAnchors=drawn?.anchors??a.anchors;
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  if(skill){
+   if(!this.mageSkillEffects){this.mageSkillEffects=this.scene.add.graphics();this.root.add(this.mageSkillEffects);}
+   this.mageSkillEffects.clear().setVisible(true);
+   paintMageSkill(this.mageSkillEffects,skill,angle,this.layers?.hasWeapon);
+  }else if(this.mageSkillEffects?.visible)this.mageSkillEffects.clear().setVisible(false);
  }
  updateRefreshedPaladin(direction,state,angle,dt,pose){
   const gaitReady=this.scene.textures.exists(PALADIN_GAIT_KEY);
@@ -230,5 +234,5 @@ export class PaintedActor{
    return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
   }
   if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.mageSkillEffects?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
 }

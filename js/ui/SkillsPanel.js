@@ -24,7 +24,7 @@ export class SkillsPanel{
  persistAssignment(change){const h=this.scene.hero,previous=h.skillSlots;if(!change())return;let saved=false;try{saved=this.scene.save()!==false;}catch{}if(!saved){h.skillSlots=previous;this.message='saveFailed';}else{this.message='';this.scene.refreshSkillSlots?.();}this.pendingSlot=null;this.render();}
  chooseSlot(skill,slot){const h=this.scene.hero;if(skillRank(h,skill.id)<1||h.level<skill.level)return;const assigned=normalizeSkillSlots(h)[slot-1];if(assigned&&assigned!==skill.id){this.pendingSlot={id:skill.id,slot};this.render();}else this.persistAssignment(()=>assignSkillSlot(h,skill.id,slot));}
  render(){
-  const h=this.scene.hero,skills=getSkills(h.classId,this.language),r=this.root,oldTree=r.querySelector('.skill-tree'),oldBody=r.querySelector('.skill-detail-body'),horizontal=['archer','assassin','warrior','paladin'].includes(h.classId);
+  const h=this.scene.hero,skills=getSkills(h.classId,this.language),r=this.root,oldTree=r.querySelector('.skill-tree'),oldBody=r.querySelector('.skill-detail-body'),horizontal=['archer','assassin','warrior','paladin','mage'].includes(h.classId);
   if(horizontal&&oldTree?.dataset.skillLane&&this.opened)this.carouselLeft[oldTree.dataset.skillLane]=oldTree.scrollLeft;
   const scroll={top:oldTree?.scrollTop||0,left:horizontal?this.carouselLeft[this.selected]:(oldTree?.scrollLeft||0),detail:this.renderedDetailId===this.detailId?(oldBody?.scrollTop||0):0};
   if(!this.draft)this.draft=createSkillDraft(h);r.replaceChildren();r.classList.toggle('skill-compact-panel',horizontal);
@@ -124,7 +124,7 @@ export class SkillsPanel{
   body.append(el('p',this.tt('type')+': '+skillPanelText('active',this.language),'skill-stat'),el('p',this.t('Требуемый уровень: ')+skill.level+' · '+this.t('Изучено: ')+savedRank+' / 5'+(rank!==savedRank?' · '+this.tt('draft')+' '+rank:''),'skill-stat'),el('p',this.tt('purpose')+': '+skill.description));
   body.append(el('h4',this.tt('current')),el('p',rank?skillDescription(skill,rank,effect,this.language):this.tt('unlearned'),'skill-note skill-current-rank'));if(rank)for(const line of skillAdditionalDetails(skill,rank,h,this.language))body.append(el('p',line,'skill-note skill-current-value'));
   if(rank<5){body.append(el('h4',this.tt('next')),el('p',skillDescription(skill,rank+1,effect,this.language),'skill-note skill-next-rank'));for(const line of skillAdditionalDetails(skill,rank+1,h,this.language))body.append(el('p',line,'skill-note skill-next-value'));}else body.append(el('p',this.tt('max'),'skill-note'));
-  if(rank<5&&['archer','assassin','warrior','paladin'].includes(h.classId))body.append(el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
+  if(rank<5&&['archer','assassin','warrior','paladin','mage'].includes(h.classId))body.append(el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
   if(locked)body.append(el('p',this.t('Навык пока недоступен по уровню.'),'skill-unavailable'));else if(rank<5&&this.draft.points<1)body.append(el('p',this.tt('noPoints'),'skill-unavailable'));
   if(savedRank>0&&!locked){
    body.append(el('h4',slot?this.t('Установлен в слот ')+slot:this.t('Добавить в слот')));

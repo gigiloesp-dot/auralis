@@ -2,10 +2,6 @@ import {mageGaitFrames} from './mageGaitFrames.js';
 import {advanceAssassinGait} from './assassinElfGait.js';
 export const MAGE_GAIT_KEY='actor-mage-gait';
 export const MAGE_GAIT_DIR='assets/actors/heroes/base/mage-gait/';
-export const MAGE_PREVIOUS_CASTS=Object.freeze({
- key:'actor-mage-previous-casts',textureURL:'assets/actors/heroes/base/mage-previous-casts.webp',
- atlasURL:'assets/actors/heroes/base/mage-previous-casts.json', scale:82/216, baseline:226/256,
-});
 export const MAGE_DIRECTIONS=Object.freeze(['e','se','s','sw','w','nw','n','ne']);
 const FIELDS=['head','neck','hips','rightShoulder','leftShoulder','rightElbow','leftElbow','rightHand','leftHand','rightHip','leftHip','rightKnee','leftKnee','rightFoot','leftFoot','rightAnkle','leftAnkle'];
 const data=new DataView(Uint8Array.from(atob(mageGaitFrames),c=>c.charCodeAt(0)).buffer);

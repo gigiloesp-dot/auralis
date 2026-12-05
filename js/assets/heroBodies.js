@@ -4,7 +4,7 @@ import {elfStaticCalibration} from '../characters/animations/assassinElfGait.js'
 const bodies={
  warrior:{height:80,width:34,feet:[246,227.5,221,218],heights:[197.5,177.5,177.5,168]},
  archer:{height:80,width:31,feet:[242,219,210.5,215.5],heights:[184,156,159.5,154]},
- mage:{height:82,width:31,feet:[246,246,246,226],heights:[201,201,201,189.5*(216/201)]},
+ mage:{height:82,width:31,feet:[246,246,246,246],heights:[201,201,201,201]},
  paladin:{height:82,width:36,feet:[246,246,246,246],heights:[201,201,201,201]},
  assassin:{height:80,width:32,feet:[233.5,238,238,238],heights:[178.5,178.5,178.5,178.5],bodyType:'adult-elf'},
  cannoneer:{height:62,width:42,feet:[229,219,208.5,198],heights:[134,140,138.5,120.5],bodyType:'adult-dwarf'}

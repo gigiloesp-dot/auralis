@@ -39,7 +39,7 @@ test('Warrior adds 10 stable IDs and 6 ranked passives, localized and gated with
   assert.ok(pass.every(s=>passiveRankDescription(s.key,5,lang,'warrior').length>0));
   for(const skill of [...list,...pass]){const r=[1,2,3,4,5].map(x=>skillRankLevel(skill,x));assert.equal(r[0],skill.level);assert.ok(r[4]<=54&&r.every((v,i)=>!i||v>r[i-1]));}
  }
- assert.equal(getSkills('mage').length,5);assert.equal(getSkills('archer').length,15);assert.equal(getRankedPassives('assassin').length,6);
+ assert.equal(getSkills('cannoneer').length,5);assert.equal(getSkills('archer').length,15);assert.equal(getRankedPassives('assassin').length,6);
  const novice=hero({level:5,skillPoints:2,learnedSkills:{warrior_1:4},skillSlots:[null,null,'warrior_1',null]});
  assert.equal(learnSkill(novice,'warrior_1'),false);
  assert.equal(learnSkill(novice,'passive_warrior_steadyGrip'),true);

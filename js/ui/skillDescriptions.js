@@ -1,3 +1,4 @@
+import {MAGE_AREAS,MAGE_SKILL_RELEASE,MAGE_SKILL_RANGES,mageRankValues,magePassiveRank} from '../skills/mageExpansion.js';
 import {paladinRankValues,paladinPassiveRank,PALADIN_SKILL_RANGES} from '../skills/paladinExpansion.js';
 import {warriorRankValues,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
 import {assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
@@ -10,6 +11,16 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
+ if(skill.expansionFamily==='mage'){
+  const v=mageRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
+  const utility={
+   mageIceStep:t.guard+': '+v.stepReduction+'% · '+t.duration+': '+v.stepMs/1000+' '+s,
+   mageMirror:t.absorb+': '+v.mirrorHp+'% · '+t.duration+': '+v.mirrorMs/1000+' '+s,
+   mageRenewal:trio('Возврат максимальных ОМ','Maximum MP restored','PM máximos recuperados')+': '+v.renewalMp+'%',
+   mageAurora:t.rage+': +'+v.auroraBonus+'% · '+t.duration+': '+v.auroraMs/1000+' '+s,
+  };
+  if(utility[effect])return t.rank+' '+r+': '+utility[effect];
+ }
  if(skill.expansionFamily==='paladin'){
   const v=paladinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
   const utility={
@@ -63,6 +74,24 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansionFamily==='mage'){
+  const v=mageRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru);
+  const reach=()=>t.range+': '+MAGE_SKILL_RANGES[skill.effect]+' '+t.units;
+  const ordinary=trio('Замедляет только обычных врагов.','Slows ordinary enemies only.','Solo ralentiza a los enemigos normales.');
+  const values={
+   magePrism:[reach(),t.targets+': 4'],
+   mageIceStep:[radius(MAGE_AREAS.step),t.speed+': 55% · '+v.frostSlowMs/1000+' '+t.s,ordinary],
+   mageRune:[reach(),radius(MAGE_AREAS.rune),t.after+' '+(MAGE_SKILL_RELEASE.runeBlast-MAGE_SKILL_RELEASE.rune)/1000+' '+t.s],
+   mageMirror:[trio('Поглощает не более половины каждого удара.','Absorbs no more than half of each hit.','Absorbe como máximo la mitad de cada impacto.'),trio('Текущий запас','Current capacity','Capacidad actual')+': '+Math.max(1,Math.round((hero?.maxHp||0)*(v.mirrorHp+magePassiveRank(hero,'refraction'))/100))+' HP'],
+   mageChain:[reach(),t.targets+': 3 · 100 / 67 / 47%',trio('Расстояние между целями','Jump distance','Distancia del salto')+': '+MAGE_AREAS.chainHop+' '+t.units],
+   mageVortex:[reach(),radius(MAGE_AREAS.vortex),t.wave+': 400 '+t.ms+' · 32 / 32 / 50%'],
+   mageRenewal:[trio('Восстанавливает','Restores','Recupera')+': '+Math.round((hero?.maxMp||0)*(v.renewalMp+magePassiveRank(hero,'reservoir'))/100)+' MP'],
+   mageGravity:[reach(),radius(MAGE_AREAS.gravity),t.speed+': 55% · '+v.gravitySlowMs/1000+' '+t.s,ordinary],
+   mageAurora:[],
+   mageEclipse:[reach(),radius(MAGE_AREAS.eclipse),t.targets+': 6'],
+  };
+  return values[skill.effect]||[];
+ }
  if(skill.expansionFamily==='paladin'){
   const v=paladinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=PALADIN_SKILL_RANGES[skill.effect], reach=n=>t.range+': '+n+' '+t.units;
   const values={
@@ -157,6 +186,17 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
 }
 
 export function passiveRankDescription(key,r,language='ru',classId='archer'){
+ if(classId==='mage'){
+  const values={
+   sparkcraft:[`+${2*r}% прямого магического урона`,`+${2*r}% direct magic damage`,`+${2*r}% de daño mágico directo`],
+   insulation:[`−${2*r}% входящего магического урона`,`−${2*r}% incoming magic damage`,`−${2*r}% de daño mágico recibido`],
+   economy:[`−${r} ОМ за новые активные навыки`,`−${r} MP for new active skills`,`−${r} PM para nuevas habilidades activas`],
+   resonance:[`+${2*r}% магического урона по замедленным целям`,`+${2*r}% magic damage to slowed targets`,`+${2*r}% de daño mágico a objetivos ralentizados`],
+   reservoir:[`+${r}% максимальных ОМ к Обновлению`,`+${r}% maximum MP restored by Renewal`,`+${r}% de PM máximos recuperados por Renovación`],
+   refraction:[`+${r}% максимальных ОЗ к запасу Зеркальной сферы`,`+${r}% maximum HP added to Mirror Sphere capacity`,`+${r}% de PS máximos añadidos a Esfera de espejo`],
+  };
+  return values[key]?.[language==='en'?1:language==='es'?2:0]||'';
+ }
  if(classId==='paladin'){
   const values={
    shieldTraining:[`+${4*r}% к третьему автоудару`,`+${4*r}% to the third basic hit`,`+${4*r}% al tercer golpe normal`],

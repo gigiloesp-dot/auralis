@@ -18,8 +18,9 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.paintedActive&&Auralis.game.textures.exists('actor-mage-gait'));
  assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.classId,h.level,h.gold,h.xp];}),['MageLegacy','mage',5,123,44]);
  const cases=await p.evaluate(async()=>{
-  const {mageGaitPose,MAGE_DIRECTIONS,MAGE_PREVIOUS_CASTS}=await import('/js/characters/animations/mageGait.js');
-  const {mageComboPose,MAGE_COMBO_KEY}=await import('/js/characters/animations/mageCombo.js');
+  const {mageGaitPose,MAGE_DIRECTIONS}=await import('/js/characters/animations/mageGait.js');
+  const {mageComboPose}=await import('/js/characters/animations/mageCombo.js');
+  const {mageSkillPose}=await import('/js/characters/animations/mageSkillPoses.js');
   const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;
   const eq=s.hero.equipment;
   Object.assign(eq,{weapon:{id:'weapon_mage_0',rarity:'common'},chest:{id:'chest_0',rarity:'common'}});
@@ -27,13 +28,12 @@ const {openPausePanel}=require('./panelNavigation.cjs');
   for(const [i,d] of MAGE_DIRECTIONS.entries()) {
    for(const [state,m] of [['idle',0],['run',.36],['run',1],['attack',0],['special',0],['hurt',0],['death',0]]){
     a.magePhase=.19;
-    a.update(state,i*Math.PI/4,.016,{joystickMagnitude:m,travelDistance:0,progress:.52});
-    const oldCast=state==='special',g=state==='run'?(m>.5?'run':'walk'):null;
-    const frame=state==='attack'?mageComboPose(d,{progress:.52},a.entry.scale):mageGaitPose(d,g,a.magePhase??0,a.entry.scale);
-    if(a.sprite.texture.key!==(oldCast?MAGE_PREVIOUS_CASTS.key:frame.key)||
-       a.currentFrame!==(oldCast?'attack/'+d:frame.frame))throw Error('Wrong Mage pose '+d+'/'+state);
+    a.update(state,i*Math.PI/4,.016,{joystickMagnitude:m,travelDistance:0,progress:.52,skillId:'mage_0'});
+    const g=state==='run'?(m>.5?'run':'walk'):null;
+    const frame=state==='attack'?mageComboPose(d,{progress:.52},a.entry.scale):state==='special'?mageSkillPose(d,'mage_0',.52,a.entry.scale):mageGaitPose(d,g,a.magePhase??0,a.entry.scale);
+    if(a.sprite.texture.key!==frame.key||a.currentFrame!==frame.frame)throw Error('Wrong Mage pose '+d+'/'+state);
     if(!a.layers.hasWeapon)throw Error('Lost staff');
-    if(!oldCast&&Math.abs(a.layers.weapon.primary.x-frame.anchors.rightHand.x)>.01)throw Error('Detached staff '+d+'/'+state);
+    if(Math.abs(a.layers.weapon.primary.x-frame.anchors.rightHand.x)>.01)throw Error('Detached staff '+d+'/'+state);
     count++;
    }
   }
@@ -91,6 +91,6 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.classId),'mage');
  assert.ok(!requests.some(r=>/\/heroes\/(?:base\/)?mage\.(png|json)/.test(r)));
  assert.deepEqual(errors,[]);
- console.log('PASS Mage: 8 directions × 2 touch paces, legacy save, portrait, retained casting, equipment panel, reload');
+ console.log('PASS Mage: 8 directions × 2 touch paces, legacy save, portrait, new casting, equipment panel, reload');
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

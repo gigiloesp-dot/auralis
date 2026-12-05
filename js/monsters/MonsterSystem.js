@@ -1,3 +1,5 @@
+import {MAGE_CAST_DURATIONS,MAGE_SKILL_RANGES} from '../skills/mageExpansion.js';
+import {castMageExpansion,mageAimedWithoutTarget,mageSelfEffects,mageDamageTaken,mageDamageDealt,clearMageEffects} from '../combat/mageSkillEffects.js';
 import {PALADIN_CAST_DURATIONS,PALADIN_SKILL_RANGES} from '../skills/paladinExpansion.js';
 import {castPaladinExpansion,paladinAimedWithoutTarget,paladinSelfEffects,paladinDamageTaken,paladinDamageDealt,paladinShieldSwing,paladinHealing,clearPaladinEffects} from '../combat/paladinSkillEffects.js';
 import {WARRIOR_CAST_DURATIONS,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
@@ -114,7 +116,7 @@ export class MonsterSystem{
   if(this.buffs.guard>now)damage=Math.ceil(damage*(this.hero.classId==='paladin'?.35:this.hero.classId==='cannoneer'?.65:.55));
   if(this.buffs.aura>now)damage=Math.ceil(damage*.55);
   if(this.buffs.iceWard>0&&this.buffs.guard>now){const absorbed=Math.min(damage,this.buffs.iceWard);damage-=absorbed;this.buffs.iceWard-=absorbed;for(const m of this.monsters)if(distance(m,this.hero)<100)m.slowUntil=now+1500;}
-  damage=archerVeilDamage(this.buffs,damage,now);damage=assassinSmokeDamage(this.hero,this.buffs,damage,now);damage=guardBlock(this,damage,now);damage=warriorDamageTaken(this.hero,this.buffs,damage,now,magic,source);damage=paladinDamageTaken(this.hero,this.buffs,damage,now,magic);this.hero.hp=Math.max(0,this.hero.hp-damage);guardResponse(this,now);if(this.hero.hp<=0){clearPaladinEffects(this.buffs);delete this.hero.warriorRhythm;delete this.buffs.warriorIntercept;delete this.buffs.warriorExactAnswer;delete this.buffs.warriorLastStand;for(const m of this.monsters)cancelAur203Tactics(m);}if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();
+  damage=archerVeilDamage(this.buffs,damage,now);damage=assassinSmokeDamage(this.hero,this.buffs,damage,now);damage=guardBlock(this,damage,now);damage=warriorDamageTaken(this.hero,this.buffs,damage,now,magic,source);damage=paladinDamageTaken(this.hero,this.buffs,damage,now,magic);damage=mageDamageTaken(this.hero,this.buffs,damage,now,magic);this.hero.hp=Math.max(0,this.hero.hp-damage);guardResponse(this,now);if(this.hero.hp<=0){clearPaladinEffects(this.buffs);clearMageEffects(this);delete this.hero.warriorRhythm;delete this.buffs.warriorIntercept;delete this.buffs.warriorExactAnswer;delete this.buffs.warriorLastStand;for(const m of this.monsters)cancelAur203Tactics(m);}if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();
  }
  safe(){return (this.content?.towns||Object.values(TOWNS)).some(t=>t.region===this.hero.region&&distance(this.hero,t.spawn||t)<t.safeRadius)||(this.content?.portals||[]).some(p=>p.safeRadius&&distance(this.hero,p)<p.safeRadius);}
  label(x,y,text,color='#fff1a0'){
@@ -253,7 +255,7 @@ export class MonsterSystem{
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical})+(critical?Math.round((magic?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
  hit(m,amount,now,critical=false,magic=false){
-  if(!m.alive||!Number.isFinite(amount)||amount<=0)return;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);m.hp=Math.max(0,m.hp-amount);m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
+  if(!m.alive||!Number.isFinite(amount)||amount<=0)return;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);m.hp=Math.max(0,m.hp-amount);m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
    const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
@@ -283,16 +285,21 @@ export class MonsterSystem{
  useSkill(id,now){
   if(isMonsterStunned(this.hero,now))return {ok:false,reason:'stun'};
   const cast=prepareSkill(this.hero,id,now,this.cooldowns);if(!cast.ok)return cast;
-  const {effect,multiplier,duration}=cast,warrior=this.hero.classId==='warrior',paladin=this.hero.classId==='paladin',range=PALADIN_SKILL_RANGES[effect]??WARRIOR_SKILL_RANGES[effect]??ASSASSIN_SKILL_RANGES[effect]??(effect==='dash'?240:Math.max(combatSpec(this.hero.classId).range,140)),noTarget=['guard','rage','focus','heal','aura','evade','veil'].includes(effect)||assassinSelfEffects.has(effect)||warriorSelfEffects.has(effect)||paladinSelfEffects.has(effect),preferred=noTarget?null:this.preferred(range);
-  const target=preferred?.returning&&['assassin','warrior','paladin'].includes(cast.skill.expansionFamily)?nearestTarget(this.hero,this.monsters.filter(m=>!m.returning&&this.canFight(m)),range):preferred;
-  if(!noTarget&&!target&&!warriorAimedWithoutTarget.has(effect)&&!paladinAimedWithoutTarget.has(effect))return {ok:false,reason:'target'};if((effect==='heal'&&this.hero.hp>=this.hero.maxHp)||(['warriorSecondWind','paladinBeacon'].includes(effect)&&this.hero.mp>=this.hero.maxMp))return {ok:false,reason:'full'};
-  if(target&&!noTarget)this.select(target,now);commitSkill(this.hero,cast,now,this.cooldowns);this.hero.castAnimation={startedAt:now,until:now+(warrior?(WARRIOR_CAST_DURATIONS[id]??780):paladin?(PALADIN_CAST_DURATIONS[id]??780):650),index:cast.skill.index%3};if(['archer','assassin','warrior','paladin'].includes(this.hero.classId)){this.hero.castAnimation.skillId=id;this.hero.castAnimation.facing=target&&!noTarget?Math.atan2(target.y-this.hero.y,target.x-this.hero.x):this.scene.facing;}
-  if(['archer','warrior','paladin'].includes(this.hero.classId)){
+  const {effect,multiplier,duration}=cast,warrior=this.hero.classId==='warrior',paladin=this.hero.classId==='paladin',mage=this.hero.classId==='mage',range=MAGE_SKILL_RANGES[effect]??PALADIN_SKILL_RANGES[effect]??WARRIOR_SKILL_RANGES[effect]??ASSASSIN_SKILL_RANGES[effect]??(effect==='dash'?240:Math.max(combatSpec(this.hero.classId).range,140)),noTarget=['guard','rage','focus','heal','aura','evade','veil'].includes(effect)||assassinSelfEffects.has(effect)||warriorSelfEffects.has(effect)||paladinSelfEffects.has(effect)||mageSelfEffects.has(effect),preferred=noTarget?null:this.preferred(range);
+  const target=preferred?.returning&&['assassin','warrior','paladin','mage'].includes(cast.skill.expansionFamily)?nearestTarget(this.hero,this.monsters.filter(m=>!m.returning&&this.canFight(m)),range):preferred;
+  if(!noTarget&&!target&&!warriorAimedWithoutTarget.has(effect)&&!paladinAimedWithoutTarget.has(effect)&&!mageAimedWithoutTarget.has(effect))return {ok:false,reason:'target'};if((effect==='heal'&&this.hero.hp>=this.hero.maxHp)||(['warriorSecondWind','paladinBeacon','mageRenewal'].includes(effect)&&this.hero.mp>=this.hero.maxMp))return {ok:false,reason:'full'};
+  if(target&&!noTarget)this.select(target,now);commitSkill(this.hero,cast,now,this.cooldowns);this.hero.castAnimation={startedAt:now,until:now+(warrior?(WARRIOR_CAST_DURATIONS[id]??780):paladin?(PALADIN_CAST_DURATIONS[id]??780):mage?(MAGE_CAST_DURATIONS[id]??(cast.skill.expansion?780:650)):650),index:cast.skill.index%3};if(['archer','assassin','warrior','paladin','mage'].includes(this.hero.classId)){this.hero.castAnimation.skillId=id;this.hero.castAnimation.facing=target&&!noTarget?Math.atan2(target.y-this.hero.y,target.x-this.hero.x):this.scene.facing;}
+  if(['archer','warrior','paladin','mage'].includes(this.hero.classId)){
    const pending=this.hero.castAnimation;
    this.scene.rig?.update?.(0,this.scene.axis||{x:0,y:0},{active:true,special:true,progress:0,index:pending.index,skillId:id,cycleId:now},projectAngle(pending.facing||0),0);
   }this.hero.combatCooldowns??={};this.hero.combatCooldowns[id]=Date.now()+cast.skill.cooldown*1000;this.lastCombat=now;
   const classId=this.hero.classId;
   if(cast.skill.expansion){
+   if(mage){
+    const facing=this.hero.castAnimation.facing??0;
+    if(target)this.scene.facing=facing;
+    castMageExpansion(this,cast,target,now,facing);this.onChange();return {ok:true};
+   }
    if(paladin){
     const facing=this.hero.castAnimation.facing??0;
     if(target)this.scene.facing=facing;
@@ -335,5 +342,5 @@ export class MonsterSystem{
   }
   this.onChange();return {ok:true};
  }
- destroy(){delete this.hero.warriorRhythm;clearClassEffects(this);this.pendingEffects=[];if(this.stream)this.stream.destroy();else for(const m of [...this.monsters])this.removeMonster(m);for(const p of [...this.projectiles])this.removeProjectile(p);for(const p of this.hostileProjectiles)p.body.destroy();this.hostileProjectiles=[];}
+ destroy(){delete this.hero.warriorRhythm;clearMageEffects(this);clearClassEffects(this);this.pendingEffects=[];if(this.stream)this.stream.destroy();else for(const m of [...this.monsters])this.removeMonster(m);for(const p of [...this.projectiles])this.removeProjectile(p);for(const p of this.hostileProjectiles)p.body.destroy();this.hostileProjectiles=[];}
 }
