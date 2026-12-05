@@ -32,6 +32,8 @@ import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_M
 import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
 import {calculateDamage,equipmentLifeSteal} from '../combat/combat.js';
+import {isOrdinaryPveEnemy,ordinaryEnemyAttack,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
+import {pveLevelMiss,pveScaledHit,pveReturningIsProtected,pveMitigatedDamage} from '../combat/pveLevelBalance.js';
 import {grantXp} from '../systems/progression.js';
 import {nearestTarget} from '../combat/targeting.js';
 import {clearDashPosition,lineClear,moveWithCollision,segmentDistanceSquared} from '../combat/geometry.js';
@@ -114,8 +116,27 @@ export class MonsterSystem{
  hurtHero(attack,now,magic=false,source=null,periodic=false){
   if(this.hero.hp<=0||this.safe())return;
   if(source){source.lastEngagedAt=now;if(!this.selected?.alive||!this.canSee(this.selected)||this.selected===source)this.select(source,now);}this.lastCombat=now;const cannonEvade=cannoneerEvades(this,source,now),evade=cannonEvade||(this.buffs.evade>now&&Math.random()<.65),spec=combatSpec(this.hero.classId);
+  const level=source?.kind?.level;
+  const miss=pveLevelMiss(level,this.hero.level);
+  if(miss>0&&Math.random()<miss){this.label(this.hero.x,this.hero.y,'·','#ff8e82');return false;}
   const trainedDefense=archerPassiveRank(this.hero,'guard')+assassinPassiveRank(this.hero,'guard');
-  let damage=evade?0:calculateDamage({attack,defense:trainedDefense+(magic?Math.round(equipmentStats(this.hero).defense*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense):equipmentStats(this.hero).defense+derivedAttributes(this.hero).defense+spec.defense)});
+  const gearDefense=equipmentStats(this.hero).defense;
+  // Only ordinary outdoor enemies use the new attack/armor curve. Preserve
+  // boss and dungeon durability with the previous effective gear armor.
+  const ordinary=isOrdinaryPveEnemy(source?.kind)&&!this.content?.dungeon&&this.content?.id!=='arena';
+  let damage=0;
+  if(!evade){
+   if(ordinary){
+    const base=source.kind.attack||attack;
+    const adjusted=attack*(ordinaryEnemyAttack(source.kind,base)/base);
+    const defense=trainedDefense+(magic?gearDefense*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense:gearDefense+derivedAttributes(this.hero).defense);
+    damage=pveMitigatedDamage(adjusted,defense,armorCurveForLevel(level),level,this.hero.level);
+   }else{
+    const oldGear=gearDefense/3;
+    const defense=trainedDefense+(magic?Math.round(oldGear*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense):oldGear+derivedAttributes(this.hero).defense+spec.defense);
+    damage=pveScaledHit(calculateDamage({attack,defense}),level,this.hero.level);
+   }
+  }
   if(this.buffs.guard>now)damage=Math.ceil(damage*(this.hero.classId==='paladin'?.35:this.hero.classId==='cannoneer'?.65:.55));
   if(this.buffs.aura>now)damage=Math.ceil(damage*.55);
   if(this.buffs.iceWard>0&&this.buffs.guard>now){const absorbed=Math.min(damage,this.buffs.iceWard);damage-=absorbed;this.buffs.iceWard-=absorbed;for(const m of this.monsters)if(distance(m,this.hero)<100)m.slowUntil=now+1500;}
@@ -201,7 +222,9 @@ export class MonsterSystem{
     }else if(now<poison.until){poison.next=now+1000;this.hit(m,poison.damage,now);}
     if(!m.alive)continue;
    }
+   const wasReturning=m.returning;
    const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)&&patrolSegmentAllowed(this.content,m,x,y,profile.collisionRadius)}),intent=this.tacticalIntent(m,now,baseIntent);
+   if(!wasReturning&&m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level)){m.hp=m.maxHp;m.poison=null;this.persistHealth(m,now);}
    let {x:tx,y:ty,speed}=intent;const engaged=intent.engaged;
    if(engaged){this.lastCombat=now;m.lastEngagedAt=now;if(!intent.aur203Tactic&&visible&&profile.preferredDistance){if(dist<profile.preferredDistance*.65){tx=m.x+(m.x-this.hero.x);ty=m.y+(m.y-this.hero.y);speed*=.65;}else if(dist<profile.preferredDistance){tx=m.x;ty=m.y;}}}
    const controlled=now<(m.rootUntil||0)||now<(m.stunUntil||0);if(controlled){cancelMonsterAbility(m);m.abilityBlockedUntil=Math.max(m.rootUntil||0,m.stunUntil||0)+250;}
@@ -261,7 +284,7 @@ export class MonsterSystem{
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical,criticalDamageBonus:gear.criticalDamageBonus||0})+(critical?Math.round((magic?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
  hit(m,amount,now,critical=false,magic=false){
-  if(!m.alive||!Number.isFinite(amount)||amount<=0)return;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);const priorHp=m.hp;m.hp=Math.max(0,priorHp-amount);const absorbed=equipmentLifeSteal(this.hero,priorHp-m.hp,equipmentStats(this.hero).lifeSteal);if(absorbed>0&&m.hp>0)this.onChange();m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
+  if(!m.alive||!Number.isFinite(amount)||amount<=0||m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level))return false;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);amount=pveScaledHit(amount,this.hero.level,m.kind.level);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);const priorHp=m.hp;m.hp=Math.max(0,priorHp-amount);const absorbed=equipmentLifeSteal(this.hero,priorHp-m.hp,equipmentStats(this.hero).lifeSteal);if(absorbed>0&&m.hp>0)this.onChange();m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
    const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
@@ -271,9 +294,10 @@ export class MonsterSystem{
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);grantXp(this.hero,m.kind.xp);recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;
    const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollAur203GroundConsumables(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
   }
+  return true;
  }
  strike(m,now,multiplier=1,critical=false,projectile=true,after=()=>{},magicOverride,visualColor,{basic=false}={}){
-  const rollAt=typeof multiplier==='function'?null:this.damage(multiplier,critical,now,magicOverride),impact=target=>{if(!target.alive||!this.sight(this.hero,target)&&!projectile)return;const roll=rollAt??this.damage(multiplier(target),critical,this.now??now,magicOverride);this.hit(target,Math.max(1,roll.damage-Math.round((target.kind[roll.magic?'magicDefense':'defense']||0)*(target.armorBreakUntil>(this.now??now)&&!roll.magic?.5:1)*.45)),this.now??now,roll.critical,roll.magic);if(basic&&this.hero.classId==='cannoneer'&&this.buffs.powder>(this.now??now))for(const other of this.monsters)if(other!==target&&other.alive&&other.active!==false&&!other.returning&&distance(other,target)<55&&this.sight(target,other))this.hit(other,Math.max(1,Math.round(roll.damage*.25)),this.now??now);after(target);};
+  const rollAt=typeof multiplier==='function'?null:this.damage(multiplier,critical,now,magicOverride),impact=target=>{if(!target.alive||!this.sight(this.hero,target)&&!projectile||target.returning&&pveReturningIsProtected(this.hero.level,target.kind.level))return;const at=this.now??now,miss=pveLevelMiss(this.hero.level,target.kind.level);if(miss>0&&Math.random()<miss){this.alertPack(target,at);this.label(target.x,target.y,'·');return;}const roll=rollAt??this.damage(multiplier(target),critical,at,magicOverride);if(this.hit(target,Math.max(1,roll.damage-Math.round((target.kind[roll.magic?'magicDefense':'defense']||0)*(target.armorBreakUntil>at&&!roll.magic?.5:1)*.45)),at,roll.critical,roll.magic)===false)return;if(basic&&this.hero.classId==='cannoneer'&&this.buffs.powder>(this.now??now))for(const other of this.monsters)if(other!==target&&other.alive&&other.active!==false&&!other.returning&&distance(other,target)<55&&this.sight(target,other))this.hit(other,Math.max(1,Math.round(roll.damage*.25)),this.now??now);after(target);};
   if(projectile&&combatSpec(this.hero.classId).projectile)this.launch(m,impact,visualColor);else impact(m);
  }
  basicAttackTarget(now){const spec=combatSpec(this.hero.classId);return this.preferred(spec.range+(this.buffs.focus>now?70:0));}
@@ -282,7 +306,8 @@ export class MonsterSystem{
   const spec=combatSpec(this.hero.classId),m=target===undefined?this.basicAttackTarget(now):target;if(!m)return false;
   this.select(m,now);this.scene.facing=Math.atan2(m.y-this.hero.y,m.x-this.hero.x);this.combo=(this.combo+1)%3;
   const cannon=this.hero.classId==='cannoneer',moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
-  if(Math.random()<(cannon?cannoneerMissChance(this.hero,spec.missChance??.05,moving):spec.missChance??.05)&&!(this.buffs.focus>now)){this.label(m.x,m.y,'·');return true;}
+  const handlingMiss=this.hero.level!==m.kind.level?0:cannon?cannoneerMissChance(this.hero,spec.missChance??.05,moving):spec.missChance??.05;
+  if(handlingMiss>0&&Math.random()<handlingMiss&&!(this.buffs.focus>now)){this.label(m.x,m.y,'·');return true;}
   if(cannon){
    this.hero.lastComboAttack=this.scene.lastComboAttack='strike';
    const extra=Math.random()<derivedAttributes(this.hero).doubleHitChance/100;
@@ -290,7 +315,7 @@ export class MonsterSystem{
    return true;
   }
   const shield=this.hero.classId==='paladin'&&this.combo===0;this.scene.lastComboAttack=shield?'shield':this.combo===0?'finisher':'strike';this.hero.lastComboAttack=this.scene.lastComboAttack;
-  this.strike(m,now,shield?paladinShieldSwing(this.hero):warriorThirdHit(this.hero,this.combo===0));if(shield){m.stunUntil=now+900;this.label(m.x,m.y,'◇','#e6edff');}
+  this.strike(m,now,shield?paladinShieldSwing(this.hero):warriorThirdHit(this.hero,this.combo===0),false,true,t=>{if(shield&&t.alive){t.stunUntil=(this.now??now)+900;this.label(t.x,t.y,'◇','#e6edff');}});
   if(Math.random()<derivedAttributes(this.hero).doubleHitChance/100)this.strike(m,now,.5);return true;
  }
  persistCooldowns(now=this.scene.playNow||0){for(const m of this.monsters)this.persistHealth(m,now);this.hero.combatCooldowns=Object.fromEntries([...this.cooldowns].map(([id,ready])=>[id,Date.now()+Math.max(0,ready-now)]));}

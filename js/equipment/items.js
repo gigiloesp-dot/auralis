@@ -77,7 +77,7 @@ export function equipmentItemStats(item,heroOrClass){
  const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
  const affix=affixFor(item,def);
  return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power),
-  defense:rounded(defense*protection*power),maxHpBonus:rounded(hp*power),attackSpeedBonus:speed,criticalChance:crit,
+  defense:rounded(defense*protection*power*3),maxHpBonus:rounded(hp*power),attackSpeedBonus:speed,criticalChance:crit,
   ...(affix?LEGENDARY_AFFIXES[affix]:{})};
 }
 export function equipmentStats(hero){
