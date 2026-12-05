@@ -11,6 +11,6 @@ export function updateHud(character,language='ru',content){
  set('hpbar','hptext',character.hp,character.maxHp);
  set('mpbar','mptext',character.mp,character.maxMp);
  const capped=character.level>=GAME_CONFIG.maxLevel;set('xpbar','xptext',capped?1:character.xp,capped?1:xpForNextLevel(character.level));
- if(capped){const xp=document.getElementById('xptext');if(xp)xp.textContent=Math.floor(character.xp)+' · '+({ru:'МАКС.',en:'MAX',es:'MÁX.'}[language]||'MAX');}
+ if(capped){const xp=document.getElementById('xptext');if(xp)xp.textContent=({ru:'МАКС.',en:'MAX',es:'MÁX.'}[language]||'MAX')+' '+GAME_CONFIG.maxLevel;}
  const status=document.getElementById('status');if(status)status.textContent=content?.names?.[language]||content?.name||'Auralis';
 }
