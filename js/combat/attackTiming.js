@@ -1,3 +1,4 @@
+import {warriorRhythmBonus} from './warriorSkillEffects.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {BASIC_ATTACK_REPERTOIRE} from './attackChoreography.js';
 import {combatSpec} from './skillRuntime.js';
@@ -8,11 +9,11 @@ export const SWORD_SWINGS=Object.freeze([
  {id:'overhead',name:'Удар сверху',start:-1.45,end:.35,windup:.41,impact:.70},
  {id:'diagonal',name:'Диагональный удар',start:-.8,end:1.25,windup:.30,impact:.61}
 ]);
-export function attackIntervalMs(hero){
+export function attackIntervalMs(hero,now){
  const level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Number(hero?.level)||1));
  const agility=Math.max(0,Number(hero?.stats?.agility)||5);
  const bonus=Math.max(0,Number(hero?.attackSpeedBonus)||0);
- return Math.max(480,Math.round(1250*combatSpec(hero?.classId).attackIntervalMultiplier/(1+(level-1)*.008+Math.max(0,agility-5)*.004+bonus)));
+ return Math.max(480,Math.round(1250*combatSpec(hero?.classId).attackIntervalMultiplier/((1+(level-1)*.008+Math.max(0,agility-5)*.004+bonus)*(1+warriorRhythmBonus(hero,now)))));
 }
 export function swingPose(progress,index){
  const move=SWORD_SWINGS[index%SWORD_SWINGS.length],p=Math.max(0,Math.min(1,progress));
@@ -28,7 +29,7 @@ export class AttackCycle{
  start(now,hero){
   if(now-this.startedAt<this.interval)return false;
   this.comboLength=(BASIC_ATTACK_REPERTOIRE[hero.classId]||BASIC_ATTACK_REPERTOIRE.warrior).length;
-  this.interval=attackIntervalMs(hero);this.startedAt=now;this.impactDone=false;this.sequence++;return true;
+  this.interval=attackIntervalMs(hero,now);this.startedAt=now;this.impactDone=false;this.sequence++;return true;
  }
  state(now){
   const elapsed=now-this.startedAt;

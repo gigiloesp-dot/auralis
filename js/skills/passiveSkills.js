@@ -50,6 +50,6 @@ const DESCRIPTIONS={
 export function getPassiveSkills(classId,language='ru'){
  const id=Object.hasOwn(CLASSES,classId)?classId:'warrior',lang=Object.hasOwn(NAMES,language)?language:'ru',spec=combatSpec(id),cls=CLASSES[id];
  const entry=(kind,index)=>({id:`passive_${id}_${kind}`,type:'passive',classId:id,level:1,rank:1,maxRank:1,automatic:true,name:NAMES[lang][kind==='guard'?'guard':id],description:DESCRIPTIONS[lang][kind==='guard'?'guard':id](spec,cls),iconSvg:skillIcon({classId:id,index})});
- if(['archer','assassin'].includes(id))return getRankedPassives(id,lang);
+ if(['archer','assassin','warrior'].includes(id))return getRankedPassives(id,lang);
  return [entry('guard',1),entry('style',0)];
 }

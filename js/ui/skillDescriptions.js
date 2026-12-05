@@ -1,3 +1,4 @@
+import {warriorRankValues,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
 import {assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
 import {archerRankValues} from '../skills/archerExpansion.js';
 // Values describe the actual rank effects; class-specific protection is not shared.
@@ -8,6 +9,16 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
+ if(skill.expansionFamily==='warrior'){
+  const v=warriorRankValues(r),take=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
+  const timed=(amount,seconds)=>amount+' · '+t.duration+': '+Number(seconds.toFixed(2))+' '+s;
+  const utility={
+   warriorIntercept:timed(t.guard+': '+v.interceptReduction+'%',v.interceptSeconds),
+   warriorRhythm:timed(take('Темп автоатак','Basic attack speed','Velocidad de ataques normales')+': +'+v.rhythmBonus+'%',v.rhythmSeconds),
+   warriorSecondWind:take('Возврат максимальных ОМ','Maximum MP restored','PM máximos recuperados')+': '+v.secondWind+'%',
+  };
+  if(utility[effect])return t.rank+' '+r+': '+utility[effect];
+ }
  if(skill.expansionFamily==='assassin'&&effect==='smokeScreen'){const v=assassinRankValues(r);line=`${t.guard}: ${v.smokeReduction}% · ${t.duration}: ${Number(v.smokeSeconds.toFixed(1))} ${t.seconds}`;}
  else if(skill.expansionFamily==='assassin'&&effect==='hunterFocus'){const v=assassinRankValues(r),crit={ru:'Шанс критического удара',en:'Critical-hit chance',es:'Probabilidad de golpe crítico'};line=`${crit[language]||crit.ru}: +${v.focusCrit}% · ${t.duration}: ${v.focusSeconds} ${t.seconds}`;}
  else if(skill.expansion&&effect==='veil')line=`${t.guard}: ${archerRankValues(r).wardReduction}% · ${t.duration}: 5 ${t.seconds}`;
@@ -40,6 +51,25 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansionFamily==='warrior'){
+  const v=warriorRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=WARRIOR_SKILL_RANGES[skill.effect],u=t.units;
+  const reach=n=>t.range+': '+n+' '+u;
+  const move=n=>trio('Максимальный рывок','Maximum dash','Embestida máxima')+': '+n+' '+u;
+  const ordinary=trio('Контроль действует только на обычных врагов.','Control affects ordinary enemies only.','El control solo afecta a enemigos normales.');
+  const values={
+   warriorLunge:[reach(range),move(v.lungeTravel)],
+   warriorSweepLow:[reach(range),t.speed+': 55% · '+Number(v.slowSeconds.toFixed(2))+' '+t.s,ordinary],
+   warriorInterrupt:[reach(range),ordinary],
+   warriorEarthSplit:[trio('Длина разлома','Fissure length','Longitud de la fisura')+': '+range+' '+u+' · '+trio('Ширина','Width','Anchura')+': 52 '+u,t.targets+': 4'],
+   warriorIntercept:[trio('Один физический удар в секторе 120° перед персонажем.','One frontal physical hit in a 120° arc.','Un golpe físico frontal en un arco de 120°.')],
+   warriorRhythm:[],
+   warriorWide:[reach(range),t.targets+': 5'],
+   warriorSecondWind:[],
+   warriorBreakthrough:[move(v.breakthroughTravel),t.targets+': 4'],
+   warriorStorm:[reach(range),t.targets+': 5',trio('Удары','Strikes','Golpes')+': 35 / 35 / 60%'],
+  };
+  return values[skill.effect]||[];
+ }
  if(skill.expansionFamily==='assassin'){
   const v=assassinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=ASSASSIN_SKILL_RANGES[skill.effect];
   const values={
@@ -101,6 +131,17 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
 }
 
 export function passiveRankDescription(key,r,language='ru',classId='archer'){
+ if(classId==='warrior'){
+  const values={
+   steadyGrip:[`+${4*r}% к третьему автоудару`,`+${4*r}% to the third basic hit`,`+${4*r}% al tercer golpe normal`],
+   firmStance:[`−${2*r}% входящего физического урона`,`−${2*r}% incoming physical damage`,`−${2*r}% de daño físico recibido`],
+   exactAnswer:[`+${5*r}% к следующему удару за 5 сек. после Перехвата`,`+${5*r}% to the next hit within 5 sec. of intercepting`,`+${5*r}% al siguiente golpe en 5 s tras interceptar`],
+   veteran:[`−${r} ОМ к расходу Стойкости и Перехвата`,`−${r} MP cost for Tenacity and Intercept`,`−${r} PM al coste de Tenacidad e Interceptar`],
+   breach:[`+${2*r}% урона по цели с ослабленной бронёй`,`+${2*r}% damage against broken armor`,`+${2*r}% de daño contra armadura debilitada`],
+   lastStand:[`−${5*r}% входящего урона · 3 сек. · перезарядка 24 сек.`,`−${5*r}% incoming damage · 3 sec. · 24 sec. cooldown`,`−${5*r}% de daño recibido · 3 s · 24 s de recarga`],
+  };
+  return values[key]?.[language==='en'?1:language==='es'?2:0]||'';
+ }
  if(classId==='assassin'){
   const l={
    guard:[`+${r} физ. и маг. защиты`,`+${r} physical and magic defense`,`+${r} a las defensas física y mágica`],

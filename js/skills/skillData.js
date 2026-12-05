@@ -1,3 +1,4 @@
+import {WARRIOR_EXPANSION,WARRIOR_PASSIVE_TRAITS,warriorPassiveId} from './warriorExpansion.js';
 import {ASSASSIN_EXPANSION,ASSASSIN_PASSIVE_TRAITS,assassinPassiveId} from './assassinExpansion.js';
 import {ARCHER_EXPANSION,ARCHER_PASSIVE_TRAITS,archerPassiveId} from './archerExpansion.js';
 import {skillIcon} from '../assets/skillIcons.js';
@@ -13,7 +14,7 @@ export const SKILL_DATA=Object.freeze({
 const originalSkills=(classId,language='ru')=>(SKILL_DATA[classId]||SKILL_DATA.warrior).map(([name,level,icon,description],index)=>({id:classId+'_'+index,name:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[0]||name,level,icon,iconSvg:skillIcon({classId,index}),description:SKILL_TRANSLATIONS[language]?.[classId]?.[index]?.[1]||description,index,mana:8+index*7,cooldown:Math.max(3,5+index*2),power:Math.round(120+index*30)}));
 export function getSkills(classId,language='ru'){
  const original=originalSkills(classId,language);
- const expanded=classId==='archer'?ARCHER_EXPANSION:classId==='assassin'?ASSASSIN_EXPANSION:null;
+ const expanded=classId==='archer'?ARCHER_EXPANSION:classId==='assassin'?ASSASSIN_EXPANSION:classId==='warrior'?WARRIOR_EXPANSION:null;
  if(!expanded)return original;
  return [...original,...expanded.map((row,i)=>{
   const index=i+5,[name,description]=row[language]||row.ru;
@@ -22,10 +23,10 @@ export function getSkills(classId,language='ru'){
  })];
 }
 export function getRankedPassives(classId,language='ru'){
- const traits=classId==='archer'?ARCHER_PASSIVE_TRAITS:classId==='assassin'?ASSASSIN_PASSIVE_TRAITS:[];
+ const traits=classId==='archer'?ARCHER_PASSIVE_TRAITS:classId==='assassin'?ASSASSIN_PASSIVE_TRAITS:classId==='warrior'?WARRIOR_PASSIVE_TRAITS:[];
  return traits.map(p=>{
   const [name,description]=p[language]||p.ru;
-  return {id:(classId==='assassin'?assassinPassiveId:archerPassiveId)(p.key),classId,key:p.key,type:'passive',level:p.level,maxRank:5,automatic:true,ranked:true,name,description,iconSvg:skillIcon({classId,index:p.index})};
+  return {id:(classId==='assassin'?assassinPassiveId:classId==='warrior'?warriorPassiveId:archerPassiveId)(p.key),classId,key:p.key,type:'passive',level:p.level,maxRank:5,automatic:true,ranked:true,name,description,iconSvg:skillIcon({classId,index:p.index})};
  });
 }
 export const getLearnableSkills=(classId,language='ru')=>[...getSkills(classId,language),...getRankedPassives(classId,language)];
@@ -35,7 +36,7 @@ const EXPANDED_RANK_GAPS=[0,5,11,18,26];
 // so even the level-40 skill reaches rank five at 54, before the final two levels.
 export function skillRankLevel(skill,rank=1){
  const step=Math.max(0,Math.min(4,Math.floor(rank)-1));
- if(!/^(archer|assassin)_/.test(skill.id)&&!skill.ranked)return skill.level;
+ if(!/^(archer|assassin|warrior)_/.test(skill.id)&&!skill.ranked)return skill.level;
  return skill.level+Math.round(EXPANDED_RANK_GAPS[step]*Math.min(1,(EXPANDED_SKILL_RANK_CAP-skill.level)/26));
 }
 export function skillRank(hero,id){return Math.max(0,Math.floor(Number(hero.learnedSkills?.[id])||0));}
