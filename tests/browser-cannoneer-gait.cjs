@@ -18,7 +18,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.paintedActive&&Auralis.game.textures.exists('actor-cannoneer-gait'));
  assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.name,h.classId,h.level,h.gold,h.xp];}),['CannoneerLegacy','cannoneer',5,123,44]);
  const cases=await p.evaluate(async()=>{
-  const {cannoneerGaitPose,CANNONEER_DIRECTIONS}=await import('/js/characters/animations/cannoneerGait.js');
+  const {cannoneerGaitPose,cannoneerShotPose,CANNONEER_DIRECTIONS}=await import('/js/characters/animations/cannoneerGait.js');
   const s=Auralis.game.scene.getScene('world'),a=s.rig.painted;
   s.hero.equipment.weapon={id:'weapon_cannoneer_0',rarity:'common'};
   let count=0;
@@ -27,14 +27,15 @@ const {openPausePanel}=require('./panelNavigation.cjs');
     a.cannoneerPhase=.19;
     a.update(state,i*Math.PI/4,.016,{joystickMagnitude:m,travelDistance:0,progress:.52});
     const g=state==='run'?(m>.5?'run':'walk'):null;
-    const frame=cannoneerGaitPose(d,g,a.cannoneerPhase??0,a.entry.scale);
-    if(['attack','special'].includes(state)){
-     if(a.sprite.texture.key!=='actor-cannoneer-previous-casts'||a.currentFrame!=='attack/'+d)throw Error('Missing preserved attack '+d);
-    }else{
-     if(a.sprite.texture.key!==frame.key||a.currentFrame!==frame.frame)throw Error('Wrong gait '+d+'/'+state);
-     if(Math.abs(a.layers.weapon.primary.x-frame.anchors.rightHand.x)>.01)throw Error('Detached weapon '+d+'/'+state);
-    }
-    if(!a.layers.hasWeapon)throw Error('Lost cannon');
+    const frame=state==='attack'?cannoneerShotPose(d,.52,.64,a.entry.scale):cannoneerGaitPose(d,g,a.cannoneerPhase??0,a.entry.scale,true);
+    if(a.sprite.texture.key!==frame.key||a.currentFrame!==frame.frame)throw Error('Wrong gait or shot '+d+'/'+state);
+    if(!a.layers.hasWeapon||a.layers.weapon.root.visible)throw Error('Cannon not equipped or duplicated');
+    const tip=a.weaponMuzzleScreen();
+    if(!Number.isFinite(tip.x)||!Number.isFinite(tip.y))throw Error('Muzzle socket missing');
+    delete s.hero.equipment.weapon;
+    a.update('idle',i*Math.PI/4,.016,{});
+    if(a.currentFrame===cannoneerGaitPose(d,null,0,a.entry.scale,true).frame||a.layers.hasWeapon)throw Error('Weapon remains after unequip');
+    s.hero.equipment.weapon={id:'weapon_cannoneer_0',rarity:'common'};
     count++;
    }
   }
@@ -64,7 +65,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    try{
     await p.waitForFunction(()=>window.cannoneerTrace.length>9&&window.cannoneerTrace.at(-1)[4]-window.cannoneerTrace[0][4]>360);
     const trace=await p.evaluate(()=>window.cannoneerTrace.slice(2)),col=di+pi*8;
-    assert.ok(trace.every(a=>a[0]===pace&&a[1]==='actor-cannoneer-gait'&&Math.floor((a[2]-8)/80)===di&&Math.floor(((a[2]-8)%80)/40)===pi&&a[3]===0),JSON.stringify({di,pace,trace}));
+    assert.ok(trace.every(a=>a[0]===pace&&a[1]==='actor-cannoneer-gait'&&Math.floor((a[2]-208)/40)===di&&Math.floor(((a[2]-208)%40)/20)===pi&&a[3]===0),JSON.stringify({di,pace,trace}));
     assert.ok(new Set(trace.map(a=>a[2])).size>=4);
     if(process.env.AURALIS_CANNONEER_QA&&di===1&&pi===1)await p.screenshot({path:process.env.AURALIS_CANNONEER_QA});
    }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
@@ -82,6 +83,6 @@ const {openPausePanel}=require('./panelNavigation.cjs');
  assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.classId),'cannoneer');
  assert.ok(!requests.some(r=>/\/heroes\/(?:base\/)?cannoneer\.(png|json)/.test(r)));
  assert.deepEqual(errors,[]);
- console.log('PASS Cannoneer: 8 directions × 2 touch paces, legacy save, portrait, legacy attack, equipment panel, reload');
+ console.log('PASS Cannoneer: 8 directions × 2 touch paces, legacy save, portrait, single new shot and unequip, equipment panel, reload');
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

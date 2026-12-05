@@ -1,3 +1,4 @@
+import {CANNONEER_AREAS,CANNONEER_SKILL_RANGES,CANNONEER_RELEASE,cannoneerRankValues,cannoneerPassiveRank} from '../skills/cannoneerExpansion.js';
 import {MAGE_AREAS,MAGE_SKILL_RELEASE,MAGE_SKILL_RANGES,mageRankValues,magePassiveRank} from '../skills/mageExpansion.js';
 import {paladinRankValues,paladinPassiveRank,PALADIN_SKILL_RANGES} from '../skills/paladinExpansion.js';
 import {warriorRankValues,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
@@ -11,6 +12,21 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
+ if(skill.expansionFamily==='cannoneer'){
+  const v=cannoneerRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru);
+  const timed=(line,ms)=>line+' · '+t.duration+': '+Number((ms/1000).toFixed(2))+' '+t.seconds;
+  const pct=n=>Math.round(n*100)+'%';
+  const values={
+   cannonSteamStep:timed(t.evade+': '+pct(v.steamEvade),v.steamMs),
+   cannonCinders:timed(trio('Доп. шанс промаха врагов','Additional enemy miss chance','Fallo adicional del enemigo')+': '+pct(v.cinderMiss),v.cindersMs),
+   cannonBeacon:timed(t.rage+': +'+pct(v.beaconBonus),v.beaconMs),
+   cannonAnchor:timed(trio('Снижение скорости врагов','Enemy speed reduction','Reducción de velocidad enemiga')+': '+pct(1-v.anchorSlow),v.anchorMs),
+   cannonOverheat:timed(trio('Темп автоатак','Basic attack speed','Velocidad de ataques normales')+': +'+pct(v.overheatBonus),v.overheatMs),
+   cannonPatch:timed(t.absorb+': '+pct(v.patchHp),v.patchMs),
+   cannonHeart:t.damage+': '+power+'% · '+t.delay+': '+CANNONEER_RELEASE.heart/1000+' '+t.seconds,
+  };
+  if(values[effect])return t.rank+' '+r+': '+values[effect];
+ }
  if(skill.expansionFamily==='mage'){
   const v=mageRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
   const utility={
@@ -74,6 +90,24 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansionFamily==='cannoneer'){
+  const v=cannoneerRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru);
+  const reach=()=>t.range+': '+CANNONEER_SKILL_RANGES[skill.effect]+' '+t.units;
+  const ordinary=trio('Контроль действует только на обычных врагов.','Control affects ordinary enemies only.','El control solo afecta a enemigos normales.');
+  const values={
+   cannonRicochet:[reach(),t.targets+': 2 · 100 / 62% · '+radius(CANNONEER_AREAS.ricochet)],
+   cannonSteamStep:[trio('Максимальный шаг','Maximum sidestep','Paso lateral máximo')+': '+v.steamDistance+' '+t.units],
+   cannonCinders:[radius(CANNONEER_AREAS.cinders),ordinary],
+   cannonBeacon:[reach(),trio('Эхо залпа','Volley Echo','Eco de la salva')+': +'+2*cannoneerPassiveRank(hero,'echo')+'%'],
+   cannonAnchor:[radius(CANNONEER_AREAS.anchor),ordinary],
+   cannonThunder:[reach(),ordinary],
+   cannonOverheat:[],
+   cannonPatch:[],
+   cannonForgeWave:[reach(),t.speed+': 55% · '+v.waveSlowMs/1000+' '+t.s,ordinary],
+   cannonHeart:[reach(),radius(CANNONEER_AREAS.heart)],
+  };
+  return values[skill.effect]||[];
+ }
  if(skill.expansionFamily==='mage'){
   const v=mageRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru);
   const reach=()=>t.range+': '+MAGE_SKILL_RANGES[skill.effect]+' '+t.units;

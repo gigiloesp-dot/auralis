@@ -2,7 +2,7 @@ import {getRankedPassives} from '../skills/skillData.js';
 import {monsterStunRemaining} from '../combat/monsterStun.js';
 import {getSkills} from '../skills/skillData.js';
 import {skillEffect} from '../combat/skillRuntime.js';
-const timed=new Set(['guard','rage','focus','aura','evade','veil','smokeScreen','hunterFocus','warriorIntercept','warriorRhythm','paladinSeal','paladinOath','mageIceStep','mageMirror','mageAurora']);
+const timed=new Set(['guard','rage','focus','aura','evade','veil','smokeScreen','hunterFocus','warriorIntercept','warriorRhythm','paladinSeal','paladinOath','mageIceStep','mageMirror','mageAurora','cannonSteamStep','cannonCinders','cannonBeacon','cannonAnchor','cannonOverheat','cannonPatch']);
 const names={ru:{poison:'Яд',slow:'Замедление',stun:'Оглушение'},en:{poison:'Poison',slow:'Slow',stun:'Stun'},es:{poison:'Veneno',slow:'Ralentización',stun:'Aturdimiento'}};
 const cache=new Map();
 const skills=(id,lang)=>{const key=id+':'+lang;if(!cache.has(key))cache.set(key,getSkills(id,lang));return cache.get(key);};
@@ -12,12 +12,12 @@ export function temporaryEffects(hero,buffs={},now=0,language='ru'){
  if(!(hero?.hp>0))return [];
  const result=[];
  for(const skill of skills(hero.classId,language)){
-  const effect=skillEffect(hero.classId,skill.index),until=effect==='veil'?buffs.archerVeil?.until:effect==='smokeScreen'?buffs.assassinSmoke?.until:effect==='hunterFocus'?buffs.assassinFocus?.until:effect==='warriorIntercept'?buffs.warriorIntercept?.until:effect==='warriorRhythm'?hero.warriorRhythm?.until:effect==='paladinSeal'?(buffs.paladinSeal?.capacity>0?buffs.paladinSeal.until:0):effect==='paladinOath'?(buffs.paladinAnswer??buffs.paladinOath)?.until:effect==='mageIceStep'?buffs.mageFrostStep?.until:effect==='mageMirror'?(buffs.mageMirror?.capacity>0?buffs.mageMirror.until:0):effect==='mageAurora'?buffs.mageAurora?.until:buffs[effect];
+  const effect=skillEffect(hero.classId,skill.index),until=effect==='veil'?buffs.archerVeil?.until:effect==='smokeScreen'?buffs.assassinSmoke?.until:effect==='hunterFocus'?buffs.assassinFocus?.until:effect==='warriorIntercept'?buffs.warriorIntercept?.until:effect==='warriorRhythm'?hero.warriorRhythm?.until:effect==='paladinSeal'?(buffs.paladinSeal?.capacity>0?buffs.paladinSeal.until:0):effect==='paladinOath'?(buffs.paladinAnswer??buffs.paladinOath)?.until:effect==='mageIceStep'?buffs.mageFrostStep?.until:effect==='mageMirror'?(buffs.mageMirror?.capacity>0?buffs.mageMirror.until:0):effect==='mageAurora'?buffs.mageAurora?.until:effect==='cannonOverheat'?hero.cannoneerHeat?.until:effect==='cannonPatch'?(buffs.cannonPatch?.capacity>0?buffs.cannonPatch.until:0):effect?.startsWith('cannon')?buffs[effect]?.until:buffs[effect];
   if(timed.has(effect)&&Number.isFinite(until)&&until>now)result.push({id:skill.id,name:skill.name,iconSvg:skill.iconSvg,until,remaining:until-now,time:effectTime(until-now),negative:false});
  }
- if(hero.classId==='warrior'||hero.classId==='paladin'){
+ if(['warrior','paladin','cannoneer'].includes(hero.classId)){
   const passives=getRankedPassives(hero.classId,language);
-  const active=hero.classId==='paladin'?[['lastLight',buffs.paladinLastLight?.until]]:[['exactAnswer',buffs.warriorExactAnswer?.until],['lastStand',buffs.warriorLastStand?.until]];
+  const active=hero.classId==='cannoneer'?[['rivet',buffs.cannonRivet?.capacity>0?buffs.cannonRivet.until:0]]:hero.classId==='paladin'?[['lastLight',buffs.paladinLastLight?.until]]:[['exactAnswer',buffs.warriorExactAnswer?.until],['lastStand',buffs.warriorLastStand?.until]];
   for(const [key,until] of active){
    const skill=passives.find(s=>s.key===key);
    if(Number.isFinite(until)&&until>now&&skill)result.push({id:skill.id,name:skill.name,iconSvg:skill.iconSvg,until,remaining:until-now,time:effectTime(until-now),negative:false});

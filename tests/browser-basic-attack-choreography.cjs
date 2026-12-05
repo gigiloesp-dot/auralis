@@ -81,6 +81,19 @@ async function run(){
       a.update('idle',0,0);
      }
      window.testAttacks={moves:BASIC_ATTACK_REPERTOIRE[classId].map(m=>m.id),observations:[],rolls:[]};
+     if(classId==='cannoneer'){
+      const launch=s.monsters.launch?.bind(s.monsters);
+      // A regular class attack should launch once from the animated muzzle.
+      if(launch)s.monsters.launch=(...args)=>{
+       const tip=s.rig.weaponMuzzleScreen(),before=s.monsters.projectiles.length,ok=launch(...args);
+       if(ok&&s.monsters.projectiles.length>before){
+        const p=s.monsters.projectiles.at(-1),q=s.project(p.x,p.y);
+        if(Math.hypot(q.x+p.visualOffset.x-tip.x,q.y-18+p.visualOffset.y-tip.y)>.01)
+         throw Error('Cannon projectile separates from painted muzzle');
+       }
+       return ok;
+      };
+     }
      const damage=s.monsters.damage.bind(s.monsters);
      s.monsters.damage=(...args)=>{
       const random=Math.random;let roll;
@@ -105,7 +118,7 @@ async function run(){
     const attack={id:2,x:atk.x,y:atk.y},stick={id:1,x:joy.x+joy.width*(classId==='archer'?.15:.026),y:joy.y};
     const length=await p.evaluate(()=>testAttacks.moves.length);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[attack]});
-    const repeat=['warrior','assassin'].includes(classId)?length+1:length;
+    const repeat=classId==='cannoneer'?3:['warrior','assassin'].includes(classId)?length+1:length;
     await p.waitForFunction(length=>{const s=Auralis.game.scene.getScene('world');return testAttacks.observations.length>=length&&s.attackCycle.impactDone&&testAttacks.rolls.length>=length;},repeat,{timeout:35000});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     const standing=await p.evaluate(()=>testAttacks);
@@ -116,6 +129,7 @@ async function run(){
      assert.equal(standing.rolls.slice(0,repeat).length,repeat);
      assert.ok(standing.rolls.slice(0,repeat).every(r=>r.damage===standing.rolls[0].damage));
     }
+    if(classId==='cannoneer')assert.deepEqual(standing.observations.slice(0,3).map(r=>r.move),Array(3).fill('cannon-braced'));
     if(classId==='warrior')assert.deepEqual(standing.observations.slice(0,4).map(r=>r.painted),[0,1,2,0]);
     else assert.ok(standing.observations.every(r=>r.commands>4));
     assert.ok(standing.rolls.slice(0,length).every(r=>!r.moving));

@@ -1,3 +1,4 @@
+import {cannoneerMovementResistance,cannoneerPassiveRank} from '../skills/cannoneerExpansion.js';
 import {applyMonsterStun,isMonsterStunned,tickMonsterStun} from '../combat/monsterStun.js';
 // Movement and abilities describe real simulation actions. Rendering can use the
 // same locomotion/elevation data without making collision decisions itself.
@@ -86,7 +87,7 @@ export function tickMonsterAbility(context){
  return {busy:true,ability};
 }
 export function applyHeroAffliction(hero,status,now){
- if(!status||hero.hp<=0)return;if(status.type==='stun')return applyMonsterStun(hero,status.duration,now);hero.monsterAfflictions??={};
+ if(!status||hero.hp<=0)return;if(status.type==='stun'){const anchor=hero.cannoneerAnchor,factor=anchor?.until>now&&Number.isFinite(status.duration)?1-Math.max(0,cannoneerMovementResistance(hero,now)-.06*cannoneerPassiveRank(hero,'boots')):1;return applyMonsterStun(hero,status.duration*factor,now);}hero.monsterAfflictions??={};
  if(status.type==='poison')hero.monsterAfflictions.poison={until:now+status.duration,next:now+1000,damage:Math.max(1,status.damage||1)};
  if(status.type==='slow')hero.monsterAfflictions.slow={until:now+status.duration,multiplier:Math.max(.25,Math.min(1,status.multiplier||.6))};
 }
@@ -95,4 +96,4 @@ export function tickHeroAfflictions(hero,now,damage){
  if(hero.hp<=0){hero.monsterAfflictions={};return;}
  for(const [type,state]of Object.entries(states)){if(now>=state.until){delete states[type];continue;}if(type==='poison'&&now>=state.next){state.next=now+1000;damage(state.damage,true);}}
 }
-export function heroMovementMultiplier(hero,now){if(isMonsterStunned(hero,now))return 0;const slow=hero.monsterAfflictions?.slow;return slow?.until>now?slow.multiplier:1;}
+export function heroMovementMultiplier(hero,now){if(isMonsterStunned(hero,now))return 0;const slow=hero.monsterAfflictions?.slow;return slow?.until>now?1-(1-slow.multiplier)*(1-cannoneerMovementResistance(hero,now)):1;}

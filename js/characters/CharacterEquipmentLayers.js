@@ -139,7 +139,7 @@ export class CharacterEquipmentLayers{
   }
   const primary=this.weapon.primary,secondary=this.weapon.secondary;
   primary.clear();secondary.clear();this.starterBowArt?.setVisible(false);const weapon=valid('weapon');this.hasWeapon=!!weapon;
-  this.weapon.root.setVisible(this.hasWeapon);
+  this.weapon.root.setVisible(this.hasWeapon&&!pose.bakedCannoneer);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
@@ -157,7 +157,7 @@ export class CharacterEquipmentLayers{
    if(!this.placePaladinStarterArt('shield',node,node.x,node.y,node.rotation,shieldH*57/82,shieldH,edge))
     plate(node,0xa5744a,0,0,w*.67,shieldH);
   }
-  if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
+  if(!weapon||pose.bakedCannoneer)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'&&(!pose.registeredAnchors||state==='attack'||pose.skillGesture)?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
   // HeroRig has already projected the world direction onto the screen. Do not

@@ -10,7 +10,7 @@ import {combatSpec} from '../js/combat/skillRuntime.js';
 const recorder=()=>{const out=[],g=new Proxy({},{get:(target,name)=>(...args)=>{out.push([name,...args]);return g;}});return {out,g};};
 for(const [id,moves] of Object.entries(BASIC_ATTACK_REPERTOIRE))test(id+' plays class-specific attack poses without changing cadence or gameplay impact count',()=>{
  const hero=createCharacter({classId:id}),cycle=new AttackCycle(),rendered=[];
- const expected=id==='archer'?3:['warrior','paladin','mage','assassin'].includes(id)?3:4;assert.equal(moves.length,expected);
+ const expected=id==='cannoneer'?1:3;assert.equal(moves.length,expected);
  assert.equal(new Set(moves.map(m=>m.id)).size,expected);
  const interval=attackIntervalMs(hero);let start=1;
  for(const [index,move] of moves.entries()){

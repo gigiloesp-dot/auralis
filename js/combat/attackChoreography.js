@@ -26,11 +26,7 @@ const repertoire={
   move('staff-outside','sigil',-.75,.45,.09,23,azure,ice),
   move('staff-inside','spiral',.75,-.45,-.08,24,azure,ice),
   move('staff-free-hand','pulse',0,0,.06,18,azure,ice)],
- cannoneer:[
-  move('cannon-braced','blast',-.08,0,.13,34,ember,flame),
-  move('cannon-recoil','recoil',.16,0,-.07,43,ember,flame),
-  move('cannon-spark','spark',-.22,0,-.12,31,ember,flame),
-  move('cannon-smoke','smoke',.25,0,.19,32,ember,flame)]
+ cannoneer:[move('cannon-braced','blast',0,0,0,34,ember,flame)]
 };
 export const BASIC_ATTACK_REPERTOIRE=Object.freeze(Object.fromEntries(
  Object.entries(repertoire).map(([id,rows])=>[id,Object.freeze(rows.map(Object.freeze))])

@@ -71,20 +71,19 @@ export function paintBasicAttack(g,classId,motion,angle,socket){
   }
   return;
  }
- // Cannon flashes last just after the existing impact phase; smoke carries
- // the recoil pose. Normal rounds stay single cannonballs mechanically.
- const p=Math.max(0,progress-impact);
- const flash=Math.max(0,1-p*6)*alpha;
- if(progress<impact)return;
- for(let i=0;i<(shape==='smoke'?5:3);i++){
-  const [sx,sy]=toward(5+i*4+p*35,(i-1)*4-p*i*20);
-  g.fillStyle(colorSmoke,alpha*(shape==='smoke'?.25:.14)).fillCircle(sx,sy,3+i+9*p);
+ // The illustrated single flash is anchored to the painted muzzle.
+ // The combat projectile is separate; never paint a second ball.
+ const p=progress-impact;
+ if(p<0)return;
+ const flash=Math.max(0,1-p*13)**2;
+ if(flash>0){
+  g.fillStyle(color,flash*.20).fillCircle(x,y,10);
+  g.fillStyle(0xffb156,flash*.57).fillCircle(x,y,7);
+  g.fillStyle(bright,flash*.90).fillCircle(x,y,4+flash*2);
+  spark(g,x,y,5+flash*4,angle,1.8,bright,flash*.80);
  }
- if(shape==='recoil'){
-  for(const side of [-1,1])line(g,[toward(0,side*3),toward(10,side*6),toward(reach*.75,side*3)],3,bright,flash);
- }else{
-  const [sx,sy]=toward(shape==='blast'?12:8);
-  spark(g,sx,sy,(shape==='spark'?14:10)+p*15,angle,shape==='blast'?4:2.4,bright,flash);
-  if(shape==='spark')for(const side of [-1,1]){const [sx,sy]=toward(20+p*22,side*8);spark(g,sx,sy,4,angle+side*.4,1.5,color,alpha*.7);}
+ for(let i=0;i<5;i++){
+  const [sx,sy]=toward(i*.8+p*(16+i*2),(i-2)*1.6);
+  g.fillStyle(colorSmoke,alpha*.10).fillCircle(sx,sy-p*10,2.1+i*.7+p*5);
  }
 }

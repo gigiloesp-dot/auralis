@@ -43,11 +43,11 @@ class Atlas:
  def flush(self):
   if not self.frames:return
   name=f'page-{len(self.pages)}.webp';h=self.y+self.row
-  self.image.crop((0,0,SIZE,h)).save(DIR/name,quality=62,alpha_quality=90,method=4)
+  self.image.crop((0,0,SIZE,h)).save(DIR/name,quality=52,alpha_quality=85,method=4)
   self.pages.append(dict(image=name,format='RGBA8888',scale=1,size=dict(w=SIZE,h=h),frames=self.frames));self.new()
 def main():
  DIR.mkdir(parents=True,exist_ok=True)
- ART.save(ASSET/'cannoneer-registered.png',optimize=True)
+ ART.save(ASSET/'cannoneer-registered.webp',lossless=True,method=6,exact=True)
  names={'idle/'+d:{'frame':dict(x=i*192,y=0,w=192,h=256)} for i,d in enumerate(D)}
  (ASSET/'cannoneer-registered.json').write_text(json.dumps({'frames':names},separators=(',',':'))+'\n')
  i=D.index('s')*192

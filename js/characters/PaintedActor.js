@@ -1,5 +1,7 @@
-import {CANNONEER_GAIT_KEY,CANNONEER_PREVIOUS_ATTACK_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose} from './animations/cannoneerGait.js';
-import {nativeHandSockets} from './neutralHandSockets.js';
+import {CANNONEER_GAIT_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose,cannoneerShotPose} from './animations/cannoneerGait.js';
+import {itemDefinition} from '../equipment/items.js';
+import {CANNONEER_SKILL_KEY,cannoneerSkillPose} from './animations/cannoneerSkillPoses.js';
+import {paintCannoneerSkill} from './animations/cannoneerSkillVfx.js';
 import {MageStarterWardrobe} from './MageStarterWardrobe.js';
 import {MAGE_SKILL_KEY,mageSkillPose} from './animations/mageSkillPoses.js';
 import {paintMageSkill} from './animations/mageSkillVfx.js';
@@ -23,7 +25,6 @@ import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun
 import {actorPose} from '../assets/actorArt.js';
 import {CharacterEquipmentLayers} from './CharacterEquipmentLayers.js';
 import {advanceArcherStride,archerStrideStep,ArcherStrideAtlas} from './animations/archerStride.js';
-const CANNONEER_LEGACY_ATTACK={key:'actor-cannoneer-base',scale:62/134,baselines:{attack:198}};
 // Legacy actors retain four painted banks and transformed hurt/death. New
 // species may provide actual hurt/death frames; neither path changes hero gear.
 export class PaintedActor{
@@ -117,23 +118,31 @@ export class PaintedActor{
   const direction=p.direction,sprite=this.sprite,gaitReady=this.scene.textures.exists(CANNONEER_GAIT_KEY);
   const pace=state==='run'&&gaitReady?cannoneerGaitPace(pose.joystickMagnitude??0):null;
   if(pace)this.cannoneerPhase=advanceCannoneerGait(this.cannoneerPhase??0,direction,pace,pose.travelDistance??0,angle);
-  const gait=cannoneerGaitPose(direction,pace,this.cannoneerPhase??0,this.entry.scale);
-  // Keep the existing attack and skill timing/paint until the new shot is approved.
-  const legacy=p.bank==='attack'&&this.scene.textures.exists(CANNONEER_PREVIOUS_ATTACK_KEY);
-  const key=legacy?CANNONEER_PREVIOUS_ATTACK_KEY:gaitReady?gait.key:this.entry.key;
-  const frame=legacy?p.frame:gaitReady?gait.frame:'idle/'+direction;
+  const weapon=itemDefinition(this.hero?.equipment?.weapon);
+  const armed=gaitReady&&weapon?.slot==='weapon'&&weapon.kind==='cannon';
+  const gait=cannoneerGaitPose(direction,pace,this.cannoneerPhase??0,this.entry.scale,armed);
+  const attack=armed&&state==='attack'?cannoneerShotPose(direction,pose.basic?.progress??pose.progress,pose.basic?.impact??pose.impactAt,this.entry.scale):null;
+  const ability=state==='special'&&pose.skillId&&this.scene.textures.exists(CANNONEER_SKILL_KEY)?cannoneerSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
+  const drawn=(armed&&ability)||attack||gait;
+  const key=gaitReady?drawn.key:this.entry.key,frame=gaitReady?drawn.frame:'idle/'+direction;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,legacy?198/256:gaitReady?gait.baseline:gait.nativeBaseline);
-  const scale=legacy?CANNONEER_LEGACY_ATTACK.scale:this.entry.scale*(gaitReady?2:1);
-  sprite.setScale(scale);
+  sprite.setOrigin(.5,gaitReady?drawn.baseline:gait.nativeBaseline);
+  const scale=this.entry.scale*(gaitReady?drawn.pixelScale??2:1);
+  sprite.setScale(scale,this.entry.scale*(gaitReady?drawn.pixelScaleY??drawn.pixelScale??2:1));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
-  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:state==='attack'?pose.basic?.lean||0:0;
+  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
   sprite.alpha=1-fall*.35;
-  if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special')sprite.setTint(0xc9e8ff);else sprite.clearTint();
-  this.currentFrame=frame;this.poseBank=legacy?'attack':gait.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
-  const registeredAnchors=legacy?nativeHandSockets(CANNONEER_LEGACY_ATTACK,p.frame):gait.anchors;
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
+  if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
+  this.currentFrame=frame;this.poseBank=drawn.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
+  this.cannoneerMuzzle=armed?(drawn.muzzle??drawn.anchors?.muzzle):null;
+  this.cannoneerSkill=ability;
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
+  if(ability){
+   if(!this.cannoneerSkillEffects){this.cannoneerSkillEffects=this.scene.add.graphics();this.root.add(this.cannoneerSkillEffects);}
+   this.cannoneerSkillEffects.clear().setVisible(true);
+   paintCannoneerSkill(this.cannoneerSkillEffects,armed?ability:{...ability,muzzle:drawn.anchors.rightHand,anchors:drawn.anchors},angle);
+  }else if(this.cannoneerSkillEffects?.visible)this.cannoneerSkillEffects.clear().setVisible(false);
  }
  updateRefreshedMage(p,state,angle,dt,pose){
   const direction=p.direction,sprite=this.sprite,gaitReady=this.scene.textures.exists(MAGE_GAIT_KEY);
@@ -257,11 +266,15 @@ export class PaintedActor{
  }
  get equipmentCommandCount(){return this.layers?this.layers.commandCount:this.gear?.commandBuffer?.length||0;}
  weaponMuzzleScreen(){
+  if(this.cannoneerMuzzle){
+   const {x,y}=this.cannoneerMuzzle,c=Math.cos(this.sprite.rotation),s=Math.sin(this.sprite.rotation);
+   return this.root.getWorldTransformMatrix().transformPoint(c*x-s*y,s*x+c*y,{});
+  }
   const combo=this.mageCombo;
   if(combo&&(combo.freeHand||!this.layers?.hasWeapon)){
    const hand=combo.anchors[combo.freeHand?'leftHand':'rightHand'];
    return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
   }
   if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.mageSkillEffects?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.mageSkillEffects?.destroy();this.cannoneerSkillEffects?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
 }
