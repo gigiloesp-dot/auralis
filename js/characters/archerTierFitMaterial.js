@@ -18,4 +18,4 @@ const BASE=[
 // Keep the shaped neckline; do not extend the chest material across it.
 const SLOTS=['pants','boots','gloves'];
 export const archerFitBacking=(slot,tier)=>BASE[tier-1]?.[SLOTS.indexOf(slot)];
-export const archerFitPadding=slot=>slot==='chest'?[12,7]:slot==='boots'?[15,9,15,4]:[15,9];
+export const archerFitPadding=slot=>slot==='chest'?[10,12,10,7]:slot==='boots'?[15,9,15,4]:[15,9];

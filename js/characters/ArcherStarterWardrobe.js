@@ -25,7 +25,7 @@ export class ArcherStarterWardrobe{
   this.scene=scene;this.parent=parent;this.body=body;this.hero=hero;
   this.views={};this.drawn=new Set();this.tierFit=new ArcherTierFit(scene);
  }
- update(direction){
+ update(direction,_state,anchors){
   this.drawn.clear();
   const body=this.body;
   const registered=body.texture.key===ARCHER_REFRESH_KEY;
@@ -63,6 +63,18 @@ export class ArcherStarterWardrobe{
    layer.setPosition(body.x,body.y).setOrigin(body.originX,body.originY)
     .setScale(body.scaleX*source[1],body.scaleY*source[1])
     .setRotation(body.rotation).setFlipX(body.flipX).setAlpha(body.alpha).setVisible(true);
+   if(registered&&slot==='chest'&&anchors){
+    // Fit around the real collar, not the sprite center (the latter drifts
+    // between attack poses). Raise the shoulder line and end at the waist.
+    const {neck,hips}=anchors,side=direction==='e'||direction==='w';
+    const sx=side?1.035:1.075,sy=1.035;
+    const px=neck.x*.5,py=neck.y*.5,
+     lift=Math.min(2.1,Math.max(1.35,Math.hypot(hips.x-neck.x,hips.y-neck.y)*.032));
+    const dx=px*body.scaleX*(1-sx),dy=(py*(1-sy)-lift)*body.scaleY;
+    const c=Math.cos(body.rotation),s=Math.sin(body.rotation);
+    layer.setScale(body.scaleX*sx,body.scaleY*sy)
+     .setPosition(body.x+dx*c-dy*s,body.y+dx*s+dy*c);
+   }
    if(body.isTinted)layer.setTint(body.tintTopLeft);else layer.clearTint();
    this.drawn.add(slot);
   }

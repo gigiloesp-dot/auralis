@@ -91,14 +91,19 @@ export class SwordsmanTierWardrobe{
    this.active.add(slot);
    if(slot==='chest'){
     const n=a.neck,h=a.hips,span=dist(a.leftShoulder,a.rightShoulder),angle=toSegment(n,h);
-    const length=dist(n,h)+10*sc,width=narrow?46*sc:clamp(span+25*sc,55*sc,79*sc);
-    const c=between(n,h,.085);
+    const length=dist(n,h)*.86+4*sc,width=narrow?44*sc:clamp(span+18*sc,51*sc,74*sc);
+    const c=between(n,h,.035);
     this.place('chest',tier,'torso',this.bodyLayer,c,width,length,angle,.5,.13,toLeft,rear);
     for(const side of sides){
      const sh=a[side+'Shoulder'],e=a[side+'Elbow'],near=side===nearSide;
-     const center=between(sh,e,.12),m=near?1:.86;
+     // The pauldron rests on the shoulder socket and only partly
+     // follows the upper arm. Full elbow rotation used to swing it off
+     // the collar when the sword arm crossed the chest or lifted.
+     const center={x:sh.x*.91+c.x*.09,y:sh.y-1.6*sc},m=near?1:.86;
+     const armAngle=toSegment(sh,e),diff=Math.atan2(Math.sin(armAngle-angle),Math.cos(armAngle-angle));
+     const plateAngle=angle+clamp(diff*.34,-.42,.42);
      this.place('shoulder-'+side,tier,near?'nearShoulder':'farShoulder',this.bodyLayer,center,
-      (narrow&&!near?26:34)*sc*m,32*sc*m,toSegment(sh,e),.5,.32,
+      (narrow&&!near?24:31)*sc*m,26*sc*m,plateAngle,.5,.37,
       side==='left'?!toLeft:toLeft,rear||!near);
     }
    }else if(slot==='pants'){

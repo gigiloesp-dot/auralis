@@ -20,7 +20,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     const img=document.createElement('img'),preview=new EquipmentPreview(s,img,document.createElement('p'));
     const equipment=(tier,pieces)=>Object.fromEntries(pieces.map(slot=>[slot,{id:(slot==='weapon'?'weapon_'+classId:slot)+'_'+tier,rarity:'common'}]));
     const out=[];
-    const configurations=[[11,['weapon']],...Array.from({length:11},(_,i)=>[i+1,[...slots,'weapon']]),...slots.map(slot=>[11,[slot,'weapon']])];
+    const configurations=[[11,['weapon']],...Array.from({length:12},(_,i)=>[i,[...slots,'weapon']]),...Array.from({length:12},(_,i)=>[i,['chest','weapon']]),...slots.filter(slot=>slot!=='chest').map(slot=>[11,[slot,'weapon']])];
     for(const [tier,pieces] of configurations){
      if(!await preview.refresh({...s.hero,equipment:equipment(tier,pieces)}))throw Error('Preview failed for '+tier+' '+pieces);
      await img.decode();
@@ -35,9 +35,9 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    },classId);
    assert.deepEqual(errors,[]);
    for(const r of results)assert.ok(r.top>=2&&r.bottom<=r.height-3&&r.bottom-r.top>130,JSON.stringify({...r,art:undefined}));
-   assert.equal(new Set(results.map(r=>r.art)).size,16,classId+' previews should show distinct items/tiers');
+   assert.equal(new Set(results.map(r=>r.art)).size,28,classId+' previews should show distinct items/tiers');
    await p.close();
-   console.log('PASS '+classId+': 11 tier sets, bare feet and four individual armor slots, all inside the avatar crop');
+   console.log('PASS '+classId+': starter plus 11 tier sets, standalone chest for every tier, and other individual slots, all inside the avatar crop');
   }
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -35,7 +35,7 @@ export class WarriorLinenWardrobe{
   for(const [slot,ids] of Object.entries(WARRIOR_LINEN_PIECES))
    if(ids.includes(this.hero.equipment?.[slot]?.id))this.slots.add(slot);
   if(!this.slots.size){this.clear();return this.slots;}
-  if(state==='run'&&this.updateBakedGait(body)){
+  if(state==='run'&&this.updateBakedGait(body,a)){
    this.sprite?.setVisible(false);this.stamp='';this.renderMode='baked-gait';return this.slots;
   }
   this.hideBakedGait();this.renderMode='painter';
@@ -95,7 +95,7 @@ export class WarriorLinenWardrobe{
   g.save();g.translate(n.x,n.y);g.rotate(axis-Math.PI/2);
   if(direction==='w')g.scale(-1,1);
   const width=side?43:clamp(span+19,52,75);
-  const top=len*.66,hem=len*.827;
+  const top=len*.66,hem=len*.795;
   // A shirt ends at the waist, not as light-colored shorts. Keep the
   // original back/front fabric but shorten the flared bottom into a narrow hem.
   g.drawImage(src,q.x,q.y+q.h*.65,q.w,q.h*.35,-width*.47,top,width*.94,hem-top);
@@ -239,8 +239,9 @@ export class WarriorLinenWardrobe{
   }
   out.putImageData(section,x0,y0);
  }
- updateBakedGait(body){
+ updateBakedGait(body,a){
   if(!registerWarriorLinenGait(this.scene.textures))return false;
+  this.tunicHemAnchor=a.neck.y;
   const rows=WARRIOR_LINEN_GAIT_SLOTS.filter(slot=>this.slots.has(slot)).map(slot=>[slot,warriorLinenGaitFrame(body.texture.key,body.frame.name,slot)]);
   if(rows.some(([,pose])=>!pose))return false;
   for(const [slot,n] of Object.entries(this.gait))if(!this.slots.has(slot))n.setVisible(false);
@@ -262,7 +263,9 @@ export class WarriorLinenWardrobe{
   if(this.renderMode==='baked-gait'){
    for(const slot of [...WARRIOR_LINEN_GAIT_SLOTS].reverse()){
     const n=this.gait[slot];if(!n?.visible)continue;
-    n.setScale(scale*2,scale*2*sy);this.container.sendToBack(n);
+    const short=slot==='chest'?.96:1;
+    n.setScale(scale*2,scale*2*sy*short).setY(slot==='chest'?this.tunicHemAnchor*(1-short)*sy:0);
+    this.container.sendToBack(n);
    }
   }else if(this.sprite?.visible){
    this.sprite.setScale(scale,scale*sy);this.container.sendToBack(this.sprite);
