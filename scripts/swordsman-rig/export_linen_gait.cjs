@@ -5,6 +5,7 @@ const {startServer,launchOptions}=require('../../tests/browserHarness.cjs');
 const fs=require('node:fs');
 const out=process.env.AURALIS_LINEN_EXPORT;
 const benchOnly=process.env.AURALIS_LINEN_BENCH==='1';
+const selected=(process.env.AURALIS_LINEN_SLOTS||'pants,boots,chest,gloves').split(',');
 (async()=>{
  const server=await startServer(),browser=await chromium.launch(launchOptions);
  try{
@@ -37,12 +38,11 @@ const benchOnly=process.env.AURALIS_LINEN_BENCH==='1';
   if(benchOnly)return;
   fs.mkdirSync(out,{recursive:true});
   for(const [armed,samples] of [[true,24],[false,40]])for(let d=0;d<8;d++){
-   const result=await p.evaluate(({armed,samples,d})=>{
+   const result=await p.evaluate(({armed,samples,d,slots})=>{
     const s=Auralis.game.scene.getScene('world'),a=s.rig.painted,h=s.hero,w=a.layers.reference.linen;
     w.updateBakedGait=()=>false; // Exercise the source painter when regenerating, not the existing atlas.
     const dest=document.createElement('canvas');dest.width=100;dest.height=112;
     const ctx=dest.getContext('2d');ctx.imageSmoothingQuality='high';
-    const slots=['pants','boots','chest','gloves'];
     const out=[];
     for(const [pi,joystickMagnitude] of [.36,.96].entries())for(let n=0;n<samples;n++){
      let f;
@@ -56,7 +56,7 @@ const benchOnly=process.env.AURALIS_LINEN_BENCH==='1';
      }
     }
     return out;
-   },{armed,samples,d});
+   },{armed,samples,d,slots:selected});
    for(const [f,s,b] of result)fs.writeFileSync(out+'/'+(armed?'armed':'plain')+'-'+f+'-'+s+'.png',Buffer.from(b,'base64'));
    console.log(armed?'armed':'plain',d,result.length);
   }

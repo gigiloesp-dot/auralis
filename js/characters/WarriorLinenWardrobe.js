@@ -94,9 +94,11 @@ export class WarriorLinenWardrobe{
   const name=side?'tunic-side':back?'tunic-back':'tunic',q=atlas[name];
   g.save();g.translate(n.x,n.y);g.rotate(axis-Math.PI/2);
   if(direction==='w')g.scale(-1,1);
-  const width=side?43:clamp(span+19,52,75),height=clamp(len+15,65,95);
-  const top=height*.65-height*.067;
-  g.drawImage(src,q.x,q.y+q.h*.65,q.w,q.h*.35,-width*.5,top,width,height*.35);
+  const width=side?43:clamp(span+19,52,75);
+  const top=len*.66,hem=len*.827;
+  // A shirt ends at the waist, not as light-colored shorts. Keep the
+  // original back/front fabric but shorten the flared bottom into a narrow hem.
+  g.drawImage(src,q.x,q.y+q.h*.65,q.w,q.h*.35,-width*.47,top,width*.94,hem-top);
   g.restore();
   const cell=sample.getImageData(x0,y0,x1-x0,y1-y0),px=cell.data;
   const patch=new ImageData(cell.width,cell.height),rgb=patch.data;
@@ -112,7 +114,7 @@ export class WarriorLinenWardrobe{
    const collarEdge=(back?4:9)*Math.sqrt(Math.max(0,1-(u*u/(neckRadius*neckRadius))));
    const neckline=edge<neckRadius?collarEdge:-clamp((edge-neckRadius)*.35,0,9);
    const taper=radius-(radius-(side?17:23))*clamp((v-len*.28)/(len*.46),0,1);
-   const body=v>=neckline&&v<=len*.80&&edge<taper;
+   const body=v>=neckline&&v<=len*.74&&edge<taper;
    if(v<neckline&&edge<neckRadius+1)continue;
    let sleeve=false,cuff=false,fore=false;
    for(const a of records){
@@ -127,7 +129,7 @@ export class WarriorLinenWardrobe{
     }
    }
    if((!body&&!sleeve)||fore)continue;
-   const mix=body&&!sleeve?clamp((len*.80-v)/Math.max(5,len*.16),0,1):1;
+   const mix=body&&!sleeve?clamp((len*.74-v)/Math.max(5,len*.16),0,1):1;
    const luma=.38*r+.43*g0+.19*b;
    const crease=Math.sin(u*.39+v*.063)*4.8+Math.cos(u*.81+v*.08)*1.3+Math.sin(v*.78+u*.22)*1.5;
    const seam=(body&&Math.abs(v-neckline)<1.9&&edge<neckRadius+1?-13:0)+(cuff&&!body?-10:0);
@@ -139,7 +141,7 @@ export class WarriorLinenWardrobe{
   g.drawImage(this.matte,0,0);
   // A continuous narrow belt joins the draped upper shirt to its hanging tail.
   g.save();g.translate(n.x,n.y);g.rotate(axis-Math.PI/2);
-  const waist=width*(side?.37:.36),wy=len*.792;
+  const waist=width*(side?.345:.337),wy=len*.701;
   g.fillStyle='#594030';g.beginPath();g.moveTo(-waist,wy-1);g.quadraticCurveTo(0,wy+2,waist,wy-1);
   g.lineTo(waist,wy+5);g.quadraticCurveTo(0,wy+8,-waist,wy+5);g.closePath();g.fill();
   g.strokeStyle='#916a45';g.lineWidth=.85;g.beginPath();g.moveTo(-waist,wy);g.quadraticCurveTo(0,wy+3,waist,wy);g.stroke();
@@ -184,21 +186,37 @@ export class WarriorLinenWardrobe{
  paintLegs(out,A,c){
   const x0=clamp(Math.floor(Math.min(A.rightHip.x,A.leftHip.x,A.rightFoot.x,A.leftFoot.x,A.rightKnee.x,A.leftKnee.x)-24),0,W-1);
   const xmax=clamp(Math.ceil(Math.max(A.rightHip.x,A.leftHip.x,A.rightFoot.x,A.leftFoot.x,A.rightKnee.x,A.leftKnee.x)+24),x0+1,W);
-  const y0=clamp(Math.floor(Math.min(A.rightHip.y,A.leftHip.y,A.hips.y)-22),0,H-1);
+  const y0=clamp(Math.floor(Math.min(A.rightHip.y,A.leftHip.y,A.hips.y)-34),0,H-1);
   const section=c.getImageData(x0,y0,xmax-x0,H-y0),px=section.data,ww=section.width;
   const seg=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;return [a.x,a.y,dx,dy,1/Math.max(1,dx*dx+dy*dy)];};
   const axes=['right','left'].map(s=>[
    seg(A[s+'Hip'],A[s+'Knee']),seg(A[s+'Knee'],A[s+'Ankle']),seg(A[s+'Ankle'],A[s+'Foot']),
   ]);
   const pants=this.slots.has('pants'),boots=this.slots.has('boots');
+  // Paint the actual waistband and seat of the trousers, not just legs
+  // below the underclothes. Project onto the torso's axis so the waist
+  // stays level with the pelvis while leaning, running or casting.
+  const hip=A.hips,neck=A.neck,axis=angle(neck,hip);
+  const sx=Math.sin(axis),sy=-Math.cos(axis),dx=Math.cos(axis),dy=Math.sin(axis);
+  const waistHalf=clamp(Math.abs((A.rightHip.x-A.leftHip.x)*sx+(A.rightHip.y-A.leftHip.y)*sy)*.58+16,20,32);
+  const waistTop=-Math.min(26,dist(neck,hip)*.345);
+  const withinArm=(x,y)=>['right','left'].some(side=>{
+   const a=A[side+'Elbow'],b=A[side+'Hand'],u=b.x-a.x,v=b.y-a.y;
+   const t=clamp(((x-a.x)*u+(y-a.y)*v)/Math.max(1,u*u+v*v),.3,1.08);
+   return (x-a.x-u*t)**2+(y-a.y-v*t)**2<72;
+  });
   for(let y=0;y<section.height;y++)for(let x=0;x<ww;x++){
    const k=(y*ww+x)*4;
    if(!px[k+3])continue;
    const r=px[k],g=px[k+1],b=px[k+2],x1=x+x0,y1=y+y0;
    // The blade and its trail can cross the legs. They're never dyed.
    const warm=r>b+22&&r>g+11;
-   const hipsBand=y1>A.hips.y-17&&y1<A.hips.y+23&&Math.abs(x1-A.hips.x)<26;
-   if(!warm&&!(hipsBand&&r<110&&g<100&&b<88)){px[k+3]=0;continue;}
+   const ux=x1-hip.x,uy=y1-hip.y,side=ux*sx+uy*sy,vertical=ux*dx+uy*dy;
+   const waistSpan=waistHalf*(vertical<0?.94:1);
+   const hipsBand=vertical>=waistTop&&vertical<26&&Math.abs(side)<waistSpan;
+   const undercloth=Math.max(r,g,b)<176&&Math.max(r,g,b)-Math.min(r,g,b)<43;
+   if(!warm&&!(hipsBand&&undercloth)){px[k+3]=0;continue;}
+   if(vertical<waistTop&&Math.abs(side)<waistHalf){px[k+3]=0;continue;}
    let best=Infinity,part=-1,along=0;
    for(const chain of axes)for(let i=0;i<chain.length;i++){
     const [x0,y0,dx,dy,inv]=chain[i],vx=x1-x0,vy=y1-y0;
@@ -209,10 +227,11 @@ export class WarriorLinenWardrobe{
    if((!hipsBand&&best>(boot?475:342))||(boot?!boots&&!pants:!pants)){px[k+3]=0;continue;}
    if(boot&&!boots&&(part===2||part===1&&along>.96)){px[k+3]=0;continue;}
    // If a raised or resting wrist crosses the shin, retain that hand.
-   if(y1<A.hips.y+26&&['rightHand','leftHand'].some(key=>(x1-A[key].x)**2+(y1-A[key].y)**2<72)){px[k+3]=0;continue;}
+   if(vertical<26&&warm&&withinArm(x1,y1)){px[k+3]=0;continue;}
    const luma=r*.35+g*.45+b*.20;
-   const crease=Math.sin(y1*.41+x1*.14)*2.1+Math.cos(x1*.69+y1*.05)*1.6;
-   const tone=luma*(boot&&boots?.39:.44)+crease;
+   const crease=Math.sin(y1*.41+x1*.14)*2.1+Math.cos(x1*.69+y1*.05)*1.6
+    +(pants&&hipsBand&&!boot?((vertical<waistTop+4)?(vertical<waistTop+1.5?-9:9):0)+(Math.abs(side)<1.4&&vertical<14?-7:0):0);
+   const tone=(hipsBand&&!boot?Math.max(54,luma):luma)*(boot&&boots?.39:.44)+crease;
    const edge=boot&&boots?part===2&&along>.89?12:part===1&&along<.75?9:0:0;
    px[k]=clamp(tone+(boot&&boots?42:34)-edge,0,255);
    px[k+1]=clamp(tone*.78+(boot&&boots?22:26)-edge,0,255);

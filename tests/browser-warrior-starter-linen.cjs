@@ -79,6 +79,19 @@ const keys=['warrior-linen-a-chest','warrior-linen-a-gloves','warrior-linen-a-pa
    for(let j=0;j<15;j++)for(const progress of [.2,.55,.88])fit('special',angle,{skillId:'warrior_'+j,progress});
   }
   const eq={...h.equipment};
+  // Inspect the same wardrobe render used by the Character panel. The
+  // pants paint the waist on their own; the shirt does not paint the shorts.
+  h.equipment={pants:eq.pants};a.update('idle',Math.PI/2,0);
+  let joints=a.layers.anchors;
+  const sc=a.entry.scale,at=(ctx,x,y)=>Array.from(ctx.getImageData(Math.round(x),Math.round(y),1,1).data);
+  const waistX=100+joints.hips.x/sc,waistY=224+joints.hips.y/sc,
+   span=(joints.hips.y-joints.neck.y)/sc,pants=w.render.context;
+  if(w.slots.size!==1||at(pants,waistX,waistY-span*.27)[3]<180||at(pants,waistX,waistY-span*.44)[3]>16)
+   throw Error('Trousers do not independently cover the natural waist');
+  h.equipment={chest:eq.chest};a.update('idle',Math.PI/2,0);
+  if(w.slots.size!==1||at(w.render.context,waistX,waistY-span*.29)[3]<180||at(w.render.context,waistX,waistY-span*.085)[3]>16)
+   throw Error('Tunic covers the shorts or omits the waist');
+  h.equipment={...eq};
   for(const slot of ['chest','pants','boots','gloves']){
    delete h.equipment[slot];a.update('idle',Math.PI/2,0);
    if(w.slots.has(slot)||w.slots.size!==3)throw Error('Unequipped garment still rendered: '+slot);
