@@ -1,3 +1,5 @@
+import {swordsmanTier,swordsmanTierArtIcon} from '../characters/SwordsmanTierProfile.js';
+import {swordsmanArmorIcon} from '../characters/SwordsmanTierWardrobe.js';
 import frames,{WARRIOR_LINEN_SIZE} from '../characters/warriorLinenFrames.js';
 import {WARRIOR_LINEN_PIECES,WARRIOR_LINEN_URL,WARRIOR_STARTER_SWORD} from '../characters/WarriorLinenWardrobe.js';
 const sprite=(name,x,y,w,h,rotate=0)=>{
@@ -11,10 +13,12 @@ const art={
  gloves:sprite('wrap',6,9,21,24,14)+sprite('wrap',23,15,20,25,-12),
 };
 export function fittedWarriorItemArt(item,definition,classId){
+ const tier=definition?.slot==='weapon'?swordsmanTier(item,'weapon'):0;
+ if(tier)return {theme:'warrior',key:'tier-'+tier+'-weapon',shape:swordsmanTierArtIcon(tier,4)};
  if(item?.id===WARRIOR_STARTER_SWORD&&definition?.slot==='weapon')
   return {theme:'warrior',key:'greatsword-a',shape:'<image href="assets/equipment/warrior-starter/sword-icon.png" x="3" y="3" width="42" height="42"/>'};
  const slot=definition?.slot;
  if(classId==='warrior'&&WARRIOR_LINEN_PIECES[slot]?.includes(item?.id))
   return {theme:'warrior',key:'linen-a-'+slot,shape:art[slot]};
- return null;
+ return swordsmanArmorIcon(item,definition,classId);
 }

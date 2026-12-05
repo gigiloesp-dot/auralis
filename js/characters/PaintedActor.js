@@ -13,6 +13,8 @@ import {PaladinStarterWardrobe} from './PaladinStarterWardrobe.js';
 import {PALADIN_GAIT_KEY,paladinGaitPace,advancePaladinGait,paladinGaitPose} from './animations/paladinGait.js';
 import {paladinSkillPose} from './animations/paladinSkillPoses.js';
 import {SWORDSMAN_GREATSWORD_TEXTURE,swordsmanGreatswordPose,usesGreatswordVisual} from './animations/swordsmanGreatsword.js';
+import {SWORDSMAN_TIER_KEY,swordsmanTier} from './SwordsmanTierProfile.js';
+import {SWORDSMAN_CLEAN_SCALE_X,SWORDSMAN_CLEAN_SCALE_Y,swordsmanTierBodyFrame,swordsmanTierSwordPose,SwordsmanTierSword} from './SwordsmanTierSword.js';
 import {SWORDSMAN_TEXTURE,swordsmanPace,swordsmanPose,advanceSwordsman} from './animations/swordsmanGait.js';
 import {SWORDSMAN_SKILL_TEXTURE,swordsmanSkillPose} from './animations/swordsmanSkillPoses.js';
 import {ARCHER_REFRESH_KEY,archerRefreshPose,advanceArcherRefreshGait} from './animations/archerRefresh.js';
@@ -213,19 +215,32 @@ export class PaintedActor{
   this.swordsmanGreatsword=sword;
   const a=skill||sword||swordsmanPose(p.direction,hasAtlas?p.bank:state==='run'?'idle':p.bank,pace,this.swordsmanPhase??0,this.entry.scale);
   const painted=!!(skill||sword)||hasAtlas,direction=a.direction??p.direction;
-  const sprite=this.sprite,key=painted?a.key:this.entry.key,frame=painted?a.frame:a.bank+'/'+direction;
+  const tier=swordsmanTier(this.hero.equipment?.weapon,'weapon');
+  const tierTexture=tier&&this.scene.textures.exists(SWORDSMAN_TIER_KEY);
+  const clean=tierTexture&&sword?swordsmanTierBodyFrame('clean',sword.frame):null;
+  const custom=!!(tierTexture&&(!sword||clean));
+  const sprite=this.sprite,key=clean?.key||(painted?a.key:this.entry.key),frame=clean?.frame||(painted?a.frame:a.bank+'/'+direction);
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);
   else if(sprite.frame.name!==frame)sprite.setFrame(frame);
   sprite.setOrigin(.5,painted?a.baseline:a.nativeBaseline);
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,scale=this.entry.scale*(painted?2:1);
-  sprite.setScale(scale,scale*(1+breath));
+  sprite.setScale(scale*(clean?SWORDSMAN_CLEAN_SCALE_X:1),scale*(1+breath)*(clean?SWORDSMAN_CLEAN_SCALE_Y:1));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:state==='attack'&&!sword?pose.basic?.lean||0:0;
   sprite.alpha=1-fall*.35;
   if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!skill)sprite.setTint(0xc9e8ff);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.swordsmanGaitPace=pace;
-  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword,warriorPainted:painted&&!sword?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword||custom,warriorPainted:painted&&!sword?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  if(custom&&this.layers?.reference){
+   const limb=this.tierSword??(this.tierSword=new SwordsmanTierSword(this.scene,this.layers.reference));
+   const authored=sword?swordsmanTierSwordPose(sword.frame):null;
+   const spriteScale=this.entry.scale*2;
+   const grip=authored??{x:a.anchors.rightHand.x/spriteScale,y:a.anchors.rightHand.y/spriteScale,
+    angle:skill?.bladeAngle??(direction==='e'||direction==='ne'||direction==='se'?-Math.PI*.78:-Math.PI*.23),near:1,far:1,depth:direction.startsWith('n')?1:0};
+   limb.update({tier,pose:grip,scale:spriteScale,body:sprite,handFrame:clean?swordsmanTierBodyFrame('hands',sword.frame):null});
+   (this.layers.reference.tierWardrobe||this.layers.reference.tierArmor)?.bringBracersToTop();
+  }else this.tierSword?.hide();
  }
  updateRefreshedArcher(direction,state,angle,dt,pose){
   const pace=state==='run'?archerGaitPace(pose.joystickMagnitude??0):null;
@@ -283,5 +298,5 @@ export class PaintedActor{
    return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
   }
   if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.mageSkillEffects?.destroy();this.cannoneerSkillEffects?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.tierSword?.destroy();this.mageSkillEffects?.destroy();this.cannoneerSkillEffects?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
 }

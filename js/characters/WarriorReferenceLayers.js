@@ -1,3 +1,4 @@
+import {SwordsmanTierWardrobe} from './SwordsmanTierWardrobe.js';
 import {WarriorLinenWardrobe,WARRIOR_LINEN_KEY,WARRIOR_LINEN_PIECES,WARRIOR_STARTER_SWORD,WARRIOR_STARTER_SWORD_TEXTURE} from './WarriorLinenWardrobe.js';
 import {WARRIOR_BOOT_PIVOTS} from './warriorBootPivots.js';
 import {ActorTextureCache} from '../assets/ActorTextureCache.js';
@@ -41,11 +42,12 @@ export class WarriorReferenceLayers{
   this.bodyWrapper=scene.add.container(0,0);parent.add(this.bodyWrapper);this.back=scene.add.container(0,0);this.bodyWrapper.add(this.back);this.bodyWrapper.add(body);
   this.arms={};this.visibleParts=0;
   this.linen=new WarriorLinenWardrobe(scene,this.front,entry,hero);
+  this.tierArmor=new SwordsmanTierWardrobe(scene,this.front,entry,hero);
  }
  request(){
   for(const slot of SLOTS){
    const id=this.hero.equipment?.[slot]?.id;
-   const fitted=(this.scene.textures.exists(WARRIOR_LINEN_KEY)&&WARRIOR_LINEN_PIECES[slot]?.includes(id))||
+   const fitted=this.tierArmor.canFit(slot)||(this.scene.textures.exists(WARRIOR_LINEN_KEY)&&WARRIOR_LINEN_PIECES[slot]?.includes(id))||
     (slot==='weapon'&&id===WARRIOR_STARTER_SWORD&&this.scene.textures.exists(WARRIOR_STARTER_SWORD_TEXTURE));
    const art=fitted?null:warriorEquipmentArt(this.hero,slot),old=this.records[slot];if(old?.art===art)continue;if(old){old.lease.release();delete this.records[slot];}if(art)this.records[slot]={art,lease:this.cache.acquire(art)};}
  }
@@ -66,8 +68,11 @@ export class WarriorReferenceLayers{
   if(linen.size){
    this.linen.place(transform);this.visibleParts+=linen.size*3;
   }
+  const tierArmor=this.tierArmor.update(direction,a,this.bodyWrapper.list[1]);
+  for(const slot of tierArmor)this.active.add(slot);
+  this.visibleParts+=this.tierArmor.visibleParts;
   this.starterSword?.setVisible(false);
-  const available=slot=>{if(linen.has(slot))return false;if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};
+  const available=slot=>{if(linen.has(slot)||tierArmor.has(slot))return false;if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};
   if(available('pants')){
    const waist=this.image('waist','pants','waist/'+direction);waist.setOrigin(.5,0).setPosition(a.hips.x,a.hips.y-14*scale).setDisplaySize((Math.abs(native.rightHip.x-native.leftHip.x)/(pose.warriorSockets?scale:1)+29)*scale,28*scale);
    for(const side of ['left','right'].sort((s,t)=>a[s+'Foot'].y-a[t+'Foot'].y)){
@@ -125,7 +130,8 @@ export class WarriorReferenceLayers{
    const hand=a[side+'Hand'],elbow=a[side+'Elbow'],half=native[side+'Hand'].x<native[(side==='left'?'right':'left')+'Hand'].x?'left':'right',n=this.image('glove-'+side,'gloves',half+'/'+direction);
    n.setOrigin(.5,.65).setPosition(hand.x,hand.y).setDisplaySize(23*scale,29*scale).setRotation(Math.atan2(hand.y-elbow.y,hand.x-elbow.x)-Math.PI/2);
   }
+  this.tierArmor.bringBracersToTop();
  }
  weaponMuzzleScreen(){if(!this.weaponImage?.visible)return null;const n=this.weaponImage;return n.getWorldTransformMatrix().transformPoint(this.weaponTip[0]-n.displayOriginX,this.weaponTip[1]-n.displayOriginY,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;for(const r of Object.values(this.records))r.lease.release();this.records={};this.armLease?.release();this.armLease=null;this.linen.destroy();this.front.destroy();this.back.destroy();this.bodyWrapper.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;for(const r of Object.values(this.records))r.lease.release();this.records={};this.armLease?.release();this.armLease=null;this.linen.destroy();this.tierArmor.destroy();this.front.destroy();this.back.destroy();this.bodyWrapper.destroy();}
 }
