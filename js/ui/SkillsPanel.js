@@ -1,6 +1,5 @@
-import {archerSkillValues} from '../skills/archerExpansion.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
-import {skillEffect} from '../combat/skillRuntime.js';
+import {skillEffect,activeSkillCosts} from '../combat/skillRuntime.js';
 import {skillDescription,skillAdditionalDetails,passiveRankDescription} from './skillDescriptions.js';
 import {getSkills,skillRank,skillRankLevel} from '../skills/skillData.js';
 import {getPassiveSkills,skillPanelText} from '../skills/passiveSkills.js';
@@ -25,7 +24,7 @@ export class SkillsPanel{
  persistAssignment(change){const h=this.scene.hero,previous=h.skillSlots;if(!change())return;let saved=false;try{saved=this.scene.save()!==false;}catch{}if(!saved){h.skillSlots=previous;this.message='saveFailed';}else{this.message='';this.scene.refreshSkillSlots?.();}this.pendingSlot=null;this.render();}
  chooseSlot(skill,slot){const h=this.scene.hero;if(skillRank(h,skill.id)<1||h.level<skill.level)return;const assigned=normalizeSkillSlots(h)[slot-1];if(assigned&&assigned!==skill.id){this.pendingSlot={id:skill.id,slot};this.render();}else this.persistAssignment(()=>assignSkillSlot(h,skill.id,slot));}
  render(){
-  const h=this.scene.hero,skills=getSkills(h.classId,this.language),r=this.root,oldTree=r.querySelector('.skill-tree'),oldBody=r.querySelector('.skill-detail-body'),horizontal=h.classId==='archer';
+  const h=this.scene.hero,skills=getSkills(h.classId,this.language),r=this.root,oldTree=r.querySelector('.skill-tree'),oldBody=r.querySelector('.skill-detail-body'),horizontal=['archer','assassin'].includes(h.classId);
   if(horizontal&&oldTree?.dataset.skillLane&&this.opened)this.carouselLeft[oldTree.dataset.skillLane]=oldTree.scrollLeft;
   const scroll={top:oldTree?.scrollTop||0,left:horizontal?this.carouselLeft[this.selected]:(oldTree?.scrollLeft||0),detail:this.renderedDetailId===this.detailId?(oldBody?.scrollTop||0):0};
   if(!this.draft)this.draft=createSkillDraft(h);r.replaceChildren();r.classList.toggle('skill-compact-panel',horizontal);
@@ -35,9 +34,9 @@ export class SkillsPanel{
   const tabs=el('nav',undefined,'skill-tabs skill-type-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',skillPanelText('types',this.language));
   for(const type of ['active','passive']){const tab=button(skillPanelText(type,this.language),()=>{this.selected=type;this.detailId=null;this.pendingSlot=null;this.render();},type===this.selected?'active':'');tab.id='skills-tab-'+type;tab.dataset.skillType=type;tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(type===this.selected));tab.setAttribute('aria-controls','skills-list-'+type);tab.tabIndex=type===this.selected?0:-1;tab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();this.selected=e.key==='Home'?'active':e.key==='End'?'passive':type==='active'?'passive':'active';this.detailId=null;this.pendingSlot=null;this.render();this.root.querySelector('#skills-tab-'+this.selected)?.focus();};tabs.append(tab);}
   if(horizontal){const bar=el('div',undefined,'skill-compact-toolbar');bar.append(tabs,save);r.append(bar);}else r.append(tabs);
-  const passive=this.selected==='passive',group=passive?getPassiveSkills(h.classId,this.language):h.classId==='archer'?[...skills].sort((a,b)=>a.level-b.level):skills,tree=el('section',undefined,'skill-tree'),canvas=el('div',undefined,'skill-tree-canvas'+(passive?' skill-passive-canvas':''));tree.setAttribute('aria-label',this.tt('tree'));tree.append(canvas);r.append(tree);
+  const passive=this.selected==='passive',group=passive?getPassiveSkills(h.classId,this.language):horizontal?[...skills].sort((a,b)=>a.level-b.level):skills,tree=el('section',undefined,'skill-tree'),canvas=el('div',undefined,'skill-tree-canvas'+(passive?' skill-passive-canvas':''));tree.setAttribute('aria-label',this.tt('tree'));tree.append(canvas);r.append(tree);
   canvas.id='skills-list-'+this.selected;canvas.setAttribute('role','tabpanel');canvas.setAttribute('aria-labelledby','skills-tab-'+this.selected);
-  // The Archer fills each two-card column in unlock order; other classes use their
+  // Expanded classes fill each two-card column in unlock order; other classes use their
   // existing tree layout until their own UI is migrated.
   const expanded=group.length>(passive?2:5),columns=passive?3:5;
   if(horizontal){
@@ -112,20 +111,20 @@ export class SkillsPanel{
   body.append(el('p',this.tt('type')+': '+skillPanelText('passive',this.language),'skill-stat'),el('p',skill.description),
    el('p',this.t('Требуемый уровень: ')+skill.level+' · '+this.t('Изучено: ')+saved+' / 5','skill-stat'),
    el('p',skillPanelText('hint',this.language),'skill-note'),
-   el('h4',this.tt('current')),el('p',rank?passiveRankDescription(skill.key,rank,this.language):this.tt('unlearned'),'skill-current-rank'));
+   el('h4',this.tt('current')),el('p',rank?passiveRankDescription(skill.key,rank,this.language,skill.classId):this.tt('unlearned'),'skill-current-rank'));
   if(rank<5){
-   body.append(el('h4',this.tt('next')),el('p',passiveRankDescription(skill.key,rank+1,this.language),'skill-next-rank'),
+   body.append(el('h4',this.tt('next')),el('p',passiveRankDescription(skill.key,rank+1,this.language,skill.classId),'skill-next-rank'),
     el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
   }else body.append(el('p',this.tt('max'),'skill-note'));
  }
  renderActiveDetail(body,popup,skill,assigned,skills){
   const h=this.scene.hero,rank=draftSkillRank(this.draft,skill.id),savedRank=skillRank(h,skill.id),slot=equippedSkillSlot(h,skill.id),locked=h.level<skill.level,effect=skillEffect(h.classId,skill.index);
-  const costs=archerSkillValues(skill,h);
+  const costs=activeSkillCosts(skill,h);
   body.append(el('p',this.t('Мана: ')+costs.mana+' · '+this.t('Перезарядка: ')+costs.cooldown+this.t(' сек.'),'skill-cost-summary'));
   body.append(el('p',this.tt('type')+': '+skillPanelText('active',this.language),'skill-stat'),el('p',this.t('Требуемый уровень: ')+skill.level+' · '+this.t('Изучено: ')+savedRank+' / 5'+(rank!==savedRank?' · '+this.tt('draft')+' '+rank:''),'skill-stat'),el('p',this.tt('purpose')+': '+skill.description));
   body.append(el('h4',this.tt('current')),el('p',rank?skillDescription(skill,rank,effect,this.language):this.tt('unlearned'),'skill-note skill-current-rank'));if(rank)for(const line of skillAdditionalDetails(skill,rank,h,this.language))body.append(el('p',line,'skill-note skill-current-value'));
   if(rank<5){body.append(el('h4',this.tt('next')),el('p',skillDescription(skill,rank+1,effect,this.language),'skill-note skill-next-rank'));for(const line of skillAdditionalDetails(skill,rank+1,h,this.language))body.append(el('p',line,'skill-note skill-next-value'));}else body.append(el('p',this.tt('max'),'skill-note'));
-  if(rank<5&&h.classId==='archer')body.append(el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
+  if(rank<5&&['archer','assassin'].includes(h.classId))body.append(el('p',this.tt('nextRankLevel')+' '+skillRankLevel(skill,rank+1),'skill-note skill-next-level'));
   if(locked)body.append(el('p',this.t('Навык пока недоступен по уровню.'),'skill-unavailable'));else if(rank<5&&this.draft.points<1)body.append(el('p',this.tt('noPoints'),'skill-unavailable'));
   if(savedRank>0&&!locked){
    body.append(el('h4',slot?this.t('Установлен в слот ')+slot:this.t('Добавить в слот')));

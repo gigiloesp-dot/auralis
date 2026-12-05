@@ -1,3 +1,4 @@
+const classId=process.env.AURALIS_SKILL_CLASS||'archer';
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
@@ -24,7 +25,7 @@ async function swipe(cdp,fromX,fromY,toX,toY){
     await p.goto(process.env.AURALIS_URL||host.url);
     await p.locator('[data-menu-action=continue]').tap();
     await p.getByRole('button',{name:/Создать персонажа|Create character|Crear personaje/}).first().tap();
-    await p.locator('.class-card:has(.hero-archer)').tap();
+    await p.locator('.class-card:has(.hero-'+classId+')').tap();
     await p.locator('input').fill('SwipeQA');
     await p.getByRole('button',{name:/Начать приключение|Begin adventure|Comenzar aventura/}).tap();
     await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.paintedActive);
@@ -63,7 +64,7 @@ async function swipe(cdp,fromX,fromY,toX,toY){
     await p.waitForTimeout(170);
     assert.equal(await rail.evaluate(r=>r.scrollTop),0,'skill list has no vertical scroll');
     assert.ok(Math.abs((await rail.evaluate(r=>r.scrollLeft))-left)<35);
-    const last=p.locator('[data-skill-id=archer_14]');
+    const last=p.locator('[data-skill-id='+classId+'_14]');
     for(let i=0;i<5;i++){
      if(await rail.evaluate(r=>r.scrollLeft>=r.scrollWidth-r.clientWidth-2))break;
      await swipe(cdp,width-63,mid,78,mid);
@@ -95,7 +96,7 @@ async function swipe(cdp,fromX,fromY,toX,toY){
      await rail.press('Home');
      await p.screenshot({path:process.env.AURALIS_SKILL_QA});
     }
-    console.log('PASS horizontal Archer skill swipes, navigation, dialogs and tab positions '+lang+' '+width+'×'+height);
+    console.log('PASS horizontal '+classId+' skill swipes, navigation, dialogs and tab positions '+lang+' '+width+'×'+height);
    }finally{await c.close();}
   }
  }finally{await browser.close();await host?.close();}

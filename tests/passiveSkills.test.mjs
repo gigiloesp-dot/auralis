@@ -10,16 +10,17 @@ import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
 import {calculateDamage} from '../js/combat/combat.js';
 import {derivedAttributes} from '../js/systems/attributes.js';
 
-test('Archer passives are trainable; no passive is assignable to a combat slot',()=>{
+test('Archer and Assassin passives are trainable; no passive is assignable to a combat slot',()=>{
  for(const classId of Object.keys(CLASSES)){
+  const ranked=['archer','assassin'].includes(classId);
   const hero=createCharacter({classId,level:42,skillPoints:10,learnedSkills:{[classId+'_0']:2},skillSlots:[classId+'_0',null,null,null]}),before=JSON.stringify(hero);
   for(const passive of getPassiveSkills(classId)){
-   assert.equal(passive.type,'passive');assert.equal(passive.automatic,true);assert.ok(passive.level>=1&&passive.level<=56);if(classId==='archer')assert.equal(passive.maxRank,5);else assert.equal(passive.rank,1);
-   assert.equal(learnSkill(structuredClone(hero),passive.id),classId==='archer');assert.equal(assignSkillSlot(hero,passive.id,2),false);
+   assert.equal(passive.type,'passive');assert.equal(passive.automatic,true);assert.ok(passive.level>=1&&passive.level<=56);if(ranked)assert.equal(passive.maxRank,5);else assert.equal(passive.rank,1);
+   assert.equal(learnSkill(structuredClone(hero),passive.id),ranked);assert.equal(assignSkillSlot(hero,passive.id,2),false);
   }
   assert.equal(JSON.stringify(hero),before,'viewing class passives must not change stats, ranks, points or slots');
   const restored=createCharacter(JSON.parse(before));assert.deepEqual(normalizeSkillSlots(restored),[classId+'_0',null,null,null]);
-  assert.equal(getSkills(classId).length,classId==='archer'?15:5);assert.equal(getPassiveSkills(classId).length,classId==='archer'?6:2);
+  assert.equal(getSkills(classId).length,ranked?15:5);assert.equal(getPassiveSkills(classId).length,ranked?6:2);
  }
 });
 
@@ -49,5 +50,5 @@ test('all six class passive entries and their tabs have complete RU/EN/ES text a
    assert.notEqual(skillPanelText('active',language),skillPanelText('passive',language));
   }
  }
- assert.equal(ids.size,16);
+ assert.equal(ids.size,20);
 });

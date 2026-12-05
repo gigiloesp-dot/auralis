@@ -1,3 +1,4 @@
+import {assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
 import {archerRankValues} from '../skills/archerExpansion.js';
 // Values describe the actual rank effects; class-specific protection is not shared.
 const TEXT={
@@ -7,7 +8,9 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
- if(skill.expansion&&effect==='veil')line=`${t.guard}: ${archerRankValues(r).wardReduction}% · ${t.duration}: 5 ${t.seconds}`;
+ if(skill.expansionFamily==='assassin'&&effect==='smokeScreen'){const v=assassinRankValues(r);line=`${t.guard}: ${v.smokeReduction}% · ${t.duration}: ${Number(v.smokeSeconds.toFixed(1))} ${t.seconds}`;}
+ else if(skill.expansionFamily==='assassin'&&effect==='hunterFocus'){const v=assassinRankValues(r),crit={ru:'Шанс критического удара',en:'Critical-hit chance',es:'Probabilidad de golpe crítico'};line=`${crit[language]||crit.ru}: +${v.focusCrit}% · ${t.duration}: ${v.focusSeconds} ${t.seconds}`;}
+ else if(skill.expansion&&effect==='veil')line=`${t.guard}: ${archerRankValues(r).wardReduction}% · ${t.duration}: 5 ${t.seconds}`;
  else if(effect==='heal')line=`${t.heal}: ${20+4*r}%`;
  else if(effect==='guard'){
   const reduction={warrior:45,paladin:65,cannoneer:35,mage:45}[classId]||45;line=`${t.guard}: ${reduction}%`;
@@ -37,6 +40,22 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansionFamily==='assassin'){
+  const v=assassinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=ASSASSIN_SKILL_RANGES[skill.effect];
+  const values={
+   duskCut:[`${t.speed}: 55% · ${v.slowSeconds} ${t.s}`],
+   smokeScreen:[],
+   bladeRing:[`${t.targets}: 4 · ${radius(range)}`],
+   shadowSeal:[`${trio('Урон по отмеченной цели','Damage against the marked enemy','Daño contra el objetivo marcado')}: +${v.sealBonus}% · ${v.sealSeconds} ${t.s}`],
+   quickCuts:[`${trio('Удары','Strikes','Golpes')}: 55 / 48 / 42% · ${t.wave}: 160 ${t.ms}`],
+   hunterFocus:[],
+   fadeCut:[`${trio('Рывок от цели','Retreat distance','Distancia de retroceso')}: ${v.retreat} ${t.units}`],
+   venomEcho:[`${t.targets}: 3 · ${radius(82)}`,`${t.periodic}: ${assassinVenomTick(hero?.level||1,skill.power,r)} · ${v.poisonSeconds} ${t.s}`],
+   sealBreak:[`${trio('При снятии печати','On consuming the seal','Al consumir el sello')}: +${v.ruptureBonus}%`],
+   eclipseDance:[`${trio('Волны','Pulses','Oleadas')}: 3 × 48% · ${t.targets}: 5 · ${radius(range)} · 380 ${t.ms}`],
+  };
+  return [...(values[skill.effect]||[]),...(['bladeRing','eclipseDance'].includes(skill.effect)||!range?[]:[`${t.range}: ${range} ${t.units}`])];
+ }
  if(skill.expansion){
   const v=archerRankValues(r),fmt=n=>Math.round(n*100),lang=language;
   const trio=(ru,en,es)=>({ru,en,es}[lang]||ru);
@@ -81,7 +100,18 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  return lines;
 }
 
-export function passiveRankDescription(key,r,language='ru'){
+export function passiveRankDescription(key,r,language='ru',classId='archer'){
+ if(classId==='assassin'){
+  const l={
+   guard:[`+${r} физ. и маг. защиты`,`+${r} physical and magic defense`,`+${r} a las defensas física y mágica`],
+   style:[`+${r} п. п. шанса крита`,`+${r} pp critical-hit chance`,`+${r} p. p. de probabilidad de crítico`],
+   reserve:[`−${r} ОМ за новый навык`,`−${r} MP per new skill`,`−${r} PM por habilidad nueva`],
+   ambush:[`+${r*2}% урона новыми навыками ниже 35% ОЗ`,`+${r*2}% new-skill damage below 35% HP`,`+${r*2}% de daño de habilidades nuevas por debajo del 35% de salud`],
+   recovery:[`+${r} ОМ за добивание новым навыком`,`+${r} MP for a direct finishing hit with a new skill`,`+${r} PM por baja directa con una habilidad nueva`],
+   rhythm:[`−${r*.5} сек. перезарядки новых навыков`,`−${r*.5} sec. new-skill cooldown`,`−${r*.5} s de recarga de las habilidades nuevas`],
+  };
+  return l[key]?.[language==='en'?1:language==='es'?2:0]||'';
+ }
  const l={
   guard:[`+${r} физ. и маг. защиты`,`+${r} physical and magic defense`,`+${r} a las defensas física y mágica`],
   style:[`+${r} п. п. шанса крита стоя`,`+${r} pp critical chance while stationary`,`+${r} p. p. de crítico al estar quieta`],

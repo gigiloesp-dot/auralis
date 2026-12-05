@@ -1,7 +1,7 @@
 import {monsterStunRemaining} from '../combat/monsterStun.js';
 import {getSkills} from '../skills/skillData.js';
 import {skillEffect} from '../combat/skillRuntime.js';
-const timed=new Set(['guard','rage','focus','aura','evade','veil']);
+const timed=new Set(['guard','rage','focus','aura','evade','veil','smokeScreen','hunterFocus']);
 const names={ru:{poison:'Яд',slow:'Замедление',stun:'Оглушение'},en:{poison:'Poison',slow:'Slow',stun:'Stun'},es:{poison:'Veneno',slow:'Ralentización',stun:'Aturdimiento'}};
 const cache=new Map();
 const skills=(id,lang)=>{const key=id+':'+lang;if(!cache.has(key))cache.set(key,getSkills(id,lang));return cache.get(key);};
@@ -11,7 +11,7 @@ export function temporaryEffects(hero,buffs={},now=0,language='ru'){
  if(!(hero?.hp>0))return [];
  const result=[];
  for(const skill of skills(hero.classId,language)){
-  const effect=skillEffect(hero.classId,skill.index),until=effect==='veil'?buffs.archerVeil?.until:buffs[effect];
+  const effect=skillEffect(hero.classId,skill.index),until=effect==='veil'?buffs.archerVeil?.until:effect==='smokeScreen'?buffs.assassinSmoke?.until:effect==='hunterFocus'?buffs.assassinFocus?.until:buffs[effect];
   if(timed.has(effect)&&Number.isFinite(until)&&until>now)result.push({id:skill.id,name:skill.name,iconSvg:skill.iconSvg,until,remaining:until-now,time:effectTime(until-now),negative:false});
  }
  for(const [effect,source,index]of [['poison','assassin',2],['slow','mage',2]]){
