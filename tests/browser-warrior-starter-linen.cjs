@@ -91,7 +91,19 @@ const keys=['warrior-linen-a-chest','warrior-linen-a-gloves','warrior-linen-a-pa
   if(gaitReadbacks!==0)throw Error(gaitReadbacks+' CPU canvas repaints during movement');
   delete h.equipment.weapon;a.update('idle',Math.PI/2,0);
   if(a.swordsmanGreatsword||a.layers.reference.weaponImage?.visible)throw Error('Unequipped weapon still visible');
-  h.equipment.weapon=eq.weapon;s.save();
+  // Starter cuffs must leave both fists bare, including the sword-side fist.
+  h.equipment={weapon:eq.weapon,gloves:eq.gloves};a.update('idle',Math.PI/2,0);
+  const c0=w.render.context,anchors=a.layers.anchors;
+  for(const s of ['left','right']){
+   const hand=anchors[s+'Hand'],elbow=anchors[s+'Elbow'],scale=a.entry.scale;
+   const badge=(u,k)=>Math.round((elbow[k]+(hand[k]-elbow[k])*u)/scale+(k==='x'?100:224));
+   const fist=c0.getImageData(badge(1,'x')-1,badge(1,'y')-1,3,3).data;
+   assertLocal(!Array.from(fist).some((v,i)=>i%4===3&&v>12),'Cuff entered the '+s+' fist');
+   const wrist=c0.getImageData(badge(.64,'x')-3,badge(.64,'y')-3,7,7).data;
+   assertLocal(Array.from(wrist).some((v,i)=>i%4===3&&v>120),'Missing cuff on '+s+' forearm');
+  }
+  function assertLocal(ok,msg){if(!ok)throw Error(msg);}
+  h.equipment=eq;s.save();
   return {count,board:board.toDataURL()};
  });
  assert.equal(fit.count,568);

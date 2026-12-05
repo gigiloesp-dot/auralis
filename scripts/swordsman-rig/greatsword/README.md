@@ -16,3 +16,6 @@ For the linen outfit's movement optimization, run
 from a complete runnable game checkout, then `python scripts/swordsman-rig/pack_linen_gait.py /tmp/linen-gait`.
 This captures the same corrected body-matched painter as individual clothing
 slots and packs them at the native moving sprite's half resolution.
+
+For a cuff-only visual revision use `pack_linen_gait.py /tmp/linen-gait --cuffs-only` on a previously packed checkout.
+This retains every torso, pants and boot frame and replaces only the cuff index slots.

@@ -154,28 +154,31 @@ export class WarriorLinenWardrobe{
  }
  paintGloves(out,A,sample,direction,state){
   const front=!direction.startsWith('n'),crossed=state==='attack'||state==='special';
-  // Fingers and leather follow the painted hand; never hang a rectangle
-  // outside the knuckles or draw a far hand over the actor's back.
+  // The slot looks like the archer's and the assassin's wrist bracers:
+  // register a short sleeve of leather to the lower arm, not to the fist.
   for(const side of ['left','right']){
    if(!front&&crossed&&!nearer[direction].includes(side))continue;
-   const hand=A[side+'Hand'],elbow=A[side+'Elbow'],delta=angle(elbow,hand);
-   const cx=Math.cos(delta),sy=Math.sin(delta);
-   const left=clamp(Math.floor(hand.x-13),0,W-1),top=clamp(Math.floor(hand.y-13),0,H-1);
-   const w=Math.min(W-left,27),h=Math.min(H-top,27);
+   const hand=A[side+'Hand'],elbow=A[side+'Elbow'],length=dist(elbow,hand);
+   if(length<5)continue; // an almost head-on forearm cannot show both cuff edges
+   const ux=(hand.x-elbow.x)/length,uy=(hand.y-elbow.y)/length;
+   const middle=length*.64,half=Math.min(7.7,length*.19);
+   const cx=elbow.x+ux*middle,cy=elbow.y+uy*middle;
+   const left=clamp(Math.floor(cx-15),0,W-1),top=clamp(Math.floor(cy-15),0,H-1);
+   const w=Math.min(W-left,31),h=Math.min(H-top,31);
    const cell=sample.getImageData(left,top,w,h),px=cell.data;
    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=4*(y*w+x);if(!px[i+3])continue;
-    const dx=x+left-hand.x,dy=y+top-hand.y,pos=dx*cx+dy*sy,span=dx*sy-dy*cx;
-    const cap=(pos+3.1)**2/123+span**2/46;
+    const dx=x+left-cx,dy=y+top-cy,pos=dx*ux+dy*uy,span=dx*uy-dy*ux;
     const skin=px[i]>px[i+2]+24&&px[i]>px[i+1]+10;
-    if(cap>1.04||pos>4.65||!skin){px[i+3]=0;continue;}
-    const v=.39*px[i]+.37*px[i+1]+.24*px[i+2],seam=pos<-5?pos<-8?-8:8:0;
-    px[i]=Math.round(37+.47*v+seam);px[i+1]=Math.round(23+.35*v+seam);px[i+2]=Math.round(16+.26*v+seam);
-    px[i+3]*=clamp((4.8-pos)/1.8,0,1)*clamp((1.05-cap)*8,0,1);
+    const edge=half-Math.abs(pos),sideEdge=7.8+.11*(half-pos)-Math.abs(span);
+    if(edge<=0||sideEdge<=0||!skin){px[i+3]=0;continue;}
+    const v=.39*px[i]+.37*px[i+1]+.24*px[i+2];
+    const seam=edge<Math.min(1.7,half*.44)?10:0;
+    px[i]=Math.round(33+.49*v+seam);px[i+1]=Math.round(18+.35*v+seam);px[i+2]=Math.round(11+.26*v+seam*.75);
+    px[i+3]*=clamp(edge/1.05,0,1)*clamp(sideEdge,0,1);
    }
-   // Source-over keeps the tunic under the new glove mask where they overlap.
-   if(!this.gloveMask){this.gloveMask=document.createElement('canvas');this.gloveMask.width=27;this.gloveMask.height=27;}
-   const g=this.gloveMask.getContext('2d');g.clearRect(0,0,27,27);g.putImageData(cell,0,0);out.drawImage(this.gloveMask,left,top);
+   if(!this.gloveMask){this.gloveMask=document.createElement('canvas');this.gloveMask.width=31;this.gloveMask.height=31;}
+   const g=this.gloveMask.getContext('2d');g.clearRect(0,0,31,31);g.putImageData(cell,0,0);out.drawImage(this.gloveMask,left,top);
   }
  }
  paintLegs(out,A,c){

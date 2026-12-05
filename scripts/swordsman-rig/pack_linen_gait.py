@@ -1,10 +1,12 @@
 """Pack exact transparent wardrobe drawings at native sprite-atlas resolution."""
-import base64,json,struct,sys
+import base64,json,re,struct,sys
 from pathlib import Path
 from PIL import Image,ImageChops
 SOURCE=Path(sys.argv[1])
 ROOT=Path(__file__).resolve().parents[2]
-OUT=Path(sys.argv[2]) if len(sys.argv)>2 else ROOT
+CUFFS='--cuffs-only' in sys.argv
+args=[a for a in sys.argv[2:] if a!='--cuffs-only']
+OUT=Path(args[0]) if args else ROOT
 DIR=OUT/'assets/equipment/warrior-linen/gait'
 DIR.mkdir(parents=True,exist_ok=True)
 JS=OUT/'js/characters'
@@ -30,20 +32,35 @@ def add(im):
 # Sort by height and visual size to minimize transparent gutters. Record the
 # frame-lookup array in stable logical pose/slot order instead of image order.
 poses=[]
+parts={}
+data=JS/'warriorLinenGaitData.js'
+if CUFFS:
+ text=data.read_text()
+ old=base64.b64decode(json.loads(re.search(r'warriorLinenGaitData=(".*");',text)[1]))
+ assert len(old)==4096*14
+ preserved={struct.unpack_from('<H',old,i*14)[0] for i in range(4096) if i%4!=3}
+ # reuse the previous cuff-only pages if this is a later regeneration
+ PAGE=max(preserved)+1
+ parts.update({i:old[i*14:(i+1)*14] for i in range(4096)})
+i=0
 for armed,samples in [('armed',24),('plain',40)]:
  for d in range(8):
   for n in range(samples*2):
    f=d*145+97+n if armed=='armed' else 16+d*80+n
    for slot in ('pants','boots','chest','gloves'):
-    im=Image.open(SOURCE/f'{armed}-{f}-{slot}.png').convert('RGBA')
-    assert im.size==(100,112)
-    box=im.getbbox()
-    poses.append((im,0 if not box else box[3]-box[1]))
-parts={}
-for i in sorted(range(len(poses)),key=lambda i:-poses[i][1]):
- add(poses[i][0])
+    if not CUFFS or slot=='gloves':
+     im=Image.open(SOURCE/f'{armed}-{f}-{slot}.png').convert('RGBA')
+     assert im.size==(100,112)
+     box=im.getbbox()
+     poses.append((i,im,0 if not box else box[3]-box[1]))
+    i+=1
+for i,im,_ in sorted(poses,key=lambda p:-p[2]):
+ add(im)
  parts[i]=cells[-1]
 flush()
-encoded=base64.b64encode(b''.join((parts[i] for i in range(len(poses))))).decode()
-(JS/'warriorLinenGaitData.js').write_text(f'// Generated with pack_linen_gait.py.\nexport const WARRIOR_LINEN_GAIT_PAGES={PAGE};\nexport const warriorLinenGaitData={json.dumps(encoded)};\n')
-print(f'{len(poses)} transparent gait frames / {PAGE} pages / {sum(p.stat().st_size for p in DIR.glob("*.webp"))+len(encoded):,} bytes')
+if CUFFS:
+ for image in DIR.glob('page-*.webp'):
+  if int(image.stem.split('-')[-1])>=PAGE:image.unlink()
+encoded=base64.b64encode(b''.join(parts[i] for i in range(4096))).decode()
+data.write_text(f'// Generated with pack_linen_gait.py.\nexport const WARRIOR_LINEN_GAIT_PAGES={PAGE};\nexport const warriorLinenGaitData={json.dumps(encoded)};\n')
+print(f'{len(poses)} transparent gait frames updated / {PAGE} pages / {sum(p.stat().st_size for p in DIR.glob("*.webp"))+len(encoded):,} bytes')
