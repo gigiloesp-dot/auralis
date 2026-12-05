@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {launchOptions,startServer}=require('./browserHarness.cjs');
+const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch(launchOptions);
@@ -67,8 +68,30 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    assert.equal(period.glSubImages,0);
   }
   assert.equal(result.warmedSweep,0,JSON.stringify(result));
-  assert.ok(result.maximum<=4*8+16,JSON.stringify(result));
+  assert.ok(result.maximum<=4*8*2+16,JSON.stringify(result));
   assert.equal(result.afterUnequip,0);
+  // Regression reported on an existing lv. 27+ slot: chest/pants 21,
+  // bow 27, ring and amulet. Keep all gear through continued play.
+  await p.evaluate(()=>{
+   const s=Auralis.game.scene.getScene('world'),h=s.hero;h.level=28;
+   h.equipment={};
+   for(const [slot,id] of Object.entries({chest:'chest_4',pants:'pants_4',weapon:'weapon_archer_5',ring:'ring_4',amulet:'amulet_4'}))h.equipment[slot]={id,rarity:'epic',quantity:1};
+   if(!s.save())throw Error('save');
+  });
+  await p.reload();await p.locator('[data-menu-action=continue]').tap();
+  await p.locator('.slot-row').filter({hasText:'TextureCacheQA'}).locator('button.primary').tap();
+  await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.rig?.paintedActive);
+  const loaded=await p.evaluate(()=>{
+   const s=Auralis.game.scene.getScene('world'),h=s.hero,w=s.rig.painted.wardrobe;
+   return {items:Object.values(h.equipment).map(item=>item.id).sort(),fits:[...w.drawn].sort(),
+    standingPages:Object.values(w.tierFit.layers).flatMap(slot=>[...slot.gaitPages.values()]).map(page=>page.texture.getFrameNames().length)};
+  });
+  assert.deepEqual(loaded.items,['amulet_4','chest_4','pants_4','ring_4','weapon_archer_5']);
+  assert.deepEqual(loaded.fits,['chest','pants']);
+  assert.deepEqual(loaded.standingPages,[1,1]);
+  await openPausePanel(p,'equipment');
+  await p.waitForFunction(()=>document.querySelector('.equipment-avatar')?.dataset.previewStatus==='ready');
+  await p.locator('#equipment-panel header button').tap();await resumeGame(p);
   assert.deepEqual(errors,[]);
   console.log('PASS cold poses upload once; repeated Archer movement does not upload to WebGL; bounded and released on unequip',JSON.stringify(result));
  }finally{await browser.close();await host?.close();}

@@ -71,18 +71,11 @@ function paintBow(ctx,source,tier,bow){
  return true;
 }
 
-const cancelIdle=id=>{
- if(globalThis.cancelIdleCallback)globalThis.cancelIdleCallback(id);
- else clearTimeout(id);
-};
-const runIdle=fn=>globalThis.requestIdleCallback?
- globalThis.requestIdleCallback(fn):setTimeout(()=>fn({timeRemaining:()=>5}),80);
-
 // One cache per live Archer or preview. Each fitted slot retains up to
 // eight immutable gait pages until the equipped piece changes. Attacks
 // and skill poses still use a small LRU.
 export class ArcherTierFit{
- constructor(scene){this.scene=scene;this.layers={};this.bowPoses=new Map();this.activeBow=0;this.warmQueue=[];this.idleId=null;this.warmSignature='';}
+ constructor(scene){this.scene=scene;this.layers={};this.bowPoses=new Map();this.activeBow=0;}
  source(){return this.scene.textures.exists(ARCHER_TIER_KEY)?this.scene.textures.get(ARCHER_TIER_KEY).getSourceImage():null;}
  removePage(page){if(page&&this.scene.textures.exists(page.key))this.scene.textures.remove(page.key);}
  releaseSlot(slot){
@@ -111,11 +104,14 @@ export class ArcherTierFit{
   frame.setTrim(poseFrame.realWidth||poseFrame.width,poseFrame.realHeight||poseFrame.height,poseFrame.x,poseFrame.y,w,h);
   return {key,frame:name};
  }
- createGaitPage(source,slot,tier,atlas,direction){
+ createGaitPage(source,slot,tier,atlas,direction,idle){
   const facing=DIRECTIONS.indexOf(direction);
   if(facing<0)return null;
   const first=WALK_START+facing*WALK_SAMPLES*2;
-  const frames=[facing,...Array.from({length:WALK_SAMPLES*2},(_,i)=>first+i)]
+  // Do not compose forty walking frames while merely opening a menu or
+  // loading a character that is standing still.
+  const indexes=idle?[facing]:Array.from({length:WALK_SAMPLES*2},(_,i)=>first+i);
+  const frames=indexes
    .map(i=>slot+'/'+i).filter(name=>atlas.has(name)).map(name=>atlas.get(name)).filter(validFrame);
   if(!frames.length)return null;
   // Pack trimmed silhouettes, not the logical frame bounding boxes.
@@ -127,7 +123,7 @@ export class ArcherTierFit{
    x+=w;row=Math.max(row,h);
    return cell;
   });
-  const canvas=freshCanvas(GAIT_PAGE_WIDTH,y+row);
+  const canvas=freshCanvas(Math.min(GAIT_PAGE_WIDTH,Math.max(...cells.map(({x,frame})=>x+frame.cutWidth+1))),y+row);
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx)return null;
   // Paint at the same local origin as the original fitted sprite. Isolate
@@ -151,11 +147,12 @@ export class ArcherTierFit{
   }
   return {key,texture};
  }
- gaitPage(slot,layer,source,direction){
-  let page=layer.gaitPages.get(direction);
+ gaitPage(slot,layer,source,direction,idle){
+  const id=direction+':'+Number(idle);
+  let page=layer.gaitPages.get(id);
   if(!page){
-   page=this.createGaitPage(source,slot,layer.tier,layer.atlas,direction);
-   if(page)layer.gaitPages.set(direction,page);
+   page=this.createGaitPage(source,slot,layer.tier,layer.atlas,direction,idle);
+   if(page)layer.gaitPages.set(id,page);
   }
   return page;
  }
@@ -178,11 +175,11 @@ export class ArcherTierFit{
   const m=/^(\w+)\/(0|[1-9]\d*)$/.exec(name);
   const id=m?.[1]===slot?Number(m[2]):-1;
   const moving=id>=WALK_START&&id<WALK_END,idle=id>=0&&id<IDLE_POSES;
-  // Every frame in one facing's walk, run and idle uses a single
-  // immutable texture. The live sprites only select an atlas frame.
+  // Draw only the idle pose at load or in the character panel. Build a
+  // movement page only when the player starts moving in that facing.
   if(moving||idle){
    const facing=moving?DIRECTIONS[Math.floor((id-WALK_START)/(2*WALK_SAMPLES))]:DIRECTIONS[id];
-   const page=this.gaitPage(slot,layer,source,facing);
+   const page=this.gaitPage(slot,layer,source,facing,idle);
    return page?.texture.has(name)?{key:page.key,frame:name}:null;
   }
   const pages=layer.actions,signature=name+':'+direction;
@@ -210,37 +207,5 @@ export class ArcherTierFit{
   return key;
  }
  clearBows(){for(const page of this.bowPoses.values())this.removePage(page);this.bowPoses.clear();this.activeBow=0;}
- stopWarm(){
-  if(this.idleId!==null)cancelIdle(this.idleId);
-  this.idleId=null;this.warmQueue=[];this.warmSignature='';
- }
- warm(atlas,currentTiers,direction){
-  const lead=Math.max(0,DIRECTIONS.indexOf(direction));
-  const slots=Object.keys(currentTiers).filter(slot=>currentTiers[slot]>0);
-  const signature=lead+':'+slots.map(slot=>slot+'-'+currentTiers[slot]).join(',');
-  if(signature===this.warmSignature)return;
-  this.stopWarm();this.warmSignature=signature;
-  if(!slots.length||!atlas?.has||!this.source())return;
-  // Prime other facings with spare frame time only. Current facing
-  // already has a page from the displayed idle pose.
-  for(const other of [...DIRECTIONS.slice(lead+1),...DIRECTIONS.slice(0,lead)])for(const slot of slots){
-   const layer=this.layer(slot,currentTiers[slot],atlas);
-   if(!layer.gaitPages.has(other))this.warmQueue.push([slot,layer,other]);
-  }
-  this.schedule();
- }
- schedule(){
-  if(this.idleId!==null||!this.warmQueue.length)return;
-  this.idleId=runIdle(deadline=>{
-   this.idleId=null;
-   // At most one packed page per idle slice; wait if the browser
-   // already spent the frame's CPU budget on gameplay.
-   if(deadline.timeRemaining()>6){
-    const [slot,layer,direction]=this.warmQueue.shift(),source=this.source();
-    if(source&&this.layers[slot]===layer)this.gaitPage(slot,layer,source,direction);
-   }
-   this.schedule();
-  });
- }
- destroy(){this.stopWarm();for(const slot of Object.keys(this.layers))this.releaseSlot(slot);this.clearBows();}
+ destroy(){for(const slot of Object.keys(this.layers))this.releaseSlot(slot);this.clearBows();}
 }
