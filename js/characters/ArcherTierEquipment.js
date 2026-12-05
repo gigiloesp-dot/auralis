@@ -1,3 +1,5 @@
+import {archerFitBacking,archerFitPadding} from './archerTierFitMaterial.js';
+
 // Canonical tier media are derived from the approved Auralis concept boards.
 // A single small sheet is shared by the UI and live Phaser overlays.
 export const ARCHER_TIER_KEY='archer-tier-equipment-profile';
@@ -38,8 +40,7 @@ function freshCanvas(width,height){
  return canvas;
 }
 
-// Keep the original v113 rendering, including overpaint and mirrored
-// orientation. Only the time of rasterization/upload changes.
+// Canvas fallback uses the same item coverage and sampling as WebGL.
 function paintSilhouette(ctx,source,slot,tier,poseFrame,direction,x,y){
  const cw=poseFrame.cutWidth,ch=poseFrame.cutHeight;
  const ax=ARCHER_TIER_COLUMNS[slot]*C.width,ay=(tier-1)*C.height;
@@ -48,10 +49,12 @@ function paintSilhouette(ctx,source,slot,tier,poseFrame,direction,x,y){
  ctx.save();
  ctx.drawImage(poseFrame.source.image,poseFrame.cutX,poseFrame.cutY,cw,ch,x,y,cw,ch);
  ctx.globalCompositeOperation='source-atop';
+ const base=archerFitBacking(slot,tier);
+ if(base){ctx.fillStyle='rgb('+base.join(',')+')';ctx.fillRect(x,y,cw,ch);}
  ctx.save();
  if(faceSide){ctx.translate(2*x+cw,0);ctx.scale(-1,1);}
- const padX=slot==='chest'?12:15,padY=slot==='chest'?7:9;
- ctx.drawImage(source,ax+padX,ay+padY,C.width-2*padX,C.height-2*padY,x,y,cw,ch);
+ const [padX,padY,right=padX,bottom=padY]=archerFitPadding(slot);
+ ctx.drawImage(source,ax+padX,ay+padY,C.width-padX-right,C.height-padY-bottom,x,y,cw,ch);
  ctx.restore();
  if(behind){ctx.fillStyle='rgba(20,14,16,.20)';ctx.fillRect(x,y,cw,ch);}
  ctx.restore();

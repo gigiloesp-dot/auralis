@@ -18,7 +18,9 @@ export class EquipmentPreview{
    if(reference)await Promise.all(Object.values(reference.records).map(r=>r.lease.ready));
    if(this.closed||generation!==this.generation){this.release(record);return false;}
    record.actor.update('idle',Math.PI/2,0,{});root.setScale(hero.classId==='mage'?2.43:2.65);
-   const texture=record.texture=scene.add.renderTexture(0,0,320,320);texture.removeFromDisplayList();texture.clear();texture.draw(root,160,hero.classId==='cannoneer'?272:hero.classId==='mage'?280:286);
+   const texture=record.texture=scene.add.renderTexture(0,0,320,320);texture.removeFromDisplayList();texture.clear();// Two taller rigs extended beyond the preview crop, even barefoot.
+   const baseline=({archer:270,warrior:274,cannoneer:272,mage:280})[hero.classId]??286;
+   texture.draw(root,160,baseline);
    return await new Promise(resolve=>texture.snapshotArea(0,40,320,260,image=>{
     if(!this.closed&&generation===this.generation){this.image.src=image.src;this.image.dataset.previewStatus='ready';this.image.dataset.previewEquipment=JSON.stringify(snapshot.equipment);this.status.hidden=true;}
     this.release(record);resolve(!this.closed&&generation===this.generation);

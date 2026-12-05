@@ -9,6 +9,7 @@ uniform sampler2D uClothSampler;
 uniform vec4 uMaskBounds;
 uniform vec4 uClothBounds;
 uniform vec2 uWardrobeFacing;
+uniform vec4 uFitBacking;
 varying vec2 outTexCoord;
 varying float outTintEffect;
 varying vec4 outTint;
@@ -18,7 +19,8 @@ void main(){
  p.x=mix(p.x,1.0-p.x,uWardrobeFacing.x);
  vec4 cloth=texture2D(uClothSampler,uClothBounds.xy+p*uClothBounds.zw);
  // Premultiplied source-atop, identical to the CPU fitter's blending.
- vec3 rgb=cloth.rgb*mask.a+mask.rgb*(1.0-cloth.a);
+ vec3 base=mix(mask.rgb,uFitBacking.rgb*mask.a,uFitBacking.a);
+ vec3 rgb=cloth.rgb*mask.a+base*(1.0-cloth.a);
  rgb=mix(rgb,vec3(20.0,14.0,16.0)/255.0*mask.a,uWardrobeFacing.y*0.2);
  vec4 material=vec4(rgb,mask.a);
  vec4 tint=vec4(outTint.bgr*outTint.a,outTint.a);
@@ -29,7 +31,7 @@ void main(){
 }
 `;
 
-export function fittedClothPipeline(scene,{pipelineName,textureKey,cell,columns,padding,dataKey}){
+export function fittedClothPipeline(scene,{pipelineName,textureKey,cell,columns,padding,dataKey,backing}){
  const renderer=scene.game?.renderer,Phaser=globalThis.Phaser;
  const pipelines=renderer?.pipelines,Base=Phaser?.Renderer?.WebGL?.Pipelines?.SinglePipeline;
  if(!renderer?.gl||!pipelines||!Base||renderer.maxTextures<2)return null;
@@ -50,6 +52,9 @@ export function fittedClothPipeline(scene,{pipelineName,textureKey,cell,columns,
    this.set4f('uClothBounds',(w*columns[fit.slot]+padX)/source.width,((fit.tier-1)*h+padY)/source.height,
     (w-padX-right)/source.width,(h-padY-bottom)/source.height);
    this.set2f('uWardrobeFacing',fit.side,fit.rear);
+   const base=backing?.(fit.slot,fit.tier);
+   if(base)this.set4f('uFitBacking',base[0]/255,base[1]/255,base[2]/255,1);
+   else this.set4f('uFitBacking',0,0,0,0);
   }
   onBeforeFlush(){
    this.bindTexture(this.cloth,1);

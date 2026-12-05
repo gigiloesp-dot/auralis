@@ -91,44 +91,48 @@ export class SwordsmanTierWardrobe{
    this.active.add(slot);
    if(slot==='chest'){
     const n=a.neck,h=a.hips,span=dist(a.leftShoulder,a.rightShoulder),angle=toSegment(n,h);
-    const length=dist(n,h)+13*sc,width=narrow?44*sc:clamp(span+25*sc,55*sc,79*sc);
-    const c=between(n,h,.12);
+    const length=dist(n,h)+10*sc,width=narrow?46*sc:clamp(span+25*sc,55*sc,79*sc);
+    const c=between(n,h,.085);
     this.place('chest',tier,'torso',this.bodyLayer,c,width,length,angle,.5,.13,toLeft,rear);
     for(const side of sides){
      const sh=a[side+'Shoulder'],e=a[side+'Elbow'],near=side===nearSide;
-     const center=between(sh,e,.19),m=near?1:.86;
+     const center=between(sh,e,.12),m=near?1:.86;
      this.place('shoulder-'+side,tier,near?'nearShoulder':'farShoulder',this.bodyLayer,center,
       (narrow&&!near?26:34)*sc*m,32*sc*m,toSegment(sh,e),.5,.32,
       side==='left'?!toLeft:toLeft,rear||!near);
     }
    }else if(slot==='pants'){
     const span=dist(a.rightHip,a.leftHip),axis=toSegment(a.neck,a.hips);
-    const center=between(a.neck,a.hips,.9);
+    const center=between(a.neck,a.hips,.82);
     this.place('waist',tier,'waist',this.bodyLayer,center,
-     narrow?38*sc:clamp(span+30*sc,39*sc,59*sc),23*sc,axis,.5,.4,toLeft,rear);
+     narrow?42*sc:clamp(span+34*sc,43*sc,63*sc),26*sc,axis,.5,.34,toLeft,rear);
     for(const side of sides){
      const hip=a[side+'Hip'],k=a[side+'Knee'],ankle=a[side+'Ankle'],near=side===nearSide;
-     const legWidth=(near?29:26)*sc,mirror=side==='right'?toLeft:!toLeft;
-     this.place('thigh-'+side,tier,'thigh',this.bodyLayer,hip,legWidth,dist(hip,k)+13*sc,toSegment(hip,k),.5,.15,mirror,rear||!near);
-     this.place('shin-'+side,tier,'shin',this.bodyLayer,k,legWidth*.81,dist(k,ankle)+10*sc,toSegment(k,ankle),.5,.14,mirror,rear||!near);
+     const legWidth=(near?34:32)*sc,mirror=side==='right'?toLeft:!toLeft;
+     this.place('thigh-'+side,tier,'thigh',this.bodyLayer,hip,legWidth,dist(hip,k)+17*sc,toSegment(hip,k),.5,.21,mirror,rear||!near);
+     this.place('shin-'+side,tier,'shin',this.bodyLayer,k,legWidth*.77,dist(k,ankle)+11*sc,toSegment(k,ankle),.5,.14,mirror,rear||!near);
     }
    }else if(slot==='boots'){
     for(const side of sides){
      const k=a[side+'Knee'],ankle=a[side+'Ankle'],foot=a[side+'Foot'],near=side===nearSide;
-     const m=near?1:.90,mirror=side==='left'?!toLeft:toLeft;
+     const m=narrow&&!near?.92:1,mirror=side==='left'?!toLeft:toLeft;
      this.place('calf-'+side,tier,'calf',this.bodyLayer,between(k,ankle,.68),
-      28*sc*m,Math.max(14*sc,dist(k,ankle)*.63),toSegment(k,ankle),.5,.46,mirror,rear||!near);
+      30*sc*m,Math.max(17*sc,dist(k,ankle)*.69),toSegment(k,ankle),.5,.46,mirror,rear||!near);
      // Neutral art toe runs left, hence PI from its longitudinal axis.
-     const footAngle=dist(ankle,foot)<sc*4?0:angle(ankle,foot)+(mirror?0:Math.PI);
-     this.place('boot-'+side,tier,'foot',this.bodyLayer,ankle,
-      Math.max(26*sc,dist(ankle,foot)*1.28)*m,20*sc*m,footAngle,mirror?.31:.69,.5,mirror,rear||!near);
+     const footLength=dist(ankle,foot);
+     // Toe art spans horizontally; for almost head-on poses the usable
+     // foot socket points down the screen, not along that horizontal axis.
+     const headOn=direction==='s'||direction==='n';
+     const footAngle=headOn||footLength<sc*4?0:angle(ankle,foot)+(mirror?0:Math.PI);
+     this.place('boot-'+side,tier,'foot',this.bodyLayer,headOn?between(ankle,foot,.43):ankle,
+      Math.max((headOn?30:34)*sc,footLength*1.35)*m,(headOn?23:24)*sc*m,footAngle,headOn?.5:mirror?.29:.71,headOn?.44:.52,mirror,rear||!near);
     }
    }else if(slot==='gloves'){
     for(const side of sides){
      const e=a[side+'Elbow'],f=a[side+'Hand'],near=side===nearSide;
      const scSide=near?1:.87;
-     this.place('bracer-'+side,tier,'bracer',this.bracerLayer,between(e,f,.6),
-      26*sc*scSide,Math.max(19*sc,dist(e,f)*.92),toSegment(e,f),.5,.49,
+     this.place('bracer-'+side,tier,'bracer',this.bracerLayer,between(e,f,.70),
+      25*sc*scSide,Math.max(19*sc,dist(e,f)*.84),toSegment(e,f),.5,.49,
       side==='left'?!toLeft:toLeft,rear||!near);
     }
    }
