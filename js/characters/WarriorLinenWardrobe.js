@@ -255,14 +255,17 @@ export class WarriorLinenWardrobe{
  }
  hideBakedGait(){for(const n of Object.values(this.gait))if(n.visible)n.setVisible(false);}
  place(transform){
-  const scale=this.scale,sy=(transform.scaleY||1)/(this.container.scaleY||1),rot=transform.rotation||0;
+  const scale=this.scale,sy=(transform.scaleY||1)/(this.container.scaleY||1);
+  // CharacterEquipmentLayers already applies the body tilt to the common
+  // parent. These canvases and atlas frames are drawn in body-local space.
+  // Tilting them again makes the shirt slide off during barehanded attacks.
   if(this.renderMode==='baked-gait'){
    for(const slot of [...WARRIOR_LINEN_GAIT_SLOTS].reverse()){
     const n=this.gait[slot];if(!n?.visible)continue;
-    n.setRotation(rot).setScale(scale*2,scale*2*sy);this.container.sendToBack(n);
+    n.setScale(scale*2,scale*2*sy);this.container.sendToBack(n);
    }
   }else if(this.sprite?.visible){
-   this.sprite.setRotation(rot).setScale(scale,scale*sy);this.container.sendToBack(this.sprite);
+   this.sprite.setScale(scale,scale*sy);this.container.sendToBack(this.sprite);
   }
  }
  destroy(){
