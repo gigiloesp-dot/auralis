@@ -88,10 +88,10 @@ export class InventoryPanel{
   const h=this.scene.hero;
   if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
-  if(this.selected.source==='bag'&&town){const index=this.selected.key;actions.append(btn(scroll.use,()=>{
+  if(this.selected.source==='bag'&&town){const index=this.selected.key;actions.append(btn(scroll.use,async()=>{
    if(this.scene.hero.inventory[index]!==item){this.closeDetail();return;}
-   const result=this.scene.world?.useReturnScroll?.(index);
-   if(result?.ok){this.close();this.scene.notify?.(scroll.success+(town.names[this.language]||town.names.ru));return;}
+   const result=await this.scene.withWorldLoading(town.region,()=>this.scene.world?.useReturnScroll?.(index));
+   if(result?.ok){this.close();if(globalThis.Auralis?.pauseInterface?.active)globalThis.Auralis.pauseInterface.resume();this.scene.notify?.(scroll.success+(town.names[this.language]||town.names.ru));return;}
    const reason=result?.reason,inInstance=this.scene.hero.dungeonSession||this.scene.hero.region==='arena';
    const failure=reason==='storage'?this.t('Не удалось сохранить персонажа'):reason==='blocked'&&inInstance?scroll.instance:reason==='transition'?scroll.blocked:scroll[reason]||scroll.invalid;
    this.notice(failure);this.scene.notify?.(failure);

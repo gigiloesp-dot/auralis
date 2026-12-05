@@ -1,3 +1,4 @@
+import {afterLoadingPaint,beginWorldLoading,hideWorldLoading,loadingRegion,revealLoadedWorld,setWorldLoadProgress,worldLoadingActive} from '../ui/WorldLoading.js';
 import {queueCannoneerTierArt} from '../characters/CannoneerTierProfile.js';
 import {queueArcherTierEquipment} from '../characters/ArcherTierEquipment.js';
 import {queueSwordsmanTierSword,registerSwordsmanTierSword} from '../characters/SwordsmanTierSword.js';
@@ -68,7 +69,14 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PANEL_NAMES=['equipmentPanel','inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','dungeonPanel'];
 export class WorldScene extends Phaser.Scene{
  constructor(){super('world');}
- preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.refreshCannoneer){queueCannoneerTierArt(this);if(!this.textures.exists(CANNONEER_OUTFIT_KEY))this.load.atlas(CANNONEER_OUTFIT_KEY,CANNONEER_OUTFIT_URL,CANNONEER_OUTFIT_ATLAS);if(!this.textures.exists(CANNONEER_GAIT_KEY))this.load.multiatlas(CANNONEER_GAIT_KEY,CANNONEER_GAIT_DIR+'atlas.json',CANNONEER_GAIT_DIR);if(!this.textures.exists(CANNONEER_SKILL_KEY))this.load.multiatlas(CANNONEER_SKILL_KEY,CANNONEER_SKILL_DIR+'atlas.json',CANNONEER_SKILL_DIR);}if(entry?.refreshMage){queueMageWardrobe(this);if(!this.textures.exists(MAGE_STARTER_STAFF_KEY))this.load.svg(MAGE_STARTER_STAFF_KEY,MAGE_STARTER_STAFF_URL);if(!this.textures.exists(MAGE_COMBO_KEY))this.load.multiatlas(MAGE_COMBO_KEY,MAGE_COMBO_DIR+'atlas.json',MAGE_COMBO_DIR);if(!this.textures.exists(MAGE_GAIT_KEY))this.load.multiatlas(MAGE_GAIT_KEY,MAGE_GAIT_DIR+'atlas.json',MAGE_GAIT_DIR);if(!this.textures.exists(MAGE_SKILL_KEY))this.load.multiatlas(MAGE_SKILL_KEY,MAGE_SKILL_DIR+'atlas.json',MAGE_SKILL_DIR);}if(entry?.refreshPaladin){queuePaladinLinen(this);if(!this.textures.exists(PALADIN_GAIT_KEY))this.load.multiatlas(PALADIN_GAIT_KEY,PALADIN_GAIT_DIR+'atlas.json',PALADIN_GAIT_DIR);for(const art of PALADIN_SKILL_ATLASES)if(!this.textures.exists(art.key))this.load.atlas(art.key,art.textureURL,art.atlasURL);}if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_TEXTURE))this.load.multiatlas(SWORDSMAN_TEXTURE,SWORDSMAN_DIR+'atlas.json',SWORDSMAN_DIR);if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_SKILL_TEXTURE))this.load.multiatlas(SWORDSMAN_SKILL_TEXTURE,SWORDSMAN_SKILL_DIR+'atlas.json',SWORDSMAN_SKILL_DIR);if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_GREATSWORD_TEXTURE))this.load.multiatlas(SWORDSMAN_GREATSWORD_TEXTURE,SWORDSMAN_GREATSWORD_DIR+'atlas.json',SWORDSMAN_GREATSWORD_DIR);if(entry?.refreshWarrior){queueSwordsmanTierSword(this);queueWarriorLinenGait(this);if(!this.textures.exists(WARRIOR_LINEN_KEY))this.load.image(WARRIOR_LINEN_KEY,WARRIOR_LINEN_URL);if(!this.textures.exists(WARRIOR_STARTER_SWORD_TEXTURE))this.load.image(WARRIOR_STARTER_SWORD_TEXTURE,WARRIOR_STARTER_SWORD_URL);}if(entry?.elfBody&&!this.textures.exists(ASSASSIN_WARDROBE_KEY))this.load.multiatlas(ASSASSIN_WARDROBE_KEY,ASSASSIN_WARDROBE_DIR+'atlas.json',ASSASSIN_WARDROBE_DIR);if(entry?.elfBody&&!this.textures.exists(ASSASSIN_ELF_COMBO_KEY))this.load.spritesheet(ASSASSIN_ELF_COMBO_KEY,ASSASSIN_ELF_COMBO_URL,ASSASSIN_ELF_COMBO_CELL);if(entry?.elfBody&&!this.textures.exists(ASSASSIN_ELF_GAIT_KEY))this.load.spritesheet(ASSASSIN_ELF_GAIT_KEY,ASSASSIN_ELF_GAIT_URL,ASSASSIN_ELF_CELL);if(entry?.refreshArcher){queueArcherTierEquipment(this);if(!this.textures.exists(ARCHER_REFRESH_KEY))this.load.multiatlas(ARCHER_REFRESH_KEY,ARCHER_REFRESH_DIR+'atlas.json',ARCHER_REFRESH_DIR);if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);}}
+ init(data){this.loadingTicket=data?.worldLoadTicket??null;}
+ preload(){
+  const language=localStorage.getItem('auralis_language')||'ru';
+  const ticket=this.loadingTicket??(this.loadingTicket=beginWorldLoading(loadingRegion(Save.load(Save.activeSlot)),language));
+  const progress=value=>setWorldLoadProgress(ticket,'assets',Math.round(value*72));
+  this.load.on('progress',progress);
+  this.load.once('complete',()=>{this.load.off('progress',progress);setWorldLoadProgress(ticket,'land',76);});
+  progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.refreshCannoneer){queueCannoneerTierArt(this);if(!this.textures.exists(CANNONEER_OUTFIT_KEY))this.load.atlas(CANNONEER_OUTFIT_KEY,CANNONEER_OUTFIT_URL,CANNONEER_OUTFIT_ATLAS);if(!this.textures.exists(CANNONEER_GAIT_KEY))this.load.multiatlas(CANNONEER_GAIT_KEY,CANNONEER_GAIT_DIR+'atlas.json',CANNONEER_GAIT_DIR);if(!this.textures.exists(CANNONEER_SKILL_KEY))this.load.multiatlas(CANNONEER_SKILL_KEY,CANNONEER_SKILL_DIR+'atlas.json',CANNONEER_SKILL_DIR);}if(entry?.refreshMage){queueMageWardrobe(this);if(!this.textures.exists(MAGE_STARTER_STAFF_KEY))this.load.svg(MAGE_STARTER_STAFF_KEY,MAGE_STARTER_STAFF_URL);if(!this.textures.exists(MAGE_COMBO_KEY))this.load.multiatlas(MAGE_COMBO_KEY,MAGE_COMBO_DIR+'atlas.json',MAGE_COMBO_DIR);if(!this.textures.exists(MAGE_GAIT_KEY))this.load.multiatlas(MAGE_GAIT_KEY,MAGE_GAIT_DIR+'atlas.json',MAGE_GAIT_DIR);if(!this.textures.exists(MAGE_SKILL_KEY))this.load.multiatlas(MAGE_SKILL_KEY,MAGE_SKILL_DIR+'atlas.json',MAGE_SKILL_DIR);}if(entry?.refreshPaladin){queuePaladinLinen(this);if(!this.textures.exists(PALADIN_GAIT_KEY))this.load.multiatlas(PALADIN_GAIT_KEY,PALADIN_GAIT_DIR+'atlas.json',PALADIN_GAIT_DIR);for(const art of PALADIN_SKILL_ATLASES)if(!this.textures.exists(art.key))this.load.atlas(art.key,art.textureURL,art.atlasURL);}if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_TEXTURE))this.load.multiatlas(SWORDSMAN_TEXTURE,SWORDSMAN_DIR+'atlas.json',SWORDSMAN_DIR);if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_SKILL_TEXTURE))this.load.multiatlas(SWORDSMAN_SKILL_TEXTURE,SWORDSMAN_SKILL_DIR+'atlas.json',SWORDSMAN_SKILL_DIR);if(entry?.refreshWarrior&&!this.textures.exists(SWORDSMAN_GREATSWORD_TEXTURE))this.load.multiatlas(SWORDSMAN_GREATSWORD_TEXTURE,SWORDSMAN_GREATSWORD_DIR+'atlas.json',SWORDSMAN_GREATSWORD_DIR);if(entry?.refreshWarrior){queueSwordsmanTierSword(this);queueWarriorLinenGait(this);if(!this.textures.exists(WARRIOR_LINEN_KEY))this.load.image(WARRIOR_LINEN_KEY,WARRIOR_LINEN_URL);if(!this.textures.exists(WARRIOR_STARTER_SWORD_TEXTURE))this.load.image(WARRIOR_STARTER_SWORD_TEXTURE,WARRIOR_STARTER_SWORD_URL);}if(entry?.elfBody&&!this.textures.exists(ASSASSIN_WARDROBE_KEY))this.load.multiatlas(ASSASSIN_WARDROBE_KEY,ASSASSIN_WARDROBE_DIR+'atlas.json',ASSASSIN_WARDROBE_DIR);if(entry?.elfBody&&!this.textures.exists(ASSASSIN_ELF_COMBO_KEY))this.load.spritesheet(ASSASSIN_ELF_COMBO_KEY,ASSASSIN_ELF_COMBO_URL,ASSASSIN_ELF_COMBO_CELL);if(entry?.elfBody&&!this.textures.exists(ASSASSIN_ELF_GAIT_KEY))this.load.spritesheet(ASSASSIN_ELF_GAIT_KEY,ASSASSIN_ELF_GAIT_URL,ASSASSIN_ELF_CELL);if(entry?.refreshArcher){queueArcherTierEquipment(this);if(!this.textures.exists(ARCHER_REFRESH_KEY))this.load.multiatlas(ARCHER_REFRESH_KEY,ARCHER_REFRESH_DIR+'atlas.json',ARCHER_REFRESH_DIR);if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);}}
  create(){
   registerSwordsmanTierSword(this);
   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
@@ -77,16 +85,20 @@ export class WorldScene extends Phaser.Scene{
   this.targetState=new TargetState();this.controls=new TouchControls();this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
   this.equipmentPanel=new EquipmentPanel(this);this.inventoryPanel=new InventoryPanel(this);this.characterPanel=new CharacterPanel(this);this.skillsPanel=new SkillsPanel(this);this.npcPanel=new NpcPanel(this);this.storagePanel=new StoragePanel(this);this.dungeonPanel=new DungeonPanel(this);this.mapPanel=new MapPanel(this);this.questTracker=new QuestTracker(this);
   this.canRestoreCharacter=data=>{const c=(data.region==='arena'?generateArenaContent(data):dungeonContentForHero(data))||REGIONS[data.region];return !!c&&data.x>=0&&data.y>=0&&data.x<=c.width&&data.y<=c.height;};this.savePanel=new SavePanel(this);this.battleHud=new BattleHud(this);this.effectsHud=new EffectsHud(this);this.minimap=new Minimap(this);this.targetPanel=new TargetPanel(this);this.interactions=new InteractionController(this);this.interactions.update();
-  this.onSelectPointer=pointer=>{if(this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
+  this.onSelectPointer=pointer=>{if(worldLoadingActive()||this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
   this.onPageHide=()=>this.save();this.onVisibilityChange=()=>{if(document.hidden){this.controls.reset();this.save();}};window.addEventListener('pagehide',this.onPageHide);document.addEventListener('visibilitychange',this.onVisibilityChange);
-  this.events.once('shutdown',()=>{cancelMonsterStun(this.hero);this.save();this.closed=true;this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>window.Auralis?.pauseInterface?.onSceneReady(this));
+  this.events.once('shutdown',()=>{if(this.loadingTicket)hideWorldLoading(this.loadingTicket);this.loadingTicket=null;cancelMonsterStun(this.hero);this.save();this.closed=true;this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>{
+   window.Auralis?.pauseInterface?.onSceneReady(this);
+   const ticket=this.loadingTicket;
+   this.prepareWorldReveal(ticket).catch(error=>{this.clearWorldLoading(ticket);throw error;});
+  });
  }
  panelsOpen(){return PANEL_NAMES.some(name=>this[name]?.opened);}
  closePanels(except){for(const name of PANEL_NAMES)if(this[name]!==except)this[name]?.close();this.controls?.reset();}
  onGameResize(size){this.resizeViewport(size.width,size.height);}
  resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;camera.setSize(width,height);camera.setZoom(clamp(Math.min(width/840,height/460),.7,1.3));}
  update(now,delta){
-  const h=this.hero;if(!h||this.closed)return;this.expireNotice();if(window.Auralis?.pauseInterface?.active){this.controls.reset();this.input.enabled=false;this.scene.pause();return;}const dt=Math.min(delta,40)/1000;
+  const h=this.hero;if(!h||this.closed)return;if(this.loadingTicket&&worldLoadingActive(this.loadingTicket)){this.controls.reset();return;}this.expireNotice();if(window.Auralis?.pauseInterface?.active){this.controls.reset();this.input.enabled=false;this.scene.pause();return;}const dt=Math.min(delta,40)/1000;
   if(now-this.lastSave>=GAME_CONFIG.autosaveMs){this.lastSave=now;this.save();}
   if(document.hidden||window.innerHeight>window.innerWidth){this.controls.reset();this.updateTargetPanel();return;}
   this.world.update();this.npcPanel.update();this.storagePanel.update();this.dungeonPanel.update();this.interactions.update();this.groundLoot.update();this.exitPortal.update();
@@ -123,7 +135,9 @@ export class WorldScene extends Phaser.Scene{
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
    h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();
-   if(this.playNow-h.deathStartedAt>=650){delete h.deathStartedAt;this.world.respawn();this.attackCycle=new AttackCycle();this.save();}
+   if(this.playNow-h.deathStartedAt>=650){
+    this.withWorldLoading(loadingRegion(h),()=>{delete h.deathStartedAt;this.world.respawn();this.attackCycle=new AttackCycle();this.save();});
+   }
   }
   if(now-this.lastHud>100){this.lastHud=now;this.refreshHud();this.battleHud.update();this.minimap.update();}
  }
@@ -164,7 +178,67 @@ export class WorldScene extends Phaser.Scene{
   for(const [resource,button]of Object.entries(this.battleHud.buttons))button.setAttribute('aria-label',text(resource+'Potion',language));
   this.battleHud.update();this.refreshHud();
  }
- requestReload(){this.scene.restart();}
+ clearWorldLoading(ticket){
+  if(!ticket||this.loadingTicket!==ticket)return;
+  hideWorldLoading(ticket);
+  this.loadingTicket=null;
+ }
+ async prepareWorldReveal(ticket){
+  if(!ticket||!worldLoadingActive(ticket))return;
+  const live=()=>!this.closed&&this.loadingTicket===ticket&&worldLoadingActive(ticket);
+  setWorldLoadProgress(ticket,'land',78);
+  // Let Phaser render the destination camera once behind the opaque cover,
+  // then build every chunk intersecting that measured viewport.
+  await afterLoadingPaint();
+  if(!live())return;
+  this.world.update();
+  this.monsters?.stream?.update();
+  setWorldLoadProgress(ticket,'hero',88);
+  const camera=this.cameras.main,view=camera.worldView,near=(x,y)=>x>=view.left-75&&x<=view.right+75&&y>=view.top-40&&y<=view.bottom+120;
+  const pending=[];
+  if(this.rig.painted?.ready)pending.push(this.rig.painted.ready);
+  for(const chunk of this.world.chunkWorld.chunks.values()){
+   for(const record of chunk.npcRecords||[])if(record.actor?.ready&&near(record.body.x,record.body.y))pending.push(record.actor.ready);
+  }
+  for(const monster of this.monsters?.monsters||[]){
+   if(monster.painted?.ready&&near(monster.body.x,monster.body.y))pending.push(monster.painted.ready);
+  }
+  // An unavailable optional NPC atlas has procedural fallback art, and
+  // must not hold the loaded map hostage to a stalled external request.
+  let wait;
+  await Promise.race([Promise.allSettled(pending),new Promise(resolve=>{wait=setTimeout(resolve,4500);})]);
+  clearTimeout(wait);
+  if(!live())return;
+  this.rig.update(0,{x:0,y:0},{active:false},projectAngle(this.facing),0);
+  this.refreshHud();
+  this.minimap?.update();this.questTracker?.update(true);
+  setWorldLoadProgress(ticket,'hero',96);
+  await afterLoadingPaint();
+  if(!live())return;
+  await revealLoadedWorld(ticket);
+  if(this.loadingTicket===ticket)this.loadingTicket=null;
+ }
+ async withWorldLoading(region,transition){
+  if(worldLoadingActive())return {ok:false,reason:'busy'};
+  const ticket=beginWorldLoading(Object.hasOwn(REGIONS,region)?region:loadingRegion(this.hero),this.language,'land');
+  this.loadingTicket=ticket;this.controls?.reset();
+  await afterLoadingPaint();
+  if(this.closed||!worldLoadingActive(ticket))return {ok:false,reason:'transition'};
+  setWorldLoadProgress(ticket,'land',36);
+  try{
+   const result=transition();
+   if(result===false||result?.ok===false){this.clearWorldLoading(ticket);return result;}
+   // Return synchronous transaction results to the UI (including closing
+   // pause after using a scroll), without exposing an unpainted world.
+   this.prepareWorldReveal(ticket).catch(error=>{this.clearWorldLoading(ticket);throw error;});
+   return result;
+  }catch(error){this.clearWorldLoading(ticket);throw error;}
+ }
+ async requestReload(){
+  const ticket=beginWorldLoading(loadingRegion(this.hero),this.language);
+  await afterLoadingPaint();
+  if(!this.closed&&worldLoadingActive(ticket))this.scene.restart({worldLoadTicket:ticket});
+ }
  notify(message){const notice=document.getElementById('notice');notice.textContent=message;this.noticeUntil=Date.now()+3000;}
  save(){if(!this.hero||this.closed)return false;if(this.monsters?.hero===this.hero)this.monsters.persistCooldowns(this.playNow);const ok=Save.write(this.hero,this.saveSlot);if(!ok)this.notify(text('saveFailed',this.language));return ok;}
  expireNotice(){if(this.noticeUntil&&Date.now()>=this.noticeUntil){document.getElementById('notice').textContent='';this.noticeUntil=0;}}

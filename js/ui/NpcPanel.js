@@ -119,8 +119,8 @@ export class NpcPanel{
    const destinations=options.filter(r=>scope==='local'?r.region===h.region:r.region!==h.region);if(!destinations.length)continue;
    const section=element('section','','npc-travel-group');section.dataset.travelGroup=scope;section.append(element('h3',title));
    const list=element('div','','npc-travel-list');
-   for(const receiver of destinations){const full=receiver.region===h.region?receiver.names[this.language]:REGIONS[receiver.region].names[this.language],label=full.length>30?full.slice(0,29)+'…':full,button=this.action(label,()=>{
-    const result=this.scene.world.travelFromNpc(npc.id,receiver.id);
+   for(const receiver of destinations){const full=receiver.region===h.region?receiver.names[this.language]:REGIONS[receiver.region].names[this.language],label=full.length>30?full.slice(0,29)+'…':full,button=this.action(label,async()=>{
+    const result=await this.scene.withWorldLoading(receiver.region,()=>this.scene.world.travelFromNpc(npc.id,receiver.id));
     if(!result.ok){this.npc=npc;this.tab='travel';this.opened=true;this.root.hidden=false;this.render(result.reason==='storage'?t.storageFailure:result.reason==='transition'?t.travelFailure:result.reason==='blocked'?t.arrivalBlocked:t.invalid);}
    });button.title=full;button.setAttribute('aria-label',full);button.dataset.travelReceiver=receiver.id;button.dataset.travelScope=scope;list.append(button);}
    section.append(list);body.append(section);

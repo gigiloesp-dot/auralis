@@ -20,7 +20,7 @@ import {GatheringSystem} from './GatheringSystem.js';
 const validReturn=p=>p&&Object.hasOwn(REGIONS,p.region)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=20&&p.y>=20&&p.x<=REGIONS[p.region].width-20&&p.y<=REGIONS[p.region].height-20;
 const names={ru:{travel:'Перейти',exit:'Выход'},en:{travel:'Travel',exit:'Exit'},es:{travel:'Viajar',exit:'Salir'}};
 export class WorldRuntime{
- constructor(scene){this.scene=scene;this.terrainEffects=new TerrainEffects(scene);this.button=document.createElement('button');this.button.className='world-travel';this.button.hidden=true;this.button.onclick=()=>this.travel();document.body.append(this.button);this.load();this.gathering=new GatheringSystem(scene,this);}
+ constructor(scene){this.scene=scene;this.terrainEffects=new TerrainEffects(scene);this.button=document.createElement('button');this.button.className='world-travel';this.button.hidden=true;this.button.onclick=()=>scene.withWorldLoading(this.portal?.toRegion,()=>this.travel());document.body.append(this.button);this.load();this.gathering=new GatheringSystem(scene,this);}
  load(destination,provided){
   const s=this.scene,h=s.hero;cancelMonsterStun(h);this.gathering?.clear();s.clearTarget?.();s.groundLoot?.clearVisuals();s.exitPortal?.clear();if(destination)Object.assign(h,destination);
   if(s.monsters?.hero===h)s.monsters.persistCooldowns?.(s.playNow);this.chunkWorld?.destroy();s.monsters?.destroy();s.closePanels?.();

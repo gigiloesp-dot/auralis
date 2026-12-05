@@ -27,7 +27,7 @@ export class DungeonExitPortal{
   core.fillStyle(0xaaffec,.8);for(let i=0;i<8;i++){const a=i*Math.PI/4;core.fillCircle(Math.cos(a)*40,-35+Math.sin(a)*54,2);}
   const label=this.label=s.add.text(0,-105,NAMES[s.language]||NAMES.ru,{fontFamily:'Arial',fontSize:'12px',color:'#c8fff1',stroke:'#102c30',strokeThickness:3}).setOrigin(.5);
   const zone=this.zone=s.add.zone(0,-35,100,135).setInteractive({useHandCursor:true});
-  zone.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();this.tryUse();});
+  zone.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();this.scene.withWorldLoading(this.scene.hero.returnLocation?.region,()=>this.tryUse());});
   this.root.add([glow,core,label,zone]);this.state=state;
  }
  tryUse(){

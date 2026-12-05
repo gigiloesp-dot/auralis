@@ -9,7 +9,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefine
 export class DungeonPanel{
  constructor(scene){
   this.scene=scene;this.opened=false;this.language=scene.language||'ru';this.text=TEXT[this.language]||TEXT.ru;
-  this.button=el('button','','dungeon-interact');this.button.type='button';this.button.hidden=true;this.button.onclick=()=>{if(this.scene.hero.dungeonSession){this.scene.controls?.reset();this.scene.leaveDungeon?.();}else this.show();};
+  this.button=el('button','','dungeon-interact');this.button.type='button';this.button.hidden=true;this.button.onclick=()=>{if(this.scene.hero.dungeonSession){this.scene.controls?.reset();this.scene.withWorldLoading(this.scene.hero.returnLocation?.region,()=>this.scene.leaveDungeon?.());}else this.show();};
   this.root=el('section','','dungeon-panel');this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-label',this.text.choose);document.body.append(this.button,this.root);
   this.onKey=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.onKey);
  }
@@ -26,7 +26,7 @@ export class DungeonPanel{
   const d=dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head,el('p',`${t.level}: ${d.level}`),el('p',t.reward),el('p',t.cooldown),el('h3',t.choose));
   const choices=el('div','','dungeon-difficulties');for(const mode of Object.values(DIFFICULTIES)){
    const b=el('button',`${mode.names[this.language]||mode.names.ru} · HP/ATK ×${mode.multiplier}`);b.type='button';b.disabled=this.scene.hero.level<d.level;
-   b.onclick=()=>{const allowed=canEnterDungeon(this.scene.hero,d.id,mode.id);if(!allowed.ok){this.render(t[allowed.reason==='level'?'levelError':allowed.reason]||t.invalid);return;}const result=this.scene.enterDungeon?.(d.id,mode.id);if(result?.ok===false){this.render(t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}this.close();};choices.append(b);
+   b.onclick=async()=>{const allowed=canEnterDungeon(this.scene.hero,d.id,mode.id);if(!allowed.ok){this.render(t[allowed.reason==='level'?'levelError':allowed.reason]||t.invalid);return;}const result=await this.scene.withWorldLoading(d.region,()=>this.scene.enterDungeon?.(d.id,mode.id));if(result?.ok===false){this.render(t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}this.close();};choices.append(b);
   }
   this.root.append(choices);const status=el('p',message||(this.scene.hero.level<d.level?t.levelError:''),'dungeon-status');status.setAttribute('role','status');this.root.append(status);
  }

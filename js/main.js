@@ -4,7 +4,8 @@ import { Menu } from './ui/Menu.js';
 import { Save } from './systems/save.js';
 import { GAME_CONFIG } from './config/gameConfig.js';
 import { WorldScene } from './world/WorldScene.js';
-const fail=(message)=>{const e=document.getElementById('error');e.hidden=false;e.textContent=text('startupError',localStorage.getItem('auralis_language')||'ru')+message;};
+import {afterLoadingPaint,beginWorldLoading,hideWorldLoading,loadingRegion,worldLoadingActive} from './ui/WorldLoading.js';
+const fail=(message)=>{hideWorldLoading();const e=document.getElementById('error');e.hidden=false;e.textContent=text('startupError',localStorage.getItem('auralis_language')||'ru')+message;};
 window.addEventListener('error',e=>fail(e.message));
 window.addEventListener('unhandledrejection',e=>fail(String(e.reason)));
 const rotateHint=document.getElementById('rotate-hint');
@@ -25,11 +26,14 @@ else {
   window.addEventListener('orientationchange',()=>{requestAnimationFrame(fit);setTimeout(fit,250);setTimeout(fit,700);});
   game.scene.add('world',WorldScene,false);
   let pauseInterface;
-  const menu=new Menu(()=>{
+  const menu=new Menu(async()=>{
+    const ticket=beginWorldLoading(loadingRegion(Save.load(Save.activeSlot)),menu.lang);
+    await afterLoadingPaint();
+    if(!worldLoadingActive(ticket))return;
     if(game.scene.isActive('world')||game.scene.isPaused('world'))game.scene.stop('world');
-    game.scene.start('world');
+    game.scene.start('world',{worldLoadTicket:ticket});
   },exit=>exit?pauseInterface.exit():pauseInterface.resume(),language=>game.scene.getScene('world')?.setLanguage?.(language));
   pauseInterface=new PauseInterface(game,menu);
-  document.getElementById('pause-btn').addEventListener('click',()=>pauseInterface.pause());
+  document.getElementById('pause-btn').addEventListener('click',()=>{if(!worldLoadingActive())pauseInterface.pause();});
   window.Auralis={game,Save,GAME_CONFIG,menu,pauseInterface};
 }

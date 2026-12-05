@@ -7,9 +7,17 @@ import {getRegionContent} from '../js/world/regionContent.js';
 import {NPC_ART} from '../js/assets/npcArt.js';
 import {npcWalkRig} from '../js/characters/npcGait.js';
 
-for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital has a mixed crowd, safe castle laps, and residents by the gate',()=>{
- const c=getRegionContent(id),life=capitalTownLife(c),clear=npcWalkableChecker(c),old=c.npcs.filter(n=>n.townId===spec.townId);
- assert.ok(Math.abs(life.moving/life.total-.6)<.038);
+const formerAmbient={forest:9,north:13,ancient:11,desert:13};
+const namedCounts={forest:20,north:13,ancient:11,desert:7};
+for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital keeps one third of ambient residents without changing named NPCs',()=>{
+ const c=getRegionContent(id),before=structuredClone(c.npcs),old=c.npcs.filter(n=>n.townId===spec.townId);
+ const namedRoutes=structuredClone(settlementNpcPatrols(c));
+ const life=capitalTownLife(c),clear=npcWalkableChecker(c);
+ assert.equal(life.residents.length,Math.round(formerAmbient[id]/3));
+ assert.deepEqual(c.npcs,before);
+ assert.equal(c.npcs.length,namedCounts[id]);
+ assert.deepEqual(settlementNpcPatrols(c),namedRoutes);
+ assert.equal(life.walkers,life.residents.length-2);
  assert.equal(life.total,old.length+life.residents.length);
  assert.equal([...life.chunks.values()].flat().length,life.residents.length);
  for(const n of life.residents){
@@ -31,7 +39,8 @@ for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital has a
  }
  const keep=c.capitalProps.find(q=>q.decoration.id===spec.townId+'-capital-castle').decoration;
  const loops=[...life.routes.values()].filter(q=>q.kind==='castle-loop');
- assert.equal(loops.length,2);
+ assert.equal(loops.length,1);
+ assert.equal([...life.routes.values()].filter(q=>q.kind==='pace').length,life.walkers-1);
  for(const loop of loops){
   assert.deepEqual(loop.points[0],loop.points.at(-1));
   assert.ok(loop.points.some(p=>p.x<keep.x-80)&&loop.points.some(p=>p.x>keep.x+80));

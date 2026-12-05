@@ -47,7 +47,10 @@ function build(content){
  const baseClear=p=>bounds(p)<470&&walkable(p)&&distance(p,city)>47;
  const residents=[],routes=new Map(),chunks=new Map();
  const movingNamed=originals.filter(n=>named.get(n.id)?.kind!=='stand'&&named.get(n.id)?.speed>0).length;
- const count=Math.max(3,Math.round((.6*(originals.length+2)-movingNamed)/.4));
+ // Keep a third of the previous ambient budget, including the two
+ // conversation spots. Named residents and their routes are not part of it.
+ const previousWalkers=Math.max(3,Math.round((.6*(originals.length+2)-movingNamed)/.4));
+ const residentLimit=Math.round((previousWalkers+2)/3);
  const add=(point,kind,points,speed,offset=0,facingAt)=>{
   const i=residents.length,appearanceId=appearances[content.id][i%appearances[content.id].length];
   const npc={id:city.townId+'-local-'+i,townId:city.townId,region:content.id,...point,ambient:true,appearanceId,...(facingAt?{facingAt}:{}),role:'resident',roles:['resident']};
@@ -67,7 +70,7 @@ function build(content){
    if(clear(a0)&&clear(a1)&&screenGap(a0,a1)>29){pair=[a0,a1];break chooseChat;}
   }
  }
- if(pair){
+ if(pair&&residentLimit>=3){
   add(pair[0],'chat',[pair[0]],0,0,pair[1]);
   add(pair[1],'chat',[pair[1]],0,0,pair[0]);
  }
@@ -75,18 +78,14 @@ function build(content){
  let walkers=0;
  const lap=castleLap(keep,phase,unobstructed);
  if(lap){
-  const speed=22,period=lap.slice(1).reduce((sum,p,i)=>sum+distance(lap[i],p)/speed,0);
-  for(const i of [0,1]){
-   const k=i*Math.floor((lap.length-1)/2),path=k?[...lap.slice(k,-1),...lap.slice(0,k+1)]:lap;
-   add(path[0],'castle-loop',path,speed,i?period*.07:0);walkers++;
-  }
+  add(lap[0],'castle-loop',lap,22);walkers++;
  }
  // Spread passers-by through several rings of streets. Each path is
  // checked against scenery and existing posts, never against painted pixels.
  const sectors=directions(18),spread=sectors.map((_,i)=>sectors[(i*7)%sectors.length]);
  const seeds=[276,342,398,215,145].flatMap(r=>spread.map(a=>polar(city,a+phase,r)));
  for(const point of seeds){
-  if(walkers>=count)break;
+  if(residents.length>=residentLimit)break;
   const diverse=p=>unobstructed(p)&&residents.every(n=>screenGap(p,n)>34);
   if(!diverse(point)||residents.some(n=>screenGap(point,n)<52))continue;
   const a=Math.atan2(point.y-city.y,point.x-city.x)+Math.PI/2;
