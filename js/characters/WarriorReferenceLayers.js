@@ -64,8 +64,7 @@ export class WarriorReferenceLayers{
   const linen=this.linen.update(frame,direction,state,pose,transform,a,this.bodyWrapper.list[1]);
   for(const slot of linen)this.active.add(slot);
   if(linen.size){
-   this.linen.sprite.setRotation(transform.rotation||0).setScale(scale,scale*(transform.scaleY||1)/(this.front.scaleY||1));
-   this.front.sendToBack(this.linen.sprite);this.visibleParts+=linen.size*3;
+   this.linen.place(transform);this.visibleParts+=linen.size*3;
   }
   this.starterSword?.setVisible(false);
   const available=slot=>{if(linen.has(slot))return false;if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};

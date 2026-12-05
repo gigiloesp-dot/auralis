@@ -45,16 +45,25 @@ const keys=['warrior-linen-a-chest','warrior-linen-a-gloves','warrior-linen-a-pa
   const board=document.createElement('canvas');board.width=520;board.height=768;
   const ctx=board.getContext('2d');ctx.fillStyle='#303830';ctx.fillRect(0,0,520,768);
   let count=0,x=0,row=0;
+  let gaitReadbacks=0;
+  const sampleBody=w.sampleBody.bind(w);
+  w.sampleBody=(...args)=>{if(a.swordsmanGaitPace)gaitReadbacks++;return sampleBody(...args);};
   function fit(state,angle,pose={},sample=false){
    a.update(state,angle,.016,pose);const body=a.sprite;
-   if(!w.sprite.visible||w.slots.size!==4||!w.stamp.includes(String(body.frame.name)))throw Error('Missing fitted linen '+state+' '+String(body.frame.name));
+   if(w.slots.size!==4)throw Error('Missing fitted pieces');
+   if(state==='run'){
+    if(w.renderMode!=='baked-gait'||w.sprite?.visible||Object.values(w.gait).filter(n=>n.visible).length!==4)throw Error('Gait repaints rather than using the atlas');
+   }else if(!w.sprite.visible||!w.stamp.includes(String(body.frame.name)))throw Error('Missing fitted linen '+state+' '+String(body.frame.name));
    if(['special','hurt'].includes(state)&&a.layers.reference.weaponImage?.texture.key!=='equipment-warrior-starter-greatsword')throw Error('Missing separate starter sword '+state);
    if(sample){
     const frame=body.frame,sc=body.scaleX/a.entry.scale,bx=x*130+65,by=row*192+166;
     ctx.save();ctx.translate(bx,by);ctx.scale(.70,.70);
     ctx.drawImage(frame.source.image,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,
       (frame.x-frame.realWidth*body.originX)*sc,(frame.y-frame.realHeight*body.originY)*sc,frame.cutWidth*sc,frame.cutHeight*sc);
-    ctx.drawImage(w.render.canvas,-100,-224);
+    if(state==='run')for(const slot of ['pants','boots','chest','gloves']){
+     const f=w.gait[slot].frame;
+     ctx.drawImage(f.source.image,f.cutX,f.cutY,f.cutWidth,f.cutHeight,(f.x-50)*2,(f.y-112)*2,f.cutWidth*2,f.cutHeight*2);
+    }else ctx.drawImage(w.render.canvas,-100,-224);
     ctx.restore();x=(x+1)%4;if(!x)row++;
    }
    count++;
@@ -75,17 +84,22 @@ const keys=['warrior-linen-a-chest','warrior-linen-a-gloves','warrior-linen-a-pa
    if(w.slots.has(slot)||w.slots.size!==3)throw Error('Unequipped garment still rendered: '+slot);
    h.equipment[slot]=eq[slot];
   }
+  for(let di=0;di<8;di++)for(const joystickMagnitude of [.35,.96]){
+   delete h.equipment.weapon;
+   a.swordsmanPhase=.24;fit('run',di*Math.PI/4,{joystickMagnitude,travelDistance:0});
+  }
+  if(gaitReadbacks!==0)throw Error(gaitReadbacks+' CPU canvas repaints during movement');
   delete h.equipment.weapon;a.update('idle',Math.PI/2,0);
   if(a.swordsmanGreatsword||a.layers.reference.weaponImage?.visible)throw Error('Unequipped weapon still visible');
   h.equipment.weapon=eq.weapon;s.save();
   return {count,board:board.toDataURL()};
  });
- assert.equal(fit.count,552);
+ assert.equal(fit.count,568);
  if(process.env.AURALIS_WARRIOR_LINEN_BOARD)fs.writeFileSync(process.env.AURALIS_WARRIOR_LINEN_BOARD,Buffer.from(fit.board.split(',')[1],'base64'));
  await p.reload();
  await p.locator('[data-menu-action=continue]').tap();await p.locator('.slot-row').filter({hasText:'LinenQA'}).locator('button.primary').tap();
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.painted?.layers?.reference?.linen?.slots.size===4);
  assert.deepEqual(errors,[]);
- console.log('PASS warrior level-1 chest, five identical icons, actual equipment preview, 552 fitted gait/attack/cast poses, mixed and unequipped pieces, and save/reload');
+ console.log('PASS warrior level-1 chest, five identical icons, actual equipment preview, 568 fitted gait/attack/cast poses, zero gait readbacks, mixed and unequipped pieces, and save/reload');
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

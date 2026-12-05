@@ -1,3 +1,4 @@
+import {registerWarriorLinenGait,warriorLinenGaitFrame,WARRIOR_LINEN_GAIT_SLOTS} from './warriorLinenGaitAtlas.js';
 import atlas from './warriorLinenFrames.js';
 
 export const WARRIOR_LINEN_KEY='equipment-warrior-linen-a';
@@ -24,10 +25,10 @@ export class WarriorLinenWardrobe{
  constructor(scene,container,entry,hero){
   this.scene=scene;this.container=container;this.scale=entry.scale;this.hero=hero;
   this.key='warrior-linen-render-'+(++WarriorLinenWardrobe.next);
-  this.slots=new Set();this.stamp='';
+  this.slots=new Set();this.stamp='';this.gait={};this.renderMode='none';
  }
  clear(){
-  this.slots.clear();this.sprite?.setVisible(false);this.stamp='';
+  this.slots.clear();this.sprite?.setVisible(false);this.stamp='';this.renderMode='none';this.hideBakedGait();
  }
  update(frame,direction,state,pose,transform,a,body){
   this.slots.clear();
@@ -35,6 +36,10 @@ export class WarriorLinenWardrobe{
   for(const [slot,ids] of Object.entries(WARRIOR_LINEN_PIECES))
    if(ids.includes(this.hero.equipment?.[slot]?.id))this.slots.add(slot);
   if(!this.slots.size){this.clear();return this.slots;}
+  if(state==='run'&&this.updateBakedGait(body)){
+   this.sprite?.setVisible(false);this.stamp='';this.renderMode='baked-gait';return this.slots;
+  }
+  this.hideBakedGait();this.renderMode='painter';
   const scale=this.scale;
   if(!this.sprite){
    this.render=this.scene.textures.createCanvas(this.key,W,H);
@@ -59,20 +64,28 @@ export class WarriorLinenWardrobe{
   };
   const chain=(name,a,b,w,factor=1,offset=.13,minH=5,shade=1)=>
    image(name,a,angle(a,b)-Math.PI/2,w,Math.max(minH,dist(a,b)*factor),.5,offset,shade);
-  if(this.slots.has('pants')||this.slots.has('boots'))this.paintLegs(c,A,body);
+  const sample=this.sampleBody(body);
+  if(this.slots.has('pants')||this.slots.has('boots'))this.paintLegs(c,A,sample);
   if(this.slots.has('chest')){
    const n=A.neck,h=A.hips;
    const bodyAxis=angle(n,h)-Math.PI/2,span=Math.abs(A.rightShoulder.x-A.leftShoulder.x);
    const sides=nearer[direction]||[];
    const sleeve=s=>{
     const a=A[s+'Shoulder'],b=A[s+'Elbow'];
-    chain('sleeve',a,between(a,b,.80),23,1.06,.08,16,sides.includes(s)?1:.88);
+    chain('sleeve',between(a,b,-.08),between(a,b,.68),24,1.05,.08,17,sides.includes(s)?1:.93);
    };
    for(const s of ['right','left'])if(!sides.includes(s))sleeve(s);
    const name=side?'tunic-side':front?'tunic':'tunic-back';
-   const width=side?49:clamp(span+22,56,79);
-   image(name,n,bodyAxis,width,clamp(dist(n,h)+20,69,101),.5,.077,1,direction==='w');
+   const width=side?43:clamp(span+18,51,75);
+   image(name,between(n,h,.023),bodyAxis,width,clamp(dist(n,h)+15,65,95),.5,.077,1,direction==='w');
    for(const s of sides)sleeve(s);
+   // Clip the shoulder area, not the hanging hem, to the actual posed
+   // body. This keeps the shirt attached instead of floating as the arm turns.
+   if(sample){
+    const limit=clamp(Math.round(A.neck.y+dist(n,h)*.54),0,H);
+    c.save();c.beginPath();c.rect(0,0,W,limit);c.clip();c.globalCompositeOperation='destination-in';
+    c.drawImage(sample.canvas,0,0);c.restore();
+   }
    // Shoulder cloth never paints over the exposed forearm and fingers
    // when the game sprite crosses them in front of the chest.
    const crossed=state==='attack'||state==='special';
@@ -80,21 +93,17 @@ export class WarriorLinenWardrobe{
     c.globalCompositeOperation='destination-out';c.strokeStyle='#000';c.fillStyle='#000';c.lineJoin='round';c.lineCap='round';
     for(const s of sides){
      const e=A[s+'Elbow'],f=A[s+'Hand'],start=between(e,f,.2);
-     c.beginPath();c.moveTo(start.x,start.y);c.lineTo(f.x,f.y);c.lineWidth=7.6;c.stroke();
+     c.beginPath();c.moveTo(start.x,start.y);c.lineTo(f.x,f.y);c.lineWidth=9.0;c.stroke();
      c.beginPath();c.ellipse(f.x,f.y,6.1,5.25,angle(e,f)-Math.PI/2,0,Math.PI*2);c.fill();
     }
     c.globalCompositeOperation='source-over';
    }
   }
-  if(this.slots.has('gloves'))for(const s of ['right','left']){
-   if(!nearer[direction]?.includes(s)&&state==='special'&&direction.startsWith('n'))continue;
-   const e=A[s+'Elbow'],f=A[s+'Hand'],p=between(e,f,.73);
-   image('wrap',p,angle(e,f)-Math.PI/2,15,13,.5,.26,s===nearer[direction]?.[0]?1:.86);
-  }
+  if(this.slots.has('gloves'))this.paintGloves(c,A,sample,direction,state);
   c.restore();this.render.refresh();
   return this.slots;
  }
- paintLegs(out,A,body){
+ sampleBody(body){
   if(!this.sample){
    const el=this.sample=document.createElement('canvas');el.width=W;el.height=H;
    this.sampleContext=el.getContext('2d',{willReadFrequently:true});
@@ -104,6 +113,34 @@ export class WarriorLinenWardrobe{
   c.drawImage(f.source.image,f.cutX,f.cutY,f.cutWidth,f.cutHeight,
    W*.5+(f.x-f.realWidth*body.originX)*sc,H+(f.y-f.realHeight*body.originY)*sc,
    f.cutWidth*sc,f.cutHeight*sc);
+  return c;
+ }
+ paintGloves(out,A,sample,direction,state){
+  const front=!direction.startsWith('n'),crossed=state==='attack'||state==='special';
+  // Fingers and leather follow the painted hand; never hang a rectangle
+  // outside the knuckles or draw a far hand over the actor's back.
+  for(const side of ['left','right']){
+   if(!front&&crossed&&!nearer[direction].includes(side))continue;
+   const hand=A[side+'Hand'],elbow=A[side+'Elbow'],delta=angle(elbow,hand);
+   const cx=Math.cos(delta),sy=Math.sin(delta);
+   const left=clamp(Math.floor(hand.x-13),0,W-1),top=clamp(Math.floor(hand.y-13),0,H-1);
+   const w=Math.min(W-left,27),h=Math.min(H-top,27);
+   const cell=sample.getImageData(left,top,w,h),px=cell.data;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=4*(y*w+x);if(!px[i+3])continue;
+    const dx=x+left-hand.x,dy=y+top-hand.y,pos=dx*cx+dy*sy,span=dx*sy-dy*cx;
+    const cap=(pos+.5)**2/96+span**2/54;
+    const skin=px[i]>px[i+2]+24&&px[i]>px[i+1]+10;
+    if(cap>1.03||pos>7.5||!skin){px[i+3]=0;continue;}
+    const v=.39*px[i]+.37*px[i+1]+.24*px[i+2],seam=pos<-5?pos<-7?-5:7:0;
+    px[i]=Math.round(30+.50*v+seam);px[i+1]=Math.round(18+.34*v+seam);px[i+2]=Math.round(12+.25*v+seam);
+   }
+   // Source-over keeps the tunic under the new glove mask where they overlap.
+   if(!this.gloveMask){this.gloveMask=document.createElement('canvas');this.gloveMask.width=27;this.gloveMask.height=27;}
+   const g=this.gloveMask.getContext('2d');g.clearRect(0,0,27,27);g.putImageData(cell,0,0);out.drawImage(this.gloveMask,left,top);
+  }
+ }
+ paintLegs(out,A,c){
   const x0=clamp(Math.floor(Math.min(A.rightHip.x,A.leftHip.x,A.rightFoot.x,A.leftFoot.x,A.rightKnee.x,A.leftKnee.x)-24),0,W-1);
   const xmax=clamp(Math.ceil(Math.max(A.rightHip.x,A.leftHip.x,A.rightFoot.x,A.leftFoot.x,A.rightKnee.x,A.leftKnee.x)+24),x0+1,W);
   const y0=clamp(Math.floor(Math.min(A.rightHip.y,A.leftHip.y,A.hips.y)-22),0,H-1);
@@ -142,7 +179,34 @@ export class WarriorLinenWardrobe{
   }
   out.putImageData(section,x0,y0);
  }
+ updateBakedGait(body){
+  if(!registerWarriorLinenGait(this.scene.textures))return false;
+  const rows=WARRIOR_LINEN_GAIT_SLOTS.filter(slot=>this.slots.has(slot)).map(slot=>[slot,warriorLinenGaitFrame(body.texture.key,body.frame.name,slot)]);
+  if(rows.some(([,pose])=>!pose))return false;
+  for(const [slot,n] of Object.entries(this.gait))if(!this.slots.has(slot))n.setVisible(false);
+  for(const [slot,pose] of rows){
+   let n=this.gait[slot];
+   if(!n){n=this.gait[slot]=this.scene.add.image(0,0,pose.key,pose.frame).setOrigin(.5,1);this.container.add(n);}
+   else if(n.texture.key!==pose.key||n.frame.name!==pose.frame)n.setTexture(pose.key,pose.frame);
+   n.setVisible(true);
+   if(body.isTinted)n.setTint(body.tintTopLeft);else n.clearTint();
+  }
+  return true;
+ }
+ hideBakedGait(){for(const n of Object.values(this.gait))if(n.visible)n.setVisible(false);}
+ place(transform){
+  const scale=this.scale,sy=(transform.scaleY||1)/(this.container.scaleY||1),rot=transform.rotation||0;
+  if(this.renderMode==='baked-gait'){
+   for(const slot of [...WARRIOR_LINEN_GAIT_SLOTS].reverse()){
+    const n=this.gait[slot];if(!n?.visible)continue;
+    n.setRotation(rot).setScale(scale*2,scale*2*sy);this.container.sendToBack(n);
+   }
+  }else if(this.sprite?.visible){
+   this.sprite.setRotation(rot).setScale(scale,scale*sy);this.container.sendToBack(this.sprite);
+  }
+ }
  destroy(){
+  for(const n of Object.values(this.gait))n.destroy();
   this.sprite?.destroy();
   if(this.render&&this.scene.textures.exists(this.key))this.scene.textures.remove(this.key);
  }
