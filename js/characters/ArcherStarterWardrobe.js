@@ -49,7 +49,8 @@ export class ArcherStarterWardrobe{
     const order=Object.keys(PIECES);
     const before=order.slice(0,order.indexOf(slot)).filter(piece=>this.views[piece]).length;
     this.parent.addAt(layer,this.parent.getIndex(body)+1+before);
-   }else if(layer.texture.key!==layerKey||layer.frame.name!==layerFrame)layer.setTexture(layerKey,layerFrame);
+   }else if(layer.texture.key!==layerKey)layer.setTexture(layerKey,layerFrame);
+   else if(layer.frame.name!==layerFrame)layer.setFrame(layerFrame);
    layer.setPosition(body.x,body.y).setOrigin(body.originX,body.originY)
     .setScale(body.scaleX*source[1],body.scaleY*source[1])
     .setRotation(body.rotation).setFlipX(body.flipX).setAlpha(body.alpha).setVisible(true);

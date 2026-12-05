@@ -67,7 +67,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    assert.equal(period.glSubImages,0);
   }
   assert.equal(result.warmedSweep,0,JSON.stringify(result));
-  assert.ok(result.maximum<=4*(320+8)+16,JSON.stringify(result));
+  assert.ok(result.maximum<=4*8+16,JSON.stringify(result));
   assert.equal(result.afterUnequip,0);
   assert.deepEqual(errors,[]);
   console.log('PASS cold poses upload once; repeated Archer movement does not upload to WebGL; bounded and released on unequip',JSON.stringify(result));
