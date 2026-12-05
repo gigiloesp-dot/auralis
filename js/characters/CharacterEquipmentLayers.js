@@ -108,6 +108,7 @@ export class CharacterEquipmentLayers{
   if(kind==='bow'&&pose.skillGesture)primary.rotation=pose.skillGesture.angle;
   if(basic?.move.id==='dagger-left')primary.rotation=aim+.7;
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
+  if(kind==='daggers'&&pose.daggerAngles){[primary.rotation,secondary.rotation]=pose.daggerAngles;}
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:.36);
   if(archerBow){

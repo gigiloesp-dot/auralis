@@ -47,7 +47,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
   }
  }
  await p.locator('#attack').tap();
- await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.rig.animationState==='attack'&&s.rig.painted.sprite.texture.key==='actor-assassin-base';});
+ await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.rig.animationState==='attack'&&s.rig.painted.sprite.texture.key==='actor-assassin-elf-combo';});
  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig.animationState==='idle');
  await openPausePanel(p,'character');
  await p.locator('#character-panel').waitFor({state:'visible'});

@@ -1,3 +1,4 @@
+import {paintAssassinComboTrail} from './animations/assassinElfCombo.js';
 import {PaintedActor} from './PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
@@ -179,7 +180,11 @@ export class HeroRig{
   const torsoY=-40*(this.classId==='cannoneer'?.75:1);
   socket=socket&&Number.isFinite(socket.x)&&Number.isFinite(socket.y)?{x:socket.x-root.x,y:socket.y-root.y}:{x:0,y:torsoY};
   g.clear().setVisible(true).setPosition(root.x,root.y).setDepth(root.depth+.1);
-  paintBasicAttack(g,this.classId,motion,angle,socket);
+  const combo=this.painted?.elfAttackPose;
+  if(combo){
+   const layers=this.painted.layers;
+   paintAssassinComboTrail(g,combo,motion,this.painted.entry.scale,layers?.hasWeapon?layers.muzzlePoint.x:0);
+  }else paintBasicAttack(g,this.classId,motion,angle,socket);
  }
  weaponMuzzleScreen(){
   if(this.paintedActive)return this.painted.weaponMuzzleScreen();

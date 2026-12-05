@@ -17,8 +17,7 @@ const repertoire={
  assassin:[
   move('dagger-right','sweep',-.89,.57,.11,38,violet,lilac),
   move('dagger-left','sweep',.93,-.63,-.11,38,violet,lilac),
-  move('dagger-cross','cross',-.85,.85,.16,39,violet,lilac),
-  move('dagger-lunge','thrust',.23,0,.18,57,violet,lilac)],
+  move('dagger-cross','cross',-.85,.85,.16,39,violet,lilac)],
  archer:[
   move('bow-long-draw','draw',-.13,0,.07,52,string,quill),
   move('bow-backstep-shot','backstep',0,0,0,48,string,quill),

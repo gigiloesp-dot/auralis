@@ -53,6 +53,33 @@ async function run(){
      const p=s.project(h.x,h.y);s.body.setPosition(p.x,p.y);s.cameras.main.centerOn(p.x,p.y);
      s.monsters.update(s.playNow,0);
      if(!s.monsters.basicAttackTarget(s.playNow))throw Error('No viable basic target for '+classId);
+     if(classId==='assassin'){
+      const {assassinComboPose,ASSASSIN_ELF_COMBO_KEY}=await import('/js/characters/animations/assassinElfCombo.js');
+      const {basicAttackMotion}=await import('/js/combat/attackChoreography.js');
+      const a=s.rig.painted,equipment=h.equipment;
+      for(const [d,dir] of ['e','se','s','sw','w','nw','n','ne'].entries())for(let j=0;j<3;j++){
+       const angle=d*Math.PI/4,basic=basicAttackMotion(classId,j,[.63,.65,.70][j],[.63,.65,.70][j]);
+       const expected=assassinComboPose(dir,basic);
+       a.update('attack',angle,0,{basic,progress:basic.progress});
+       if(a.sprite.texture.key!==ASSASSIN_ELF_COMBO_KEY||a.currentFrame!==expected.frame||a.sprite.rotation!==0)
+        throw Error('Wrong painted assassin frame: '+dir+'/'+j);
+       const {primary,secondary}=a.layers.weapon;
+       for(const [hand,w] of [primary,secondary].entries()){
+        const point=expected.anchors[hand?'leftHand':'rightHand'];
+        if(Math.hypot(w.x-point.x*a.entry.scale,w.y-point.y*a.entry.scale)>.001||
+         Math.abs(w.rotation-expected.daggerAngles[hand])>.001||!w.commandBuffer.length)
+         throw Error('Dagger missed its fist: '+dir+'/'+j+'/'+hand);
+       }
+       if(j===2){
+        h.equipment={...equipment,weapon:null};
+        a.update('attack',angle,0,{basic,progress:basic.progress});
+        if(a.layers.hasWeapon||primary.commandBuffer.length||secondary.commandBuffer.length)
+         throw Error('Unequipped daggers still rendered: '+dir);
+        h.equipment=equipment;
+       }
+      }
+      a.update('idle',0,0);
+     }
      window.testAttacks={moves:BASIC_ATTACK_REPERTOIRE[classId].map(m=>m.id),observations:[],rolls:[]};
      const damage=s.monsters.damage.bind(s.monsters);
      s.monsters.damage=(...args)=>{
@@ -76,10 +103,17 @@ async function run(){
     const attack={id:2,x:atk.x,y:atk.y},stick={id:1,x:joy.x+joy.width*(classId==='archer'?.15:.026),y:joy.y};
     const length=await p.evaluate(()=>testAttacks.moves.length);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[attack]});
-    await p.waitForFunction(length=>{const s=Auralis.game.scene.getScene('world');return testAttacks.observations.length>=length&&s.attackCycle.impactDone&&testAttacks.rolls.length>=length;},length,{timeout:35000});
+    const repeat=classId==='assassin'?length+1:length;
+    await p.waitForFunction(length=>{const s=Auralis.game.scene.getScene('world');return testAttacks.observations.length>=length&&s.attackCycle.impactDone&&testAttacks.rolls.length>=length;},repeat,{timeout:35000});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     const standing=await p.evaluate(()=>testAttacks);
     assert.deepEqual(standing.observations.slice(0,length).map(r=>r.move),standing.moves);
+    if(classId==='assassin'){
+     assert.equal(length,3);
+     assert.equal(standing.observations[3].move,standing.moves[0]);
+     assert.equal(standing.rolls.slice(0,repeat).length,repeat);
+     assert.ok(standing.rolls.slice(0,repeat).every(r=>r.damage===standing.rolls[0].damage));
+    }
     assert.ok(standing.observations.every(r=>r.commands>4));
     assert.ok(standing.rolls.slice(0,length).every(r=>!r.moving));
     await p.waitForFunction(()=>!Auralis.game.scene.getScene('world').rig.basicAttackMove);
