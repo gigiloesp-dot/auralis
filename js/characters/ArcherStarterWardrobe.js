@@ -24,22 +24,25 @@ export class ArcherStarterWardrobe{
   this.scene=scene;this.parent=parent;this.body=body;this.hero=hero;
   this.views={};this.drawn=new Set();this.tierFit=new ArcherTierFit(scene);
  }
- update(direction){
+ update(direction,state){
   this.drawn.clear();
   const body=this.body;
   const registered=body.texture.key===ARCHER_REFRESH_KEY;
   const key=registered?ARCHER_REFRESH_KEY:ARCHER_WARDROBE_KEY;
   const source=registered?['',1]:SHEETS[body.texture.key];
   const atlas=source&&this.scene.textures.exists(key)?this.scene.textures.get(key):null;
+  const tiers={};
   for(const [slot,ids] of Object.entries(PIECES)){
    let layer=this.views[slot];
    const item=this.hero.equipment?.[slot];
    const tier=registered?archerTier(item,slot):0;
+   tiers[slot]=tier;
+   if(!tier)this.tierFit.releaseSlot(slot);
    const name=atlas&&(tier||ids.includes(item?.id))?slot+'/'+(registered?'':source[0]+'/')+body.frame.name:null;
    if(!name||!atlas.has(name)){layer?.setVisible(false);continue;}
    const projected=tier?this.tierFit.silhouette(slot,tier,atlas.get(name),direction):null;
    if(tier&&!projected){layer?.setVisible(false);continue;}
-   const layerKey=projected||key, layerFrame=projected?'__BASE':name;
+   const layerKey=projected?.key||key, layerFrame=projected?.frame||name;
    if(!layer){
     layer=this.views[slot]=this.scene.add.image(0,0,layerKey,layerFrame);
     // Append after the previously inserted wardrobe pieces, but below existing equipment/foreground bow.
@@ -53,6 +56,8 @@ export class ArcherStarterWardrobe{
    if(body.isTinted)layer.setTint(body.tintTopLeft);else layer.clearTint();
    this.drawn.add(slot);
   }
+  if(registered&&atlas&&state==='idle'&&(this.parent.displayList||this.parent.parentContainer))this.tierFit.warm(atlas,tiers,direction);
+  else this.tierFit.stopWarm();
   return this.drawn;
  }
  destroy(){for(const layer of Object.values(this.views))layer.destroy();this.tierFit.destroy();}

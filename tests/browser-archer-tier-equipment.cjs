@@ -25,9 +25,11 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
        if(!this.textures.exists(ARCHER_TIER_KEY)||!this.textures.exists('poses'))throw Error('missing art');
        const texture=this.textures.get('poses');
        const fit=new ArcherTierFit(this),armor=[];
-       const snapshot=key=>{
+       const snapshot=projected=>{
+        const key=typeof projected==='string'?projected:projected.key;
         const t=this.textures.get(key),src=t.getSourceImage(),ctx=src.getContext('2d');
-        const b=ctx.getImageData(0,0,src.width,src.height).data;
+        const f=typeof projected==='string'?null:t.get(projected.frame);
+        const b=f?ctx.getImageData(f.cutX,f.cutY,f.cutWidth,f.cutHeight).data:ctx.getImageData(0,0,src.width,src.height).data;
         const alpha=b.reduce((s,n,i)=>s+(i%4===3&&n>30?1:0),0);
         const ink=b.reduce((s,n,i)=>(Math.imul(s,16777619)^n)>>>0,2166136261);
         return {alpha,ink};

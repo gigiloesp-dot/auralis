@@ -143,6 +143,7 @@ export class CharacterEquipmentLayers{
   this.weapon.root.setVisible(this.hasWeapon&&!pose.bakedCannoneer);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBowTier=kind==='bow'&&classId==='archer'?archerTier(gear.weapon,'weapon'):0;
+  if(!archerBowTier&&this.tierBowFit?.activeBow)this.tierBowFit.clearBows();
   const archerBow=kind==='bow'&&classId==='archer'&&(gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)||archerBowTier&&this.depthContext?.scene.textures?.exists(ARCHER_TIER_KEY))?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
   const mageStaffB=kind==='staff'&&classId==='mage'&&gear.weapon.id===MAGE_STARTER_STAFF_ID;

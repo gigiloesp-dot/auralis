@@ -243,7 +243,7 @@ export class PaintedActor{
   if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
   this.currentFrame=a.frame;this.poseBank=a.bank;this.directionAngle=angle;
   this.archerGaitPace=pace;this.approvedRunFrame=pace?a.frame:null;this.strideFrame=null;
-  const fittedSlots=this.wardrobe.update(direction);
+  const fittedSlots=this.wardrobe.update(direction,state);
   const registeredAnchors=Object.fromEntries(Object.entries(a.anchors).map(([k,q])=>[k,{x:q.x*this.entry.scale,y:q.y*this.entry.scale}]));
   this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots,aimAngle:angle,
    archerGait:pace?{pace,phase:this.refreshPhase}:null,skillGesture:a.gesture},{rotation:sprite.rotation,y:0,scaleY:1+breath});

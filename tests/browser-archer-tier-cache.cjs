@@ -1,0 +1,68 @@
+const assert=require('node:assert/strict');
+const {chromium,devices}=require('playwright');
+const {launchOptions,startServer}=require('./browserHarness.cjs');
+(async()=>{
+ const host=process.env.AURALIS_URL?null:await startServer();
+ const browser=await chromium.launch(launchOptions);
+ try{
+  const p=await browser.newPage({...devices['Pixel 7'],viewport:{width:844,height:390},screen:{width:844,height:390}});
+  const errors=[];p.on('pageerror',err=>errors.push(err.message));
+  await p.goto(process.env.AURALIS_URL||host.url);
+  await p.locator('[data-menu-action=new]').tap();
+  await p.locator('.class-card:has(.hero-archer)').tap();
+  await p.locator('input').fill('TextureCacheQA');
+  await p.locator('.menu-content>button.primary').tap();
+  await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.rig?.paintedActive);
+  const result=await p.evaluate(()=>{
+   const s=Auralis.game.scene.getScene('world'),h=s.hero,rig=s.rig,renderer=s.game.renderer,gl=renderer.gl;
+   if(renderer.type!==Phaser.WEBGL||!gl)throw Error('real WebGL renderer required');
+   const C=Phaser.Textures.CanvasTexture.prototype,M=Phaser.Textures.TextureManager.prototype;
+   const refresh=C.refresh,add=M.addImage,texImage=gl.texImage2D,texSub=gl.texSubImage2D;
+   const counts={newTex:0,redraws:0,glImages:0,glSubImages:0};
+   M.addImage=function(key,...a){if(key.startsWith('archer-fit-'))counts.newTex++;return add.call(this,key,...a);};
+   C.refresh=function(...a){if(this.key.startsWith('archer-fit-'))counts.redraws++;return refresh.apply(this,a);};
+   gl.texImage2D=function(...a){counts.glImages++;return texImage.apply(this,a);};
+   gl.texSubImage2D=function(...a){counts.glSubImages++;return texSub.apply(this,a);};
+   const slots=['chest','pants','gloves','boots','weapon'];
+   function withGear(tier){h.equipment={};if(tier!==null)for(const slot of slots)h.equipment[slot]={id:(slot==='weapon'?'weapon_archer':slot)+'_'+tier,rarity:'common',quantity:1};}
+   function runs(n,angle=0,pace=1){
+    const from={...counts};let maxPerUpdate=0;
+    for(let i=0;i<n;i++){
+     const before=counts.newTex;
+     rig.update(.016667,{x:Math.cos(angle)*pace,y:Math.sin(angle)*pace},{active:false},angle,3.8*pace);
+     maxPerUpdate=Math.max(maxPerUpdate,counts.newTex-before);
+    }
+    return {maxPerUpdate,...Object.fromEntries(Object.keys(counts).map(k=>[k,counts[k]-from[k]]))};
+   }
+   function fitKeys(){return Object.keys(s.textures.list).filter(x=>x.startsWith('archer-fit-'));}
+   try{
+    withGear(null);const noGear=runs(60);
+    withGear(0);const starter=runs(60);
+    withGear(11);
+    const cold=runs(60),repeat=runs(220),newDirection=runs(60,Math.PI/2),newDirectionRepeat=runs(220,Math.PI/2);
+    for(let d=0;d<8;d++){runs(60,d*Math.PI/4,.5);runs(60,d*Math.PI/4,1);}
+    const maximum=fitKeys().length;
+    withGear(null);runs(1);const afterUnequip=fitKeys().length;
+    return {noGear,starter,cold,repeat,newDirection,newDirectionRepeat,maximum,afterUnequip};
+   }finally{C.refresh=refresh;M.addImage=add;gl.texImage2D=texImage;gl.texSubImage2D=texSub;}
+  });
+  assert.equal(result.noGear.newTex,0);
+  assert.equal(result.starter.newTex,0);
+  for(const period of [result.cold,result.newDirection]){
+   assert.ok(period.newTex>0&&period.newTex<=81,JSON.stringify(period));
+   assert.ok(period.maxPerUpdate<=5,JSON.stringify(period));
+   assert.equal(period.redraws,0);
+   assert.ok(period.glImages+period.glSubImages>0,JSON.stringify(period));
+  }
+  for(const period of [result.repeat,result.newDirectionRepeat]){
+   assert.equal(period.newTex,0);
+   assert.equal(period.redraws,0);
+   assert.equal(period.glImages,0);
+   assert.equal(period.glSubImages,0);
+  }
+  assert.ok(result.maximum<=4*112+16,JSON.stringify(result));
+  assert.equal(result.afterUnequip,0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS cold poses upload once; repeated Archer movement does not upload to WebGL; bounded and released on unequip',JSON.stringify(result));
+ }finally{await browser.close();await host?.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
