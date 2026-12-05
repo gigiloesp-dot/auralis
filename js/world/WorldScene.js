@@ -1,9 +1,10 @@
+import {ASSASSIN_ELF_GAIT_KEY,ASSASSIN_ELF_GAIT_URL,ASSASSIN_ELF_CELL} from '../characters/animations/assassinElfGait.js';
 import {ARCHER_WARDROBE_KEY,ARCHER_WARDROBE_DIR} from '../characters/ArcherStarterWardrobe.js';
 import {ARCHER_SKILL_POSE_KEY,ARCHER_SKILL_POSE_URL,ARCHER_SKILL_POSE_CELL} from '../characters/animations/archerSkillPoses.js';
 import {STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL} from '../characters/animations/archerStarterBow.js';
 import {ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL} from '../characters/animations/archerCombo.js';
 import {ARCHER_GAIT_CELL,ARCHER_GAIT_SHEETS} from '../characters/animations/archerGaits.js';
-import {heroJoystickScale,heroScreenPaceFactor} from '../input/heroJoystickScale.js';
+import {heroJoystickScale,heroScreenPaceFactor,heroNominalSpeed} from '../input/heroJoystickScale.js';
 import {APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL} from '../characters/animations/approvedArcherRun.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {EquipmentPanel} from '../ui/EquipmentPanel.js';
@@ -50,7 +51,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PANEL_NAMES=['equipmentPanel','inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','dungeonPanel'];
 export class WorldScene extends Phaser.Scene{
  constructor(){super('world');}
- preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.key==='actor-archer-base'){if(!this.textures.exists(ARCHER_WARDROBE_KEY))this.load.multiatlas(ARCHER_WARDROBE_KEY,ARCHER_WARDROBE_DIR+'atlas.json',ARCHER_WARDROBE_DIR);if(!this.textures.exists(ARCHER_SKILL_POSE_KEY))this.load.spritesheet(ARCHER_SKILL_POSE_KEY,ARCHER_SKILL_POSE_URL,ARCHER_SKILL_POSE_CELL);if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);if(!this.textures.exists(APPROVED_ARCHER_RUN_KEY))this.load.spritesheet(APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL);if(!this.textures.exists(ARCHER_COMBO_KEY))this.load.spritesheet(ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL);for(const [key,url] of Object.entries(ARCHER_GAIT_SHEETS))if(!this.textures.exists(key))this.load.spritesheet(key,url,ARCHER_GAIT_CELL);}}
+ preload(){const notice=document.getElementById('notice'),language=localStorage.getItem('auralis_language')||'ru',progress=value=>{if(notice)notice.textContent=text('loadingWorld',language)+' '+Math.round(value*100)+'%';};this.load.on('progress',progress);this.load.once('complete',()=>{this.load.off('progress',progress);if(notice)notice.textContent='';});progress(0);queueAssets(this);const entry=ACTOR_ART[Save.load(Save.activeSlot)?.classId||'warrior'];if(entry?.baseBody&&!this.textures.exists(entry.key))this.load.atlas(entry.key,entry.url,entry.atlasURL);if(entry?.elfBody&&!this.textures.exists(ASSASSIN_ELF_GAIT_KEY))this.load.spritesheet(ASSASSIN_ELF_GAIT_KEY,ASSASSIN_ELF_GAIT_URL,ASSASSIN_ELF_CELL);if(entry?.key==='actor-archer-base'){if(!this.textures.exists(ARCHER_WARDROBE_KEY))this.load.multiatlas(ARCHER_WARDROBE_KEY,ARCHER_WARDROBE_DIR+'atlas.json',ARCHER_WARDROBE_DIR);if(!this.textures.exists(ARCHER_SKILL_POSE_KEY))this.load.spritesheet(ARCHER_SKILL_POSE_KEY,ARCHER_SKILL_POSE_URL,ARCHER_SKILL_POSE_CELL);if(!this.textures.exists(STARTER_BOW_KEY))this.load.spritesheet(STARTER_BOW_KEY,STARTER_BOW_URL,STARTER_BOW_CELL);if(!this.textures.exists(APPROVED_ARCHER_RUN_KEY))this.load.spritesheet(APPROVED_ARCHER_RUN_KEY,APPROVED_ARCHER_RUN_URL,APPROVED_ARCHER_CELL);if(!this.textures.exists(ARCHER_COMBO_KEY))this.load.spritesheet(ARCHER_COMBO_KEY,ARCHER_COMBO_URL,ARCHER_COMBO_CELL);for(const [key,url] of Object.entries(ARCHER_GAIT_SHEETS))if(!this.textures.exists(key))this.load.spritesheet(key,url,ARCHER_GAIT_CELL);}}
  create(){
   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
   SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||{x:1030,y:1140});
@@ -75,7 +76,7 @@ export class WorldScene extends Phaser.Scene{
   this.playNow+=dt*1000;this.world.tickTerrain(dt);
   const oldX=h.x,oldY=h.y;
   const joystickScale=heroJoystickScale(h.classId,this.axis.x,this.axis.y);
-  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,h.speed*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow),dt);
+  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,heroNominalSpeed(h.classId,h.speed)*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow),dt);
   const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;

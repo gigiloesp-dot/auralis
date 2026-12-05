@@ -1,3 +1,4 @@
+import {ASSASSIN_ELF_GAIT_KEY,assassinGaitPace,advanceAssassinGait,assassinGaitPose} from './animations/assassinElfGait.js';
 import {ArcherStarterWardrobe} from './ArcherStarterWardrobe.js';
 import {ARCHER_SKILL_POSE_KEY,archerSkillPose} from './animations/archerSkillPoses.js';
 import {ARCHER_COMBO_KEY,archerComboPose} from './animations/archerCombo.js';
@@ -51,7 +52,13 @@ export class PaintedActor{
   const approved=side?approvedArcherRunPose(p.direction,this.approvedRunPhase,this.entry.scale):null;
   const attackDrawn=state==='attack'&&this.stride&&pose.basic?.archerShot&&this.scene.textures.exists(ARCHER_COMBO_KEY)?archerComboPose(p.direction,pose.basic.archerShot):null;
   const skillDrawn=state==='special'&&this.stride&&pose.skillId&&this.scene.textures.exists(ARCHER_SKILL_POSE_KEY)?archerSkillPose(p.direction,pose.skillId,pose.progress):null;
-  const drawn=skillDrawn||attackDrawn||gait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
+  let elfGait=null;
+  if(state==='run'&&this.entry.elfBody&&this.scene.textures.exists(ASSASSIN_ELF_GAIT_KEY)){
+   const pace=assassinGaitPace(pose.joystickMagnitude??0);
+   this.elfPhase=advanceAssassinGait(this.elfPhase??0,p.direction,pace,pose.travelDistance??0,angle);
+   elfGait=assassinGaitPose(p.direction,pace,this.elfPhase);this.elfGaitPace=pace;
+  }else this.elfGaitPace=null;
+  const drawn=skillDrawn||attackDrawn||gait||elfGait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
   if(this.stride){
    const atlasPose=skillDrawn||attackDrawn||gait||approved;this.sprite.setFlipX(!!atlasPose?.flipX);this.sprite.x=atlasPose?.originX??0;
    this.approvedRunFrame=(gait||approved)?.frame??null;
@@ -70,7 +77,7 @@ export class PaintedActor{
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,basic=state==='attack'?pose.basic:null;
   const scale=this.entry.scale*(drawn?.pixelScale||1);
   this.sprite.setScale(scale,scale*(1+breath));
-  this.sprite.y=state==='run'&&!this.stride?-Math.abs(Math.sin(this.elapsed*9*Math.PI))*1.6:0;
+  this.sprite.y=state==='run'&&!this.stride&&!this.entry.elfBody?-Math.abs(Math.sin(this.elapsed*9*Math.PI))*1.6:0;
   if(this.contactShadow){
    this.contactShadow.clear();
    for(const toe of drawn?.toes||[])if(toe.planted)this.contactShadow.fillStyle(0x152219,.21)

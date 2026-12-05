@@ -1,10 +1,13 @@
+import {getClass} from '../characters/classes.js';
+const usesReferencePace=id=>id==='archer'||id==='assassin';
+export const heroNominalSpeed=(classId,speed)=>classId==='assassin'?225*getClass('archer').speed:speed;
 export const HERO_JOYSTICK_DEADZONE=.08;
 // Other classes keep their current touch response. For the archer a small
 // pull starts a comfortable jog; the outer edge is the unchanged top speed.
 export function heroJoystickScale(classId,x,y){
  const magnitude=Math.hypot(x,y);
  if(!Number.isFinite(magnitude)||magnitude<=HERO_JOYSTICK_DEADZONE)return 0;
- if(classId!=='archer')return 1;
+ if(!usesReferencePace(classId))return 1;
  const t=Math.min(1,(magnitude-HERO_JOYSTICK_DEADZONE)/(1-HERO_JOYSTICK_DEADZONE));
  // Give the center a gentle ramp and use the exact legacy speed at
  // full pull, without switching or resetting the animation in between.
@@ -17,7 +20,7 @@ export function heroJoystickScale(classId,x,y){
 export const ARCHER_SIDE_PACE_FACTOR=Math.sqrt(2/5);
 const SIDE_SECTOR_SLOPE=Math.tan(Math.PI/8);
 export function heroScreenPaceFactor(classId,x,y){
- if(classId!=='archer'||!Number.isFinite(x)||!Number.isFinite(y)||!x)return 1;
+ if(!usesReferencePace(classId)||!Number.isFinite(x)||!Number.isFinite(y)||!x)return 1;
  const t=Math.min(1,Math.abs(y/x)/SIDE_SECTOR_SLOPE);
  return ARCHER_SIDE_PACE_FACTOR+(1-ARCHER_SIDE_PACE_FACTOR)*t*t*(3-2*t);
 }

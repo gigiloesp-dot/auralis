@@ -10,7 +10,7 @@ for(const id of ['archer','paladin','mage','assassin','cannoneer'])test(id+' cal
  const entry=ACTOR_ART[id],atlas=JSON.parse(readFileSync(entry.atlasURL)).frames,png=pngAlpha(entry.url);
  assert.equal(Object.keys(atlas).length,32);
  for(const [name,{frame}] of Object.entries(atlas)){
-  const sockets=nativeHandSockets(entry,name),actual=bodyAttachments(entry,name),y0=entry.baselines[name.split('/')[0]];
+  const sockets=nativeHandSockets(entry,name),actual=bodyAttachments(entry,name),y0=entry.footlines?.[name]??entry.baselines[name.split('/')[0]];
   assert.deepEqual(actual.rightHand,sockets.rightHand);assert.deepEqual(actual.leftHand,sockets.leftHand);
   const x=p=>Math.round(p.x/entry.scale+96),y=p=>Math.round(p.y/entry.scale+y0);
   for(const name of ['rightHand','leftHand']){
