@@ -1,3 +1,4 @@
+import {fittedAssassinItemArt} from './assassinStarterItemArt.js';
 import {equipmentPrice,materialPrice} from '../systems/trading.js';
 import {className} from '../characters/classes.js';
 import {itemDefinition,itemName,itemCount} from '../equipment/items.js';
@@ -11,10 +12,10 @@ const labels={
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function itemArt(item,definition=itemDefinition(item),classId){
  const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=item?.rarity||'common';
- const fitted=fittedArcherItemArt(item,definition,classId);
+ const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId);
  if(fitted){
   const rarity=RARITY_COLORS[art.dataset.rarity]||RARITY_COLORS.common;
-  art.innerHTML='<svg class="item-art" data-item-kind="'+itemIconKind(item,definition)+'" data-fitted-art="archer-'+fitted.key+'" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
+  art.innerHTML='<svg class="item-art" data-item-kind="'+itemIconKind(item,definition)+'" data-fitted-art="'+(fitted.theme||'archer')+'-'+fitted.key+'" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
    '<rect x="1" y="1" width="46" height="46" rx="7" fill="#1c2c27" stroke="'+rarity+'" stroke-width="1.5"/>'+fitted.shape+'</svg>';
  }else art.innerHTML=itemIcon(item,definition);
  return art;

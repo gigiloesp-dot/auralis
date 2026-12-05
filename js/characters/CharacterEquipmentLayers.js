@@ -1,3 +1,5 @@
+import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
+import {drawAssassinDaggerA} from './animations/assassinStarterDaggers.js';
 import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {itemDefinition} from '../equipment/items.js';
@@ -121,6 +123,8 @@ export class CharacterEquipmentLayers{
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
    if(attack&&!pose.skillGesture&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
+  }else if(kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS){
+   drawAssassinDaggerA(primary,length,h);drawAssassinDaggerA(secondary,length,h);this.muzzlePoint={x:length,y:0};
   }else if(kind==='staff'){
    line(primary,0x785738,Math.max(3,h*.045),[[-h*.13,0],[length,0]]);
    primary.fillStyle(color,1).fillCircle(length,0,h*.065).lineStyle(1.2,0xe2f2ff,1).strokeCircle(length,0,h*.065);

@@ -29,7 +29,7 @@ test('matching Archer starter art in the bag, slot, item summary, and any locale
  assert.equal(seen.size,5);
 });
 test('other classes and higher-tier pieces keep their existing art',()=>{
- for(const classId of ['mage','warrior','cannoneer','assassin','paladin',undefined]){
+ for(const classId of ['mage','warrior','cannoneer','paladin',undefined]){
   for(const [id] of examples.filter(([id])=>id!=='weapon_archer_0')){
    const item={id,rarity:'common'};
    assert.equal(itemArt(item,undefined,classId).innerHTML,itemIcon(item,ITEM_DEFS[id]));

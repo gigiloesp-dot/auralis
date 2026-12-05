@@ -1,3 +1,4 @@
+import {AssassinStarterWardrobe} from './AssassinStarterWardrobe.js';
 import {ASSASSIN_ELF_COMBO_KEY,assassinComboPose} from './animations/assassinElfCombo.js';
 import {ASSASSIN_ELF_GAIT_KEY,assassinGaitPace,advanceAssassinGait,assassinGaitPose} from './animations/assassinElfGait.js';
 import {ArcherStarterWardrobe} from './ArcherStarterWardrobe.js';
@@ -23,6 +24,7 @@ export class PaintedActor{
    }
    root.add(this.sprite);
    if(this.stride)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
+   else if(entry.elfBody)this.wardrobe=new AssassinStarterWardrobe(scene,root,this.sprite,hero);
    if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
    else this.gear=entry.equipment?scene.add.graphics():null;
    if(this.gear)root.add(this.gear);return true;
