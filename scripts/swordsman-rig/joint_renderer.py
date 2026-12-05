@@ -234,7 +234,7 @@ class PoseRig:
     target=target+self.legOffsets[i]
    else:
     skHip,skK,skA,planted=skeleton[i]
-    z=skA[0]*.91;lift=(skA[1]-12.8)*.89
+    z=skA[0]*getattr(self,'axialReach',.91);lift=(skA[1]-12.8)*getattr(self,'axialLift',.89)
     target=ankle+v((self.dx*z,self.depth*z-lift*.90))
     footTilt=self.dx*(.055 if run else .032)*sin(2*pi*q)
    targets.append((target,footTilt,z,lift,planted))
@@ -261,7 +261,7 @@ class PoseRig:
     assert abs(norm(K-A)-U)<1e-6 and abs(norm(C-K)-V)<1e-6
    else:
     skH,skK,skA,_=skeleton[i]
-    kside=skK[0]*.80;klev=(skK[1]-(12.8+30))*.72
+    kside=skK[0]*getattr(self,'axialKnee',.80);klev=(skK[1]-(12.8+30))*getattr(self,'axialKneeLift',.72)
     K=knee+v((self.dx*kside,self.depth*kside-klev*.76+height*.4))
     # Fore-and-aft travel foreshortens the projected shin, but does not scale
     # its actual physical width. Use the same sagittal skeleton as Assassin.

@@ -1,6 +1,6 @@
 import {getClass} from '../characters/classes.js';
-const usesReferencePace=id=>id==='archer'||id==='assassin'||id==='paladin'||id==='mage';
-export const heroNominalSpeed=(classId,speed)=>['assassin','paladin','mage'].includes(classId)?225*getClass('archer').speed:speed;
+const usesReferencePace=id=>id==='archer'||id==='assassin'||id==='paladin'||id==='mage'||id==='cannoneer';
+export const heroNominalSpeed=(classId,speed)=>['assassin','paladin','mage','cannoneer'].includes(classId)?225*getClass('archer').speed:speed;
 export const HERO_JOYSTICK_DEADZONE=.08;
 // Other classes keep their current touch response. For the archer a small
 // pull starts a comfortable jog; the outer edge is the unchanged top speed.
