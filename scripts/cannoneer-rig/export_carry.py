@@ -27,18 +27,20 @@ OFFS={}
 for i,d in enumerate(FACE):
  _,m,x,y=registration(d)
  OFFS[d]=np.array([(x+(mx-i%4*ART.width//4)*m,y+(my-i//4*ART.height//2)*m)for mx,my in DETAIL[d]])
-DIRECTIONS={'s':(.37,.45),'se':(.92,.34),'e':(1.,-.01),'ne':(.89,-.42),'n':(-.26,-.45),'nw':(-.89,-.43),'w':(-1.,-.01),'sw':(.23,.55)}
 RIGHT=dict(e=0,w=1,se=0,sw=0,s=0,n=1,ne=1,nw=1)
 def smooth(t):
  t=np.clip(t,0,1);return t*t*(3-2*t)
 def weight(y):return 1-smooth((y-180)/26)
 def shift(d,p):
- # p=.45 is the impact frame: use the same snap/settle from the preview.
- x,y=DIRECTIONS[d]
+ # p=.45 remains the original impact. The upper body springs back above
+ # the planted legs, pauses briefly at the peak, then settles only once.
  a=(p-.45)*1.48
+ angle=D.index(d)*pi/4
+ x,y=cos(angle),sin(angle)
  pre=sin(pi*smooth(p/.45))*.85
- recoil=(1-np.exp(-max(a,0)*90))*np.exp(-max(a,0)*11.5)
- return np.array([x*(pre-10.5*recoil),y*(pre-7.5*recoil)-3.4*recoil])
+ recoil=smooth(0 if a<0 else a/.036)*(1-smooth((a-.084)/.30))
+ return np.array([x*(pre-24*recoil),y*(pre-14*recoil)+.7*recoil])
+
 def warp(im,dx):
  width,height=im.size;quads=[]
  for y in range(0,height,2):
@@ -61,7 +63,10 @@ def record(j):
   im=ARMS[d] if body else rig_source(d)
  elif band=='shot':
   p=k/(SHOT-1);dx=shift(d,p);im=warp(ARMS[d],dx)
-  detail=np.array([p+dx*weight(p[1]) for p in detail]);neck=neck+dx*weight(neck[1])
+  def translated(q):
+   q=v(q);return q+dx*weight(q[1])
+  detail=np.array([translated(q)for q in detail]);neck=translated(neck);hip=translated(hip)
+  stat['arms']=[{key:translated(val)for key,val in arm.items()}for arm in stat['arms']]
  elif band=='armedGait':
   im,stat,hip,lean=carry(d,fast,k/ARMED)
   neck=rotate_point(neck,hip,rig.pelvis,lean)

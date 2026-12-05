@@ -1,4 +1,4 @@
-import {CANNONBALL_IRON,drawIronCannonball} from '../characters/CannonballArt.js';
+import {CANNONBALL_IRON,CANNONBALL_VISUAL_SCALE,drawIronCannonball} from '../characters/CannonballArt.js';
 import {CANNONEER_CAST_DURATIONS,CANNONEER_SKILL_RANGES} from '../skills/cannoneerExpansion.js';
 import {castCannoneerSkill,cannoneerSelfEffects,cannoneerAimedWithoutTarget,cannoneerEvades,cannoneerDamageTaken,cannoneerEnemySpeed,cannoneerMissChance,clearCannoneerEffects} from '../combat/cannoneerSkillEffects.js';
 import {MAGE_CAST_DURATIONS,MAGE_SKILL_RANGES} from '../skills/mageExpansion.js';
@@ -247,7 +247,7 @@ export class MonsterSystem{
   if(!this.sight(this.hero,p,p.radius))return false;
   const screen=this.view(p.x,p.y),muzzle=this.scene.rig?.weaponMuzzleScreen?.();p.initialDistance=distance(p,target);p.visualOffset=muzzle?{x:muzzle.x-screen.x,y:muzzle.y-(screen.y-18)}:{x:0,y:0};const art=this.scene.add,px=screen.x+p.visualOffset.x,py=screen.y-18+p.visualOffset.y;
   const iron=spec.projectile==='cannonball';
-  p.body=(iron&&art.graphics?drawIronCannonball(art.graphics(),pSpec.radius).setPosition(px,py):art.circle(px,py,pSpec.radius,iron?CANNONBALL_IRON:(visualColor??spec.color))).setDepth(this.depth(p.x,p.y)+5);
+  p.body=(iron&&art.graphics?drawIronCannonball(art.graphics(),pSpec.radius).setPosition(px,py):art.circle(px,py,pSpec.radius*(iron?CANNONBALL_VISUAL_SCALE:1),iron?CANNONBALL_IRON:(visualColor??spec.color))).setDepth(this.depth(p.x,p.y)+5);
   this.projectiles.push(p);return true;
  }
  damage(multiplier=1,guaranteed=false,now=0,magicOverride){

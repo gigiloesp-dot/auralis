@@ -21,13 +21,16 @@ test('Cannoneer: every armed and unarmed pose is addressable at one scale',()=>{
   }
  }
 });
-test('single shot holds both grips while visible recoil moves muzzle, but not feet',()=>{
+test('strong backward recoil keeps both grips and leaves the feet planted',()=>{
  for(const d of CANNONEER_DIRECTIONS){
-  const a=cannoneerShotPose(d,0,.64,.4),b=cannoneerShotPose(d,.64,.64,.4);
+  const i=CANNONEER_DIRECTIONS.indexOf(d),angle=i*Math.PI/4;
+  const a=cannoneerShotPose(d,0,.64,.4),b=cannoneerShotPose(d,.70,.64,.4);
   assert.notEqual(a.frame,b.frame);
   assert.ok(frames.has(a.frame)&&frames.has(b.frame));
   const dist=(r,s)=>Math.hypot(r.x-s.x,r.y-s.y);
-  assert.ok(dist(a.muzzle,b.muzzle)>.7);
+  const dx=b.muzzle.x-a.muzzle.x,dy=b.muzzle.y-a.muzzle.y;
+  assert.ok(dx*Math.cos(angle)+dy*Math.sin(angle)<-4.5,d+' should move back, not sideways or forward');
+  assert.deepEqual(cannoneerShotPose(d,1,.64,.4).muzzle,a.muzzle,'upper body returns to its first pose');
   for(const key of ['rightFoot','leftFoot','rightAnkle','leftAnkle'])assert.deepEqual(a.anchors[key],b.anchors[key]);
   for(const key of ['rightHand','leftHand'])assert.ok(Math.abs(dist(a.muzzle,a.anchors[key])-dist(b.muzzle,b.anchors[key]))<.18);
  }

@@ -18,6 +18,6 @@ test('normal Cannonball is shaded solid iron from the same muzzle, with untouche
  assert.deepEqual([p.x,p.y,p.speed,p.radius,p.impact,p.target],[26,2,spec.speed,spec.radius,impact,target]);
  assert.deepEqual([g.x,g.y,g.depth],[15,16,8]);
  assert.ok(ops.some(q=>q[0]==='paint'&&q[1]===CANNONBALL_IRON));
- assert.deepEqual(ops[1],['circle',0,0,spec.radius]);
+ assert.deepEqual(ops[1],['circle',0,0,spec.radius/2]);
  assert.ok(ops.filter(q=>q[0]==='paint').every(q=>q[1]!==0xff8822));
 });
