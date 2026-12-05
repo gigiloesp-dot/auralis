@@ -6,25 +6,28 @@ from scipy.ndimage import binary_fill_holes,label,binary_dilation,binary_opening
 P=Path(__file__).resolve().parent
 from dwarf_rig import RIGS,J,v
 FACE=('s','se','e','ne','n','nw','w','sw')
-ART=Image.open(P/'dwarf-carry-approved.png').convert('RGB')
+REFERENCE=Image.open(P/'dwarf-carry-approved.png').convert('RGB')
+ART=Image.open(P/'dwarf-carry-cannon-b.png').convert('RGB').resize(REFERENCE.size,Image.Resampling.LANCZOS)
 SOURCE=Image.open(P/'dwarf-approved.png').convert('RGB')
 Y=np.arange(256)[:,None]
-def mask(a):
+def mask(a,steel=False):
  data=np.array(a,dtype=float);r,g,b=np.moveaxis(data,-1,0)
  dif=np.sqrt((r-40)**2+(g-54)**2+(b-50)**2)
  warm=r-g
  fg=(warm>2.5)|((r-b)>6)
+ if steel:fg|=dif>23
  ids,_=label(fg);sizes=np.bincount(ids.ravel());sizes[0]=0
  main=np.isin(ids,np.flatnonzero(sizes>sizes.max()*.045));core=binary_fill_holes(main)
  soft=np.clip((warm-1)/7,0,1)
+ if steel:soft=np.maximum(soft,np.clip((dif-20)/16,0,1))
  alpha=np.maximum(soft,core*.96)*binary_dilation(core,iterations=1)
  alpha[alpha<.19]=0
  dst=a.convert('RGBA');dst.putalpha(Image.fromarray(np.uint8(alpha*255)))
  return dst
 def registration(d):
  i=FACE.index(d);j=i%4;k=i//4
- def cut(img):return mask(img.crop((j*img.width//4,k*img.height//2,(j+1)*img.width//4,(k+1)*img.height//2)))
- old=cut(SOURCE);new=cut(ART)
+ def cut(img,steel=False):return mask(img.crop((j*img.width//4,k*img.height//2,(j+1)*img.width//4,(k+1)*img.height//2)),steel)
+ old=cut(SOURCE);new=cut(ART,True)
  x,y,x2,y2=old.getbbox();scale=155/(y2-y);w=round((x2-x)*scale)
  x0=96-w//2+int(d=='e')-x*scale;y0=91-y*scale
  return new,scale,round(x0),round(y0)

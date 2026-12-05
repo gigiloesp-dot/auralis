@@ -1,3 +1,5 @@
+import {CANNONEER_OUTFIT_KEY,CANNONEER_OUTFIT_SLOTS,cannoneerOutfitAPose} from './animations/cannoneerOutfitA.js';
+import {CannoneerStarterWardrobe} from './CannoneerStarterWardrobe.js';
 import {CANNONEER_GAIT_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose,cannoneerShotPose} from './animations/cannoneerGait.js';
 import {itemDefinition} from '../equipment/items.js';
 import {CANNONEER_SKILL_KEY,cannoneerSkillPose} from './animations/cannoneerSkillPoses.js';
@@ -40,6 +42,7 @@ export class PaintedActor{
    }
    root.add(this.sprite);
    if(this.stride||entry.refreshArcher)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
+   else if(entry.refreshCannoneer)this.wardrobe=new CannoneerStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.refreshMage)this.wardrobe=new MageStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.refreshPaladin)this.wardrobe=new PaladinStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.elfBody)this.wardrobe=new AssassinStarterWardrobe(scene,root,this.sprite,hero);
@@ -124,11 +127,13 @@ export class PaintedActor{
   const attack=armed&&state==='attack'?cannoneerShotPose(direction,pose.basic?.progress??pose.progress,pose.basic?.impact??pose.impactAt,this.entry.scale):null;
   const ability=state==='special'&&pose.skillId&&this.scene.textures.exists(CANNONEER_SKILL_KEY)?cannoneerSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
   const drawn=(armed&&ability)||attack||gait;
-  const key=gaitReady?drawn.key:this.entry.key,frame=gaitReady?drawn.frame:'idle/'+direction;
+  const fitting=armed&&this.scene.textures.exists(CANNONEER_OUTFIT_KEY)?cannoneerOutfitAPose(this.hero.equipment,direction,state,pose.basic?.progress??pose.progress,pose.basic?.impact??pose.impactAt):null;
+  const visual=fitting||drawn;
+  const key=gaitReady?visual.key:this.entry.key,frame=gaitReady?visual.frame:'idle/'+direction;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,gaitReady?drawn.baseline:gait.nativeBaseline);
-  const scale=this.entry.scale*(gaitReady?drawn.pixelScale??2:1);
-  sprite.setScale(scale,this.entry.scale*(gaitReady?drawn.pixelScaleY??drawn.pixelScale??2:1));
+  sprite.setOrigin(.5,gaitReady?visual.baseline:gait.nativeBaseline);
+  const scale=this.entry.scale*(gaitReady?visual.pixelScale??2:1);
+  sprite.setScale(scale,this.entry.scale*(gaitReady?visual.pixelScaleY??visual.pixelScale??2:1));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
@@ -137,7 +142,9 @@ export class PaintedActor{
   this.currentFrame=frame;this.poseBank=drawn.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
   this.cannoneerMuzzle=armed?(drawn.muzzle??drawn.anchors?.muzzle):null;
   this.cannoneerSkill=ability;
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
+  const liveFit=this.wardrobe?.update(fitting?null:drawn.anchors,{direction,armed});
+  this.cannoneerPaintedOutfit=!!fitting;
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,fittedSlots:fitting?CANNONEER_OUTFIT_SLOTS:liveFit,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
   if(ability){
    if(!this.cannoneerSkillEffects){this.cannoneerSkillEffects=this.scene.add.graphics();this.root.add(this.cannoneerSkillEffects);}
    this.cannoneerSkillEffects.clear().setVisible(true);
