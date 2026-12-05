@@ -1,0 +1,80 @@
+import {GAME_CONFIG} from '../config/gameConfig.js';
+import {EQUIPMENT_SLOTS,canEquip} from '../equipment/armor.js';
+import {ITEM_DEFS,addItem,itemDefinition} from '../equipment/items.js';
+import {allowedGearRarities} from '../equipment/rarity.js';
+import {grantXp,xpForNextLevel} from './progression.js';
+import {Save} from './save.js';
+import {createCharacter} from '../characters/Character.js';
+
+const TEST_HOST='auralis-master-test.alertpine18.chatgpt.site';
+export const isGearTestHost=(hostname=globalThis.location?.hostname)=>hostname===TEST_HOST;
+function eligible(hero,def){
+ return !!def?.slot&&EQUIPMENT_SLOTS.includes(def.slot)&&canEquip(def,hero);
+}
+export function testGearOptions(hero,slot){
+ return Object.entries(ITEM_DEFS).filter(([,def])=>def.slot===slot&&eligible(hero,def))
+  .map(([id,def])=>({id,level:def.level,rarities:allowedGearRarities(def)})).sort((a,b)=>a.level-b.level);
+}
+export function testLevelPatch(hero){
+ if(hero.level>=GAME_CONFIG.maxLevel)return null;
+ const h={...hero};let xp=0;
+ for(let level=h.level;level<GAME_CONFIG.maxLevel;level++)xp+=xpForNextLevel(level);
+ if(!grantXp(h,Math.max(1,xp-h.xp)))return null;
+ const fields=['level','xp','skillPoints','skillPointPolicy','attributePoints','hp','mp','maxHp','maxMp'];
+ return Object.fromEntries(fields.map(key=>[key,h[key]]));
+}
+export function testGearPatch(hero,id,rarity){
+ const item={id,rarity},def=itemDefinition(item);
+ if(!eligible(hero,def)||!allowedGearRarities(def).includes(rarity))return {error:'invalid'};
+ const fork={inventory:[...hero.inventory]};
+ if(!addItem(fork,item))return {error:'full'};
+ return {patch:{inventory:fork.inventory}};
+}
+const testKey=slot=>Save.key(slot)+'_master_test_gear_checkpoint';
+const currentSave=(scene)=>!scene?.closed&&scene?.hero&&Number.isInteger(scene.saveSlot)&&scene.saveSlot===Save.activeSlot;
+export function getGearTestBackup(scene,storage=globalThis.localStorage){
+ if(!isGearTestHost()||!currentSave(scene))return null;
+ try{
+  const raw=storage.getItem(testKey(scene.saveSlot));
+  if(!raw)return null;const before=Save.validateImport(raw);
+  return before.ok&&before.data.name===scene.hero.name&&before.data.classId===scene.hero.classId?before.data:null;
+ }catch{return null;}
+}
+export function clearGearTestBackup(slot,storage=globalThis.localStorage){
+ if(isGearTestHost())try{storage.removeItem(testKey(slot));}catch{}
+}
+function ensureCheckpoint(scene,storage){
+ try{
+  if(getGearTestBackup(scene,storage))return true;
+  if(!scene.save())return false;
+  const raw=storage.getItem(Save.key(scene.saveSlot));
+  if(!raw)return false;
+  storage.setItem(testKey(scene.saveSlot),raw);
+  return true;
+ }catch{return false;}
+}
+export function commitGearTest(scene,change,storage=globalThis.localStorage){
+ if(!isGearTestHost()||!currentSave(scene))return 'invalid';
+ const {patch,error}=change(scene.hero);
+ if(!patch)return error||'invalid';
+ if(!ensureCheckpoint(scene,storage))return 'save';
+ const before=Object.fromEntries(Object.keys(patch).map(key=>[key,scene.hero[key]]));
+ Object.assign(scene.hero,patch);
+ if(!scene.save()){
+  Object.assign(scene.hero,before);
+  return 'save';
+ }
+ scene.refreshHud();
+ return 'ok';
+}
+export async function restoreGearTest(scene,storage=globalThis.localStorage){
+ const data=getGearTestBackup(scene,storage);
+ if(!data||scene.canRestoreCharacter&&!scene.canRestoreCharacter(data))return 'invalid';
+ if(!Save.write(data,scene.saveSlot))return 'save';
+ // World shutdown persists the live hero. Replace it first, as SavePanel
+ // does for imports, so that a restart cannot overwrite the checkpoint.
+ scene.hero=createCharacter(data);
+ clearGearTestBackup(scene.saveSlot,storage);
+ await scene.requestReload();
+ return 'ok';
+}

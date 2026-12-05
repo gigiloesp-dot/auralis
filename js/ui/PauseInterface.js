@@ -1,3 +1,5 @@
+import {isGearTestHost} from '../systems/testGear.js';
+import {buildTestGearSettings} from './TestGearSettings.js';
 import {PAUSE_ACTIONS,pauseText} from './pauseText.js';
 import {QUEST_TEXT,questTitle,questDescription} from '../quests/quests.js';
 import {activeJournalEntries,queuedJournalEntries} from '../quests/journal.js';
@@ -5,6 +7,10 @@ import {TASK10_QUEST_TEXT} from '../quests/task10QuestStrings.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export class PauseInterface{
  constructor(game,menu){this.game=game;this.menu=menu;this.active=false;this.panelOpened=false;menu.pauseAction=action=>this.open(action);menu.backupAction=()=>this.openBackup();this.root=el('section');this.root.className='pause-panel';this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');document.body.append(this.root);
+  menu.testGearPanel=()=>{
+   const scene=this.scene(),active=()=>this.active&&this.menu.page==='settings'&&this.menu.settingsReturn==='pause'&&this.game.scene.isPaused('world')&&this.scene()===scene;
+   return isGearTestHost()&&scene?.hero&&active()?buildTestGearSettings(scene,menu.lang,active):null;
+  };
   this.observer=new MutationObserver(()=>{if(this.active&&menu.root.hidden&&!this.panelOpened&&!this.scene()?.panelsOpen())this.back();});this.observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
   document.addEventListener('fullscreenchange',()=>{menu.fullscreenError=false;menu.updateFullscreen();});
   this.escape=e=>{if(e.key!=='Escape'||!this.active||document.fullscreenElement)return;if(this.panelOpened){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='settings'){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='pause'){e.preventDefault();this.resume();}};document.addEventListener('keydown',this.escape);

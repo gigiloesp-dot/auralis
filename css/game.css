@@ -53,6 +53,17 @@ button{touch-action:manipulation}
  #skills .skill:nth-child(3){right:77px;bottom:101px}
  #skills .skill:nth-child(4){right:34px;bottom:136px}
 }
+/* Keep the whole combat cluster lower on touch devices without shrinking its
+   hit targets. Reserve space above the system navigation inset in fullscreen. */
+@media(orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px))}
+}
+@media(max-height:450px) and (orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px))}
+}
+@media(max-height:320px) and (orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px))}
+}
 /* Keep panel actions reachable by a fingertip even on short landscape displays. */
 #skills-panel button,#character-panel button,#inventory-panel button,.rpg-toolbar button{min-width:44px;min-height:44px}
 #minimap{position:fixed;right:76px;top:max(8px,env(safe-area-inset-top));width:120px;height:90px;border:1px solid #c1aa74;border-radius:9px;pointer-events:none;box-shadow:0 3px 15px #0008;z-index:3}
