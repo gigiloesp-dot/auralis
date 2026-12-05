@@ -12,5 +12,5 @@ const bodies={
 const banks=['idle','run-a','run-b','attack'];
 export const HERO_BASE_ART=Object.freeze(Object.fromEntries(Object.entries(bodies).map(([id,b])=>{
  const scale=b.height/b.heights[0];
- return [id,{key:'actor-'+id+'-base',url:'assets/actors/heroes/base/'+id+'.png',atlasURL:'assets/actors/heroes/base/'+id+'.json',baseBody:true,...(id==='assassin'?{elfBody:true,...elfStaticCalibration(scale)}:{}),bakedEquipment:false,underwear:'neutral-gray',bodyType:b.bodyType||'adult-human',bodyDwarf:b.bodyType==='adult-dwarf',bodyHeight:b.height,bodyWidth:b.width,equipment:true,equipmentScaleY:1,scale,baselines:Object.fromEntries(banks.map((bank,i)=>[bank,b.feet[i]])),poseHeights:Object.fromEntries(banks.map((bank,i)=>[bank,b.heights[i]*scale]))}];
+ return [id,{key:'actor-'+id+'-base',url:'assets/actors/heroes/base/'+id+'.png',atlasURL:'assets/actors/heroes/base/'+id+'.json',baseBody:true,...(id==='archer'?{refreshArcher:true}:{}),...(id==='assassin'?{elfBody:true,...elfStaticCalibration(scale)}:{}),bakedEquipment:false,underwear:'neutral-gray',bodyType:b.bodyType||'adult-human',bodyDwarf:b.bodyType==='adult-dwarf',bodyHeight:b.height,bodyWidth:b.width,equipment:true,equipmentScaleY:1,scale,baselines:Object.fromEntries(banks.map((bank,i)=>[bank,b.feet[i]])),poseHeights:Object.fromEntries(banks.map((bank,i)=>[bank,b.heights[i]*scale]))}];
 })));

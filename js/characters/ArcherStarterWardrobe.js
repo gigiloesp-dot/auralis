@@ -1,3 +1,4 @@
+import {ARCHER_REFRESH_KEY} from './animations/archerRefresh.js';
 import {ARCHER_COMBO_KEY} from './animations/archerCombo.js';
 import {ARCHER_SKILL_POSE_KEY} from './animations/archerSkillPoses.js';
 import {ARCHER_SIDE_GAIT,ARCHER_SIDE_RUN,ARCHER_VERTICAL_GAIT,ARCHER_DIAGONAL_GAIT} from './animations/archerGaits.js';
@@ -25,15 +26,17 @@ export class ArcherStarterWardrobe{
  update(){
   this.drawn.clear();
   const body=this.body;
-  const source=SHEETS[body.texture.key];
-  const atlas=source&&this.scene.textures.exists(ARCHER_WARDROBE_KEY)?this.scene.textures.get(ARCHER_WARDROBE_KEY):null;
+  const registered=body.texture.key===ARCHER_REFRESH_KEY;
+  const key=registered?ARCHER_REFRESH_KEY:ARCHER_WARDROBE_KEY;
+  const source=registered?['',1]:SHEETS[body.texture.key];
+  const atlas=source&&this.scene.textures.exists(key)?this.scene.textures.get(key):null;
   for(const [slot,ids] of Object.entries(PIECES)){
    let layer=this.views[slot];
    const item=this.hero.equipment?.[slot];
-   const name=atlas&&ids.includes(item?.id)?slot+'/'+source[0]+'/'+body.frame.name:null;
+   const name=atlas&&ids.includes(item?.id)?slot+'/'+(registered?'':source[0]+'/')+body.frame.name:null;
    if(!name||!atlas.has(name)){layer?.setVisible(false);continue;}
    if(!layer){
-    layer=this.views[slot]=this.scene.add.image(0,0,ARCHER_WARDROBE_KEY,name);
+    layer=this.views[slot]=this.scene.add.image(0,0,key,name);
     // Append after the previously inserted wardrobe pieces, but below existing equipment/foreground bow.
     const order=Object.keys(PIECES);
     const before=order.slice(0,order.indexOf(slot)).filter(piece=>this.views[piece]).length;

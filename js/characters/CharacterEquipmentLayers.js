@@ -109,13 +109,13 @@ export class CharacterEquipmentLayers{
   this.weapon.root.setVisible(this.hasWeapon);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
-   starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture}):null;
+   starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
   const daggerA=kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS;
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow);
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
-  const hand=kind==='bow'?a.leftHand:a.rightHand,attack=a.bank==='attack';
+  const hand=kind==='bow'&&(!pose.registeredAnchors||state==='attack'||pose.skillGesture)?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
   // HeroRig has already projected the world direction onto the screen. Do not
   // compress its vertical component a second time when orienting a weapon.

@@ -1,3 +1,4 @@
+import {ARCHER_REFRESH_KEY,archerRefreshPose,advanceArcherRefreshGait} from './animations/archerRefresh.js';
 import {AssassinStarterWardrobe} from './AssassinStarterWardrobe.js';
 import {ASSASSIN_ELF_COMBO_KEY,assassinComboPose} from './animations/assassinElfCombo.js';
 import {ASSASSIN_ELF_GAIT_KEY,assassinGaitPace,advanceAssassinGait,assassinGaitPose} from './animations/assassinElfGait.js';
@@ -18,12 +19,12 @@ export class PaintedActor{
   this.ready=this.lease.ready.then(loaded=>{
    if(!loaded||this.destroyed||!root.scene)return false;
    this.sprite=scene.add.image(0,0,entry.key,'idle/s').setOrigin(.5,(entry.footlines?.['idle/s']??entry.baselines?.idle??225)/(entry.frameHeight||256)).setScale(entry.scale);
-   if(hero?.classId==='archer'&&entry.baseBody){
+   if(hero?.classId==='archer'&&entry.baseBody&&!entry.refreshArcher){
     this.stride=new ArcherStrideAtlas(scene.textures,scene.textures?.get?.(entry.key),entry.scale);this.stridePhase=0;this.approvedRunPhase=0;
     this.contactShadow=scene.add.graphics();root.add(this.contactShadow);
    }
    root.add(this.sprite);
-   if(this.stride)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
+   if(this.stride||entry.refreshArcher)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.elfBody)this.wardrobe=new AssassinStarterWardrobe(scene,root,this.sprite,hero);
    if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
    else this.gear=entry.equipment?scene.add.graphics():null;
@@ -32,7 +33,7 @@ export class PaintedActor{
  }
  update(state,angle,dt,pose={}){
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
-  const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
+  const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(this.entry.refreshArcher&&this.scene.textures.exists(ARCHER_REFRESH_KEY)){this.updateRefreshedArcher(p.direction,state,angle,dt,pose);return;}if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
   if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
   const gaitPace=state==='run'&&this.stride?archerGaitPace(pose.joystickMagnitude??0):null;
   const gaitKey=gaitPace&&(this.scene.textures.exists(archerGaitTexture(p.direction,gaitPace))?archerGaitTexture(p.direction,gaitPace):archerGaitTexture(p.direction,'walk'));
@@ -95,6 +96,27 @@ export class PaintedActor{
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
   if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn||elfAttack?null:runAnchors,attackAnchors:attackDrawn||skillDrawn||elfAttack?runAnchors:null,daggerAngles:elfAttack?.daggerAngles},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
+ }
+ updateRefreshedArcher(direction,state,angle,dt,pose){
+  const pace=state==='run'?archerGaitPace(pose.joystickMagnitude??0):null;
+  if(pace)this.refreshPhase=advanceArcherRefreshGait(this.refreshPhase??0,direction,pace,pose.travelDistance??0,angle);
+  const a=archerRefreshPose(direction,state,pose,this.refreshPhase??0),sprite=this.sprite;
+  if(sprite.texture.key!==a.key)sprite.setTexture(a.key,a.frame);
+  else if(sprite.frame.name!==a.frame)sprite.setFrame(a.frame);
+  sprite.setOrigin(.5,a.baseline);
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0;
+  sprite.setScale(this.entry.scale*a.pixelScale,this.entry.scale*a.pixelScale*(1+breath));
+  if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
+  const fall=Math.min(1,this.deathTime/.5);
+  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
+  sprite.alpha=1-fall*.35;
+  if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
+  this.currentFrame=a.frame;this.poseBank=a.bank;this.directionAngle=angle;
+  this.archerGaitPace=pace;this.approvedRunFrame=pace?a.frame:null;this.strideFrame=null;
+  const fittedSlots=this.wardrobe.update();
+  const registeredAnchors=Object.fromEntries(Object.entries(a.anchors).map(([k,q])=>[k,{x:q.x*this.entry.scale,y:q.y*this.entry.scale}]));
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots,aimAngle:angle,
+   archerGait:pace?{pace,phase:this.refreshPhase}:null,skillGesture:a.gesture},{rotation:sprite.rotation,y:0,scaleY:1+breath});
  }
  drawEquipment(direction,state){
   const g=this.gear,items=this.hero?.equipment||{},back=['nw','n','ne'].includes(direction),side=direction==='e'?1:direction==='w'?-1:direction.endsWith('e')?.7:direction.endsWith('w')?-.7:0;

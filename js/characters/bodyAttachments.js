@@ -45,6 +45,7 @@ export function bodyAttachments(entry={},frame='idle/s',direction=frame.split('/
  }
  if(run&&pose.runAnchors)Object.assign(anchors,pose.runAnchors);
  if(attack&&pose.attackAnchors)Object.assign(anchors,pose.attackAnchors);
+ if(entry.refreshArcher&&pose.registeredAnchors)Object.assign(anchors,pose.registeredAnchors);
  return anchors;
 }
 export default bodyAttachments;
