@@ -55,12 +55,12 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
   });
   assert.equal(result.noGear.newTex,0);
   assert.equal(result.starter.newTex,0);
-  for(const period of [result.cold,result.newDirection]){
-   assert.ok(period.newTex>0&&period.newTex<=81,JSON.stringify(period));
-   assert.ok(period.maxPerUpdate<=5,JSON.stringify(period));
-   assert.equal(period.redraws,0);
-   assert.ok(period.glImages+period.glSubImages>0,JSON.stringify(period));
-  }
+  // Carry, shots and hurt views share one atlas prepared on equip.
+  // Clothing reads the existing texture; a cold facing gets no upload.
+  assert.equal(result.cold.newTex,1,JSON.stringify(result));
+  assert.equal(result.cold.glImages+result.cold.glSubImages,1,JSON.stringify(result));
+  assert.equal(result.newDirection.newTex,0,JSON.stringify(result));
+  assert.equal(result.newDirection.glImages+result.newDirection.glSubImages,0,JSON.stringify(result));
   for(const period of [result.repeat,result.newDirectionRepeat]){
    assert.equal(period.newTex,0);
    assert.equal(period.redraws,0);
@@ -68,7 +68,7 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
    assert.equal(period.glSubImages,0);
   }
   assert.equal(result.warmedSweep,0,JSON.stringify(result));
-  assert.ok(result.maximum<=4*8*2+16,JSON.stringify(result));
+  assert.ok(result.maximum<=1,JSON.stringify(result));
   assert.equal(result.afterUnequip,0);
   // Regression reported on an existing lv. 27+ slot: chest/pants 21,
   // bow 27, ring and amulet. Keep all gear through continued play.
@@ -84,15 +84,35 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
   const loaded=await p.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world'),h=s.hero,w=s.rig.painted.wardrobe;
    return {items:Object.values(h.equipment).map(item=>item.id).sort(),fits:[...w.drawn].sort(),
-    standingPages:Object.values(w.tierFit.layers).flatMap(slot=>[...slot.gaitPages.values()]).map(page=>page.texture.getFrameNames().length)};
+    standingPages:Object.values(w.tierFit.layers).flatMap(slot=>[...slot.gaitPages.values()]).length,
+    liveCloth:w.drawn.size===2&&w.views.chest.pipeline.name==='AuralisArcherWardrobe'&&w.views.pants.pipeline.name==='AuralisArcherWardrobe'};
   });
   assert.deepEqual(loaded.items,['amulet_4','chest_4','pants_4','ring_4','weapon_archer_5']);
   assert.deepEqual(loaded.fits,['chest','pants']);
-  assert.deepEqual(loaded.standingPages,[1,1]);
+  assert.equal(loaded.standingPages,0);
+  assert.equal(loaded.liveCloth,true);
+  const afterReload=await p.evaluate(()=>{
+   const s=Auralis.game.scene.getScene('world'),r=s.rig.painted,gl=s.game.renderer.gl;
+   const original=gl.texImage2D;let uploads=0;
+   gl.texImage2D=function(...v){uploads++;return original.apply(this,v);};
+   try{
+    for(const pace of [.34,1])for(let direction=7;direction>=0;direction--){
+     for(let i=0;i<20;i++){
+      r.refreshPhase=(i+.4)/20;
+      r.update('run',direction*Math.PI/4,.016,{joystickMagnitude:pace,travelDistance:0});
+      r.update('attack',direction*Math.PI/4,.016,{progress:i/20});
+      r.update('hurt',direction*Math.PI/4,.016,{});
+      if(r.wardrobe.drawn.size!==2)throw Error('missing fitted chest or pants');
+     }
+    }
+   }finally{gl.texImage2D=original;}
+   return uploads;
+  });
+  assert.equal(afterReload,0,'first loaded-slot turns must not synthesize textures');
   await openPausePanel(p,'equipment');
   await p.waitForFunction(()=>document.querySelector('.equipment-avatar')?.dataset.previewStatus==='ready');
   await p.locator('#equipment-panel header button').tap();await resumeGame(p);
   assert.deepEqual(errors,[]);
-  console.log('PASS cold poses upload once; repeated Archer movement does not upload to WebGL; bounded and released on unequip',JSON.stringify(result));
+  console.log('PASS first facing changes do not upload wardrobe textures; existing slot and menu still work',JSON.stringify(result));
  }finally{await browser.close();await host?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

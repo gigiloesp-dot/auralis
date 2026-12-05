@@ -228,8 +228,16 @@ export class CharacterEquipmentLayers{
  drawStarterBow(primary,bow,aim,h,tier=0){
   const {scene}=this.depthContext,parent=primary.parentContainer;
   if(tier&&!this.tierBowFit)this.tierBowFit=new ArcherTierFit(scene);
-  const projected=tier?this.tierBowFit.bow(tier,bow):null;
-  const key=projected||STARTER_BOW_KEY,frame=projected?'__BASE':bow.frame;
+  // Every standard carry, shot and recoil view shares one atlas per
+  // equipped bow, so turning and switching to a target don't upload art.
+  if(tier&&this.tierBowFit.activeBow!==tier){
+   const anchors={leftHand:{x:0,y:0},rightHand:{x:0,y:0}};
+   const poses=['e','se','s','sw','w','nw','n','ne'].flatMap(direction=>['idle','attack','hurt'].map(state=>
+    starterBowPose({direction,state,anchors,registered:true,scale:1})));
+   this.tierBowFit.prepareBowAtlas(tier,poses);
+  }
+  const projected=tier?this.tierBowFit.bowImage(tier,bow):null;
+  const key=projected?.key||STARTER_BOW_KEY,frame=projected?.frame??bow.frame;
   if(!this.starterBowArt)this.starterBowArt=scene.add.image(0,0,key,frame);
   const sprite=this.starterBowArt;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);

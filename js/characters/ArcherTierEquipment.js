@@ -57,7 +57,7 @@ function paintSilhouette(ctx,source,slot,tier,poseFrame,direction,x,y){
  ctx.restore();
 }
 
-function paintBow(ctx,source,tier,bow){
+function paintBow(ctx,source,tier,bow,x=0,y=0){
  const points=ROW_POINTS[tier-1],sx=bow.scaleX??bow.scale,sy=bow.scaleY??bow.scale;
  if(!points||!sx||!sy)return false;
  const [g,a,b]=points;
@@ -66,7 +66,7 @@ function paintBow(ctx,source,tier,bow){
  const [[u1,v1],[u2,v2]]=bow.tips.map(([x,y])=>[x/sx,y/sy]);
  const m00=(u1*yb-u2*ya)/det,m01=(u2*xa-u1*xb)/det;
  const m10=(v1*yb-v2*ya)/det,m11=(v2*xa-v1*xb)/det;
- ctx.setTransform(m00,m10,m01,m11,80-m00*g[0]-m01*g[1],80-m10*g[0]-m11*g[1]);
+ ctx.setTransform(m00,m10,m01,m11,x+80-m00*g[0]-m01*g[1],y+80-m10*g[0]-m11*g[1]);
  ctx.drawImage(source,C.width*5,(tier-1)*C.height,C.width,C.height,0,0,C.width,C.height);
  return true;
 }
@@ -206,6 +206,37 @@ export class ArcherTierFit{
   this.bowPoses.set(bow.frame,{key});
   return key;
  }
- clearBows(){for(const page of this.bowPoses.values())this.removePage(page);this.bowPoses.clear();this.activeBow=0;}
+ prepareBowAtlas(tier,poses){
+  const source=this.source();
+  if(!source||this.activeBow===tier)return;
+  this.clearBows();this.activeBow=tier;
+  const list=[...new Map(poses.map(p=>[p.frame,p])).values()];
+  const columns=4,stride=162;
+  const canvas=freshCanvas(stride*columns,stride*Math.ceil(list.length/columns));
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return;
+  const frames=[];
+  for(const [i,p]of list.entries()){
+   const x=(i%columns)*stride+1,y=Math.floor(i/columns)*stride+1;
+   // Keep the 160px clipping of the original independent pose texture.
+   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(x,y,160,160);ctx.clip();
+   if(paintBow(ctx,source,tier,p,x,y))frames.push({name:String(p.frame),x,y});
+   ctx.restore();
+  }
+  const key='archer-fit-bow-atlas-'+(++count),atlas=this.scene.textures.addImage(key,canvas);
+  if(!atlas)return;
+  for(const f of frames)atlas.add(f.name,0,f.x,f.y,160,160);
+  this.bowAtlas={key,frames:new Set(frames.map(f=>f.name))};
+ }
+ bowImage(tier,bow){
+  const frame=String(bow.frame);
+  if(this.activeBow===tier&&this.bowAtlas?.frames.has(frame))return {key:this.bowAtlas.key,frame};
+  const key=this.bow(tier,bow);
+  return key?{key,frame:'__BASE'}:null;
+ }
+ clearBows(){
+  for(const page of this.bowPoses.values())this.removePage(page);
+  this.removePage(this.bowAtlas);this.bowAtlas=null;this.bowPoses.clear();this.activeBow=0;
+ }
  destroy(){for(const slot of Object.keys(this.layers))this.releaseSlot(slot);this.clearBows();}
 }

@@ -1,4 +1,5 @@
-import {ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
+import {archerWardrobePipeline,archerWardrobeMaterial} from './ArcherWardrobePipeline.js';
+import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js';
 import {ARCHER_REFRESH_KEY} from './animations/archerRefresh.js';
 import {ARCHER_COMBO_KEY} from './animations/archerCombo.js';
 import {ARCHER_SKILL_POSE_KEY} from './animations/archerSkillPoses.js';
@@ -38,8 +39,9 @@ export class ArcherStarterWardrobe{
    if(!tier)this.tierFit.releaseSlot(slot);
    const name=atlas&&(tier||ids.includes(item?.id))?slot+'/'+(registered?'':source[0]+'/')+body.frame.name:null;
    if(!name||!atlas.has(name)){layer?.setVisible(false);continue;}
-   const projected=tier?this.tierFit.silhouette(slot,tier,atlas.get(name),direction):null;
-   if(tier&&!projected){layer?.setVisible(false);continue;}
+   const pipeline=tier&&this.scene.textures.exists(ARCHER_TIER_KEY)?(this.pipeline??=archerWardrobePipeline(this.scene)):null;
+   const projected=tier&&!pipeline?this.tierFit.silhouette(slot,tier,atlas.get(name),direction):null;
+   if(tier&&!pipeline&&!projected){layer?.setVisible(false);continue;}
    const layerKey=projected?.key||key, layerFrame=projected?.frame||name;
    if(!layer){
     layer=this.views[slot]=this.scene.add.image(0,0,layerKey,layerFrame);
@@ -49,6 +51,15 @@ export class ArcherStarterWardrobe{
     this.parent.addAt(layer,this.parent.getIndex(body)+1+before);
    }else if(layer.texture.key!==layerKey)layer.setTexture(layerKey,layerFrame);
    else if(layer.frame.name!==layerFrame)layer.setFrame(layerFrame);
+   if(pipeline){
+    if(layer.pipeline?.name!==pipeline)layer.setPipeline(pipeline);
+    const previous=layer.pipelineData.archerWardrobe;
+    if(previous?.tier!==tier||previous?.direction!==direction)
+     layer.pipelineData.archerWardrobe={...archerWardrobeMaterial(slot,tier,direction),direction};
+   }else if(layer.pipelineData?.archerWardrobe){
+    delete layer.pipelineData.archerWardrobe;
+    layer.resetPipeline();
+   }
    layer.setPosition(body.x,body.y).setOrigin(body.originX,body.originY)
     .setScale(body.scaleX*source[1],body.scaleY*source[1])
     .setRotation(body.rotation).setFlipX(body.flipX).setAlpha(body.alpha).setVisible(true);

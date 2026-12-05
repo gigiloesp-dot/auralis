@@ -36,3 +36,25 @@ saved, loaded again, and its Character panel opened.
 Tests: `tests/browser-tier-equipment-input-cost.cjs`,
 `tests/browser-archer-tier-cache.cjs`,
 `tests/browser-swordsman-tier-equipment.cjs`.
+
+## Cold directions and combat follow-up (v119)
+
+A physical Android retest found the remaining case that the warm-loop gate
+missed: start an existing equipped Archer, enter a previously unseen facing, or
+enter an unseen shot pose. Input recovered when the pose data had been generated;
+leaving the game and reopening reset the cache. This is separate from network or
+equipment statistics.
+
+The WebGL Archer pipeline now colors the original loaded pose masks directly
+from the loaded equipment sheet. It synthesizes no fitted armor canvas or atlas
+on a turn, a normal shot, a shot into a target, or a skill. One packed bow atlas
+per equipped item contains every carry, attack and hurt orientation. The
+existing CPU path remains a renderer fallback. Character art and sockets come
+from the same approved assets; only sampling is now done by the GPU.
+
+Release criteria include a fresh resumed slot, first-facing switches and
+shot/hurt transitions with zero fitted equipment texture uploads, before the
+warm-loop check. The combat regression uses the actual attack touch control and
+a real live wolf's projectile impact path, plus an air-shot control. The visual
+comparison covers front, profile, rear and diagonal masks across all four
+equipment regions, movement, basic shots, and skills.
