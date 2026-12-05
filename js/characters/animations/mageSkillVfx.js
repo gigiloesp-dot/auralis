@@ -14,11 +14,11 @@ const spark=(g,x,y,r,theta,alpha,color)=>{
  path(g,[[x+b*.7,y-a*.7],[x-b*.7,y+a*.7]],1,color,alpha);
 };
 const full=2*Math.PI;
-export function paintMageSkill(g,s,angle,hasStaff){
+export function paintMageSkill(g,s,angle,staffTip){
  const n=s.index,p=s.progress,k=beat[n],open=clamp((p-.07)/Math.max(.15,k-.07)),age=clamp((p-k)/Math.max(.1,1-k));
  const alpha=p<k?.72*open:(1-age)*.85;if(alpha<.025)return;
  const flare=Math.max(0,1-Math.abs(p-k)*7),c=colors[n],light=0xf9f3ff,a=s.anchors;
- const R=a.rightHand,L=a.leftHand,tip={x:R.x+Math.cos(s.staffAngle)*(hasStaff?34:0),y:R.y+Math.sin(s.staffAngle)*(hasStaff?34:0)};
+ const R=a.rightHand,L=a.leftHand,tip=staffTip||R;
  const front=(p,d,ac=0)=>[p.x+Math.cos(angle)*d-Math.sin(angle)*ac,p.y+Math.sin(angle)*d+Math.cos(angle)*ac];
  const halo=(x,y,r,f=.65)=>{g.fillStyle(c,alpha*.13).fillCircle(x,y,r+3);g.fillStyle(c,alpha*f).fillCircle(x,y,Math.max(1,r*.48));g.fillStyle(light,alpha*.85).fillCircle(x,y,Math.max(1,r*.24));};
  const glyph=(x,y,r,rot=0,n=4)=>{

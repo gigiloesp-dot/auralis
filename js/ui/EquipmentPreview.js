@@ -17,8 +17,8 @@ export class EquipmentPreview{
    const reference=record.actor.layers?.reference;
    if(reference)await Promise.all(Object.values(reference.records).map(r=>r.lease.ready));
    if(this.closed||generation!==this.generation){this.release(record);return false;}
-   record.actor.update('idle',Math.PI/2,0,{});root.setScale(2.65);
-   const texture=record.texture=scene.add.renderTexture(0,0,320,320);texture.removeFromDisplayList();texture.clear();texture.draw(root,160,286);
+   record.actor.update('idle',Math.PI/2,0,{});root.setScale(hero.classId==='mage'?2.43:2.65);
+   const texture=record.texture=scene.add.renderTexture(0,0,320,320);texture.removeFromDisplayList();texture.clear();texture.draw(root,160,hero.classId==='mage'?280:286);
    return await new Promise(resolve=>texture.snapshotArea(0,40,320,260,image=>{
     if(!this.closed&&generation===this.generation){this.image.src=image.src;this.image.dataset.previewStatus='ready';this.image.dataset.previewEquipment=JSON.stringify(snapshot.equipment);this.status.hidden=true;}
     this.release(record);resolve(!this.closed&&generation===this.generation);

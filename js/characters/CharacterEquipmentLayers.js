@@ -2,6 +2,7 @@ import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from '.
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
 import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from './animations/assassinStarterDaggers.js';
 import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
+import {MAGE_STARTER_STAFF_ID,MAGE_STARTER_STAFF_KEY,mageStarterStaffPose} from './animations/mageStarterStaff.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {itemDefinition} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
@@ -74,6 +75,16 @@ export class CharacterEquipmentLayers{
   im.setPosition(x,y).setRotation(rotation).setDisplaySize(width*edge,height).setVisible(true);
   return true;
  }
+ placeMageStarterStaff(primary,length){
+  const scene=this.depthContext?.scene,parent=primary.parentContainer;
+  if(!parent||!scene?.textures?.exists(MAGE_STARTER_STAFF_KEY))return false;
+  const {originX,originY,scale,rotation,muzzle}=mageStarterStaffPose(primary.rotation,length);
+  const im=this.mageStarterStaffArt??=scene.add.image(0,0,MAGE_STARTER_STAFF_KEY).setOrigin(originX,originY);
+  if(im.parentContainer!==parent)parent.addAt(im,parent.getIndex(primary)+1);
+  im.setPosition(primary.x,primary.y).setRotation(rotation).setScale(scale).setVisible(true);
+  this.muzzlePoint=muzzle;
+  return true;
+ }
  update(frame,direction,state,pose={},transform={}){
   if(this.destroyed)return;
   this.root.rotation=Number.isFinite(transform.rotation)?transform.rotation:0;
@@ -132,6 +143,11 @@ export class CharacterEquipmentLayers{
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
   const archerBow=kind==='bow'&&classId==='archer'&&gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)?
    starterBowPose({direction,state,gait:pose.archerGait,anchors:a,scale:this.entry.scale,basic:pose.basic,gesture:pose.skillGesture,registered:!!pose.registeredAnchors}):null;
+  const mageStaffB=kind==='staff'&&classId==='mage'&&gear.weapon.id===MAGE_STARTER_STAFF_ID;
+  if(this.mageStarterStaffArt){
+   this.mageStarterStaffArt.setVisible(false);
+   if(!mageStaffB&&this.mageStarterStaffArt.parentContainer!==this.weapon.root)this.weapon.root.add(this.mageStarterStaffArt);
+  }
   const daggerA=kind==='daggers'&&gear.weapon.id===ASSASSIN_A_DAGGERS;
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
@@ -183,6 +199,8 @@ export class CharacterEquipmentLayers{
     drawAssassinDaggerA(blade,length,h,!hilt);
    }
    this.muzzlePoint={x:length,y:0};
+  }else if(mageStaffB&&this.placeMageStarterStaff(primary,length)){
+   // The draw node and shot origin share the same transform as the staff.
   }else if(kind==='staff'){
    line(primary,0x785738,Math.max(3,h*.045),[[-h*.13,0],[length,0]]);
    primary.fillStyle(color,1).fillCircle(length,0,h*.065).lineStyle(1.2,0xe2f2ff,1).strokeCircle(length,0,h*.065);
@@ -231,5 +249,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.mageStarterStaffArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

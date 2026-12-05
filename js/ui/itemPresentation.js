@@ -1,3 +1,4 @@
+import {fittedMageItemArt} from './mageStarterItemArt.js';
 import {fittedPaladinItemArt} from './paladinStarterItemArt.js';
 import {fittedWarriorItemArt} from './warriorStarterItemArt.js';
 import {fittedAssassinItemArt} from './assassinStarterItemArt.js';
@@ -14,7 +15,7 @@ const labels={
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function itemArt(item,definition=itemDefinition(item),classId){
  const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=item?.rarity||'common';
- const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId)||fittedWarriorItemArt(item,definition,classId)||fittedPaladinItemArt(item,definition,classId);
+ const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId)||fittedWarriorItemArt(item,definition,classId)||fittedPaladinItemArt(item,definition,classId)||fittedMageItemArt(item,definition,classId);
  if(fitted){
   const rarity=RARITY_COLORS[art.dataset.rarity]||RARITY_COLORS.common;
   art.innerHTML='<svg class="item-art" data-item-kind="'+itemIconKind(item,definition)+'" data-fitted-art="'+(fitted.theme||'archer')+'-'+fitted.key+'" viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+

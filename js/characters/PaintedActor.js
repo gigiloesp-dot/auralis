@@ -1,3 +1,4 @@
+import {MageStarterWardrobe} from './MageStarterWardrobe.js';
 import {MAGE_SKILL_KEY,mageSkillPose} from './animations/mageSkillPoses.js';
 import {paintMageSkill} from './animations/mageSkillVfx.js';
 import {MAGE_COMBO_KEY,mageComboPose} from './animations/mageCombo.js';
@@ -35,6 +36,7 @@ export class PaintedActor{
    }
    root.add(this.sprite);
    if(this.stride||entry.refreshArcher)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
+   else if(entry.refreshMage)this.wardrobe=new MageStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.refreshPaladin)this.wardrobe=new PaladinStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.elfBody)this.wardrobe=new AssassinStarterWardrobe(scene,root,this.sprite,hero);
    if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
@@ -130,11 +132,13 @@ export class PaintedActor{
   if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=drawn?.bank??a.bank;this.directionAngle=angle;this.mageGaitPace=pace;
   const registeredAnchors=drawn?.anchors??a.anchors;
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots:this.wardrobe?.update(),aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
   if(skill){
    if(!this.mageSkillEffects){this.mageSkillEffects=this.scene.add.graphics();this.root.add(this.mageSkillEffects);}
    this.mageSkillEffects.clear().setVisible(true);
-   paintMageSkill(this.mageSkillEffects,skill,angle,this.layers?.hasWeapon);
+   const muzzle=this.layers?.hasWeapon?this.layers.weaponMuzzleScreen():null;
+   const tip=muzzle?this.root.getWorldTransformMatrix().applyInverse(muzzle.x,muzzle.y,{}):null;
+   paintMageSkill(this.mageSkillEffects,skill,angle,tip);
   }else if(this.mageSkillEffects?.visible)this.mageSkillEffects.clear().setVisible(false);
  }
  updateRefreshedPaladin(direction,state,angle,dt,pose){
