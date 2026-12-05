@@ -36,7 +36,10 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
       throw Error('unfitted slot: '+slot+' '+dir+' '+state+' '+expected.frame);
     }
     const grip=a.layers.anchors[state==='special'||state==='attack'?'leftHand':'rightHand'],bow=a.layers.starterBowArt;
-    if(!bow?.visible||Math.abs(bow.x-grip.x)>.01||Math.abs(bow.y-grip.y)>.01||Math.floor(Number(bow.frame.name)/11)!==dirs.indexOf(dir))
+    const expectedCarry=state==='idle'||state==='run';
+    const expectedFrame=expectedCarry?(['w','nw','n','sw'].includes(dir)?89:88):null;
+    if(!bow?.visible||Math.abs(bow.x-grip.x)>.01||Math.abs(bow.y-grip.y)>.01||
+     (expectedCarry?Number(bow.frame.name)!==expectedFrame:Math.floor(Number(bow.frame.name)/11)!==dirs.indexOf(dir)))
      throw Error('grip: '+dir+' '+state+' '+expected.frame);
     if(state==='special'&&a.poseBank!=='attack')throw Error('skill returned to fallback');
     sampled.add(expected.frame);trials++;

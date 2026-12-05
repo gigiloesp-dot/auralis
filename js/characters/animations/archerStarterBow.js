@@ -11,11 +11,35 @@ const ease=t=>t*t*(3-2*t);
 const mix=(a,b,t)=>a+(b-a)*t;
 const phaseOf=phase=>Number.isFinite(phase)?((phase%1)+1)%1:0;
 
+// Use the original wooden arc, turned into the same carrying pose in every
+// direction. The two extra atlas cells leave the painted fist in front of
+// the handle. Foreshorten towards/away from the camera rather than standing
+// the whole bow up across her face.
+const carryProfiles={
+ e:[1,.87,-.085],se:[1,.72,-.06],s:[1,.50,0],sw:[-1,.72,.06],
+ w:[-1,.87,.085],nw:[-1,.72,.06],n:[-1,.50,0],ne:[1,.72,-.06]
+};
+const carryFrame=(direction,grip,scale,phase,moving,racing)=>{
+ const [side,depth,lean]=carryProfiles[direction],view=side>0?'e':'w';
+ const scaleX=scale*depth,scaleY=scale*.82;
+ const [x0,y0,x1,y1]=orientations[view].tips[0];
+ const tips=[[x0*scaleX,y0*scaleY],[x1*scaleX,y1*scaleY]];
+ const motion=moving?Math.sin(phase*Math.PI*2)*(racing?.045:.028):0;
+ return {
+  frame:side>0?88:89, hand:'rightHand', grip, scale, scaleX, scaleY,
+  rotation:lean+motion, tips, nock:[(tips[0][0]+tips[1][0])*.5,(tips[0][1]+tips[1][1])*.5],
+  rear:rearRight.has(direction), showString:true, stringWidth:.68, hasArrow:false, carry:true
+ };
+};
+
 export function starterBowPose({direction,state,gait,anchors,scale,basic,gesture,registered=false}){
  const row=rows.indexOf(direction);
  if(row<0)return null;
  const data=orientations[direction],phase=phaseOf(gait?.phase),racing=state==='run'&&gait?.pace==='run';
  const walking=state==='run'&&gait?.pace==='walk',shooting=state==='attack'||!!gesture;
+ if(registered&&!shooting&&(state==='idle'||racing||walking)){
+  return carryFrame(direction,anchors.rightHand,scale,phase,racing||walking,racing);
+ }
  const hand=(registered?!shooting:racing)?'rightHand':'leftHand';
  let grip=anchors[hand],gallery=8;
  if(racing||walking){

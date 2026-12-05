@@ -37,3 +37,21 @@ test('all three shots keep the bow in the left hand and draw toward the right',(
   assert.equal(b.hasArrow,false);
  }
 });
+test('new Archer keeps the wooden arc below her right fist and a thin straight string above it',()=>{
+ for(const direction of dirs)for(const mode of ['idle','walk','run']){
+  for(let i=0;i<32;i++){
+   const a=starterBowPose({direction,state:mode==='idle'?'idle':'run',gait:{pace:mode,phase:i/32},registered:true,anchors,scale:.46});
+   assert.equal(a.grip,anchors.rightHand);
+   assert.ok(a.carry&&a.showString&&a.stringWidth<1&&!a.hasArrow);
+   assert.ok(a.frame===88||a.frame===89);
+   assert.ok(a.scaleX<.46&&a.scaleY<.46);
+   const screenY=([x,y])=>x*Math.sin(a.rotation)+y*Math.cos(a.rotation);
+   assert.ok(a.tips.map(screenY).every(y=>y < -3));
+   assert.ok(Math.abs(screenY(a.nock)-(screenY(a.tips[0])+screenY(a.tips[1]))/2)<.00001);
+  }
+  const shot=starterBowPose({direction,state:'attack',anchors,scale:.46,registered:true,basic:basicAttackMotion('archer',0,.6,.63)});
+  assert.equal(shot.grip,anchors.leftHand);
+  assert.equal(shot.frame,dirs.indexOf(direction)*11+10);
+  assert.equal(shot.scaleX,undefined);
+ }
+});

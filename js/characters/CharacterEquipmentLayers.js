@@ -178,8 +178,8 @@ export class CharacterEquipmentLayers{
   const sprite=this.starterBowArt;
   if(sprite.parentContainer!==parent)parent.addAt(sprite,Math.max(0,parent.getIndex(primary)));
   primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=bow.rotation;
-  sprite.setPosition(primary.x,primary.y).setScale(bow.scale).setRotation(bow.rotation).setFrame(bow.frame).setVisible(true);
-  if(bow.showString)line(primary,0xdfd5b9,1,[bow.tips[0],bow.nock,bow.tips[1]]);
+  sprite.setPosition(primary.x,primary.y).setScale(bow.scaleX??bow.scale,bow.scaleY??bow.scale).setRotation(bow.rotation).setFrame(bow.frame).setVisible(true);
+  if(bow.showString)line(primary,bow.carry?0xcfc1a6:0xdfd5b9,bow.stringWidth??1,[bow.tips[0],bow.nock,bow.tips[1]]);
   if(bow.hasArrow){
    const dx=-bow.nock[0],dy=-bow.nock[1],n=Math.hypot(dx,dy);
    if(n>1){
