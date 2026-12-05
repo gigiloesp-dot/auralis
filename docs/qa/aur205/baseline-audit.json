@@ -1,0 +1,22 @@
+{
+  "forest": {
+    "samples": 9226,
+    "blocked": 0,
+    "examples": []
+  },
+  "north": {
+    "samples": 6736,
+    "blocked": 0,
+    "examples": []
+  },
+  "ancient": {
+    "samples": 3041,
+    "blocked": 0,
+    "examples": []
+  },
+  "desert": {
+    "samples": 3172,
+    "blocked": 0,
+    "examples": []
+  }
+}

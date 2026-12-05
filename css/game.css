@@ -53,13 +53,18 @@ button{touch-action:manipulation}
  #skills .skill:nth-child(3){right:77px;bottom:101px}
  #skills .skill:nth-child(4){right:34px;bottom:136px}
 }
-@media(max-width:650px){#notice{display:none}}
 /* Keep panel actions reachable by a fingertip even on short landscape displays. */
 #skills-panel button,#character-panel button,#inventory-panel button,.rpg-toolbar button{min-width:44px;min-height:44px}
 #minimap{position:fixed;right:76px;top:max(8px,env(safe-area-inset-top));width:120px;height:90px;border:1px solid #c1aa74;border-radius:9px;pointer-events:none;box-shadow:0 3px 15px #0008;z-index:3}
-#potions{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;z-index:5}
-#potions button{min-width:52px;min-height:44px;border:1px solid #d8bd80;border-radius:12px;color:#fff;font-weight:800;background:#592d30;box-shadow:0 2px 8px #0008;touch-action:none}
-#potions .mp{background:#244e6a}#potions button:disabled{opacity:.4}
+#potions{position:absolute;display:flex;align-items:center;gap:14px;right:217px;bottom:15px;pointer-events:none}
+#actions #potions button{position:relative;width:52px;height:48px;padding:3px;border:0;border-radius:8px;color:#fff;font-weight:800;background:transparent;box-shadow:none;display:grid;place-items:center}
+#potions img{width:37px;height:37px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #150f0b)}
+#potions .potion-count,#potions .potion-cooldown{position:absolute;bottom:0;right:0;min-width:15px;padding:1px 3px;border-radius:4px;background:#1a110cec;font:700 10px/13px system-ui;pointer-events:none}
+#actions #potions button:disabled{opacity:.65}
+#potions .potion-cooldown{top:50%;left:50%;bottom:auto;right:auto;transform:translate(-50%,-50%);font-size:13px;border:1px solid #af945e}
+#potions .potion-cooldown[hidden]{display:none}
+@media(max-height:450px) and (orientation:landscape){#potions{right:197px;bottom:12px}}
+@media(max-height:320px) and (orientation:landscape){#potions{right:176px;bottom:8px}}
 .menu-open #minimap,.menu-open #potions,.menu-open .npc-interact,.menu-open .quest-tracker{display:none}
 @media(max-height:330px){#minimap{width:96px;height:72px}}
 #minimap{top:60px}#notice{bottom:64px;max-width:38vw;white-space:normal;text-align:center}.quest-tracker{top:150px}

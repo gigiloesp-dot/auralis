@@ -1,0 +1,203 @@
+{
+  "base": "c2ec9c7",
+  "approvedCrossingsSha256": "5bb5c2667ebfdc378fd9f6a60128f330f626d6df7f87f8b9d5a56b0da013acf6",
+  "unchangedGeometry": {
+    "forest": {
+      "camps": "42acda47eeab2cac044bf613d2c26151dcd8b83d7bd4f0cf0c6865c30abd0626",
+      "npc": "29c758c956b7fcddbda21c0fe295b61fdeb3bc95ef735bca409b49fb11eb89be",
+      "bosses": "3b29bebf951e46ac57795a933393256619062494d49dad1dd097e39119779dc2",
+      "towns": "3e81a196d3e072e8ceda61c516e34a1dc6e950349522600c41f041e1bf60edfd",
+      "houses": "d3945d942cfeaf170f0369e8d4d570284f8922e89a05483b144cb027a60dc87a",
+      "arrivals": "5b5bd16bb9152a277f88218faccad323c676a9b5c50d5f936f10bca862089340",
+      "oldRoads": "f0b1a2c01de2605b8d32d0f1f1990d05b0f2c46c136c09b7ae3af7ba445590f6",
+      "aur205Paths": "94e6f3451cae13c31945611e52210cdd59ffc85b8d0b7a385d0ebf1fe92a21c5",
+      "trees": "8c2126853d257598cc3a48f64cd44e043c01d9a4266ba62ed504f8fb9300a1ea",
+      "treeCount": 9582
+    },
+    "north": {
+      "camps": "a9b74d52bc9e8c0c989fc6d93d17123c61083e2a53984e82b9e5a9f593dfc155",
+      "npc": "1da8ba4df91cf232faa860c861367bb044f0e88247a5678dea5a634eca787f2b",
+      "bosses": "69b81064051b18c7088aefe54067c076662669a3de98fbb316d2560862ead012",
+      "towns": "e88f57a2499e86a9dc90da04f696771abcfd30132625ae6241cb84cad7c8bdd7",
+      "houses": "f46d4c3cec5e17719851385f1d820c3696b3c01b8d09664ad5eafe2bc2e15185",
+      "arrivals": "e2b86cf8015c176d22d68e762e541892d7cdc02b7c78c84cfad31abf02d6f43c",
+      "oldRoads": "d64fdb02966a4ab391ca0701d3d4514fed4e3d6c2fa55ab9e4f80ea4217f5527",
+      "aur205Paths": "924514ed274a4cd31163a20ea47fde24e457ee5e29a7a74102fe6b63fc5de600",
+      "trees": "6d57e49f7f3604d21d2291f40e8860bc612e4f34bf7520c54f83efb375178caa",
+      "treeCount": 7392
+    },
+    "ancient": {
+      "camps": "1f9de813dfccf4d778ccff4527665e05f949fbeeb2f5d00cd8d2f6f106384161",
+      "npc": "3ee97d0253f03ddaab8f9ed79f25c9f71d49dcfa14fb39f21ea6292d247a0f97",
+      "bosses": "c6a5af83b5bf452bcb6321bc6d817df35556299182282b95c89ade73b7dd304a",
+      "towns": "239f66378ff496f8360b5e00538bd16c46218da4fb001d97721266deb3d25bdf",
+      "houses": "07079bac49a1868437f4b0a1a32dc7d78b4db149a590ece3181abfa925452f7e",
+      "arrivals": "2c6fb2e5378471ac2f13abd39b7b0a37566f0d9e2cdffe5a2d1005980f531dc5",
+      "oldRoads": "c25b5eaa57592590d77bb96f74e88b9500dce3d8b7d2a93ba1bdcf74e9f361d5",
+      "aur205Paths": "f19cee90efe0b3086c180f6af44ba8b0d787b690465f904e2605c93d8004a2d7",
+      "trees": "941e795b0b7b2043f81c8b4e9549b8764597dccd4fc9a9a21b108a9368a93990",
+      "treeCount": 2834
+    },
+    "desert": {
+      "camps": "35cc23fe4806adda6bd237fc6fe2b49c7eba4d4646b842aa956cda6e73bd66f1",
+      "npc": "6dd4ee9b0e4c6185918b238d0437a822305aa781a786570074fec2605a50f4a9",
+      "bosses": "cec0540b416646ae60b949b7356c40ed102a1631d75100065fec42f3a06c5f22",
+      "towns": "0e8d1856ad7851ceb288e50b050ca237ca105ea57acd037c9dbd2b1cfe8a3ae4",
+      "houses": "a6a78dae4e1f73f91eb8ea88e4923b3141066600f6ce7ee1599e7fe255ab2aee",
+      "arrivals": "a0bd2615a76abe90ac58f862a8b336e26cc93e3cdc5abc463fb257046d3a3bc5",
+      "oldRoads": "ae4a74e3dce9bb2ffdb45e88cf6c3aa5d7aec5a6c56a789eef444d7acc09bce7",
+      "aur205Paths": "969e3cc45733dd5775bde0f73ea580ab1e2f137d5cd5475412375caa4e52eb7b",
+      "trees": "62e3b44566b5f924f587b8581f3862dabc34f7895c039f6c27558865c9163455",
+      "treeCount": 88
+    },
+    "trailData": "497c568a00eb6e45e1a7ea712c60547eb4148fa71c4d6b6a65f2fa3f7cd70af2"
+  },
+  "paths": [
+    {
+      "id": "aur218-forest-deck",
+      "points": [
+        {
+          "x": 6805,
+          "y": 9736
+        },
+        {
+          "x": 7029,
+          "y": 9764
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 669.8575203421556,
+      "closestSpawn": "forest-spot-042-mob-8"
+    },
+    {
+      "id": "aur218-forest-west",
+      "points": [
+        {
+          "x": 6645,
+          "y": 9790
+        },
+        {
+          "x": 6725,
+          "y": 9710
+        },
+        {
+          "x": 6805,
+          "y": 9736
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 585.1653005449434,
+      "closestSpawn": "forest-spot-042-mob-3"
+    },
+    {
+      "id": "aur218-forest-east",
+      "points": [
+        {
+          "x": 7029,
+          "y": 9764
+        },
+        {
+          "x": 7079,
+          "y": 9674
+        },
+        {
+          "x": 7329,
+          "y": 9444
+        },
+        {
+          "x": 7659,
+          "y": 9104
+        },
+        {
+          "x": 7839,
+          "y": 9034
+        },
+        {
+          "x": 7859,
+          "y": 9004
+        },
+        {
+          "x": 7889,
+          "y": 8854
+        },
+        {
+          "x": 7829,
+          "y": 8790
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 79.00214702458965,
+      "closestSpawn": "forest-spot-071-mob-4"
+    },
+    {
+      "id": "aur218-ancient-deck",
+      "points": [
+        {
+          "x": 8608,
+          "y": 2300
+        },
+        {
+          "x": 8832,
+          "y": 2300
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 289.9313659514949,
+      "closestSpawn": "ancient-spot-053-mob-1"
+    },
+    {
+      "id": "aur218-ancient-west",
+      "points": [
+        {
+          "x": 7728,
+          "y": 3060
+        },
+        {
+          "x": 7688,
+          "y": 2940
+        },
+        {
+          "x": 7688,
+          "y": 2850
+        },
+        {
+          "x": 7738,
+          "y": 2750
+        },
+        {
+          "x": 7878,
+          "y": 2630
+        },
+        {
+          "x": 8208,
+          "y": 2530
+        },
+        {
+          "x": 8568,
+          "y": 2370
+        },
+        {
+          "x": 8608,
+          "y": 2300
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 53,
+      "closestSpawn": "ancient-spot-052-mob-3"
+    },
+    {
+      "id": "aur218-ancient-east",
+      "points": [
+        {
+          "x": 8832,
+          "y": 2300
+        },
+        {
+          "x": 9032,
+          "y": 2140
+        },
+        {
+          "x": 9072,
+          "y": 2140
+        }
+      ],
+      "continuousMinimumSpawnBodyToTrailEdge": 126.40427548016709,
+      "closestSpawn": "ancient-spot-053-mob-1"
+    }
+  ]
+}

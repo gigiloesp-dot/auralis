@@ -1,0 +1,175 @@
+import {SWORDSMAN_GREATSWORD_TEXTURE,swordsmanGreatswordPose,usesGreatswordVisual} from './animations/swordsmanGreatsword.js';
+import {SWORDSMAN_TEXTURE,swordsmanPace,swordsmanPose,advanceSwordsman} from './animations/swordsmanGait.js';
+import {SWORDSMAN_SKILL_TEXTURE,swordsmanSkillPose} from './animations/swordsmanSkillPoses.js';
+import {ARCHER_REFRESH_KEY,archerRefreshPose,advanceArcherRefreshGait} from './animations/archerRefresh.js';
+import {AssassinStarterWardrobe} from './AssassinStarterWardrobe.js';
+import {ASSASSIN_ELF_COMBO_KEY,assassinComboPose} from './animations/assassinElfCombo.js';
+import {ASSASSIN_ELF_GAIT_KEY,assassinGaitPace,advanceAssassinGait,assassinGaitPose} from './animations/assassinElfGait.js';
+import {ArcherStarterWardrobe} from './ArcherStarterWardrobe.js';
+import {ARCHER_SKILL_POSE_KEY,archerSkillPose} from './animations/archerSkillPoses.js';
+import {ARCHER_COMBO_KEY,archerComboPose} from './animations/archerCombo.js';
+import {archerGaitTexture,archerGaitPace,advanceArcherGait,archerGaitPose} from './animations/archerGaits.js';
+import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun,approvedArcherRunPose} from './animations/approvedArcherRun.js';
+import {actorPose} from '../assets/actorArt.js';
+import {CharacterEquipmentLayers} from './CharacterEquipmentLayers.js';
+import {advanceArcherStride,archerStrideStep,ArcherStrideAtlas} from './animations/archerStride.js';
+// Legacy actors retain four painted banks and transformed hurt/death. New
+// species may provide actual hurt/death frames; neither path changes hero gear.
+export class PaintedActor{
+ constructor(scene,root,entry,hero=null){
+  this.scene=scene;this.root=root;this.entry=entry;this.hero=hero;this.elapsed=0;this.deathTime=0;this.destroyed=false;
+  this.lease=scene.actorTextures.acquire(entry);
+  this.ready=this.lease.ready.then(loaded=>{
+   if(!loaded||this.destroyed||!root.scene)return false;
+   this.sprite=scene.add.image(0,0,entry.key,'idle/s').setOrigin(.5,(entry.footlines?.['idle/s']??entry.baselines?.idle??225)/(entry.frameHeight||256)).setScale(entry.scale);
+   if(hero?.classId==='archer'&&entry.baseBody&&!entry.refreshArcher){
+    this.stride=new ArcherStrideAtlas(scene.textures,scene.textures?.get?.(entry.key),entry.scale);this.stridePhase=0;this.approvedRunPhase=0;
+    this.contactShadow=scene.add.graphics();root.add(this.contactShadow);
+   }
+   root.add(this.sprite);
+   if(this.stride||entry.refreshArcher)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
+   else if(entry.elfBody)this.wardrobe=new AssassinStarterWardrobe(scene,root,this.sprite,hero);
+   if(entry.baseBody&&entry.equipment){this.layers=new CharacterEquipmentLayers(scene,hero,entry,{sprite:this.sprite,parent:root});this.gear=this.layers.root;}
+   else this.gear=entry.equipment?scene.add.graphics():null;
+   if(this.gear)root.add(this.gear);return true;
+  });
+ }
+ update(state,angle,dt,pose={}){
+  if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
+  const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(this.entry.refreshWarrior){this.updateRefreshedSwordsman(p,state,angle,dt,pose);return;}if(this.entry.refreshArcher&&this.scene.textures.exists(ARCHER_REFRESH_KEY)){this.updateRefreshedArcher(p.direction,state,angle,dt,pose);return;}if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
+  if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
+  const gaitPace=state==='run'&&this.stride?archerGaitPace(pose.joystickMagnitude??0):null;
+  const gaitKey=gaitPace&&(this.scene.textures.exists(archerGaitTexture(p.direction,gaitPace))?archerGaitTexture(p.direction,gaitPace):archerGaitTexture(p.direction,'walk'));
+  const gaitReady=gaitKey&&this.scene.textures.exists(gaitKey);
+  let gait=null;
+  if(gaitReady){
+   // A tempo change keeps the same support-foot phase rather than jumping back to frame zero.
+   if(this.gaitDirection!==p.direction)this.gaitPhase=0;
+   this.gaitDirection=p.direction;
+   this.gaitPhase=advanceArcherGait(this.gaitPhase,p.direction,gaitPace,pose.travelDistance||0,angle);
+   gait=archerGaitPose(p.direction,gaitKey===archerGaitTexture(p.direction,gaitPace)?gaitPace:'walk',this.gaitPhase,this.entry.scale);
+  }else this.gaitDirection=null;
+  this.archerGaitPace=gait?gaitPace:null;
+  const side=!gait&&state==='run'&&this.stride&&approvedArcherDirection(p.direction)&&this.scene.textures.exists(APPROVED_ARCHER_RUN_KEY);
+  if(side){
+   if(this.approvedRunDirection!==p.direction)this.approvedRunPhase=0;
+   this.approvedRunDirection=p.direction;
+   this.approvedRunPhase=advanceApprovedArcherRun(this.approvedRunPhase,pose.travelDistance||0,angle);
+  }else this.approvedRunDirection=null;
+  const approved=side?approvedArcherRunPose(p.direction,this.approvedRunPhase,this.entry.scale):null;
+  const attackDrawn=state==='attack'&&this.stride&&pose.basic?.archerShot&&this.scene.textures.exists(ARCHER_COMBO_KEY)?archerComboPose(p.direction,pose.basic.archerShot):null;
+  const elfAttack=state==='attack'&&this.entry.elfBody&&this.scene.textures.exists(ASSASSIN_ELF_COMBO_KEY)?assassinComboPose(p.direction,pose.basic):null;
+  this.elfAttackPose=elfAttack;
+  const skillDrawn=state==='special'&&this.stride&&pose.skillId&&this.scene.textures.exists(ARCHER_SKILL_POSE_KEY)?archerSkillPose(p.direction,pose.skillId,pose.progress):null;
+  let elfGait=null;
+  if(state==='run'&&this.entry.elfBody&&this.scene.textures.exists(ASSASSIN_ELF_GAIT_KEY)){
+   const pace=assassinGaitPace(pose.joystickMagnitude??0);
+   this.elfPhase=advanceAssassinGait(this.elfPhase??0,p.direction,pace,pose.travelDistance??0,angle);
+   elfGait=assassinGaitPose(p.direction,pace,this.elfPhase);this.elfGaitPace=pace;
+  }else this.elfGaitPace=null;
+  const drawn=skillDrawn||attackDrawn||elfAttack||gait||elfGait||approved||(state==='run'&&this.stride?.frame(p.direction,archerStrideStep(this.stridePhase)));
+  if(this.stride){
+   const atlasPose=skillDrawn||attackDrawn||gait||approved;this.sprite.setFlipX(!!atlasPose?.flipX);this.sprite.x=atlasPose?.originX??0;
+   this.approvedRunFrame=(gait||approved)?.frame??null;
+  }
+  if(drawn){
+   if(this.sprite.texture.key!==drawn.key)this.sprite.setTexture(drawn.key,drawn.frame);
+   else if(String(this.sprite.frame.name)!==String(drawn.frame))this.sprite.setFrame(drawn.frame);
+   this.sprite.setOrigin(.5,drawn.baseline);this.currentFrame=drawn.frame;this.strideFrame=(skillDrawn||attackDrawn||elfAttack||gait||approved)?null:drawn.frame;
+   p.bank=drawn.sourceBank;p.frame=p.bank+'/'+p.direction;this.poseBank=p.bank;
+  }else{
+   if(this.sprite.texture.key!==this.entry.key)this.sprite.setTexture(this.entry.key,p.frame);
+   else if(this.sprite.frame.name!==p.frame)this.sprite.setFrame(p.frame);
+   this.sprite.setOrigin(.5,(this.entry.footlines?.[p.frame]??this.entry.baselines?.[p.bank]??225)/(this.entry.frameHeight||256));
+   this.strideFrame=null;
+  }
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,basic=state==='attack'?pose.basic:null;
+  const scale=this.entry.scale*(drawn?.pixelScale||1);
+  this.sprite.setScale(scale,scale*(1+breath));
+  this.sprite.y=state==='run'&&!this.stride&&!this.entry.elfBody?-Math.abs(Math.sin(this.elapsed*9*Math.PI))*1.6:0;
+  if(this.contactShadow){
+   this.contactShadow.clear();
+   for(const toe of drawn?.toes||[])if(toe.planted)this.contactShadow.fillStyle(0x152219,.21)
+    .fillEllipse(toe.x*this.entry.scale,toe.y*this.entry.scale+1.5,10,3.8);
+  }
+  if(state==='death'){this.deathTime+=dt;this.sprite.rotation=this.entry.drawnDeath?0:Math.min(1,this.deathTime/.5)*1.2;this.sprite.alpha=1-Math.min(1,this.deathTime/.5)*.35;}
+  else{this.deathTime=0;this.sprite.rotation=state==='hurt'?Math.sin(this.elapsed*55)*.07:elfAttack?0:basic?.lean||0;this.sprite.alpha=1;}
+  if(state==='hurt')this.sprite.setTint(0xffb3a3);else if(state==='special'&&!skillDrawn)this.sprite.setTint(0xc9e8ff);else this.sprite.clearTint();
+  const fittedSlots=this.wardrobe?.update();
+  const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
+  if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn||elfAttack?null:runAnchors,attackAnchors:attackDrawn||skillDrawn||elfAttack?runAnchors:null,daggerAngles:elfAttack?.daggerAngles},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
+  else if(this.gear)this.drawEquipment(p.direction,state);
+ }
+ updateRefreshedSwordsman(p,state,angle,dt,pose){
+  const hasAtlas=this.scene.textures.exists(SWORDSMAN_TEXTURE);
+  const pace=hasAtlas&&state==='run'?swordsmanPace(pose.joystickMagnitude??0):null;
+  if(pace)this.swordsmanPhase=advanceSwordsman(this.swordsmanPhase??0,pace,pose.travelDistance??0);
+  const skill=state==='special'&&this.scene.textures.exists(SWORDSMAN_SKILL_TEXTURE)?
+   swordsmanSkillPose(p.direction,pose.skillId,pose.progress,this.entry.scale):null;
+  const sword=usesGreatswordVisual(this.hero)&&this.scene.textures.exists(SWORDSMAN_GREATSWORD_TEXTURE)?
+   swordsmanGreatswordPose(p.direction,state,pace,this.swordsmanPhase??0,pose,this.entry.scale):null;
+  this.swordsmanGreatsword=sword;
+  const a=skill||sword||swordsmanPose(p.direction,hasAtlas?p.bank:state==='run'?'idle':p.bank,pace,this.swordsmanPhase??0,this.entry.scale);
+  const painted=!!(skill||sword)||hasAtlas,direction=a.direction??p.direction;
+  const sprite=this.sprite,key=painted?a.key:this.entry.key,frame=painted?a.frame:a.bank+'/'+direction;
+  if(sprite.texture.key!==key)sprite.setTexture(key,frame);
+  else if(sprite.frame.name!==frame)sprite.setFrame(frame);
+  sprite.setOrigin(.5,painted?a.baseline:a.nativeBaseline);
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,scale=this.entry.scale*(painted?2:1);
+  sprite.setScale(scale,scale*(1+breath));
+  if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
+  const fall=Math.min(1,this.deathTime/.5);
+  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:state==='attack'&&!sword?pose.basic?.lean||0:0;
+  sprite.alpha=1-fall*.35;
+  if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!skill)sprite.setTint(0xc9e8ff);else sprite.clearTint();
+  this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.swordsmanGaitPace=pace;
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword,warriorPainted:painted&&!sword?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+ }
+ updateRefreshedArcher(direction,state,angle,dt,pose){
+  const pace=state==='run'?archerGaitPace(pose.joystickMagnitude??0):null;
+  if(pace)this.refreshPhase=advanceArcherRefreshGait(this.refreshPhase??0,direction,pace,pose.travelDistance??0,angle);
+  const a=archerRefreshPose(direction,state,pose,this.refreshPhase??0),sprite=this.sprite;
+  if(sprite.texture.key!==a.key)sprite.setTexture(a.key,a.frame);
+  else if(sprite.frame.name!==a.frame)sprite.setFrame(a.frame);
+  sprite.setOrigin(.5,a.baseline);
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0;
+  sprite.setScale(this.entry.scale*a.pixelScale,this.entry.scale*a.pixelScale*(1+breath));
+  if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
+  const fall=Math.min(1,this.deathTime/.5);
+  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
+  sprite.alpha=1-fall*.35;
+  if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
+  this.currentFrame=a.frame;this.poseBank=a.bank;this.directionAngle=angle;
+  this.archerGaitPace=pace;this.approvedRunFrame=pace?a.frame:null;this.strideFrame=null;
+  const fittedSlots=this.wardrobe.update();
+  const registeredAnchors=Object.fromEntries(Object.entries(a.anchors).map(([k,q])=>[k,{x:q.x*this.entry.scale,y:q.y*this.entry.scale}]));
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots,aimAngle:angle,
+   archerGait:pace?{pace,phase:this.refreshPhase}:null,skillGesture:a.gesture},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+ }
+ drawEquipment(direction,state){
+  const g=this.gear,items=this.hero?.equipment||{},back=['nw','n','ne'].includes(direction),side=direction==='e'?1:direction==='w'?-1:direction.endsWith('e')?.7:direction.endsWith('w')?-.7:0;
+  g.clear();g.alpha=state==='death'?.5:state==='hurt'?.65:1;g.rotation=this.sprite.rotation;const crouch=this.poseBank==='attack'?({paladin:.74,assassin:.77,archer:.85}[this.hero.classId]||1):1;g.setScale(this.entry.gearScale||1,(this.entry.gearScale||1)*(this.entry.equipmentScaleY||1)*crouch);g.y=this.sprite.y+(this.entry.gearOffsetY||0);
+  const color=i=>({common:0xa7b5bd,uncommon:0x79aa7d,rare:0x729fd1,epic:0xb68bd4,legendary:0xe9c66b}[i?.rarity]||0xa7b5bd);
+  const plate=(item,points)=>{if(!item)return;g.fillStyle(color(item),.9).lineStyle(1,0x35414b,1).beginPath().moveTo(...points[0]);for(const p of points.slice(1))g.lineTo(...p);g.closePath().fillPath().strokePath();};
+  // Equipment follows the painted body's anatomical landmarks, in world pixels.
+  const x=side*3;
+  plate(items.pants,[[x-8,-29],[x+8,-29],[x+9,-18],[x+2,-16],[x,-24],[x-2,-16],[x-9,-18]]);
+  for(const dx of [-6,6])plate(items.boots,[[x+dx-4,-11],[x+dx+4,-11],[x+dx+5,-2],[x+dx-5,-2]]);
+  plate(items.chest,[[x-12,-56],[x-8,-61],[x+8,-61],[x+12,-56],[x+8,-34],[x-8,-34]]);
+  for(const dx of [-14,14])plate(items.gloves,[[x+dx-3,-40],[x+dx+3,-40],[x+dx+4,-32],[x+dx-4,-32]]);
+  if(!back){if(items.amulet)g.fillStyle(color(items.amulet)).fillCircle(x,-49,2.6);if(items.ring)g.lineStyle(1.6,color(items.ring)).strokeCircle(x-14,-32,2);}
+  plate(items.shield,[[x-17,-48],[x-8,-43],[x-10,-28],[x-17,-22],[x-24,-28],[x-26,-43]]);
+  // Legacy dressed appearances keep their previous accent renderer. Neutral
+  // base bodies always use CharacterEquipmentLayers and contain no baked blade.
+  if(items.weapon){g.lineStyle(2,color(items.weapon),.95);const sign=side<0?-1:1,c=this.entry.weaponType||({archer:'bow',mage:'staff',cannoneer:'cannon',assassin:'dagger'}[this.hero.classId]||'sword');
+   if(c==='bow'){g.beginPath().arc(x+sign*15,-39,15,-Math.PI/2,Math.PI/2,sign<0).strokePath();}
+   else if(c==='staff'){g.fillStyle(color(items.weapon),.8).fillCircle(x+sign*17,-75,3.5);}
+   else if(c==='cannon'){g.lineStyle(3,color(items.weapon)).strokeRect(x+sign*12-5,-38,15,9);}
+   else{g.beginPath().moveTo(x+sign*16,-31).lineTo(x+sign*29,-18).strokePath();if(c==='dagger')g.beginPath().moveTo(x-sign*14,-31).lineTo(x-sign*23,-20).strokePath();}
+   g.fillStyle(color(items.weapon)).fillCircle(x+sign*15,-32,2.5);
+  }
+ }
+ get equipmentCommandCount(){return this.layers?this.layers.commandCount:this.gear?.commandBuffer?.length||0;}
+ weaponMuzzleScreen(){if(this.layers)return this.layers.weaponMuzzleScreen();const m=this.sprite?.getWorldTransformMatrix?.(),angle=this.directionAngle||0,socket=this.entry.weaponSocket||{reach:85,height:130};return m?.transformPoint?.(Math.cos(angle)*socket.reach,-socket.height+Math.sin(angle)*45,{});}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.wardrobe?.destroy();this.sprite?.destroy();this.contactShadow?.destroy();this.stride?.destroy();if(this.layers)this.layers.destroy();else this.gear?.destroy();this.lease.release();}
+}

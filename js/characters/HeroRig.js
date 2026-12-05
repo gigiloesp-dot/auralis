@@ -1,10 +1,20 @@
+import {paintAssassinComboTrail} from './animations/assassinElfCombo.js';
+import {PaintedActor} from './PaintedActor.js';
+import {ACTOR_ART} from '../assets/actorArt.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
+import {itemDefinition} from '../equipment/items.js';
+import {SpriteAnimator} from '../assets/SpriteAnimator.js';
 import { swingPose } from '../combat/attackTiming.js';
+import {basicAttackMotion} from '../combat/attackChoreography.js';
+import {paintBasicAttack} from './BasicAttackEffects.js';
 import { gaitPose } from './animations/gait.js';
 // Procedural jointed 2.5D hero. All limbs rotate at anatomical pivots.
 const lerpAngle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export class HeroRig{
  constructor(scene,root){
-  this.hero=scene.hero;this.classId=scene.hero?.classId||'warrior';this.root=root;this.t=0;this.blend=0;this.attackPhase=0;this.wasAttacking=false;this.direction=0;
+  this.scene=scene;this.hero=scene.hero;this.classId=scene.hero?.classId||'warrior';this.root=root;this.t=0;this.blend=0;this.attackPhase=0;this.wasAttacking=false;this.direction=0;
+  this.scene=scene;this.elapsed=0;this.deathElapsed=0;this.animationState='idle';
+  this.spriteAnimator=SpriteAnimator.create(scene,root,this.classId);if(this.spriteAnimator)return;
   const part=(parent,x,y)=>{const c=scene.add.container(x,y);parent.add(c);return c;};
   const bone=(parent,x,y,w,h,color)=>{const pivot=part(parent,x,y);pivot.add(scene.add.rectangle(0,h/2,w,h,color).setOrigin(.5,.5));pivot.add(scene.add.circle(0,0,w*.54,color));return pivot;};
   this.hips=part(root,0,-17);
@@ -29,7 +39,6 @@ export class HeroRig{
   this.farEye=scene.add.circle(4,-3,1.5,0x302820);this.face.add(this.farEye);
   this.backHair=scene.add.ellipse(0,-10,24,25,0x503927);
   this.neck.add(this.backHair);this.backHair.setVisible(false);
-  this.helmet=scene.add.ellipse(0,-19,28,16,0x84919a).setVisible(false);this.neck.add(this.helmet);
   if(this.classId==='cannoneer'){this.neck.add(scene.add.ellipse(0,2,21,16,0xa36d3d));this.hips.scaleY=.83;}
   this.leftArm=bone(this.torso,-16,-25,10,16,0xcba47f);
   this.leftForearm=bone(this.leftArm,0,15,9,16,0xd4ac86);
@@ -59,9 +68,22 @@ export class HeroRig{
    blade(this.sword);
    if(this.classId==='paladin'){this.shield=part(this.leftForearm,0,12);this.shield.add(scene.add.ellipse(0,5,28,36,0x9c8750));this.shield.add(scene.add.ellipse(0,5,21,29,0x586b83));this.shield.add(scene.add.rectangle(0,5,4,22,0xe0d4a0));this.shield.add(scene.add.rectangle(0,1,15,4,0xe0d4a0));}
   }
+  if(this.classId==='warrior'){this.shield=part(this.leftForearm,0,12);this.shield.add(scene.add.ellipse(0,5,25,32,0x8b7858));}
+  this.ring=scene.add.circle(0,13,4,0xe3c172).setStrokeStyle(1,0xffe4a3).setVisible(false);this.leftForearm.add(this.ring);
+  this.amulet=scene.add.ellipse(0,-7,7,10,0xe3c172).setVisible(false);this.torso.add(this.amulet);
+  this.weaponAccent=scene.add.circle(0,-3,4,0xb4c8ce).setVisible(false);this.sword.add(this.weaponAccent);
   this.gearSignature='';
+  const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){for(const child of fallback)child.destroy();this.paintedActive=true;}});}
  }
- update(dt,axis,attacking,angle){
+ update(dt,axis,attacking,angle,travelDistance){
+  this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
+  const dead=this.hero?.hp<=0,hurt=!dead&&(this.hero?.hurtUntil||0)>now;
+  const moving=['archer','assassin','warrior'].includes(this.classId)&&Number.isFinite(travelDistance)?travelDistance>.001:Math.hypot(axis.x,axis.y)>.08;
+  this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
+  const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
+  this.basicAttackMove=basic?.move.id||null;
+  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance,joystickMagnitude:Math.hypot(axis.x,axis.y)});this.renderBasic(basic,angle);return;}
+  if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
   this.blend+=(m-this.blend)*Math.min(1,dt*10);
@@ -91,21 +113,24 @@ export class HeroRig{
    const progress=attacking.progress,aim=this.direction-Math.PI/2;
    if(['archer','mage','cannoneer'].includes(this.classId)){
     // Ranged attacks aim steadily, then recoil; they never sweep like a sword.
-    const release=Math.max(0,1-Math.abs(progress-.65)/.18);
-    this.rightArm.rotation=aim-this.hips.rotation-this.torso.rotation;
+    const release=Math.max(0,1-Math.abs(progress-(attacking.impactAt||.65))/.18);
+    this.rightArm.rotation=aim-this.hips.rotation-this.torso.rotation+(basic?.arc||0);
     this.rightForearm.rotation=this.classId==='archer'?-.12:-.08-release*.2;
     this.leftArm.rotation=aim+(this.classId==='archer'?-.4:.25);
     this.leftForearm.rotation=this.classId==='archer'?-.9* Math.sin(progress*Math.PI):-.45;
-    this.sword.y=2-release*(this.classId==='cannoneer'?7:2);
+    this.sword.y=2-(basic?.recoil??release*(this.classId==='cannoneer'?7:2));
     if(this.magicOrb)this.magicOrb.alpha=.6+.4*Math.sin(progress*Math.PI);
    }else{
-    const {arc,torso}=swingPose(progress,attacking.index);
+    const {arc,torso}=basic?{arc:basic.arc,torso:basic.lean}:swingPose(progress,attacking.index);
     this.rightArm.rotation=aim+arc-this.hips.rotation-this.torso.rotation;
     this.rightForearm.rotation=-arc*.25;this.sword.rotation=arc*.18;
     this.torso.rotation+=torso;
     this.leftArm.rotation=this.classId==='assassin'?aim-arc*.8:-.3-Math.sin(progress*Math.PI)*.25;
-    if(this.classId==='assassin')this.leftForearm.rotation=arc*.25;
-    if(this.classId==='paladin')this.leftForearm.rotation=-.7;
+    if(this.classId==='assassin'){this.leftForearm.rotation=arc*.25;if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')this.leftArm.rotation=.35;else if(basic?.move.id==='dagger-left')this.rightArm.rotation=.3;}
+    if(this.classId==='paladin'){
+     this.leftForearm.rotation=-.7;
+     if(attacking.index%3===2){const thrust=Math.sin(progress*Math.PI);this.leftArm.rotation=aim-.3;this.leftForearm.rotation=-.7+thrust*.9;this.shield.y=12+thrust*13;this.rightArm.rotation=.4;this.torso.rotation-=thrust*.18;}else this.shield.y=12;
+    }
    }
   }else if(this.magicOrb)this.magicOrb.alpha=1;
   // Front, back and three-quarter views with smooth orientation blending.
@@ -137,14 +162,49 @@ export class HeroRig{
   this.torso.y=-3+back*2;
   this.hips.scaleX=1-.04*side;
   this.neck.rotation+=dx*.035;
+  if(!attacking?.active&&this.shield)this.shield.y=12;
+  // Hurt and death keep the entire joint hierarchy connected instead of moving
+  // disconnected limbs. The world delays respawn until this pose is visible.
+  if(dead){this.deathElapsed+=Math.max(0,dt);const progress=Math.min(1,this.deathElapsed/.55);this.root.rotation=progress*1.2;this.root.alpha=1-progress*.35;this.leftArm.rotation=-.8;this.rightArm.rotation=.8;this.leftThigh.rotation=.25;this.rightThigh.rotation=-.15;}
+  else{this.deathElapsed=0;this.root.rotation=hurt?Math.sin(now*.055)*.08:0;this.root.alpha=hurt ? .72+.28*Math.abs(Math.sin(now*.07)):1;if(hurt)this.torso.rotation+=.12;}
+  this.renderBasic(basic,angle);
  }
+ renderBasic(motion,angle){
+  if(!motion||motion.pulse<.04||this.painted?.swordsmanGreatsword?.move!=null){if(this.basicEffects?.visible)this.basicEffects.clear().setVisible(false);return;}
+  if(!this.scene.add.graphics)return;
+  const g=this.basicEffects??this.scene.add.graphics();
+  if(!g.clear||!g.setDepth)return; // Minimal rig test double.
+  this.basicEffects=g;
+  const ranged=['archer','mage','cannoneer'].includes(this.classId),root=this.root;
+  let socket=ranged?this.weaponMuzzleScreen():null;
+  const torsoY=-40*(this.classId==='cannoneer'?.75:1);
+  socket=socket&&Number.isFinite(socket.x)&&Number.isFinite(socket.y)?{x:socket.x-root.x,y:socket.y-root.y}:{x:0,y:torsoY};
+  g.clear().setVisible(true).setPosition(root.x,root.y).setDepth(root.depth+.1);
+  const combo=this.painted?.elfAttackPose;
+  if(combo){
+   const layers=this.painted.layers;
+   paintAssassinComboTrail(g,combo,motion,this.painted.entry.scale,layers?.hasWeapon?layers.muzzlePoint.x:0);
+  }else paintBasicAttack(g,this.classId,motion,angle,socket);
+ }
+ weaponMuzzleScreen(){
+  if(this.paintedActive)return this.painted.weaponMuzzleScreen();
+  if(this.spriteAnimator)return this.spriteAnimator.weaponMuzzleScreen();
+  const matrix=this.sword?.getWorldTransformMatrix?.();if(!matrix?.transformPoint)return null;
+  const length=this.classId==='mage'?47:this.classId==='archer'?20:this.classId==='cannoneer'?33:35;
+  return matrix.transformPoint(0,length,{});
+ }
+ destroy(){this.basicEffects?.destroy?.();this.painted?.destroy();}
  updateEquipment(){
   const gear=this.hero?.equipment||{};
-  const signature=JSON.stringify(['chest','helmet','boots','gloves','pants'].map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
+  const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
   if(signature===this.gearSignature)return;this.gearSignature=signature;
   const color=item=>({common:0x84919a,uncommon:0x66876c,rare:0x547ba4,epic:0x8b64a6,legendary:0xb79c51}[item?.rarity]||0x84919a);
+  this.ring.setVisible(!!gear.ring);if(gear.ring)this.ring.setFillStyle(color(gear.ring));
+  this.amulet.setVisible(!!gear.amulet);if(gear.amulet)this.amulet.setFillStyle(color(gear.amulet));
+  this.weaponAccent.setVisible(!!gear.weapon);if(gear.weapon)this.weaponAccent.setFillStyle(color(gear.weapon));
+  this.sword.scaleX=this.sword.scaleY=1+Math.min(42,itemDefinition(gear.weapon)?.level||0)/420;
+  if(this.shield){this.shield.setVisible(this.classId==='paladin'||!!gear.shield);for(const shape of this.shield.list)if(shape.setFillStyle)shape.setFillStyle(gear.shield?color(gear.shield):0x9c8750);}
   this.chestArmor.setVisible(!!gear.chest);if(gear.chest)this.chestArmor.setFillStyle(color(gear.chest));
-  this.helmet.setVisible(!!gear.helmet);if(gear.helmet)this.helmet.setFillStyle(color(gear.helmet));
   this.leftBoot.setFillStyle(gear.boots?color(gear.boots):0x302b27);this.rightBoot.setFillStyle(gear.boots?color(gear.boots):0x302b27);
   for(const limb of [this.leftThigh,this.rightThigh])for(const shape of limb.list.slice(0,2))shape.setFillStyle(gear.pants?color(gear.pants):0x45404a);
   for(const limb of [this.leftForearm,this.rightForearm])for(const shape of limb.list.slice(0,2))shape.setFillStyle(gear.gloves?color(gear.gloves):0xd4ac86);

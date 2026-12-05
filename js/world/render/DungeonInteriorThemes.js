@@ -1,0 +1,22 @@
+// Each name is a render-only material kit, keyed by the stable dungeon ID.
+// Material, silhouette and landmark are independent of combat difficulty.
+const kit=(id,material,motif,wall,ground,light,trim,aura)=>Object.freeze({id,material,motif,wall,ground,light,trim,aura});
+export const DUNGEON_INTERIORS=Object.freeze({
+ dungeon1:kit('root-cellar','loam','roots','#47352b','#373b30','#969061','#574334','#a8be65'), // bear den, spiders
+ dungeon2:kit('webbed-well','cobble','web','#3c4550','#363e49','#95a7aa','#6a6570','#b9cecc'), // spiders and skeletons at the well
+ dungeon3:kit('oak-king','wood','oak','#40513b','#36352c','#9da479','#8a633e','#c3be62'), // overgrown burial hall
+ dungeon4:kit('frostford','ice','frost','#29475a','#344c5e','#86bfcf','#5b879a','#72ddf0'), // golem and wolves
+ dungeon5:kit('blue-mine','rail','mine','#253e5e','#293949','#829db6','#716352','#569ef0'), // blue crystal mine, wolf den
+ dungeon6:kit('white-fortress','ashlar','fortress','#526271','#404a56','#aebcc7','#566e87','#bdddf2'), // skeletal garrison
+ dungeon7:kit('north-watch','slate','watch','#383b60','#313653','#848cbb','#626d84','#9a8bfa'), // isolated pack and ice golems
+ dungeon8:kit('forgotten-archive','mosaic','archive','#443e52','#3b3d4c','#a194ab','#725a53','#af8bed'), // sentinel archive
+ dungeon9:kit('shattered-moon','marble','moon','#553a5c','#45374f','#b29eb7','#866b89','#dfa0eb'), // wisp temple
+ dungeon10:kit('eternal-light','bands','crypt','#665740','#48423b','#b8a486','#9b7c49','#f8c46d'), // sentinel catacombs
+ dungeon11:kit('silent-judgment','basalt','judgment','#394451','#323f43','#8daca9','#535f62','#91d8c0'), // bones and silent guardians
+ dungeon12:kit('auralis-heart','geode','heart','#4b355d','#3b314e','#a384c5','#6c5793','#e193ff'), // arcane core
+ dungeon13:kit('buried-cistern','bricks','cistern','#675238','#3e4c47','#9fa998','#7c7052','#58d0bd'), // scarab reservoir
+ dungeon14:kit('scarlet-warren','sand','venom','#643b2c','#503832','#bb8167','#8d5338','#fb8d55'), // desert snake, scarlet refuge
+ dungeon15:kit('cracked-mirrors','polished','mirror','#55495d','#413748','#c1a8ac','#936e60','#ffb3cf'), // wisps and root guardian
+ dungeon16:kit('broken-aqueduct','sandstone','aqueduct','#675740','#50443a','#bd9d71','#8d6640','#83d5d8'), // sentinel and fallen knight
+ dungeon17:kit('extinguished-sun','obsidian','orrery','#47364c','#322c40','#a078a2','#8a6354','#ed9c66') // void, extinguished sun
+});

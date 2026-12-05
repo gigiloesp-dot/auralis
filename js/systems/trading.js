@@ -1,17 +1,37 @@
-import {itemDefinition,itemCount} from '../equipment/items.js';
+import {npcShopCategory} from '../npc/shopCategories.js';
+import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
+import {TOWNS} from '../world/towns.js';
+import {itemDefinition,itemCount,ITEM_DEFS,addItem} from '../equipment/items.js';
+import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
+export const merchantSellsPotions=npc=>npcShopCategory(npc)==='consumables';
 const funds=hero=>Number.isSafeInteger(hero.gold)&&hero.gold>=0?hero.gold:0;
-export function buyPotion(hero,resource){
- if(!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
+export function buyPotion(hero,resource,npc){
+ if(npc!==undefined&&!merchantSellsPotions(npc)||!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
  const quantity=Number.isSafeInteger(hero.potions?.[resource])?Math.max(0,hero.potions[resource]):0;
  if(quantity>=POTION_LIMIT)return {ok:false,reason:'limit'};
  if(funds(hero)<POTION_PRICE)return {ok:false,reason:'funds'};
  hero.gold=funds(hero)-POTION_PRICE;hero.potions??={hp:0,mp:0};hero.potions[resource]=quantity+1;
  return {ok:true};
 }
+export function merchantReturnScroll(npc){
+ const town=Object.hasOwn(TOWNS,npc?.townId)?TOWNS[npc.townId]:null;
+ if(!town||npc.region!==town.region||!merchantSellsPotions(npc))return null;
+ return {id:returnScrollId(town.id),rarity:'common',price:RETURN_SCROLL_PRICE};
+}
+export function buyReturnScroll(hero,npc){
+ const offer=merchantReturnScroll(npc);
+ if(!offer||!hero||hero.region!==npc.region)return {ok:false,reason:'invalid'};
+ if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
+ return {ok:true,price:offer.price,id:offer.id};
+}
 export function materialPrice(item){
  const definition=itemDefinition(item);if(!definition||definition.slot)return 0;
+ if(Number.isSafeInteger(definition.saleValue)&&definition.saleValue>=0)return definition.saleValue;
  return {common:1,uncommon:2,rare:4,epic:8,legendary:16}[item.rarity||'common']||1;
 }
 export function sellMaterial(hero,index,quantity=1){
@@ -21,4 +41,64 @@ export function sellMaterial(hero,index,quantity=1){
  const remaining=itemCount(item)-quantity;
  if(remaining)item.quantity=remaining;else hero.inventory.splice(index,1);
  hero.gold=funds(hero)+price*quantity;return {ok:true,gold:price*quantity};
+}
+
+const rarityValue={common:1,uncommon:2,rare:4,epic:9,legendary:25};
+export function equipmentPrice(item){
+ const definition=itemDefinition(item);if(!definition?.slot)return 0;
+ return Math.round((25+definition.level*definition.level*12+(definition.attack||0)*8+(definition.defense||0)*10)*(rarityValue[item.rarity||'common']||1));
+}
+function buildGearTier(hero,category,{minLevel,maxLevel,legendary}){
+ const cap=Math.min(42,maxLevel||42,Math.max(minLevel||1,(hero.level||1)+3));
+ const stock=[],levelRequired=minLevel||1;
+ const offer=(id,rarity)=>({id,rarity,offerId:id+':'+rarity,price:equipmentPrice({id,rarity}),minLevel:levelRequired});
+ for(const slot of EQUIPMENT_SLOTS){
+  if(category!==(slot==='weapon'?'weapon':'armor'))continue;
+  const options=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot===slot&&d.level<=cap&&(!d.allowedClasses||d.allowedClasses.includes(hero.classId))).sort((a,b)=>b[1].level-a[1].level);
+  if(options.length)for(const rarity of ['common','uncommon','rare'])stock.push(offer(options[0][0],rarity));
+ }
+ if(category==='weapon'&&legendary&&(hero.level||1)>=levelRequired){
+  const option=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot==='weapon'&&d.level<=Math.min(42,maxLevel||42)&&d.allowedClasses?.includes(hero.classId)).sort((a,b)=>b[1].level-a[1].level)[0];
+  if(option)stock.push(offer(option[0],'legendary'));
+ }
+ return stock;
+}
+export function merchantStock(hero,npc){
+ const category=npcShopCategory(npc);
+ if(category!=='weapon'&&category!=='armor')return [];
+ const tiers=[{minLevel:npc.minLevel,maxLevel:npc.maxLevel,legendary:(npc.roles||[npc.role]).includes('specialMerchant')},...(npc.additionalGearTiers||[])];
+ const offers=new Map();
+ for(const tier of tiers)for(const offer of buildGearTier(hero,category,tier)){
+  const existing=offers.get(offer.offerId);
+  if(!existing||offer.minLevel<existing.minLevel)offers.set(offer.offerId,offer);
+ }
+ return [...offers.values()];
+}
+export function buyEquipment(hero,npc,offerId){
+ const offer=merchantStock(hero,npc).find(item=>item.offerId===offerId);
+ if(!offer)return {ok:false,reason:'invalid'};
+ if((hero.level||1)<offer.minLevel)return {ok:false,reason:'level'};
+ if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity}))return {ok:false,reason:'full'};
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;return {ok:true,price:offer.price};
+}
+export function sellItem(hero,index,quantity=1){
+ const item=hero.inventory?.[index],definition=itemDefinition(item);
+ if(!definition)return {ok:false,reason:'invalid'};
+ if(!definition.slot)return sellMaterial(hero,index,quantity);
+ if(!Number.isInteger(index)||quantity!==1)return {ok:false,reason:'invalid'};
+ const gold=Math.max(1,Math.floor(equipmentPrice(item)*.25));
+ if(!Number.isSafeInteger(funds(hero)+gold))return {ok:false,reason:'invalid'};
+ hero.inventory.splice(index,1);hero.gold=funds(hero)+gold;return {ok:true,gold};
+}
+// UI trades are committed to browser storage before success is announced.
+// Pure pricing/buy/sell operations remain reusable without a persistence backend.
+export function commitTrade(hero,operation,persist){
+ const before={gold:hero.gold,potions:hero.potions?{...hero.potions}:undefined,inventory:hero.inventory?.map(item=>({...item}))};
+ let result;
+ try{result=operation();if(!result?.ok)return result||{ok:false,reason:'invalid'};if(persist()!==false)return result;}catch{}
+ hero.gold=before.gold;if(before.potions===undefined)delete hero.potions;else hero.potions=before.potions;
+ if(before.inventory===undefined)delete hero.inventory;else hero.inventory=before.inventory;
+ return {ok:false,reason:'storage'};
 }
