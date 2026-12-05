@@ -20,7 +20,7 @@ test('approved Cannon B and outfit A have real unique compact icon assets',()=>{
   if(def.slot==='weapon')assert.deepEqual(fittedCannoneerItemArt(item,def),art);
   else assert.equal(fittedCannoneerItemArt(item,def,'mage'),null);
  }
- assert.equal(fittedCannoneerItemArt({id:'weapon_cannoneer_1'},{slot:'weapon'},'cannoneer'),null);
+ assert.equal(fittedCannoneerItemArt({id:'weapon_cannoneer_1'},{slot:'weapon'},'cannoneer').key,'weapon-tier-1');
 });
 test('common item art and shop summary preserve the same Cannoneer icon',()=>{
  const prior=globalThis.document;

@@ -1,6 +1,6 @@
 import {CANNONEER_OUTFIT_KEY,CANNONEER_OUTFIT_SLOTS,cannoneerOutfitAPose} from './animations/cannoneerOutfitA.js';
 import {CannoneerStarterWardrobe} from './CannoneerStarterWardrobe.js';
-import {CANNONEER_GAIT_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose,cannoneerShotPose} from './animations/cannoneerGait.js';
+import {CANNONEER_GAIT_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose,cannoneerShotPose,cannoneerGaitWardrobePage} from './animations/cannoneerGait.js';
 import {itemDefinition} from '../equipment/items.js';
 import {CANNONEER_SKILL_KEY,cannoneerSkillPose} from './animations/cannoneerSkillPoses.js';
 import {paintCannoneerSkill} from './animations/cannoneerSkillVfx.js';
@@ -144,7 +144,8 @@ export class PaintedActor{
   this.currentFrame=frame;this.poseBank=drawn.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
   this.cannoneerMuzzle=armed?(drawn.muzzle??drawn.anchors?.muzzle):null;
   this.cannoneerSkill=ability;
-  const liveFit=this.wardrobe?.update(fitting?null:drawn.anchors,{direction,armed});
+  const frames=gaitReady&&drawn.key===CANNONEER_GAIT_KEY?cannoneerGaitWardrobePage(drawn,pace,this.entry.scale,armed):null;
+  const liveFit=this.wardrobe?.update(fitting?null:drawn.anchors,{direction,armed,frames});
   this.cannoneerPaintedOutfit=!!fitting;
   this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,fittedSlots:fitting?CANNONEER_OUTFIT_SLOTS:liveFit,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
   if(ability){

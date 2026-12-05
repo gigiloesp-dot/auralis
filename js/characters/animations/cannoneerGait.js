@@ -42,3 +42,12 @@ export function cannoneerShotPose(direction,progress,impact,scale){
  const frame=Math.round(phase*(CANNONEER_SHOT_FRAMES-1));
  return art(SHOT_IDLE+d*CANNONEER_SHOT_FRAMES+frame,'attack',scale);
 }
+
+export function cannoneerGaitWardrobePage(drawn,pace,scale,armed){
+ const index=Number(drawn.frame);
+ const start=drawn.bank==='attack'?SHOT_IDLE:pace?(armed?ARMED_IDLE:0)+8:index;
+ const length=drawn.bank==='attack'?CANNONEER_SHOT_FRAMES:pace?(armed?CANNONEER_ARMED_FRAMES:CANNONEER_BARE_FRAMES):1;
+ const local=(index-start)%length;
+ const first=index-local%4;
+ return Array.from({length:Math.min(4,length-local+local%4)},(_,i)=>art(first+i,drawn.bank,scale));
+}
