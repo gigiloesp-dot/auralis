@@ -32,7 +32,15 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     if(body.texture.key!==ARCHER_REFRESH_KEY||body.frame.name!==expected.frame)throw Error('wrong skin/frame: '+dir+' '+state+' '+body.frame.name+' expected '+expected.frame);
     for(const slot of slots){
      const n=w.views[slot];
-     if(!w.drawn.has(slot)||a.layers.slots[slot].visible||!n.visible||n.frame.name!==slot+'/'+expected.frame||n.scaleX!==body.scaleX||n.originY!==body.originY||n.rotation!==body.rotation)
+     const fitted=slot==='chest'?(()=>{
+      const {x,y}=expected.anchors.neck,dx=n.x-body.x,dy=n.y-body.y;
+      const c=Math.cos(body.rotation),s=Math.sin(body.rotation);
+      const scaleX=n.scaleX/body.scaleX;
+      const collarX=dx*c+dy*s+(n.scaleX-body.scaleX)*x*.5;
+      const collarLift=(dx*s-dy*c-(n.scaleY-body.scaleY)*y*.5)/body.scaleY;
+      return scaleX>1.03&&scaleX<1.08&&Math.abs(collarX)<.01&&collarLift>=1.34&&collarLift<=2.11;
+     })():n.scaleX===body.scaleX&&n.scaleY===body.scaleY&&n.x===body.x&&n.y===body.y;
+     if(!w.drawn.has(slot)||a.layers.slots[slot].visible||!n.visible||n.frame.name!==slot+'/'+expected.frame||!fitted||n.originY!==body.originY||n.rotation!==body.rotation)
       throw Error('unfitted slot: '+slot+' '+dir+' '+state+' '+expected.frame);
     }
     const grip=a.layers.anchors[state==='special'||state==='attack'?'leftHand':'rightHand'],bow=a.layers.starterBowArt;
