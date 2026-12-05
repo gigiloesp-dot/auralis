@@ -17,7 +17,7 @@ test('all six classes receive existing level-one gear and 5 of each potion, with
   const r=claimStarterGift(h,0,ok);
   assert.equal(r.ok,true);
   assert.deepEqual(h.equipment,oldGear);
-  assert.deepEqual(h.inventory,['chest_0','gloves_0','pants_0','boots_0','weapon_'+classId+'_0'].map(item));
+  assert.deepEqual(h.inventory,['chest_0','gloves_0','pants_0','boots_0','weapon_'+classId+'_0',...(classId==='paladin'?['paladinStarterShield']:[])].map(item));
   assert.deepEqual(h.potions,{hp:5,mp:7});
   for(const entry of r.reward.items)assert.equal(itemDefinition(entry).level,1);
   assert.equal(equipItem(h,4).ok,true);

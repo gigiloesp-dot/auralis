@@ -8,6 +8,7 @@ import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
 export const INVENTORY_CAPACITY=60;
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
+ paladinStarterShield:{name:'Щит послушницы',names:{en:'Novice shield',es:'Escudo de novicia'},slot:'shield',defense:2,level:1,allowedClasses:['paladin']},
  rustySword:{name:'Ржавый меч',slot:'weapon',attack:7,level:1,allowedClasses:['warrior','paladin']},
  ironSword:{name:'Железный меч',slot:'weapon',attack:12,level:4,allowedClasses:['warrior','paladin']},
  leatherVest:{name:'Кожаный жилет',slot:'chest',defense:3,level:1},

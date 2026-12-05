@@ -14,8 +14,8 @@ test('eight-direction atlas animation creation is idempotent and death does not 
  assert.equal(createAssetAnimations(scene,'warrior',entry).length,16);createAssetAnimations(scene,'warrior',entry);assert.equal(animations.size,16);assert.equal(animations.get('warrior:death:n').repeat,0);assert.equal(animations.get('warrior:idle:n').repeat,-1);assert.deepEqual(animations.get('warrior:idle:n').frames,[{key:'warrior',frame:'n/0'},{key:'warrior',frame:'n/1'}]);
  scene.textures.exists=()=>false;assert.deepEqual(createAssetAnimations(scene,'missing',entry),[]);
 });
-test('all thirty combat skills have distinct safe vector icons',()=>{
- const icons=['warrior','archer','mage','paladin','assassin','cannoneer'].flatMap(id=>getSkills(id).map(skill=>skill.iconSvg));assert.equal(new Set(icons).size,30);for(const svg of icons){assert.match(svg,/^<svg /);assert.match(svg,/viewBox="0 0 48 48"/);assert.doesNotMatch(svg,/<script|onload=|https?:\/\/(?!www\.w3\.org)/);}
+test('all combat skills have distinct safe vector icons',()=>{
+ const icons=['warrior','archer','mage','paladin','assassin','cannoneer'].flatMap(id=>getSkills(id).map(skill=>skill.iconSvg));assert.equal(new Set(icons).size,icons.length);for(const svg of icons){assert.match(svg,/^<svg /);assert.match(svg,/viewBox="0 0 48 48"/);assert.doesNotMatch(svg,/<script|onload=|https?:\/\/(?!www\.w3\.org)/);}
 });
 
 test('sprite clips hold death frames, distinguish casts and restart consecutive attacks',async()=>{

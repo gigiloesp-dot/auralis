@@ -11,8 +11,8 @@ const repertoire={
   move('sword-backhand','sweep',1.03,-.83,-.12,49,blade,steel),
   move('sword-cleave','cleave',-.59,.32,.18,60,gold,steel)],
  paladin:[
-  move('oath-sweep','sweep',-.94,.77,.1,44,gold,sun),
-  move('oath-thrust','thrust',.12,0,.1,64,gold,sun),
+  move('oath-sweep','sweep',.50,-.43,.045,40,gold,sun),
+  move('oath-thrust','sweep',-.49,.41,.050,42,gold,sun),
   move('shield-bash','shield',0,0,.15,36,gold,sun)],
  assassin:[
   move('dagger-right','sweep',-.89,.57,.11,38,violet,lilac),

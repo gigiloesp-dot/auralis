@@ -101,6 +101,13 @@ export class CharacterEquipmentLayers{
    }else if(slot==='shield'){
     const stowed=pose.warriorGreatsword&&state==='attack';
     const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);
+    if(classId==='paladin'&&pose.registeredAnchors){
+     node.setPosition(p.x,cy).setRotation(pose.paladinShieldAngle||0);
+     plate(node,color,0,0,w*.76,h*.31);
+     node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(0,0,w*.13);
+     line(node,0xe9dcae,1.4,[[0,-h*.126],[0,h*.105]]);
+     continue;
+    }
     plate(node,color,p.x,cy,w*(dwarf?.65:.76),h*.31);
     node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(p.x,cy,w*.13);
     if(classId==='paladin')line(node,0xe9dcae,2,[[a.leftHand.x,a.leftHand.y-h*.17],[a.leftHand.x,a.leftHand.y+h*.06]]);
@@ -130,7 +137,8 @@ export class CharacterEquipmentLayers{
   if(basic?.move.id==='dagger-right'||basic?.move.id==='dagger-lunge')secondary.rotation=aim-.7;
   if(kind==='daggers'&&pose.daggerAngles){[primary.rotation,secondary.rotation]=pose.daggerAngles;}
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
-  const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:.36);
+  if(classId==='paladin'&&Number.isFinite(pose.paladinBladeAngle))primary.rotation=pose.paladinBladeAngle;
+  const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:classId==='paladin'?.29:.36);
   if(archerBow){
    this.drawStarterBow(primary,archerBow,aim,h);
   }else if(kind==='bow'){

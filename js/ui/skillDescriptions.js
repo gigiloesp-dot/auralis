@@ -1,3 +1,4 @@
+import {paladinRankValues,paladinPassiveRank,PALADIN_SKILL_RANGES} from '../skills/paladinExpansion.js';
 import {warriorRankValues,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
 import {assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
 import {archerRankValues} from '../skills/archerExpansion.js';
@@ -9,6 +10,17 @@ const TEXT={
 };
 export function skillDescription(skill,rank,effect,language='ru'){
  const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
+ if(skill.expansionFamily==='paladin'){
+  const v=paladinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
+  const utility={
+   paladinCleanse:t.heal+': '+v.cleanseHp+'%',
+   paladinSeal:t.absorb+': '+v.sealHp+'% · '+t.duration+': '+v.sealMs/1000+' '+s,
+   paladinOath:trio('Бонус ответного удара','Retaliatory hit bonus','Bonificación del golpe de respuesta')+': +'+v.oathDamage+'%',
+   paladinSanctuary:t.pulses+': 4 × '+v.sanctuaryHp+'% HP',
+   paladinBeacon:trio('Возврат максимальных ОМ','Maximum MP restored','PM máximos recuperados')+': '+v.beaconMp+'%',
+  };
+  if(utility[effect])return t.rank+' '+r+': '+utility[effect];
+ }
  if(skill.expansionFamily==='warrior'){
   const v=warriorRankValues(r),take=(ru,en,es)=>({ru,en,es}[language]||ru),s=t.seconds;
   const timed=(amount,seconds)=>amount+' · '+t.duration+': '+Number(seconds.toFixed(2))+' '+s;
@@ -51,6 +63,20 @@ const DETAILS={
 export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  const t=DETAILS[language]||DETAILS.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],index=skill.index,lines=[];
  const radius=n=>`${t.radius}: ${n} ${t.units}`;
+ if(skill.expansionFamily==='paladin'){
+  const v=paladinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=PALADIN_SKILL_RANGES[skill.effect], reach=n=>t.range+': '+n+' '+t.units;
+  const values={
+   paladinRam:[reach(range),t.stun+': '+v.ramMs+' '+t.ms],
+   paladinArc:[reach(range),t.targets+': 5'],
+   paladinCleanse:[t.heal+': '+Math.round(hero.maxHp*v.cleanseHp/100*(1+.03*paladinPassiveRank(hero,'mercy')))+' HP'],
+   paladinOath:[trio('5 сек. для получения урона; затем 5 сек. для ответного удара.','5 sec. to take damage; then 5 sec. to land the retaliatory hit.','5 s para recibir daño; luego 5 s para dar el golpe de respuesta.')],
+   paladinLance:[reach(range),t.targets+': 4'],
+   paladinSanctuary:[radius(v.sanctuaryRadius),t.wave+': 1 '+t.s],
+   paladinBell:[radius(118),t.targets+': 5',t.speed+': 55% · '+v.bellSlowMs/1000+' '+t.s],
+   paladinVerdict:[reach(range),t.targets+': 5',trio('Удары','Strikes','Golpes')+': 34 / 34 / 62%'],
+  };
+  return values[skill.effect]||[];
+ }
  if(skill.expansionFamily==='warrior'){
   const v=warriorRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=WARRIOR_SKILL_RANGES[skill.effect],u=t.units;
   const reach=n=>t.range+': '+n+' '+u;
@@ -109,7 +135,7 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
  if(index===1&&classId==='mage')lines.push(`${t.nearbySlow}: 55% · 1.5 ${t.s} · ${radius(100)}`);
  if(index===1&&classId==='cannoneer')lines.push(`${t.nearbySlow}: 55% · ${Number((.7+r*.1).toFixed(1))} ${t.s} · ${radius(80)}`);
  if(index===3&&classId==='paladin')lines.push(`${t.auraDamage}: ${Math.max(1,Math.round((hero.stats?.intelligence||5)*.3+r*2))} · ${radius(110)}`);
- if(index===2&&classId==='paladin')lines.push(`${t.heal}: ${Math.round(hero.maxHp*(.2+r*.04))} HP`);
+ if(index===2&&classId==='paladin')lines.push(`${t.heal}: ${Math.round(hero.maxHp*(.2+r*.04)*(1+.03*paladinPassiveRank(hero,'mercy')))} HP`);
  if((classId==='mage'&&index===0)||(classId==='assassin'&&index===2))lines.push(`${t.periodic}: ${Math.max(2,r*3)} · ${3+r} ${t.s}`);
  if(classId==='mage'&&index===2)lines.push(`${t.speed}: 55%`);
  if(classId==='archer'&&index===1)lines.push(radius(45));
@@ -131,6 +157,17 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
 }
 
 export function passiveRankDescription(key,r,language='ru',classId='archer'){
+ if(classId==='paladin'){
+  const values={
+   shieldTraining:[`+${4*r}% к третьему автоудару`,`+${4*r}% to the third basic hit`,`+${4*r}% al tercer golpe normal`],
+   bulwark:[`−${2*r}% входящего физического урона`,`−${2*r}% incoming physical damage`,`−${2*r}% de daño físico recibido`],
+   mercy:[`+${3*r}% к трём лечащим навыкам`,`+${3*r}% from the three healing skills`,`+${3*r}% de curación de las tres habilidades`],
+   discipline:[`−${r} ОМ за Защиту веры и Печать стойкости`,`−${r} MP for Faith Guard and Seal of Resolve`,`−${r} PM para Guardia de fe y Sello de firmeza`],
+   radiance:[`+${2*r}% урона магическими попаданиями`,`+${2*r}% magic hit damage`,`+${2*r}% de daño de impactos mágicos`],
+   lastLight:[`−${5*r}% магического урона · 3 сек. · перезарядка 24 сек.`,`−${5*r}% magic damage · 3 sec. · 24 sec. cooldown`,`−${5*r}% de daño mágico · 3 s · 24 s de recarga`],
+  };
+  return values[key]?.[language==='en'?1:language==='es'?2:0]||'';
+ }
  if(classId==='warrior'){
   const values={
    steadyGrip:[`+${4*r}% к третьему автоудару`,`+${4*r}% to the third basic hit`,`+${4*r}% al tercer golpe normal`],

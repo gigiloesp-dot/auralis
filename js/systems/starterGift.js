@@ -19,6 +19,7 @@ export function nextStarterGift(hero){
  if(!level||!hero)return null;
  const tier=stages[stage],ids=[...(tier.ids||[])];
  if(stage===0||stage===4)ids.push(equipmentForLevel(level,'weapon',hero.classId)[0]);
+ if(stage===0&&hero.classId==='paladin')ids.push('paladinStarterShield');
  if(stage===2)ids.push(equipmentForLevel(level,'ring')[0]);
  return {stage,level,gold:tier.gold,potions:tier.potions,
   items:ids.map(id=>({id,quantity:1,rarity:'common'}))};

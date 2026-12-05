@@ -1,3 +1,5 @@
+import {PALADIN_GAIT_KEY,paladinGaitPace,advancePaladinGait,paladinGaitPose} from './animations/paladinGait.js';
+import {paladinSkillPose} from './animations/paladinSkillPoses.js';
 import {SWORDSMAN_GREATSWORD_TEXTURE,swordsmanGreatswordPose,usesGreatswordVisual} from './animations/swordsmanGreatsword.js';
 import {SWORDSMAN_TEXTURE,swordsmanPace,swordsmanPose,advanceSwordsman} from './animations/swordsmanGait.js';
 import {SWORDSMAN_SKILL_TEXTURE,swordsmanSkillPose} from './animations/swordsmanSkillPoses.js';
@@ -36,7 +38,7 @@ export class PaintedActor{
  }
  update(state,angle,dt,pose={}){
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
-  const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(this.entry.refreshWarrior){this.updateRefreshedSwordsman(p,state,angle,dt,pose);return;}if(this.entry.refreshArcher&&this.scene.textures.exists(ARCHER_REFRESH_KEY)){this.updateRefreshedArcher(p.direction,state,angle,dt,pose);return;}if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
+  const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(this.entry.refreshPaladin){this.updateRefreshedPaladin(p.direction,state,angle,dt,pose);return;}if(this.entry.refreshWarrior){this.updateRefreshedSwordsman(p,state,angle,dt,pose);return;}if(this.entry.refreshArcher&&this.scene.textures.exists(ARCHER_REFRESH_KEY)){this.updateRefreshedArcher(p.direction,state,angle,dt,pose);return;}if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
   if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
   const gaitPace=state==='run'&&this.stride?archerGaitPace(pose.joystickMagnitude??0):null;
   const gaitKey=gaitPace&&(this.scene.textures.exists(archerGaitTexture(p.direction,gaitPace))?archerGaitTexture(p.direction,gaitPace):archerGaitTexture(p.direction,'walk'));
@@ -99,6 +101,26 @@ export class PaintedActor{
   const runAnchors=drawn?Object.fromEntries(Object.entries(drawn.anchors).map(([name,{x,y}])=>[name,{x:x*this.entry.scale,y:y*this.entry.scale}])):null;
   if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn||elfAttack?null:runAnchors,attackAnchors:attackDrawn||skillDrawn||elfAttack?runAnchors:null,daggerAngles:elfAttack?.daggerAngles},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
+ }
+ updateRefreshedPaladin(direction,state,angle,dt,pose){
+  const gaitReady=this.scene.textures.exists(PALADIN_GAIT_KEY);
+  const pace=state==='run'&&gaitReady?paladinGaitPace(pose.joystickMagnitude??0):null;
+  if(pace)this.paladinPhase=advancePaladinGait(this.paladinPhase??0,direction,pace,pose.travelDistance??0,angle);
+  const skill=state==='special'&&pose.skillId?paladinSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
+  const active=skill&&this.scene.textures.exists(skill.key)?skill:null;
+  const a=active||paladinGaitPose(direction,gaitReady?state:'idle',this.paladinPhase??0,pace,pose,this.entry.scale);
+  const sprite=this.sprite,painted=!!active||gaitReady,key=painted?a.key:this.entry.key,frame=painted?a.frame:'idle/'+direction;
+  if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
+  sprite.setOrigin(.5,painted?a.baseline:a.nativeBaseline);
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,s=this.entry.scale*(painted?2:1);
+  sprite.setScale(s,s*(1+breath));
+  if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
+  const fall=Math.min(1,this.deathTime/.5);
+  sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.055:0;
+  sprite.alpha=1-fall*.35;
+  if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!active)sprite.setTint(0xffedb5);else sprite.clearTint();
+  this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.paladinGaitPace=pace;this.paladinSkillFrame=active?.frame??null;
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,registeredAnchors:a.anchors,aimAngle:angle,paladinBladeAngle:a.bladeAngle,paladinShieldAngle:a.shieldAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
  }
  updateRefreshedSwordsman(p,state,angle,dt,pose){
   const hasAtlas=this.scene.textures.exists(SWORDSMAN_TEXTURE);
