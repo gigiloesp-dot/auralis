@@ -1,0 +1,38 @@
+# Equipment rendering: input-performance gate
+
+In Auralis v117 the Archer wardrobe used an entire 40-frame movement page to
+show one standing pose. It also compiled other directions in a background
+idle callback that could continue behind the character menu. These unnecessary
+jobs were confirmed. The player's specific complete Android freeze was not
+reproduced; the exact cause of that freeze is still unverified. Rings and
+amulets did not cause it independently in the browser fixture.
+
+In v118, loading an Archer or opening Character requires only the selected
+standing pose; movement pages are created on demand and reused across facings.
+The Swordsman's existing tier gear uses static textures and does not create
+runtime textures for walking or running. Art, stats and save data are unchanged.
+
+For other class outfitting:
+
+- Prefer static fitted sprites; if dynamic fitting is necessary, use bounded
+  packed pages. Never redraw or upload new textures every frame. Release stale
+  pages after equipment changes.
+- Do not prepare unused movement pages while loading a character, idle,
+  or while a menu is open. The Character preview needs only a standing pose.
+- Exercise all released tiers with each piece alone, matching and mixed
+  outfits, jewelry, and both movement speeds in eight directions. Test a
+  saved slot and menu interactions, not only a newly created character.
+- Measure cold creation separately from a repeated loop, and require zero
+  texture uploads once the same movement frames have already been visited.
+- Chromium emulation is a regression check, not physical Android acceptance.
+
+v118 test matrix: 11 tiers per class, 55 isolated pieces, 11 mixed sets and
+11 Character panel opens for each of Archer and Swordsman. Each class
+rendered 25,861 checked poses. No repeated movement uploads on either
+class; the Swordsman also had zero cold movement uploads. The test slot
+with level-21 chest and pants, a level-27 bow, a ring and an amulet was
+saved, loaded again, and its Character panel opened.
+
+Tests: `tests/browser-tier-equipment-input-cost.cjs`,
+`tests/browser-archer-tier-cache.cjs`,
+`tests/browser-swordsman-tier-equipment.cjs`.
