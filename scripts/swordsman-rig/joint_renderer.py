@@ -210,7 +210,7 @@ class PoseRig:
   sway=(.85 if run else .55)*sin(2*pi*p)
   loc=self.pelvis+v((sway*(1-abs(self.dx)),height))
   forward=self.dx if abs(self.dx)>.1 else 0
-  lean=forward*((.102 if run else .020)+(.008 if run else .006)*sin(2*pi*p))
+  lean=forward*((getattr(self,'leanRun',.102) if run else getattr(self,'leanWalk',.020))+(.008 if run else .006)*sin(2*pi*p))
   footSign=1 if self.dx>0 else -1
   offsets=[(p+i*.5)%1 for i in range(2)]
   (skeleton, h0)=assassin_skeleton(p,run)
@@ -222,7 +222,7 @@ class PoseRig:
    hip,knee,ankle,toe=baseAnchors[i]
    if profile:
     ua,ar,contact,planted=assassin_foot(q,run)
-    z=(contact[0]-111.)*.89;lift=(238-contact[1])*.91
+    z=(contact[0]-111.)*getattr(self,'stepReach',.89);lift=(238-contact[1])*(getattr(self,'stepLiftRun',.91) if run else getattr(self,'stepLiftWalk',.91))
     footTilt=ar*footSign
     pivot=ankle-toe
     # Roll about the same heel → toe contact without changing foot length.
@@ -278,7 +278,7 @@ class PoseRig:
    wave=cos(ph-.48)
    if profile:
     S=body(S0)+off
-    swing=footSign*wave*(.51 if run else .31)+lean
+    swing=footSign*wave*((getattr(self,'armRun',.51) if run else getattr(self,'armWalk',.31))*(1 if i==0 else getattr(self,'farArmFactor',1)))+lean
     flex=-footSign*(.64 if run else .39)
     E=S+rotate(E0-S0,swing)
     F=E+rotate(F0-E0,swing+flex)
