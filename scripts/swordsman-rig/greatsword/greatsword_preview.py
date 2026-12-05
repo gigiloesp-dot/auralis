@@ -76,6 +76,22 @@ def shape_world(direction,move,t):
  # Anchor single-handed shoulder poses at the actual painted fist too.
  hv=used[0][-1]-u*(8*grip)
  return hv,u,loc,lean,grip,used,length
+def paint_starter_blade(draw,x):
+ # Painted in display coordinates only, following the approved plain steel
+ # reference: broad parallel edges, subtle center ridge, long rounded taper.
+ draw.polygon([x(9,-10.8),x(103,-10.3),x(117,-7.2),x(126,-3.6),x(132,0),
+               x(126,3.6),x(117,7.2),x(103,10.3),x(9,10.8)],
+              fill=(134,130,126,255),outline=(42,40,38,255),width=1)
+ draw.polygon([x(9,-9.6),x(103,-9.2),x(117,-6.2),x(126,-2.8),x(130,0),x(9,0)],
+              fill=(164,158,150,255))
+ draw.polygon([x(10,1),x(130,0),x(126,2.7),x(117,6.1),x(103,9.1),x(10,9.6)],
+              fill=(106,102,100,255))
+ draw.line((x(10,-9.4),x(103,-9),x(117,-6.1),x(126,-2.8),x(130,0)),
+           fill=(190,184,175,255),width=1)
+ draw.line((x(10,9.6),x(103,9.1),x(117,6.1),x(126,2.7),x(130,0)),
+           fill=(150,144,138,255),width=1)
+ draw.line((x(10,0),x(129,0)), fill=(202,195,186,255),width=1)
+
 def render_sword(im,H,U,length=1):
  down=v((-U[1],U[0]))
  x=lambda k,half=0:tuple(H+U*(k if k<9 else 9+(k-9)*length)+down*half)
@@ -84,12 +100,7 @@ def render_sword(im,H,U,length=1):
  d.polygon([x(-20,-3),x(-20,3),x(6,3),x(6,-3)],fill=(64,42,30,255),outline=(19,20,19,255),width=1)
  for z in range(-19,4,3):d.line((x(z,-2),x(z+1,2)),fill=(139,99,67,255),width=1)
  d.polygon([x(-25,0),x(-23,-4),x(-20,-4),x(-17,0),x(-20,4),x(-23,4)],fill=(146,125,83,255),outline=(35,32,26,255),width=1)
- blade=[x(9,-7.2),x(95,-8.5),x(117,-5.7),x(132,0),x(117,5.7),x(95,8.5),x(9,7.2)]
- d.polygon(blade,fill=(139,162,165,255),outline=(25,37,40,255),width=1)
- d.polygon([x(9,-6),x(95,-7.1),x(117,-4.5),x(129,0),x(10,0)],fill=(203,218,206,255))
- d.polygon([x(12,.6),x(117,1),x(125,0),x(117,4),x(96,6.6),x(12,5.8)],fill=(101,133,141,255))
- d.line((x(12,-5.5),x(94,-7),x(117,-4),x(129,0)),fill=(239,238,215,255),width=1)
- d.line((x(16,0),x(114,0)),fill=(168,185,173,255),width=1)
+ paint_starter_blade(d,x)
  d.polygon([x(7,-14),x(11,-12),x(10,-5),x(9,5),x(12,12),x(7,14),x(4,11),x(5,-11)],fill=(164,143,96,255),outline=(41,38,28,255),width=1)
  d.line((x(8,-11),x(8,11)),fill=(210,186,128,255),width=1)
 def segment_arm(seg,J):

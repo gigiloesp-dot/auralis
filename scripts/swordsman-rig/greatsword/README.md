@@ -1,3 +1,12 @@
 # Warrior greatsword motion
 
-Run `OPENBLAS_NUM_THREADS=1 python scripts/swordsman-rig/greatsword/export_greatsword.py /tmp/auralis-greatsword` from the repository with Pillow, NumPy and SciPy installed. Results are one trimmed atlas (copy to `assets/actors/heroes/base/swordsman-greatsword`) and socket data (copy to `js/characters/animations`). The 3 strikes use the approved left-hand reach and return; walking/running samples the same grounded gait for all eight facings. Weapon art is provisional, transcribed from the preview; a separate starter appearance can be approved later. In-game combat timing and gear definitions are unchanged.
+With Pillow, NumPy and SciPy installed, run these commands from `scripts/swordsman-rig`:
+
+```sh
+OPENBLAS_NUM_THREADS=1 python greatsword/export_greatsword.py /tmp/auralis-greatsword
+OPENBLAS_NUM_THREADS=1 python greatsword/export_starter_sword_art.py
+```
+
+The first command exports the trimmed atlas to copy to `assets/actors/heroes/base/swordsman-greatsword` and socket data to copy to `js/characters/animations`. The three strikes use the approved left-hand reach and return; walking/running samples the same grounded gait for all eight facings. These baked frames use the plain broad steel blade for all compatible swords to avoid duplicating the animation bank. No combat timing, socket calibration, or gear definitions are changed.
+
+The second command regenerates the standalone starter weapon world sprite (168 × 32, grip at 30,16, tip at 162,16, faces right at zero rotation) and the matching 96 × 96 item icon under `assets/equipment/warrior-starter`.

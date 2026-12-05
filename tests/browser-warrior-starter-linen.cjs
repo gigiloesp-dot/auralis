@@ -1,0 +1,91 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {chromium,devices}=require('playwright');
+const {launchOptions,startServer}=require('./browserHarness.cjs');
+const {resumeGame}=require('./panelNavigation.cjs');
+const slots=['chest','gloves','pants','boots','weapon'];
+const keys=['warrior-linen-a-chest','warrior-linen-a-gloves','warrior-linen-a-pants','warrior-linen-a-boots','warrior-greatsword-a'];
+(async()=>{
+ const host=process.env.AURALIS_URL?null:await startServer();
+ const browser=await chromium.launch(launchOptions);
+ try{
+ const p=await browser.newPage({...devices['Pixel 7'],viewport:{width:844,height:390},screen:{width:844,height:390}}),errors=[];
+ p.on('pageerror',err=>errors.push(err.message));
+ await p.goto(process.env.AURALIS_URL||host.url);
+ await p.locator('[data-menu-action=new]').tap();
+ await p.locator('.class-card:has(.hero-warrior)').tap();
+ await p.locator('input').fill('LinenQA');
+ await p.getByRole('button',{name:'Начать приключение',exact:true}).tap();
+ await p.waitForFunction(()=>!!window.Auralis?.game.scene.getScene('world').rig?.paintedActive);
+ await p.locator('#pause-btn').tap();await p.locator('[data-pause-action=inventory]').tap();
+ const bag=p.locator('#inventory-panel');
+ await bag.locator('[data-starter-gift]').tap();await bag.locator('[data-starter-gift-claim]').tap();
+ const portraits=[];
+ for(const key of keys){
+  const icon=bag.locator('.inventory-cell svg[data-fitted-art="'+key+'"]');
+  assert.equal(await icon.count(),1,key);portraits.push(await icon.evaluate(n=>n.innerHTML));
+  await icon.locator('..').locator('..').tap();
+  assert.equal(await bag.locator('.item-detail svg[data-fitted-art="'+key+'"]').evaluate(n=>n.innerHTML),portraits.at(-1));
+  await bag.getByRole('button',{name:'Надеть',exact:true}).tap();
+ }
+ await bag.locator('.inventory-heading button').tap();
+ if(!await p.locator('[data-pause-action=equipment]').isVisible())await p.locator('#pause-btn').tap();
+ await p.locator('[data-pause-action=equipment]').tap();
+ const panel=p.locator('#equipment-panel');
+ await p.waitForFunction(()=>document.querySelector('.equipment-avatar')?.dataset.previewStatus==='ready');
+ for(const [i,slot] of slots.entries()){
+  const icon=panel.locator('[data-equipment-slot="'+slot+'"] svg.item-art');
+  assert.equal(await icon.getAttribute('data-fitted-art'),keys[i],slot);
+  assert.equal(await icon.evaluate(n=>n.innerHTML),portraits[i],slot);
+ }
+ if(process.env.AURALIS_WARRIOR_LINEN_PNG)fs.writeFileSync(process.env.AURALIS_WARRIOR_LINEN_PNG,Buffer.from((await panel.locator('.equipment-avatar').getAttribute('src')).split(',')[1],'base64'));
+ await panel.locator('header button').tap();await resumeGame(p);
+ const fit=await p.evaluate(async()=>{
+  const s=Auralis.game.scene.getScene('world'),a=s.rig.painted,h=s.hero,w=a.layers.reference.linen;
+  const board=document.createElement('canvas');board.width=520;board.height=768;
+  const ctx=board.getContext('2d');ctx.fillStyle='#303830';ctx.fillRect(0,0,520,768);
+  let count=0,x=0,row=0;
+  function fit(state,angle,pose={},sample=false){
+   a.update(state,angle,.016,pose);const body=a.sprite;
+   if(!w.sprite.visible||w.slots.size!==4||!w.stamp.includes(String(body.frame.name)))throw Error('Missing fitted linen '+state+' '+String(body.frame.name));
+   if(['special','hurt'].includes(state)&&a.layers.reference.weaponImage?.texture.key!=='equipment-warrior-starter-greatsword')throw Error('Missing separate starter sword '+state);
+   if(sample){
+    const frame=body.frame,sc=body.scaleX/a.entry.scale,bx=x*130+65,by=row*192+166;
+    ctx.save();ctx.translate(bx,by);ctx.scale(.70,.70);
+    ctx.drawImage(frame.source.image,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,
+      (frame.x-frame.realWidth*body.originX)*sc,(frame.y-frame.realHeight*body.originY)*sc,frame.cutWidth*sc,frame.cutHeight*sc);
+    ctx.drawImage(w.render.canvas,-100,-224);
+    ctx.restore();x=(x+1)%4;if(!x)row++;
+   }
+   count++;
+  }
+  for(let di=0;di<8;di++){
+   const angle=di*Math.PI/4;
+   fit('idle',angle,{},di<4);
+   for(const joystickMagnitude of [.35,.96])for(const phase of [.05,.24,.50,.75]){
+    a.swordsmanPhase=phase;fit('run',angle,{joystickMagnitude,travelDistance:0},joystickMagnitude===.96&&phase===.24&&di<4);
+   }
+   for(let index=0;index<3;index++)for(const progress of [.15,.3,.56,.73,.96])
+    fit('attack',angle,{index,progress,impactAt:.63},di<4&&index===0&&[.3,.73].includes(progress));
+   for(let j=0;j<15;j++)for(const progress of [.2,.55,.88])fit('special',angle,{skillId:'warrior_'+j,progress});
+  }
+  const eq={...h.equipment};
+  for(const slot of ['chest','pants','boots','gloves']){
+   delete h.equipment[slot];a.update('idle',Math.PI/2,0);
+   if(w.slots.has(slot)||w.slots.size!==3)throw Error('Unequipped garment still rendered: '+slot);
+   h.equipment[slot]=eq[slot];
+  }
+  delete h.equipment.weapon;a.update('idle',Math.PI/2,0);
+  if(a.swordsmanGreatsword||a.layers.reference.weaponImage?.visible)throw Error('Unequipped weapon still visible');
+  h.equipment.weapon=eq.weapon;s.save();
+  return {count,board:board.toDataURL()};
+ });
+ assert.equal(fit.count,552);
+ if(process.env.AURALIS_WARRIOR_LINEN_BOARD)fs.writeFileSync(process.env.AURALIS_WARRIOR_LINEN_BOARD,Buffer.from(fit.board.split(',')[1],'base64'));
+ await p.reload();
+ await p.locator('[data-menu-action=continue]').tap();await p.locator('.slot-row').filter({hasText:'LinenQA'}).locator('button.primary').tap();
+ await p.waitForFunction(()=>Auralis.game.scene.getScene('world').rig?.painted?.layers?.reference?.linen?.slots.size===4);
+ assert.deepEqual(errors,[]);
+ console.log('PASS warrior level-1 chest, five identical icons, actual equipment preview, 552 fitted gait/attack/cast poses, mixed and unequipped pieces, and save/reload');
+ }finally{await browser.close();await host?.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

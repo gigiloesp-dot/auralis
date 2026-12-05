@@ -1,3 +1,4 @@
+import {WarriorLinenWardrobe,WARRIOR_LINEN_KEY,WARRIOR_LINEN_PIECES,WARRIOR_STARTER_SWORD,WARRIOR_STARTER_SWORD_TEXTURE} from './WarriorLinenWardrobe.js';
 import {WARRIOR_BOOT_PIVOTS} from './warriorBootPivots.js';
 import {ActorTextureCache} from '../assets/ActorTextureCache.js';
 import {warriorEquipmentArt} from '../assets/warriorEquipmentArt.js';
@@ -39,9 +40,14 @@ export class WarriorReferenceLayers{
   this.scene=scene;this.hero=hero;this.entry=entry;this.cache=textureCache(scene);this.records={};this.parts={};this.destroyed=false;this.front=scene.add.container(0,0);front.add(this.front);
   this.bodyWrapper=scene.add.container(0,0);parent.add(this.bodyWrapper);this.back=scene.add.container(0,0);this.bodyWrapper.add(this.back);this.bodyWrapper.add(body);
   this.arms={};this.visibleParts=0;
+  this.linen=new WarriorLinenWardrobe(scene,this.front,entry,hero);
  }
  request(){
-  for(const slot of SLOTS){const art=warriorEquipmentArt(this.hero,slot),old=this.records[slot];if(old?.art===art)continue;if(old){old.lease.release();delete this.records[slot];}if(art)this.records[slot]={art,lease:this.cache.acquire(art)};}
+  for(const slot of SLOTS){
+   const id=this.hero.equipment?.[slot]?.id;
+   const fitted=(this.scene.textures.exists(WARRIOR_LINEN_KEY)&&WARRIOR_LINEN_PIECES[slot]?.includes(id))||
+    (slot==='weapon'&&id===WARRIOR_STARTER_SWORD&&this.scene.textures.exists(WARRIOR_STARTER_SWORD_TEXTURE));
+   const art=fitted?null:warriorEquipmentArt(this.hero,slot),old=this.records[slot];if(old?.art===art)continue;if(old){old.lease.release();delete this.records[slot];}if(art)this.records[slot]={art,lease:this.cache.acquire(art)};}
  }
  get pending(){return Object.values(this.records).filter(r=>!this.scene.textures.exists(r.art.key)).length;}
  replaces(slot){return !!this.active?.has(slot);}
@@ -55,7 +61,14 @@ export class WarriorReferenceLayers{
   const newBody=!!this.entry.refreshWarrior,painted=pose.warriorPainted;
   const a=pose.warriorSockets??warriorSockets(this.entry,frame),native=pose.warriorSockets??WARRIOR_NATIVE_SOCKETS[frame],depth=WARRIOR_DEPTH[direction],scale=this.entry.scale;if(!a)return;
   this.back.setPosition(0,transform.y||0).setRotation(transform.rotation||0).setScale(1,transform.scaleY||1).setAlpha(state==='death'?.5:state==='hurt'?.7:1);this.front.setScale(1,transform.scaleY||1);
-  const available=slot=>{if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};
+  const linen=this.linen.update(frame,direction,state,pose,transform,a,this.bodyWrapper.list[1]);
+  for(const slot of linen)this.active.add(slot);
+  if(linen.size){
+   this.linen.sprite.setRotation(transform.rotation||0).setScale(scale,scale*(transform.scaleY||1)/(this.front.scaleY||1));
+   this.front.sendToBack(this.linen.sprite);this.visibleParts+=linen.size*3;
+  }
+  this.starterSword?.setVisible(false);
+  const available=slot=>{if(linen.has(slot))return false;if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};
   if(available('pants')){
    const waist=this.image('waist','pants','waist/'+direction);waist.setOrigin(.5,0).setPosition(a.hips.x,a.hips.y-14*scale).setDisplaySize((Math.abs(native.rightHip.x-native.leftHip.x)/(pose.warriorSockets?scale:1)+29)*scale,28*scale);
    for(const side of ['left','right'].sort((s,t)=>a[s+'Foot'].y-a[t+'Foot'].y)){
@@ -85,11 +98,19 @@ export class WarriorReferenceLayers{
   }
   this.weaponImage=null;
   if(pose.warriorGreatsword)this.active.add('weapon');
-  else if(available('weapon')){
+  else if(this.hero.equipment?.weapon?.id===WARRIOR_STARTER_SWORD&&this.scene.textures.exists(WARRIOR_STARTER_SWORD_TEXTURE)){
+   const n=this.starterSword??=this.scene.add.image(0,0,WARRIOR_STARTER_SWORD_TEXTURE).setOrigin(30/168,.5);
+   const parent=depth.rightNear?this.front:this.back;
+   parent.add(n);parent.bringToTop(n);
+   const striking=['attack','special'].includes(state)&&frame.startsWith('attack');
+   n.setPosition(a.rightHand.x,a.rightHand.y).setScale(scale).setVisible(true)
+    .setRotation(striking?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0)+(pose.basic?pose.basic.arc-(transform.rotation||0):0):Math.PI*idleAngles[direction]-Math.PI/2);
+   this.weaponImage=n;this.weaponTip=[162,16];this.active.add('weapon');this.visibleParts++;
+  }else if(available('weapon')){
    const n=this.image('sword','weapon',frame,!depth.rightNear),p=WARRIOR_SWORD_PIVOTS[frame];
    n.setOrigin(p.grip[0]/n.frame.realWidth,p.grip[1]/n.frame.realHeight).setPosition(a.rightHand.x,a.rightHand.y).setScale(scale*1.08).setRotation((['attack','special'].includes(state)&&frame.startsWith('attack')?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0)+(pose.basic?pose.basic.arc-(transform.rotation||0):0):Math.PI*idleAngles[direction])-p.angle);this.weaponImage=n;this.weaponTip=p.tip;
   }
-  const needArms=this.active.has('chest')||this.active.has('weapon');
+  const needArms=(this.active.has('chest')&&!linen.has('chest'))||this.active.has('weapon');
   if(needArms&&!newBody&&!this.armLease)this.armLease=acquireArms(this.scene,this.entry);else if(!needArms&&this.armLease){this.armLease.release();this.armLease=null;}
   if(this.armLease)for(const side of ['left','right'])if(depth[side+'Near']){
    const data=this.armLease.record.frames[frame+'/'+side];let n=this.arms[side];if(!n){n=this.scene.add.image(0,0,this.armLease.record.key,frame+'/'+side);this.front.add(n);this.arms[side]=n;}
@@ -107,5 +128,5 @@ export class WarriorReferenceLayers{
   }
  }
  weaponMuzzleScreen(){if(!this.weaponImage?.visible)return null;const n=this.weaponImage;return n.getWorldTransformMatrix().transformPoint(this.weaponTip[0]-n.displayOriginX,this.weaponTip[1]-n.displayOriginY,{});}
- destroy(){if(this.destroyed)return;this.destroyed=true;for(const r of Object.values(this.records))r.lease.release();this.records={};this.armLease?.release();this.armLease=null;this.front.destroy();this.back.destroy();this.bodyWrapper.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;for(const r of Object.values(this.records))r.lease.release();this.records={};this.armLease?.release();this.armLease=null;this.linen.destroy();this.front.destroy();this.back.destroy();this.bodyWrapper.destroy();}
 }
