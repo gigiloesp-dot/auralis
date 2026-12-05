@@ -16,7 +16,7 @@ async function swipe(cdp,fromX,fromY,toX,toY){
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch(launchOptions);
  try{
-  for(const [lang, width,height] of [['ru',844,390],['en',700,320],['es',915,412]]){
+  for(const [lang, width,height] of [['ru',824,284],['en',700,320],['es',915,412]]){
    const c=await browser.newContext({...devices['Pixel 7'],viewport:{width,height},screen:{width,height},reducedMotion:'reduce'});
    try{
     await c.addInitScript(lang=>localStorage.setItem('auralis_language',lang),lang);
@@ -38,7 +38,18 @@ async function swipe(cdp,fromX,fromY,toX,toY){
     assert.ok(sizes.sw>sizes.vw);
     assert.ok(sizes.sh<=sizes.h+2,JSON.stringify(sizes));
     const cdp=await c.newCDPSession(p);
-    const mid=box.y+box.height/2;
+    const layout=await rail.evaluate(r=>[...r.querySelectorAll('.skill-node')].map(e=>{
+     const b=e.getBoundingClientRect(),icon=e.querySelector('.skill-icon').getBoundingClientRect();
+     return {x:b.x,y:b.y,bottom:b.bottom,icon:icon.width,level:Number(e.querySelector('.skill-node-level').textContent.match(/\d+/)[0])};
+    }));
+    assert.equal(new Set(layout.map(p=>p.y)).size,2,'two rows');
+    assert.ok(layout[0].x===layout[1].x&&layout[2].x>layout[0].x&&layout[2].y===layout[0].y,'unlock order runs down each column');
+    assert.ok(layout.every((v,i)=>v.icon===26&&v.bottom<=box.y+box.height&&(!i||v.level>=layout[i-1].level)));
+    assert.equal(await p.locator('.skill-carousel-navigation,.skill-carousel-range,.skill-draft-footer').count(),0);
+    assert.ok((await p.locator('#skills-tab-active').boundingBox()).width<130);
+    assert.ok((await p.locator('.skill-heading').boundingBox()).height<=40);
+    assert.equal(await rail.evaluate(r=>getComputedStyle(r).scrollbarWidth),'none');
+    const mid=(layout[0].bottom+layout[1].y)/2;
     const points=()=>p.locator('.skill-heading span').innerText();
     const before=await points();
     await swipe(cdp,width-63,mid,78,mid);
@@ -53,10 +64,12 @@ async function swipe(cdp,fromX,fromY,toX,toY){
     assert.equal(await rail.evaluate(r=>r.scrollTop),0,'skill list has no vertical scroll');
     assert.ok(Math.abs((await rail.evaluate(r=>r.scrollLeft))-left)<35);
     const last=p.locator('[data-skill-id=archer_14]');
-    const next=p.locator('.skill-carousel-next');
-    for(let i=0;i<8&&!await next.isDisabled();i++)await next.tap();
-    assert.ok(await next.isDisabled(),'next disabled at the end');
-    assert.match(await p.locator('.skill-carousel-range').innerText(),/15\s*\/\s*15$/);
+    for(let i=0;i<5;i++){
+     if(await rail.evaluate(r=>r.scrollLeft>=r.scrollWidth-r.clientWidth-2))break;
+     await swipe(cdp,width-63,mid,78,mid);
+     await p.waitForTimeout(300);
+    }
+    assert.ok(await rail.evaluate(r=>r.scrollLeft>=r.scrollWidth-r.clientWidth-2),'touch reaches last column');
     const end=await rail.evaluate(r=>r.scrollLeft);
     await last.tap();
     await p.locator('.skill-popup-close').tap();
@@ -64,14 +77,19 @@ async function swipe(cdp,fromX,fromY,toX,toY){
     await p.locator('#skills-tab-passive').tap();
     assert.equal(await rail.locator('.skill-select').count(),6);
     assert.equal(await rail.evaluate(r=>r.scrollLeft),0,'passive tab opens at its own position');
-    await swipe(cdp,width-63,mid,78,mid);
-    await p.waitForFunction(()=>document.querySelector('.skill-carousel').scrollLeft>5);
+    assert.equal(await rail.evaluate(r=>new Set([...r.querySelectorAll('.skill-node')].map(n=>n.offsetTop)).size),2);
+    assert.equal(await rail.evaluate(r=>r.scrollWidth),await rail.evaluate(r=>r.clientWidth),'all six passives fit without swiping');
     await p.locator('#skills-tab-active').tap();
     assert.ok(Math.abs((await rail.evaluate(r=>r.scrollLeft))-end)<2,'active lane has independent scroll');
     await rail.focus();await rail.press('Home');
     assert.equal(await rail.evaluate(r=>r.scrollLeft),0);
     await rail.press('End');
     assert.equal(await rail.evaluate(r=>r.scrollLeft),end);
+    await rail.press('Home');
+    await rail.locator('.skill-node-plus:not(:disabled)').first().tap();
+    assert.equal(await p.locator('.skill-compact-toolbar .skill-save').isEnabled(),true);
+    await p.locator('.skill-compact-toolbar .skill-save').tap();
+    assert.equal(await p.locator('.skill-compact-toolbar .skill-save').isDisabled(),true);
     assert.deepEqual(errors,[]);
     if(process.env.AURALIS_SKILL_QA&&lang==='ru'){
      await rail.press('Home');
