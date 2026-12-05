@@ -52,11 +52,12 @@ export class WarriorReferenceLayers{
  }
  update(frame,direction,state,pose,transform){
   if(this.destroyed)return;this.request();for(const n of Object.values(this.parts))n.setVisible(false);for(const n of Object.values(this.arms))n.setVisible(false);this.visibleParts=0;this.active=new Set();
-  const a=warriorSockets(this.entry,frame),native=WARRIOR_NATIVE_SOCKETS[frame],depth=WARRIOR_DEPTH[direction],scale=this.entry.scale;if(!a)return;
+  const newBody=!!this.entry.refreshWarrior,painted=pose.warriorPainted;
+  const a=pose.warriorSockets??warriorSockets(this.entry,frame),native=pose.warriorSockets??WARRIOR_NATIVE_SOCKETS[frame],depth=WARRIOR_DEPTH[direction],scale=this.entry.scale;if(!a)return;
   this.back.setPosition(0,transform.y||0).setRotation(transform.rotation||0).setScale(1,transform.scaleY||1).setAlpha(state==='death'?.5:state==='hurt'?.7:1);this.front.setScale(1,transform.scaleY||1);
   const available=slot=>{if(!this.records[slot]||!this.scene.textures.exists(this.records[slot].art.key))return false;this.active.add(slot);return true;};
   if(available('pants')){
-   const waist=this.image('waist','pants','waist/'+direction);waist.setOrigin(.5,0).setPosition(a.hips.x,a.hips.y-14*scale).setDisplaySize((Math.abs(native.rightHip.x-native.leftHip.x)+29)*scale,28*scale);
+   const waist=this.image('waist','pants','waist/'+direction);waist.setOrigin(.5,0).setPosition(a.hips.x,a.hips.y-14*scale).setDisplaySize((Math.abs(native.rightHip.x-native.leftHip.x)/(pose.warriorSockets?scale:1)+29)*scale,28*scale);
    for(const side of ['left','right'].sort((s,t)=>a[s+'Foot'].y-a[t+'Foot'].y)){
     const hip=a[side+'Hip'],knee=a[side+'Knee'],foot=a[side+'Foot'],ankle=a[side+'Ankle'],leftHalf=native[side+'Hip'].x<native[(side==='left'?'right':'left')+'Hip'].x;
     for(const [part,from,to,width]of [['thigh',hip,knee,22],['shin',knee,ankle,18]]){
@@ -66,7 +67,7 @@ export class WarriorReferenceLayers{
    this.front.bringToTop(waist);
   }
   if(available('chest')){
-   const n=this.image('chest','chest',frame),neck=a.neck;const width=(Math.abs(native.rightShoulder.x-native.leftShoulder.x)+24)*scale;
+   const n=this.image('chest','chest',frame),neck=a.neck;const width=(Math.abs(native.rightShoulder.x-native.leftShoulder.x)/(pose.warriorSockets?scale:1)+24)*scale;
    n.setOrigin(.5,0).setPosition(neck.x,neck.y-5*scale).setDisplaySize(width,hypot(neck,a.hips)+14*scale).setRotation(Math.atan2(a.hips.y-neck.y,a.hips.x-neck.x)-Math.PI/2);
   }
   if(available('boots'))for(const side of ['left','right'].sort((s,t)=>a[s+'Foot'].y-a[t+'Foot'].y)){
@@ -86,10 +87,16 @@ export class WarriorReferenceLayers{
    n.setOrigin(p.grip[0]/n.frame.realWidth,p.grip[1]/n.frame.realHeight).setPosition(a.rightHand.x,a.rightHand.y).setScale(scale*1.08).setRotation((['attack','special'].includes(state)&&frame.startsWith('attack')?(Number.isFinite(pose.aimAngle)?pose.aimAngle:0)+(pose.basic?pose.basic.arc-(transform.rotation||0):0):Math.PI*idleAngles[direction])-p.angle);this.weaponImage=n;this.weaponTip=p.tip;
   }
   const needArms=this.active.has('chest')||this.active.has('weapon');
-  if(needArms&&!this.armLease)this.armLease=acquireArms(this.scene,this.entry);else if(!needArms&&this.armLease){this.armLease.release();this.armLease=null;}
+  if(needArms&&!newBody&&!this.armLease)this.armLease=acquireArms(this.scene,this.entry);else if(!needArms&&this.armLease){this.armLease.release();this.armLease=null;}
   if(this.armLease)for(const side of ['left','right'])if(depth[side+'Near']){
    const data=this.armLease.record.frames[frame+'/'+side];let n=this.arms[side];if(!n){n=this.scene.add.image(0,0,this.armLease.record.key,frame+'/'+side);this.front.add(n);this.arms[side]=n;}
    n.setTexture(this.armLease.record.key,frame+'/'+side).setOrigin(0,0).setScale(scale).setPosition((data.offset.x-96)*scale,(data.offset.y-this.entry.baselines[frame.split('/')[0]])*scale).setVisible(true);this.front.bringToTop(n);
+  }
+  if(needArms&&painted)for(const side of ['left','right'])if(depth[side+'Near']){
+   let n=this.arms[side];if(!n){n=this.scene.add.image(0,0,painted.key,side+'/'+painted.frame);this.front.add(n);this.arms[side]=n;}
+   n.setTexture(painted.key,side+'/'+painted.frame).setOrigin(.5,painted.baseline).setScale(scale*painted.pixelScale).setPosition(0,0).setVisible(true);
+   const body=this.bodyWrapper.list[1];if(body?.isTinted)n.setTint(body.tintTopLeft);else n.clearTint();
+   this.front.bringToTop(n);
   }
   if(available('gloves'))for(const side of ['left','right']){
    const hand=a[side+'Hand'],elbow=a[side+'Elbow'],half=native[side+'Hand'].x<native[(side==='left'?'right':'left')+'Hand'].x?'left':'right',n=this.image('glove-'+side,'gloves',half+'/'+direction);

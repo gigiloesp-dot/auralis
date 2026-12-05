@@ -78,7 +78,7 @@ export class HeroRig{
  update(dt,axis,attacking,angle,travelDistance){
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
   const dead=this.hero?.hp<=0,hurt=!dead&&(this.hero?.hurtUntil||0)>now;
-  const moving=['archer','assassin'].includes(this.classId)&&Number.isFinite(travelDistance)?travelDistance>.001:Math.hypot(axis.x,axis.y)>.08;
+  const moving=['archer','assassin','warrior'].includes(this.classId)&&Number.isFinite(travelDistance)?travelDistance>.001:Math.hypot(axis.x,axis.y)>.08;
   this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
   const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
   this.basicAttackMove=basic?.move.id||null;
