@@ -1,3 +1,4 @@
+import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from './PaladinStarterWardrobe.js';
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
 import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from './animations/assassinStarterDaggers.js';
 import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
@@ -64,6 +65,15 @@ export class CharacterEquipmentLayers{
    this.underlay.scaleY=this.root.scaleY;this.underlay.alpha=this.root.alpha;
   }
  }
+ placePaladinStarterArt(part,node,x,y,rotation,width,height,edge=1){
+  const scene=this.depthContext?.scene,art=PALADIN_WEAPON_ART[part],parent=node.parentContainer;
+  if(!parent||!scene?.textures.exists(art.key))return false;
+  this.paladinStarterArt??={};
+  const im=this.paladinStarterArt[part]??=scene.add.image(0,0,art.key).setOrigin(part==='sword'?.172:.5,part==='sword'?.5:.58);
+  if(im.parentContainer!==parent)parent.addAt(im,parent.getIndex(node)+1);
+  im.setPosition(x,y).setRotation(rotation).setDisplaySize(width*edge,height).setVisible(true);
+  return true;
+ }
  update(frame,direction,state,pose={},transform={}){
   if(this.destroyed)return;
   this.root.rotation=Number.isFinite(transform.rotation)?transform.rotation:0;
@@ -71,6 +81,7 @@ export class CharacterEquipmentLayers{
   if(this.depthContext)this.root.scaleY=Number.isFinite(transform.scaleY)?transform.scaleY:1;
   this.root.alpha=state==='death'?.5:state==='hurt'?.7:1;
   this.reference?.update(frame,direction,state,pose,transform);
+  for(const im of Object.values(this.paladinStarterArt||{}))im.setVisible(false);
   const a=this.anchors=bodyAttachments(this.entry,frame,direction,state,pose),h=a.height,w=a.width;
   const gear=this.hero?.equipment||{},classId=this.hero?.classId||'warrior';
   const light=['archer','assassin','mage'].includes(classId),dwarf=this.entry.bodyDwarf||this.entry.bodyType==='adult-dwarf';
@@ -103,11 +114,13 @@ export class CharacterEquipmentLayers{
     const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);
     if(classId==='paladin'&&pose.registeredAnchors){
      node.setPosition(p.x,cy).setRotation(pose.paladinShieldAngle||0);
+     if(item.item.id===PALADIN_STARTER_SHIELD)continue;
      plate(node,color,0,0,w*.76,h*.31);
      node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(0,0,w*.13);
      line(node,0xe9dcae,1.4,[[0,-h*.126],[0,h*.105]]);
      continue;
     }
+    node.setPosition(0,0).setRotation(0);
     plate(node,color,p.x,cy,w*(dwarf?.65:.76),h*.31);
     node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(p.x,cy,w*.13);
     if(classId==='paladin')line(node,0xe9dcae,2,[[a.leftHand.x,a.leftHand.y-h*.17],[a.leftHand.x,a.leftHand.y+h*.06]]);
@@ -123,6 +136,11 @@ export class CharacterEquipmentLayers{
   const splitDagger=daggerA&&!!this.depthContext;
   this.syncDaggerHiltNodes(splitDagger);
   this.placeGearDepth(kind,direction,!!valid('shield'),archerBow,pose.warriorGreatsword&&state==='attack');
+  if(classId==='paladin'&&pose.registeredAnchors&&gear.shield?.id===PALADIN_STARTER_SHIELD){
+   const node=this.slots.shield,shieldH=h*.28,edge=['e','w'].includes(direction)?.82:1;
+   if(!this.placePaladinStarterArt('shield',node,node.x,node.y,node.rotation,shieldH*57/82,shieldH,edge))
+    plate(node,0xa5744a,0,0,w*.67,shieldH);
+  }
   if(!weapon)return;if(this.reference?.replaces('weapon')){this.weapon.root.setVisible(false);return;}
   const hand=kind==='bow'&&(!pose.registeredAnchors||state==='attack'||pose.skillGesture)?a.leftHand:a.rightHand,attack=a.bank==='attack';
   primary.x=hand.x;primary.y=hand.y;secondary.x=a.leftHand.x;secondary.y=a.leftHand.y;
@@ -139,7 +157,10 @@ export class CharacterEquipmentLayers{
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   if(classId==='paladin'&&Number.isFinite(pose.paladinBladeAngle))primary.rotation=pose.paladinBladeAngle;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:classId==='paladin'?.29:.36);
-  if(archerBow){
+  if(classId==='paladin'&&gear.weapon.id===PALADIN_STARTER_SWORD&&pose.registeredAnchors&&
+    this.placePaladinStarterArt('sword',primary,primary.x,primary.y,primary.rotation,length/.81,length/.81*.28)){
+   this.muzzlePoint={x:length,y:0};
+  }else if(archerBow){
    this.drawStarterBow(primary,archerBow,aim,h);
   }else if(kind==='bow'){
    const radius=h*.22;
@@ -209,5 +230,5 @@ export class CharacterEquipmentLayers{
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();for(const im of Object.values(this.paladinStarterArt||{}))im.destroy();this.underlay?.destroy();this.root.destroy();}
 }
