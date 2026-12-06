@@ -2,7 +2,7 @@ import {itemCount} from '../equipment/items.js';
 import {groundDropDefinition,groundDropName} from '../loot/groundConsumables.js';
 import {itemArt} from './itemPresentation.js';
 import {RARITY_COLORS} from './itemIcons.js';
-import {gearRows,gearValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
+import {gearRows,gearRangeValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
 import {className} from '../characters/classes.js';
 const COPY={
  ru:{title:'Добыча',close:'Закрыть',pickup:'Взять',all:'Забрать всё',level:'Ур.',classes:'Класс',quantity:'Количество',picked:'Подобрано',full:'Инвентарь заполнен',potionCapacity:'Можно нести не более 99 зелий каждого вида',save:'Не удалось сохранить подбор',distance:'Предмет слишком далеко',missing:'Предмет уже подобран',expired:'Время подбора истекло',busy:'Подбор выполняется',blocked:'Подбор недоступен',common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный'},
@@ -51,7 +51,7 @@ export class LootPanel{
    const item=d.item,def=groundDropDefinition(item),rarity=itemUiRarity(item,def),color=RARITY_COLORS[rarity]||RARITY_COLORS.common,row=el('article',undefined,'loot-row auralis-card');row.dataset.lootId=d.id;row.dataset.rarity=rarity;row.style.borderColor=color;row.setAttribute('role','listitem');if(d===selected)row.setAttribute('aria-current','true');
    const art=itemArt(item,def,this.scene.hero.classId);art.querySelector('rect')?.setAttribute('stroke',color);const copy=el('div',undefined,'loot-copy'),name=el('strong',groundDropName(item,language));const meta=[itemRarityLabel(item,language,def)];if(def?.slot)meta.push(t.level+' '+def.level);meta.push('×'+itemCount(item));copy.append(name,el('small',meta.join(' · ')));
    if(def?.allowedClasses?.length)copy.append(el('small',t.classes+': '+def.allowedClasses.map(id=>className(id,language)).join(', '),'loot-classes'));
-   if(def?.slot){const effects=gearRows(item,this.scene.hero,language).filter(s=>s.value).map(({key,label,value})=>label+' '+gearValue(key,value,language,true));if(effects.length)copy.append(el('small',effects.join(' · '),'loot-gear-stats'));}
+   if(def?.slot){const effects=gearRows(item,this.scene.hero,language).filter(s=>s.value).map(({key,label,value,max})=>label+' '+gearRangeValue(key,value,max,language,true));if(effects.length)copy.append(el('small',effects.join(' · '),'loot-gear-stats'));}
    const pick=this.button(t.pickup,()=>{const r=this.loot.tryPickup(d.id);this.status.textContent=r.ok?t.picked+': '+groundDropName(r.item,language):t[r.reason]||t.blocked;this.update();},'pickup');pick.setAttribute('aria-label',t.pickup+': '+groundDropName(item,language));row.append(art,copy,pick);this.list.append(row);if(d.id===focus)pick.focus({preventScroll:true});
   }
   this.list.scrollTop=scroll;

@@ -80,6 +80,13 @@ export function equipmentItemStats(item,heroOrClass){
   defense:rounded(defense*protection*power*3),maxHpBonus:rounded(hp*power),attackSpeedBonus:speed,criticalChance:crit,
   ...(affix?LEGENDARY_AFFIXES[affix]:{})};
 }
+// The old weapon bonus is the floor. Jewelry and other fixed stats never roll.
+export const WEAPON_ATTACK_SPREAD=.30;
+export function weaponAttackRange(item,heroOrClass){
+ if(itemDefinition(item)?.slot!=='weapon')return {min:0,max:0};
+ const min=equipmentItemStats(item,heroOrClass).attack;
+ return {min,max:rounded(min*(1+WEAPON_ATTACK_SPREAD))};
+}
 export function equipmentStats(hero){
  const total={...ZERO_STATS};
  for(const [slot,item] of Object.entries(hero?.equipment||{})){

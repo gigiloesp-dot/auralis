@@ -1,4 +1,4 @@
-import {itemUiRarity,itemRarityLabel} from './gearLabels.js';
+import {itemUiRarity,itemRarityLabel,gearStatLabel,gearRangeValue} from './gearLabels.js';
 import {fittedCannoneerItemArt} from './cannoneerStarterItemArt.js';
 import {fittedMageItemArt} from './mageStarterItemArt.js';
 import {fittedPaladinItemArt} from './paladinStarterItemArt.js';
@@ -6,7 +6,7 @@ import {fittedWarriorItemArt} from './warriorStarterItemArt.js';
 import {fittedAssassinItemArt} from './assassinStarterItemArt.js';
 import {equipmentPrice,materialPrice} from '../systems/trading.js';
 import {className} from '../characters/classes.js';
-import {itemDefinition,itemName,itemCount} from '../equipment/items.js';
+import {itemDefinition,itemName,itemCount,weaponAttackRange} from '../equipment/items.js';
 import {itemIcon,itemIconKind,RARITY_COLORS} from './itemIcons.js';
 import {fittedArcherItemArt} from './archerStarterItemArt.js';
 const labels={
@@ -31,6 +31,7 @@ export function itemSummary(item,{language='ru',definition=itemDefinition(item),
  const t=labels[language]||labels.ru,rarity=itemUiRarity(item,definition),root=node('span',undefined,'item-summary');root.dataset.rarity=rarity;
  root.append(itemArt(item,definition,classId));const copy=node('span',undefined,'item-summary-copy');const title=node('strong',name,'item-summary-name');title.style.color=RARITY_COLORS[rarity]||RARITY_COLORS.common;copy.append(title);
  const requirements=[itemRarityLabel(item,language,definition),`${t.level} ${definition?.level||1}`];
+ if(definition?.slot==='weapon'){const {min,max}=weaponAttackRange(item,classId);if(max>0)requirements.push(gearStatLabel('attack',language)+' '+gearRangeValue('attack',min,max,language,true));}
  if(quantity!==undefined)requirements.push(`×${quantity}`);
  if(definition?.allowedClasses?.length)requirements.push(t.classes+': '+definition.allowedClasses.map(id=>className(id,language)).join(', '));
  copy.append(node('small',requirements.join(' · '),'item-summary-meta'));

@@ -3,7 +3,7 @@ import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiA
 import {className} from '../characters/classes.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
 import {itemArt,itemSaleText} from './itemPresentation.js';
-import {gearRows,gearValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
+import {gearRows,gearRangeValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
 import {RARITY_COLORS} from './itemIcons.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {INVENTORY_CAPACITY,itemName,itemDefinition,itemCount} from '../equipment/items.js';
@@ -79,11 +79,11 @@ export class InventoryPanel{
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / '+(def.stackLimit||100)]);
   if(town)props.push([scroll.destination,town.names[this.language]||town.names.ru]);
   const itemRows=wearable?gearRows(item,this.scene.hero,this.language):[];
-  for(const {key,label,value} of itemRows)if(value)props.push([label,gearValue(key,value,this.language,true)]);
+  for(const {key,label,value,max} of itemRows)if(value)props.push([label,gearRangeValue(key,value,max,this.language,true)]);
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
   for(const [k,v] of props)box.append(el('p',k+': '+v));
   if(town)box.append(el('p',scroll.rules));
-  if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(({key,value})=>[key,value]));for(const {key,label,value:newVal} of itemRows){const oldVal=previous[key]||0;if(oldVal||newVal){const diff=newVal-oldVal,fmt=(n,signed=false)=>gearValue(key,n,this.language,signed);const line=el('p',label+': '+fmt(oldVal)+' → '+fmt(newVal)+' ('+fmt(diff,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
+  if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(stat=>[stat.key,stat]));for(const {key,label,value:newVal,max:newMax=newVal} of itemRows){const {value:oldVal=0,max:oldMax=oldVal}=previous[key]||{};if(oldVal||newVal){const diff=newVal-oldVal,diffMax=newMax-oldMax,fmt=(n,m,signed=false)=>gearRangeValue(key,n,m,this.language,signed);const line=el('p',label+': '+fmt(oldVal,oldMax)+' → '+fmt(newVal,newMax)+' ('+fmt(diff,diffMax,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
   const actions=el('div',undefined,'item-actions');box.append(actions);
   const h=this.scene.hero;
   if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));

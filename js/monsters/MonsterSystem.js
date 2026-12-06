@@ -1,3 +1,4 @@
+import {heroAttackRange,rollAttack} from '../combat/heroAttackRange.js';
 import {CANNONBALL_IRON,CANNONBALL_VISUAL_SCALE,drawIronCannonball} from '../characters/CannonballArt.js';
 import {CANNONEER_CAST_DURATIONS,CANNONEER_SKILL_RANGES} from '../skills/cannoneerExpansion.js';
 import {castCannoneerSkill,cannoneerSelfEffects,cannoneerAimedWithoutTarget,cannoneerEvades,cannoneerDamageTaken,cannoneerEnemySpeed,cannoneerMissChance,clearCannoneerEffects} from '../combat/cannoneerSkillEffects.js';
@@ -275,11 +276,11 @@ export class MonsterSystem{
  }
  damage(multiplier=1,guaranteed=false,now=0,magicOverride){
   const attrs=derivedAttributes(this.hero),gear=equipmentStats(this.hero),magic=magicOverride??this.hero.classId==='mage',spec=combatSpec(this.hero.classId);
-  let attack=(12+this.hero.level*2+gear.attack+(magic?attrs.magicAttack:attrs.physicalAttack))*spec.attackMultiplier;
   // A held stick against a wall is not movement. Older/dev scene adapters
   // without a displacement sample retain their input-based interpretation.
   const moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
   const critical=guaranteed||Math.random()<(attrs.criticalChance+(gear.criticalChance||0)+assassinCriticalBonus(this.hero,this.buffs,now,magic)+(this.buffs.focus>now?20:0)+(moving?0:archerPassiveRank(this.hero,'style')))/100;
+  let attack=rollAttack(heroAttackRange(this.hero,magic,attrs,gear,spec));
   if(moving)attack*=1-(spec.movingPenalty||0);if(this.buffs.rage>now)attack*=1.35;
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical,criticalDamageBonus:gear.criticalDamageBonus||0})+(critical?Math.round((magic?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
