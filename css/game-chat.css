@@ -6,9 +6,11 @@
 #hud #combat-hud-strip .resource-bar{width:100%;height:11px;margin:0;border-radius:4px}
 #hud #combat-hud-strip .bar-text{font-size:9.5px;font-weight:750;line-height:10px;font-variant-numeric:tabular-nums}
 #hud #combat-hud-strip .bar-text:before{content:attr(data-resource);margin-right:4px;color:#fff4d9}
-#hud #hero-level{position:static;min-width:29px;font-size:10px;line-height:13px}
-#hud .hud-bottom{margin-left:-34px;margin-top:3px;gap:5px}
-#hud #coords{font-size:10px}
+#hud #hero-level{position:absolute;z-index:1;left:0;top:18px;box-sizing:border-box;width:29px;height:11px;min-width:0;font-size:8px;line-height:9px;border-radius:0 0 4px 4px;white-space:nowrap}
+#hud .hud-brand-row{display:flex;align-items:baseline;gap:7px;line-height:12px;width:100%;min-width:0}
+#hud #brand{flex:none}
+#hud #brand small{display:none}
+#hud #coords{min-width:0;font-size:9px;line-height:11px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 #hud #active-effects{top:68px;left:211px;width:108px}
 .game-chat-preview{width:100%;height:54px;min-width:44px;min-height:44px;padding:2px 3px;display:block;border:0;border-radius:4px;background:linear-gradient(90deg,#121a148c,#121a1439);text-align:left;color:#fff4d8;touch-action:manipulation;cursor:pointer;pointer-events:auto}
 .game-chat-preview:has(.chat-preview-rows:empty){background:transparent}

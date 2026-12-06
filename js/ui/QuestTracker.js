@@ -12,8 +12,8 @@ export class QuestTracker{
   this.onResize=()=>this.positionHud();window.addEventListener('resize',this.onResize);this.onPostUpdate=()=>this.update();scene.events.on('postupdate',this.onPostUpdate);
  }
  positionHud(){
-  const hud=this.hud,identity=document.getElementById('hud')?.getBoundingClientRect(),labels=document.querySelector('#hud .hud-bottom')?.getBoundingClientRect();
-  if(hud&&identity?.width){hud.style.left=identity.left+'px';hud.style.top=(Math.max(identity.bottom,labels?.bottom||0)+4)+'px';}
+  const hud=this.hud,identity=document.getElementById('hud')?.getBoundingClientRect();
+  if(hud&&identity?.width){hud.style.left=identity.left+'px';hud.style.top=(identity.bottom+4)+'px';}
  }
  get hud(){return this.scene.npcPanel?.journal||null;}
  select(id){const result=setTrackedQuest(this.scene.hero,id,{persist:()=>this.scene.save()});if(!result.ok)this.scene.notify?.(QUEST_NAV_TEXT[this.scene.language]?.storage||QUEST_NAV_TEXT.ru.storage);this.update(true);return result;}

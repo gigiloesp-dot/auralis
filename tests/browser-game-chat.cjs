@@ -29,6 +29,17 @@ const {launchOptions,startServer,openNpc}=require('./browserHarness.cjs');
     const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
     return {full:rect.left===0&&rect.right===innerWidth,bottom:rect.bottom===innerHeight,height:rect.height,border:style.borderTopWidth,passive:style.pointerEvents==='none',noText:el.querySelector('#xptext').hidden,outside:!el.closest('#hud'),topBars:document.querySelectorAll('.combat-resource-row .resource-bar').length};
    }),{full:true,bottom:true,height:4,border:'0px',passive:true,noText:true,outside:true,topBars:2});
+   const upperHud=await p.evaluate(()=>{
+    const s=Auralis.game.scene.getScene('world'),hero=s.hero,old={x:hero.x,y:hero.y,level:hero.level};
+    hero.x=20999;hero.y=20999;hero.level=56;s.refreshHud();
+    const box=id=>document.getElementById(id).getBoundingClientRect();
+    const p=box('hud-portrait'),lv=box('hero-level'),c=box('coords'),b=box('brand'),area=box('status'),hp=box('health'),hud=box('hud');
+    const coords=document.getElementById('coords');
+    const result={levelOnPortrait:lv.left===p.left&&lv.right===p.right&&lv.top>p.top+p.height/2&&lv.top<p.bottom&&lv.bottom<hp.top,
+     coordsBesideTitle:c.left>=b.right+4&&c.right<=hud.right&&c.top>=b.top&&c.bottom<=area.top&&coords.scrollWidth<=coords.clientWidth+1&&coords.textContent.includes('20999')};
+    Object.assign(hero,old);s.refreshHud();return result;
+   });
+   assert.deepEqual(upperHud,{levelOnPortrait:true,coordsBesideTitle:true});
    const asXP=await p.evaluate(async()=>{
     const s=Auralis.game.scene.getScene('world'),{xpForNextLevel}=await import('/js/systems/progression.js'),hero=s.hero,old=hero.xp;
     const max=xpForNextLevel(hero.level);hero.xp=Math.floor(max/2);s.refreshHud();
