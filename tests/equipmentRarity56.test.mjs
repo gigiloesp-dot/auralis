@@ -38,7 +38,7 @@ test('10% rises by each supported step; affixes are separate from base stats',()
  const first=a('common'),second=a('epic'),third=a('legendary',{affix:'vampirism2'});
  for(const key of ['defense','maxHpBonus']){close(second[key],first[key]*1.1);close(third[key],second[key]*1.1);}
  assert.equal(second.attackSpeedBonus,.005);assert.equal(second.criticalChance,.5);
- assert.equal(third.lifeSteal,.02);assert.equal(third.criticalDamageBonus,0);
+ assert.equal(third.lifeSteal,.03);assert.equal(third.criticalDamageBonus,0);
 });
 test('class scaling is strictly ordered, and only the active equipped variant contributes',()=>{
  const order=['paladin','warrior','assassin','archer','mage','cannoneer'];
@@ -64,7 +64,7 @@ test('gold monster reward rolls exactly one of four, is restricted to level requ
  assert.equal(SharedStorage.transfer(loaded,'withdraw',0,1).ok,true);
  assert.equal(equipItem(loaded,0).ok,true);assert.equal(Save.write(loaded,1),true);
  assert.equal(Save.load(1).equipment.weapon.affix,drop.affix);
- assert.equal(equipmentStats(loaded).lifeSteal,.02);
+ assert.equal(equipmentStats(loaded).lifeSteal,.03);
  assert.equal(normalizeEquipmentItem(item('weapon_archer_11','legendary',{affix:'vampirism2'}),{rng:()=>0}).affix,drop.affix);
  assert.equal(normalizeEquipmentItem(item('chest_3','legendary',{affix:'vampirism2'})).affix,undefined);
 });

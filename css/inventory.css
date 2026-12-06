@@ -77,3 +77,4 @@
 #inventory-panel .inventory-potions{display:flex;gap:8px;margin:0 0 6px}
 #inventory-panel .inventory-potion{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;background:#1a110c;border:1px solid #aa8555;border-radius:6px;color:#ffe7b0;font-size:12px}
 #inventory-panel .inventory-potion img{width:26px;height:26px;object-fit:contain}
+#inventory-panel .inventory-gold{margin-inline-start:auto;flex:none;color:#f3ce79;font-weight:700;font-size:clamp(11px,2.2vw,15px);white-space:nowrap}

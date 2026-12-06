@@ -1,17 +1,19 @@
+import {physicalSkillTick} from '../combat/heroAttackRange.js';
+import {skillDamagePercent} from '../combat/skillDamage.js';
 import {CANNONEER_AREAS,CANNONEER_SKILL_RANGES,CANNONEER_RELEASE,cannoneerRankValues,cannoneerPassiveRank} from '../skills/cannoneerExpansion.js';
 import {MAGE_AREAS,MAGE_SKILL_RELEASE,MAGE_SKILL_RANGES,mageRankValues,magePassiveRank} from '../skills/mageExpansion.js';
 import {paladinRankValues,paladinPassiveRank,PALADIN_SKILL_RANGES} from '../skills/paladinExpansion.js';
 import {warriorRankValues,WARRIOR_SKILL_RANGES} from '../skills/warriorExpansion.js';
-import {assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
+import {assassinRankValues,ASSASSIN_SKILL_RANGES} from '../skills/assassinExpansion.js';
 import {archerRankValues} from '../skills/archerExpansion.js';
 // Values describe the actual rank effects; class-specific protection is not shared.
 const TEXT={
- ru:{damage:'Базовый множитель урона',duration:'Длительность',seconds:'сек.',heal:'Восстановление HP',guard:'Снижение входящего урона',evade:'Шанс уклонения',rage:'Бонус урона',focus:'Обычные атаки без промахов; критический шанс +20%',rank:'Параметры ранга',blocks:'Блоков',absorb:'Щит от максимального HP',aura:'Лечение в секунду от максимального HP',trap:'Ловушка ожидает цель до 12 секунд',pulses:'Волны',delay:'Задержка'},
- en:{damage:'Base damage multiplier',duration:'Duration',seconds:'sec.',heal:'HP restored',guard:'Incoming damage reduction',evade:'Dodge chance',rage:'Damage bonus',focus:'Ordinary attacks cannot miss; critical chance +20%',rank:'Rank parameters',blocks:'Blocked hits',absorb:'Shield from maximum HP',aura:'Maximum HP healed per second',trap:'Trap waits for a target for up to 12 seconds',pulses:'Waves',delay:'Delay'},
- es:{damage:'Multiplicador de daño base',duration:'Duración',seconds:'seg.',heal:'HP recuperados',guard:'Reducción de daño recibido',evade:'Probabilidad de esquivar',rage:'Bonificación de daño',focus:'Los ataques normales no fallan; probabilidad de crítico +20%',rank:'Parámetros de rango',blocks:'Golpes bloqueados',absorb:'Escudo del HP máximo',aura:'HP máximo recuperado por segundo',trap:'La trampa espera un objetivo hasta 12 segundos',pulses:'Oleadas',delay:'Retraso'}
+ ru:{damage:'От полной физической атаки',duration:'Длительность',seconds:'сек.',heal:'Восстановление HP',guard:'Снижение входящего урона',evade:'Шанс уклонения',rage:'Бонус урона',focus:'Обычные атаки без промахов; критический шанс +20%',rank:'Параметры ранга',blocks:'Блоков',absorb:'Щит от максимального HP',aura:'Лечение в секунду от максимального HP',trap:'Ловушка ожидает цель до 12 секунд',pulses:'Волны',delay:'Задержка'},
+ en:{damage:'Of total physical attack',duration:'Duration',seconds:'sec.',heal:'HP restored',guard:'Incoming damage reduction',evade:'Dodge chance',rage:'Damage bonus',focus:'Ordinary attacks cannot miss; critical chance +20%',rank:'Rank parameters',blocks:'Blocked hits',absorb:'Shield from maximum HP',aura:'Maximum HP healed per second',trap:'Trap waits for a target for up to 12 seconds',pulses:'Waves',delay:'Delay'},
+ es:{damage:'Del ataque físico total',duration:'Duración',seconds:'seg.',heal:'HP recuperados',guard:'Reducción de daño recibido',evade:'Probabilidad de esquivar',rage:'Bonificación de daño',focus:'Los ataques normales no fallan; probabilidad de crítico +20%',rank:'Parámetros de rango',blocks:'Golpes bloqueados',absorb:'Escudo del HP máximo',aura:'HP máximo recuperado por segundo',trap:'La trampa espera un objetivo hasta 12 segundos',pulses:'Oleadas',delay:'Retraso'}
 };
 export function skillDescription(skill,rank,effect,language='ru'){
- const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skill.power+20*(r-1);let line;
+ const t=TEXT[language]||TEXT.ru,r=Math.max(1,Math.min(5,rank)),classId=skill.id.split('_')[0],power=skillDamagePercent(skill,r);let line;
  if(skill.expansionFamily==='cannoneer'){
   const v=cannoneerRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru);
   const timed=(line,ms)=>line+' · '+t.duration+': '+Number((ms/1000).toFixed(2))+' '+t.seconds;
@@ -160,7 +162,7 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
   return values[skill.effect]||[];
  }
  if(skill.expansionFamily==='assassin'){
-  const v=assassinRankValues(r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=ASSASSIN_SKILL_RANGES[skill.effect];
+  const v=assassinRankValues(r),power=skillDamagePercent(skill,r),trio=(ru,en,es)=>({ru,en,es}[language]||ru),range=ASSASSIN_SKILL_RANGES[skill.effect];
   const values={
    duskCut:[`${t.speed}: 55% · ${v.slowSeconds} ${t.s}`],
    smokeScreen:[],
@@ -169,7 +171,7 @@ export function skillAdditionalDetails(skill,rank,hero,language='ru'){
    quickCuts:[`${trio('Удары','Strikes','Golpes')}: 55 / 48 / 42% · ${t.wave}: 160 ${t.ms}`],
    hunterFocus:[],
    fadeCut:[`${trio('Рывок от цели','Retreat distance','Distancia de retroceso')}: ${v.retreat} ${t.units}`],
-   venomEcho:[`${t.targets}: 3 · ${radius(82)}`,`${t.periodic}: ${assassinVenomTick(hero?.level||1,skill.power,r)} · ${v.poisonSeconds} ${t.s}`],
+   venomEcho:[`${t.targets}: 3 · ${radius(82)}`,`${t.periodic}: ${hero ? physicalSkillTick(hero, power/100*v.poisonFactor) : Number((power*v.poisonFactor).toFixed(1)) + '%'} · ${v.poisonSeconds} ${t.s}`],
    sealBreak:[`${trio('При снятии печати','On consuming the seal','Al consumir el sello')}: +${v.ruptureBonus}%`],
    eclipseDance:[`${trio('Волны','Pulses','Oleadas')}: 3 × 48% · ${t.targets}: 5 · ${radius(range)} · 380 ${t.ms}`],
   };

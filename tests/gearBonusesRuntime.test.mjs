@@ -48,17 +48,18 @@ test('legendary crit is multiplicative only on a crit; life steal uses dealt HP 
  assert.equal(equipmentLifeSteal(h,3000,.02),59.5);assert.equal(h.hp,100);
  h.hp=0;assert.equal(equipmentLifeSteal(h,50,.02),0);assert.equal(h.hp,0);
  const legend=item('weapon_archer_11','legendary','vampirism2'),rows=gearRows(legend,'archer','ru').filter(r=>r.value);
- const affix=rows.find(x=>x.key==='lifeSteal');assert.equal(affix.value,.02);
- assert.equal(gearValue(affix.key,affix.value,'ru',true),'+2%');assert.ok(!rows.some(x=>x.key==='criticalDamageBonus'));
+ const affix=rows.find(x=>x.key==='lifeSteal');assert.equal(affix.value,.03);
+ assert.equal(gearValue(affix.key,affix.value,'ru',true),'+3%');assert.ok(!rows.some(x=>x.key==='criticalDamageBonus'));
 });
 
 test('the actual monster hit handler applies the saved vampirism affix',async()=>{
  const {MonsterSystem}=await import('../js/monsters/MonsterSystem.js');
  const hero=createCharacter({classId:'archer',level:56,hp:245,equipment:{weapon:item('weapon_archer_11','legendary','vampirism2')}});
  const m={id:'fixture',kind:{},alive:true,hp:100,maxHp:100,x:40,y:40};
- let changed=0;
+ let changed=0;const labels=[];
  const fight=Object.create(MonsterSystem.prototype);
- Object.assign(fight,{hero,buffs:{},scene:{},selected:m,monsters:[m],alertPack(){},label(){},persistHealth(){},syncAnnotations(){},select(){},onChange(){changed++;}});
+ Object.assign(fight,{hero,buffs:{},scene:{},selected:m,monsters:[m],alertPack(){},label(...args){labels.push(args);},persistHealth(){},syncAnnotations(){},select(){},onChange(){changed++;}});
  fight.hit(m,25,100,false,false);
- assert.equal(m.hp,75);assert.equal(hero.hp,245.5);assert.equal(changed,1);
+ assert.equal(m.hp,75);assert.equal(hero.hp,245.75);assert.equal(changed,1);assert.deepEqual(labels[0],[hero.x,hero.y,"+0,75","#88f39f",{size:11,offsetX:14}]);
+ hero.hp=hero.maxHp;labels.length=0;fight.hit(m,25,200);assert.equal(labels.length,1);
 });

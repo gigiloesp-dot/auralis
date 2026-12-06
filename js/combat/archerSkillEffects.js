@@ -51,7 +51,7 @@ export function castArcherExpansion(s,cast,target,now,range,retreat){
   const bonus=direct?far(m):1;
   s.strike(m,liveTime(),typeof value==='function'?t=>value(t)*bonus:value*bonus,false,projectile,t=>{
    if(direct)reward(s,t,liveTime());after(t);
-  },false,projectile?c:undefined);
+  },false,projectile?c:undefined,{skill:true});
  };
  if(effect==='veil'){
   s.buffs.archerVeil={until:now+5000,reduction:v.wardReduction/100};
@@ -65,7 +65,7 @@ export function castArcherExpansion(s,cast,target,now,range,retreat){
  }else if(effect==='venomArrow'){
   attack(target,multiplier,true,t=>{
    if(!t.alive)return;
-   const at=liveTime(),damage=Math.max(2,Math.round(s.damage(multiplier*v.poisonPerTick,false,at,false).damage));
+   const at=liveTime(),damage=Math.max(2,Math.round(s.damage(multiplier*v.poisonPerTick,false,at,false,true).damage));
    if(!t.poison||t.poison.until<=at||t.poison.damage<=damage)t.poison={damage,next:at+1000,until:at+v.poisonSeconds*1000,ticks:v.poisonSeconds};
    visual(s,t,37,c);
   });

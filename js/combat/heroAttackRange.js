@@ -10,3 +10,8 @@ export function heroAttackRange(hero,magic=false,attrs=derivedAttributes(hero),g
 export function rollAttack({min,max},random=Math.random){
  return max>min?min+(max-min)*Math.max(0,Math.min(1,random())):min;
 }
+
+export function physicalSkillTick(hero,coefficient){
+ const {min,max}=heroAttackRange(hero);
+ return Math.max(1,Math.round((min+max)*.5*coefficient));
+}

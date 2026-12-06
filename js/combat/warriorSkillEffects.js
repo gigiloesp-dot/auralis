@@ -73,7 +73,7 @@ export function castWarriorExpansion(s,cast,target,now,facing){
  const liveTime=()=>s.now??now;
  const available=m=>alive(m)&&s.sight(h,m);
  const attack=(m,factor=1,after=()=>{})=>{
-  if(available(m)){const at=liveTime();s.strike(m,at,multiplier*factor,false,false,t=>{if(t.alive)after(t,at);},false);}
+  if(available(m)){const at=liveTime();s.strike(m,at,multiplier*factor,false,false,t=>{if(t.alive)after(t,at);},false,undefined,{skill:true});}
  };
  const after=(delay,fn)=>s.schedule(now+delay,()=>{
   if(h.hp<=0||isMonsterStunned(h,liveTime()))return;

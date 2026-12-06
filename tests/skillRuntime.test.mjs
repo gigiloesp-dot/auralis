@@ -1,3 +1,4 @@
+import {skillDamagePercent} from '../js/combat/skillDamage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareSkill,commitSkill,combatSpec} from '../js/combat/skillRuntime.js';
@@ -6,7 +7,7 @@ const hero=classId=>({classId,hp:100,mp:100,level:42,learnedSkills:Object.fromEn
 test('the five original skills of each class have distinct executable effects and rank scales damage and duration',()=>{
  for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
   const h=hero(classId),effects=new Set();
-  for(const skill of getSkills(classId).slice(0,5)){const cast=prepareSkill(h,skill.id,100);assert.equal(cast.ok,true);assert.equal(cast.rank,3);assert.equal(cast.duration,6000);assert.equal(cast.multiplier,skill.power/100+.4);effects.add(cast.effect);}
+  for(const skill of getSkills(classId).slice(0,5)){const cast=prepareSkill(h,skill.id,100);assert.equal(cast.ok,true);assert.equal(cast.rank,3);assert.equal(cast.duration,6000);assert.equal(cast.multiplier,skillDamagePercent(skill,3)/100);effects.add(cast.effect);}
   assert.equal(effects.size,5);
  }
 });

@@ -10,7 +10,7 @@ const other={
  es:{common:'Común',uncommon:'Inusual',epic:'Épico',legendary:'Legendario',rare:'Raro'}
 };
 const stats={
- ru:{attack:'Атака',defense:'Защита',maxHpBonus:'Макс. ОЗ',attackSpeedBonus:'Скорость атаки',criticalChance:'Шанс крита',criticalDamageBonus:'Урон крита',lifeSteal:'Поглощение ОЗ'},
+ ru:{attack:'Атака',defense:'Защита',maxHpBonus:'Макс. ОЗ',attackSpeedBonus:'Скорость атаки',criticalChance:'Шанс крита',criticalDamageBonus:'Урон крита',lifeSteal:'Поглощение ОЗ (вампиризм)'},
  en:{attack:'Attack',defense:'Defense',maxHpBonus:'Max HP',attackSpeedBonus:'Attack speed',criticalChance:'Critical chance',criticalDamageBonus:'Critical damage',lifeSteal:'Life steal'},
  es:{attack:'Ataque',defense:'Defensa',maxHpBonus:'PS máx.',attackSpeedBonus:'Velocidad de ataque',criticalChance:'Probabilidad de crítico',criticalDamageBonus:'Daño crítico',lifeSteal:'Robo de vida'}
 };

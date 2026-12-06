@@ -91,7 +91,7 @@ export function castCannoneerSkill(system,cast,target,now,facing=0){
   system.strike(m,at,power,false,projectile,t=>{
    if(system.buffs.cannonBeacon?.target===t)delete system.buffs.cannonBeacon;
    if(t.alive)onHit(t);
-  },magic);
+  },magic,undefined,{skill:true});
  };
  const area=(center,r,at,scale,shade,hit=()=>{},cap=8)=>{
   if(system.safe?.()||!system.sight(origin,center))return;

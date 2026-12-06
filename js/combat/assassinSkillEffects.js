@@ -1,4 +1,5 @@
-import {assassinPassiveRank,assassinRankValues,assassinVenomTick,ASSASSIN_SKILL_RANGES as RANGE} from '../skills/assassinExpansion.js';
+import {physicalSkillTick} from './heroAttackRange.js';
+import {assassinPassiveRank,assassinRankValues,ASSASSIN_SKILL_RANGES as RANGE} from '../skills/assassinExpansion.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const low=m=>m.hp/Math.max(1,m.maxHp)<.35;
 const seconds=n=>1000*n;
@@ -34,7 +35,7 @@ export function castAssassinExpansion(s,cast,target,now,retreat){
  const attack=(m,factor=1,after=()=>{},crit=false)=>{
   if(!available(m))return;
   const at=liveTime(),bonus=low(m)?1+.02*assassinPassiveRank(h,'ambush'):1;
-  s.strike(m,at,multiplier*factor*bonus,crit,false,t=>{reward(t,at);if(t.alive)after(t,at);},false);
+  s.strike(m,at,multiplier*factor*bonus,crit,false,t=>{reward(t,at);if(t.alive)after(t,at);},false,undefined,{skill:true});
  };
  if(effect==='smokeScreen'){
   s.buffs.assassinSmoke={until:now+seconds(v.smokeSeconds),reduction:v.smokeReduction/100};
@@ -76,7 +77,7 @@ export function castAssassinExpansion(s,cast,target,now,retreat){
   attack(target);
   // Only the original target takes immediate damage. Nearby enemies get the
   // same finite poison, not free extra direct-hit/kill procs.
-  const at=liveTime(),damage=assassinVenomTick(h.level,cast.skill.power,rank);
+  const at=liveTime(),damage=physicalSkillTick(h,multiplier*v.poisonFactor);
   for(const m of affected){
    if(!available(m))continue;
    if(!m.poison||m.poison.until<=at||m.poison.damage<=damage)

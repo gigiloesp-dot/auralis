@@ -59,7 +59,7 @@ export function castMageExpansion(system,cast,target,now,facing=0){
  const label=()=>system.label(h.x,h.y,cast.skill.name,'#c7e4ff');
  const find=(center,r,n)=>system.monsters.filter(m=>live(m)&&dist(center,m)<=r&&system.sight(center,m))
   .sort((a,b)=>dist(center,a)-dist(center,b)).slice(0,n);
- const strike=(m,at,scale=1,after=()=>{})=>system.strike(m,at,multiplier*scale,false,false,t=>{if(t.alive)after(t);},true);
+ const strike=(m,at,scale=1,after=()=>{})=>system.strike(m,at,multiplier*scale,false,false,t=>{if(t.alive)after(t);},true,undefined,{skill:true});
  function area(center,r,at,scale,color,after=()=>{},n=5){
   if(system.safe?.()||!system.sight(origin,center))return;
   ring(system,center,r,color,410,.23);find(center,r,n).forEach(m=>strike(m,at,scale,after));

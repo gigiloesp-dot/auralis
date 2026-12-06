@@ -1,10 +1,11 @@
+import {physicalSkillTick} from '../js/combat/heroAttackRange.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getSkills,getLearnableSkills,learnSkill,skillRankLevel} from '../js/skills/skillData.js';
 import {getPassiveSkills} from '../js/skills/passiveSkills.js';
 import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
 import {prepareSkill,commitSkill} from '../js/combat/skillRuntime.js';
-import {assassinRankValues,assassinVenomTick} from '../js/skills/assassinExpansion.js';
+import {assassinRankValues} from '../js/skills/assassinExpansion.js';
 import {castAssassinExpansion,assassinSealDamage,assassinSmokeDamage,assassinCriticalBonus} from '../js/combat/assassinSkillEffects.js';
 import {temporaryEffects} from '../js/ui/temporaryEffects.js';
 import {assignSkillSlot,normalizeSkillSlots} from '../js/skills/skillSlots.js';
@@ -93,7 +94,7 @@ test('ring, poison, rupture, retreat and multi-hit effects obey range, sight, an
  const base=prepareSkill(f.s.hero,'assassin_13',100).multiplier;apply(f,13);assert.ok(f.hits.at(-1).value>base*1.47);assert.equal(f.target.assassinSeal,undefined);
  f=fixture();apply(f,9);assert.equal(f.hits.length,1);assert.deepEqual(f.events.map(e=>e.at),[260,420]);f.target.y=300;f.events[0].run();f.target.y=0;f.events[1].run();assert.equal(f.hits.length,1);
  f=fixture();let retreat=0;apply(f,11,n=>retreat=n);assert.equal(retreat,79);assert.equal(f.hits.length,1);
- f=fixture();apply(f,12);assert.equal(f.hits.length,1);assert.equal(f.target.poison.damage,assassinVenomTick(54,150,3));assert.equal(f.target.poison.ticks,6);assert.ok(f.neighbor.poison&&f.far.poison&&!f.hidden.poison&&!f.next.poison);
+ f=fixture();apply(f,12);assert.equal(f.hits.length,1);assert.equal(f.target.poison.damage,physicalSkillTick(f.s.hero,prepareSkill(f.s.hero,'assassin_12',100).multiplier*assassinRankValues(3).poisonFactor));assert.equal(f.target.poison.ticks,6);assert.ok(f.neighbor.poison&&f.far.poison&&!f.hidden.poison&&!f.next.poison);
  f=fixture();apply(f,14);assert.deepEqual(f.events.map(e=>e.at),[100,480,860]);f.events[0].run();assert.equal(f.hits.length,4);
  f.s.hero.x=500;f.events[1].run();assert.equal(f.hits.length,4,'pulses move with the hero');
 });

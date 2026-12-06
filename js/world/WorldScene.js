@@ -245,5 +245,5 @@ export class WorldScene extends Phaser.Scene{
  notify(message){const notice=document.getElementById('notice');notice.textContent=message;this.noticeUntil=Date.now()+3000;}
  save(){if(!this.hero||this.closed)return false;if(this.monsters?.hero===this.hero)this.monsters.persistCooldowns(this.playNow);const ok=Save.write(this.hero,this.saveSlot);if(!ok)this.notify(text('saveFailed',this.language));return ok;}
  expireNotice(){if(this.noticeUntil&&Date.now()>=this.noticeUntil){document.getElementById('notice').textContent='';this.noticeUntil=0;}}
- refreshHud(){if(this.hero)updateHud(this.hero,this.language,this.regionContent);this.effectsHud?.update();this.expireNotice();}
+ refreshHud(){if(this.hero)updateHud(this.hero,this.language,this.regionContent);this.effectsHud?.update();this.inventoryPanel?.refreshGold?.();this.expireNotice();}
 }

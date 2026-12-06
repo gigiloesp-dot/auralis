@@ -67,10 +67,11 @@ test('Ricochet selects exactly one visible second target, mark boosts and is con
  const first=dummy('first',100,0),wall=dummy('wall',125,35),second=dummy('second',162,4),third=dummy('third',188,0),sys=simulation([first,wall,second,third]);
  sys.sight=(a,b)=>b!==wall;
  assert.equal(sys.use(8).ok,true);sys.tick(450);assert.equal(sys.buffs.cannonBeacon.target,first);
+ const base=prepareSkill(sys.hero,'cannoneer_5',500,sys.cooldowns).multiplier;
  assert.equal(sys.use(5,500).ok,true);sys.tick(850);
  assert.deepEqual(sys.hits.map(h=>h.m),['first','second']);assert.ok(sys.hits.every(h=>h.magic));
- assert.ok(Math.abs(sys.hits[0].dmg-(1.32+.2)*(1+cannoneerRankValues(2).beaconBonus+.04))<1e-10);
- assert.ok(Math.abs(sys.hits[1].dmg-(1.32+.2)*.62)<1e-10);
+ assert.ok(Math.abs(sys.hits[0].dmg-base*(1+cannoneerRankValues(2).beaconBonus+.04))<1e-10);
+ assert.ok(Math.abs(sys.hits[1].dmg-base*.62)<1e-10);
  assert.equal(sys.buffs.cannonBeacon,undefined);
 });
 test('Steam Step stops on collision; ordinary cinders and control only; Forge Heart cannot hit through walls',()=>{

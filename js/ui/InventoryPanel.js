@@ -16,6 +16,7 @@ const RETURN_SCROLL_TEXT={
  en:{type:'Consumable',destination:'Destination',success:'Returned to ',rules:'Single use. Works in the open world outside combat.',use:'Use',combat:'You cannot use a return scroll in combat.',blocked:'You cannot return to this town right now.',invalid:'You cannot use this scroll here.',instance:'Leave the dungeon or arena first.'},
  es:{type:'Consumible',destination:'Destino',success:'Regreso: ',rules:'De un solo uso. Funciona en el mundo abierto fuera de combate.',use:'Usar',combat:'No puedes usar un pergamino de regreso en combate.',blocked:'No puedes regresar a este poblado ahora.',invalid:'No puedes usar este pergamino aquí.',instance:'Sal primero de la mazmorra o de la arena.'}
 };
+const GOLD_LABEL={ru:'Золото',en:'Gold',es:'Oro'};
 const SORT_MODES=['type','rarity','level'];
 const rarityRank={common:0,uncommon:1,rare:2,epic:3,legendary:4};
 // Return the same item objects in a stable order; sorting never merges stacks.
@@ -139,10 +140,15 @@ export class InventoryPanel{
   actions.append(btn(this.t('Отмена'),()=>this.renderDetail()));
   this.wrapDetailContent(box,actions);this.positionDetail();
  }
+ refreshGold(){
+  const badge=this.opened&&this.goldBadge;
+  const gold=this.scene.hero.gold??0;
+  if(badge&&gold!==this.displayedGold){badge.textContent=(GOLD_LABEL[this.language]||GOLD_LABEL.ru)+': '+gold.toLocaleString(this.language);this.displayedGold=gold;}
+ }
  notice(message){const e=this.root.querySelector('.inventory-message');if(e)e.textContent=message;}
  render(){
   const h=this.scene.hero,r=this.root;r.replaceChildren();
-  const header=el('header',undefined,'inventory-heading');header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')),btn('✕',()=>this.close()));r.append(header);
+  const header=el('header',undefined,'inventory-heading');this.goldBadge=el('span',undefined,'inventory-gold');this.displayedGold=null;this.refreshGold();header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')),this.goldBadge,btn('✕',()=>this.close()));r.append(header);
   const content=el('main',undefined,'inventory-page');r.append(content);
   const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
   const gift=nextStarterGift(h);

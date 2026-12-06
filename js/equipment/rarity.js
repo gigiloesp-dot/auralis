@@ -3,8 +3,8 @@ export const LEGENDARY_ITEM_MIN_LEVEL=30;
 export const LEGENDARY_AFFIXES=Object.freeze({
  critical10:Object.freeze({criticalDamageBonus:.10}),
  critical20:Object.freeze({criticalDamageBonus:.20}),
- vampirism1:Object.freeze({lifeSteal:.01}),
- vampirism2:Object.freeze({lifeSteal:.02}),
+ vampirism1:Object.freeze({lifeSteal:.015}),
+ vampirism2:Object.freeze({lifeSteal:.03}),
 });
 const AFFIX_KEYS=Object.keys(LEGENDARY_AFFIXES);
 export const isJewelry=slot=>slot==='ring'||slot==='amulet';

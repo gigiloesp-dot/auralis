@@ -50,7 +50,7 @@ export function castPaladinExpansion(system,cast,target,now,facing=0){
  });
  const front=(range,diff,limit=5)=>system.monsters.filter(m=>dist(m,h)<=range&&sight(m)&&angleDiff(facing,Math.atan2(m.y-h.y,m.x-h.x))<=diff)
   .sort((a,b)=>dist(h,a)-dist(h,b)).slice(0,limit);
- const strike=(m,at,scale=1,magic=true,after=()=>{})=>system.strike(m,at,multiplier*scale,false,false,t=>{if(t.alive)after(t);},magic);
+ const strike=(m,at,scale=1,magic=true,after=()=>{})=>system.strike(m,at,multiplier*scale,false,false,t=>{if(t.alive)after(t);},magic,undefined,{skill:true});
  const heal=pct=>{const before=h.hp;h.hp=Math.min(h.maxHp,h.hp+paladinHealing(h,h.maxHp*pct/100));if(h.hp>before)system.label(h.x,h.y,'+'+(h.hp-before),'#9ff1ad');system.onChange();};
  const label=()=>system.label(h.x,h.y,cast.skill.name,'#ffe7a5');
  if(effect==='paladinSanctuary'){

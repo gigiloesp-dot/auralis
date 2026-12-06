@@ -39,4 +39,3 @@ export const assassinRankValues=r=>({
  retreat:55+8*r,poisonSeconds:3+r,poisonFactor:.11+r*.012,ruptureBonus:30+6*r,
 });
 export const ASSASSIN_SKILL_RANGES=Object.freeze({duskCut:125,bladeRing:93,shadowSeal:150,quickCuts:112,fadeCut:125,venomEcho:145,sealBreak:112,eclipseDance:105});
-export const assassinVenomTick=(level,power,rank)=>Math.max(2,Math.round(level*.32+(power/100+(rank-1)*.2)*12*assassinRankValues(rank).poisonFactor));

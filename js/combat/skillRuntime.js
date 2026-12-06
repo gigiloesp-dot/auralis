@@ -1,3 +1,4 @@
+import {skillDamagePercent} from './skillDamage.js';
 import {CANNONEER_EXPANSION,cannoneerSkillValues} from '../skills/cannoneerExpansion.js';
 import {MAGE_EXPANSION,mageSkillValues} from '../skills/mageExpansion.js';
 import {PALADIN_EXPANSION,paladinSkillValues} from '../skills/paladinExpansion.js';
@@ -22,6 +23,6 @@ export function prepareSkill(hero,id,now,cooldowns=new Map()){
  if((cooldowns.get(id)||0)>now)return {ok:false,reason:'cooldown'};
  const costs=activeSkillCosts(skill,hero);
  if(hero.mp<costs.mana)return {ok:false,reason:'mana'};
- return {ok:true,skill:skill.expansion||['warrior','paladin','cannoneer'].includes(hero.classId)?{...skill,...costs}:skill,rank,effect:skillEffect(hero.classId,skill.index),multiplier:skill.power/100+(rank-1)*.2,duration:3000+rank*1000};
+ return {ok:true,skill:skill.expansion||['warrior','paladin','cannoneer'].includes(hero.classId)?{...skill,...costs}:skill,rank,effect:skillEffect(hero.classId,skill.index),multiplier:skillDamagePercent(skill,rank)/100,duration:3000+rank*1000};
 }
 export function commitSkill(hero,cast,now,cooldowns){hero.mp-=cast.skill.mana;cooldowns.set(cast.skill.id,now+cast.skill.cooldown*1000);}
