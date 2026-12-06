@@ -22,6 +22,6 @@ export function capitalSpriteVariant(region,prop){
 
 // Bespoke illustrated pieces based on the approved Velaron city sheet.
 export const velaronSpriteKey=variant=>'velaron-painted-'+variant;
-export const VELARON_SPRITE_ART=Object.freeze(Object.fromEntries(['gatehouse','hall','ward','market','tower'].map(variant=>[
+export const VELARON_SPRITE_ART=Object.freeze(Object.fromEntries(['gatehouse','hall','ward','market','tower','cottage-teal','cottage-clay'].map(variant=>[
  velaronSpriteKey(variant),{type:'image',url:'./assets/world/capitals/velaron-'+variant+'.webp'}
 ])));

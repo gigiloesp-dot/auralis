@@ -89,3 +89,26 @@ test('the relocated fountain is central and walkable on all sides without obstru
  }
  for(let u=A.stairFoot;u<A.right;u+=10)assert.ok(worldWalkable(c,x+u,y,15));
 });
+
+
+test('gate guards and nearby service NPCs stand outside the projected arch and away from the bridge lane',()=>{
+ const service=c.npcs.filter(n=>['tovis','forest-weaponsmith'].includes(n.id));
+ const life=capitalTownLife(c),guards=life.residents.filter(n=>life.routes.get(n.id)?.kind==='stand');
+ assert.equal(service.length,2);assert.equal(guards.length,2);
+ for(const n of [...service,...guards]){
+  assert.ok(Math.abs((n.x-x-A.right)-(n.y-y))*Math.SQRT1_2>160,n.id);
+  assert.ok(worldWalkable(c,n.x,n.y,14),n.id);
+ }
+});
+
+test('native isometric buildings keep their original aspect and anchor to the nearest ground corner',async()=>{
+ const {velaronSolidFrame}=await import('../js/world/render/VelaronSpriteArt.js');
+ const diamond=[{x:50,y:0},{x:120,y:35},{x:60,y:65},{x:0,y:30}];
+ for(const kind of ['hall','market','cottage-teal','cottage-clay']){
+  const frame=velaronSolidFrame(kind,diamond,{width:500,height:420});
+  assert.equal(frame.height,frame.width*420/500);
+  assert.ok(frame.x<diamond[2].x&&frame.x+frame.width>diamond[2].x);
+  assert.ok(frame.y+frame.height>=diamond[2].y&&frame.y+frame.height<diamond[2].y+4);
+ }
+ assert.equal(velaronSolidFrame('gatehouse',diamond,{width:500,height:420}),null);
+});

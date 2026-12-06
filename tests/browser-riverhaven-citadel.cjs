@@ -21,7 +21,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
   const a=c?.getImageData(bitmap.width*.50,bitmap.height*.62,1,1).data[3];
   return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a};
  });
- assert.deepEqual(art.kinds,['gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);
+ assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);
  await p.screenshot({path:path.join(output,'gate.png')});
  const touch=await p.context().newCDPSession(p);
  const walk=async (sign,x,timeout=4200)=>{

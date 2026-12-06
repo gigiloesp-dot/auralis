@@ -3,11 +3,24 @@ import {velaronSpriteKey} from '../../assets/capitalSpriteArt.js';
 
 const art=Object.freeze({
  gatehouse:{base:.967,slope:0},
- hall:{base:.943,slope:.065},
  ward:{base:.968,slope:-.227},
- market:{base:.939,slope:-.244},
  tower:{base:.973,slope:0}
 });
+// On the new drawings the nearest, shared masonry corner is painted
+// explicitly. Pin that corner to the surveyed ground polygon and scale the
+// sprite uniformly; shearing an entire roof or door breaks its perspective.
+const solidAnchors=Object.freeze({
+ hall:{x:.415,y:.982,scale:1.04},
+ market:{x:.398,y:.982,scale:1.13},
+ 'cottage-teal':{x:.533,y:.983,scale:1.035},
+ 'cottage-clay':{x:.564,y:.984,scale:1.045}
+});
+export function velaronSolidFrame(kind,footprint,source){
+ const anchor=solidAnchors[kind];if(!anchor)return null;
+ const span=Math.max(...footprint.map(p=>p.x))-Math.min(...footprint.map(p=>p.x));
+ const width=span*anchor.scale,height=width*source.height/source.width,near=footprint[2];
+ return {x:near.x-anchor.x*width,y:near.y-anchor.y*height,width,height};
+}
 
 export function velaronSpriteKind(d){
  if(d.style==='citadel-open-gate')return 'gatehouse';
@@ -15,6 +28,7 @@ export function velaronSpriteKind(d){
  if(d.style==='citadel-tower')return 'tower';
  if(d.style==='citadel-wall')return 'ward';
  if(d.style?.startsWith('citadel-stall-'))return 'market';
+ if(d.id?.startsWith('riverhaven-capital-house-'))return d.style==='cottage-1'?'cottage-teal':'cottage-clay';
  return null;
 }
 
@@ -41,15 +55,22 @@ export function paintVelaronSprite(scene,content,d,depth,footprint){
  if(content.id!=='forest'||!kind||!scene.textures?.exists||!scene.textures.createCanvas||!scene.add?.image)return null;
  const key=velaronSpriteKey(kind);
  if(!scene.textures.exists(key))return null;
- const src=scene.textures.get(key).getSourceImage(),[a,b,c,f]=footprint;
+ const src=scene.textures.get(key).getSourceImage(),[a,,c]=footprint;
+ const solid=velaronSolidFrame(kind,footprint,src);
+ if(solid){
+  const {x,y,width,height}=solid;
+  const image=scene.add.image(x,y,key).setOrigin(0).setDisplaySize(width,height).setDepth(depth).setName('velaron-painted-'+kind);
+  image.setData?.('velaronAsset',kind);
+  return {image,bounds:{...solid,right:x+width,bottom:y+height}};
+ }
  const visualWidth=Math.max(...footprint.map(p=>p.x))-Math.min(...footprint.map(p=>p.x));
  const center=kind==='ward'?{x:(a.x+c.x)/2,y:(a.y+c.y)/2}:projectSurface(d.x,d.y,content);
  const onX=Math.abs(d.groundFootprint[0].x-d.groundFootprint[1].x)>Math.abs(d.groundFootprint[1].y-d.groundFootprint[2].y);
- const width=kind==='gatehouse'?280:kind==='tower'?visualWidth*.92:kind==='hall'?visualWidth*1.17:kind==='market'?visualWidth*1.38:visualWidth-10;
- const height=kind==='ward'?98:width*src.height/src.width*(kind==='market'?1.06:kind==='hall'?.91:1.04);
- const framed=fitArt(scene,key,kind,kind==='tower'?-0.14:kind==='gatehouse'?-.33:kind==='ward'?(onX?.5:-.47):kind==='hall'?-.22:-.28,width,height);
+ const width=kind==='gatehouse'?280:kind==='tower'?visualWidth*.92:visualWidth-10;
+ const height=kind==='ward'?98:width*src.height/src.width*1.04;
+ const framed=fitArt(scene,key,kind,kind==='tower'?-0.14:kind==='gatehouse'?-.33:(onX?.5:-.47),width,height);
  if(!framed)return null;
- const baseShift=kind==='hall'?30:kind==='market'?13:kind==='ward'?6:kind==='tower'?9:4;
+ const baseShift=kind==='ward'?6:kind==='tower'?9:4;
  const y=center.y-framed.height*framed.base+baseShift,x=center.x-width/2;
  const image=scene.add.image(x,y,framed.cacheKey).setOrigin(0).setDisplaySize(width,framed.height).setDepth(depth).setName('velaron-painted-'+kind);
  image.setData?.('velaronAsset',kind);
