@@ -1,3 +1,5 @@
+import {drawShieldRefinement} from './ShieldRefinementArt.js';
+
 // Canonical weapon FX, shared by Phaser attachments and the equipment preview.
 // A rank/profile is rasterized once into a small bounded two-sided atlas;
 // the runtime only selects a frame and applies the existing weapon transform.
@@ -91,6 +93,7 @@ export function weaponRefinementAtlas(scene,visual,profile){
  let bag=caches.get(manager);
  if(!bag)caches.set(manager,bag=new Map());
  const key='aur-weapon-refine-'+visual.rank+'-'+profile;
+ const shield=profile.startsWith('shield-')?Number(profile.slice(7)):null;
  let rec=bag.get(key);
  if(rec)return rec;
  // A long testing session need not retain all 26 possible atlases.
@@ -103,7 +106,8 @@ export function weaponRefinementAtlas(scene,visual,profile){
   for(let j=0;j<2;j++)for(let i=0;i<WEAPON_REFINEMENT_FRAMES;i++){
    c.setTransform(RES,0,0,RES,SX*(i+.5),SY*(j+.5));
    c.save();c.beginPath();c.rect(-W/2,-H/2,W,H);c.clip();
-   if(visual.kind==='branch-lightning')lightning(c,visual,i,profile==='bow',j===1);
+   if(shield!==null)drawShieldRefinement(c,visual,i,WEAPON_REFINEMENT_FRAMES,shield,j===1);
+   else if(visual.kind==='branch-lightning')lightning(c,visual,i,profile==='bow',j===1);
    else ribbon(c,visual,i,profile==='bow',j===1);
    c.restore();texture.add(j+'-'+i,0,i*SX,j*SY,SX,SY);
   }

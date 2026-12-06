@@ -1,3 +1,4 @@
+import {shieldRefinementProfile} from './ShieldRefinementArt.js';
 import {ASSASSIN_TIER_KEY,assassinTier,assassinDaggerPose,registerAssassinDaggers} from './AssassinTierProfile.js';
 import {PALADIN_TIER_KEY,paladinTier,paladinWeaponPose} from './PaladinTierProfile.js';
 import {MAGE_TIER_KEY,mageTier,mageTierStaffPose} from './MageTierProfile.js';
@@ -353,12 +354,20 @@ export class CharacterEquipmentLayers{
    const art=this.paladinStarterArt?.shield?.visible?this.paladinStarterArt.shield:
     this.paladinTierArt?.shield?.visible?this.paladinTierArt.shield:this.reference?.parts.shield?.visible?this.reference.parts.shield:null;
    const node=this.slots.shield, hand=this.refinementShieldStowed?a.chest:a.leftHand;
+   const tier=paladinTier(this.hero.equipment?.shield,'shield'),shape='shield-'+tier;
    if(art){
-    const dh=art.displayHeight||h*.28,dw=art.displayWidth||w*.65,origin=art.originY??.5;
-    placeLocal(effects,'shield',shield,art,0,-origin*dh*.69,0,(1-origin)*dh*.72,dw*.87,elapsed);
+    const dh=art.displayHeight||h*.28,dw=art.displayWidth||w*.65;
+    const native=art===this.paladinStarterArt?.shield?[57,82]:tier&&art===this.paladinTierArt?.shield?[112,112]:null;
+    const {bounds:[l,t,r,b]}=shieldRefinementProfile(tier);
+    if(native){
+     const x=((l+r)/2/native[0]-(art.originX??.5))*dw,origin=art.originY??.5;
+     placeLocal(effects,'shield',shield,art,x,(t/native[1]-origin)*dh,x,(b/native[1]-origin)*dh,(r-l)/native[0]*dw,elapsed,art,shape);
+    }else{
+     const origin=art.originY??.5;placeLocal(effects,'shield',shield,art,0,-origin*dh*.83,0,(1-origin)*dh*.82,dw*.87,elapsed,art,shape);
+    }
    }else if(node.parentContainer){
-    if(node.x||node.y||node.rotation)placeLocal(effects,'shield',shield,node,0,-h*.12,0,h*.12,w*.66,elapsed);
-    else effects.place('shield',shield,node.parentContainer,node,hand.x,hand.y-h*.16,hand.x,hand.y+h*.10,w*.66,elapsed);
+    if(node.x||node.y||node.rotation)placeLocal(effects,'shield',shield,node,0,-h*.12,0,h*.12,w*.66,elapsed,node,shape);
+    else effects.place('shield',shield,node.parentContainer,node,hand.x,hand.y-h*.16,hand.x,hand.y+h*.10,w*.66,elapsed,shape);
    }else effects.hide('shield');
   }else effects.hide('shield');
   const kind=this.refinementWeaponKind,length=this.refinementWeaponLength,primary=this.weapon.primary;

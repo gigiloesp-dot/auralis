@@ -21,7 +21,7 @@ test('each rank has its own palette, high ranks use lightning, item name is pref
  for(const language of ['ru','en','es'])assert.equal(itemName({id,refinement:6},language),'+6 '+itemName({id},language));
 });
 
-test('weapon changes preserve the first nine rank colors and do not restyle shields or legendary armor',()=>{
+test('weapon colors are preserved through +9, shield palette is independent, and torso is desaturated',()=>{
  const weapon=rank=>refinementVisual({id:'rustySword',refinement:rank});
  const shield=rank=>refinementVisual({id:'shield_11',refinement:rank});
  const torso=rank=>refinementVisual({id:'chest_11',rarity:'legendary',refinement:rank});
@@ -31,6 +31,9 @@ test('weapon changes preserve the first nine rank colors and do not restyle shie
  assert.equal(torso(8).kind,'fire');
  assert.equal(weapon(10).kind,'orbit-ribbon');
  assert.equal(shield(10).kind,'lightning');
- assert.equal(torso(13).accent,0xffdc72);
+ assert.equal(shield(13).accent,0xffdc72);
+ const span=c=>Math.max(c>>16&255,c>>8&255,c&255)-Math.min(c>>16&255,c>>8&255,c&255);
+ for(const rank of [3,6,8,11,13])assert.ok(span(torso(rank).color)<span(shield(rank).color)*.50);
+ assert.ok(span(torso(13).accent)<span(shield(13).accent)*.50);
  assert.equal(weapon(13).accent,0xffc7ba);
 });

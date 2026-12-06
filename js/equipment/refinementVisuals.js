@@ -25,11 +25,20 @@ const weaponRanks=rankEffects.map((effect,rank)=>{
  return Object.freeze({...effect,kind:rank<=10?'orbit-ribbon':'branch-lightning',
   ...(rank===13?{color:0xff312e,accent:0xffc7ba}:{})});
 });
+const soft=(rgb,weight=.41)=>{
+ const r=(rgb>>>16)&255,g=(rgb>>>8)&255,b=rgb&255,v=Math.round(.299*r+.587*g+.114*b);
+ const mix=n=>Math.round(v+(n-v)*weight);
+ return (mix(r)<<16)|(mix(g)<<8)|mix(b);
+};
+const chestRanks=rankEffects.map(rank=>rank&&Object.freeze({
+ ...rank,color:soft(rank.color),accent:soft(rank.accent)
+}));
 export function refinementVisual(item){
  const rank=refinementRank(item);
  if(!rank)return null;
  const slot=itemDefinition(item)?.slot;
  if(slot==='weapon')return weaponRanks[rank];
- if(slot==='shield'||(slot==='chest'&&equipmentRarity(item)==='legendary'))return rankEffects[rank];
+ if(slot==='shield')return rankEffects[rank];
+ if(slot==='chest'&&equipmentRarity(item)==='legendary')return chestRanks[rank];
  return null;
 }

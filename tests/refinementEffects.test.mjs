@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {RefinementEffects,placeLocal,refinementMotion} from '../js/characters/RefinementEffects.js';
 import {weaponRefinementFrame,WEAPON_REFINEMENT_DURATION,WEAPON_REFINEMENT_FRAMES} from '../js/characters/WeaponRefinementArt.js';
+import {shieldRefinementProfile} from '../js/characters/ShieldRefinementArt.js';
 import {refinementVisual} from '../js/equipment/refinementVisuals.js';
 const color=refinement=>refinementVisual({id:'rustySword',refinement});
 function makeLayer(){
@@ -81,8 +82,8 @@ test('chest glow is softer in the shared world/preview motion without changing s
   const visual=refinementVisual({id:'shield_11',refinement:rank});
   const oldPhase=2.27,c=refinementMotion(rank,visual.kind,'rim',1,'chest',oldPhase-2,{}),s=refinementMotion(rank,visual.kind,'rim',1,'shield',oldPhase,{}),w=refinementMotion(rank,visual.kind,'spine',1,'weapon',oldPhase,{});
   assert.equal(w.alpha,s.alpha);
-  assert.ok(c.alpha>=.5&&c.alpha<=.67);
-  assert.equal(c.alpha,s.alpha*.66);
+  assert.ok(c.alpha>=.25&&c.alpha<=.34);
+  assert.equal(c.alpha,s.alpha*.33);
   assert.deepEqual({...c,alpha:s.alpha},s,'shape, phase and scale remain the same');
   effects.place('chest',visual,layer,null,0,0,30,0,8,oldPhase-2);
   assert.equal(effects.nodes.chest.node.alpha,c.alpha);
@@ -101,4 +102,14 @@ test('atlas progression wraps smoothly and the opposite dagger does not run in s
  assert.equal(pick(length-1e-6),WEAPON_REFINEMENT_FRAMES-1);
  assert.equal(new Set(Array.from({length:64},(_,i)=>pick(i*length/64))).size,WEAPON_REFINEMENT_FRAMES);
  assert.notEqual(pick(0),weaponRefinementFrame(0,'offHand'));
+});
+
+test('shield glow follows each real silhouette, including round, kite and hexagonal profiles',()=>{
+ const profiles=Array.from({length:12},(_,i)=>shieldRefinementProfile(i));
+ assert.equal(new Set(profiles.map(profile=>JSON.stringify(profile.edge))).size,12);
+ for(const {edge,bounds:[l,t,r,b]} of profiles){
+  assert.equal(edge.length,21);
+  assert.ok(l>=0&&r>l&&r<=112&&t>=0&&b>t&&b<=112);
+  assert.ok(edge.every(([a,b])=>Number.isFinite(a+b)&&a<=b&&a>=-10&&b<=10));
+ }
 });

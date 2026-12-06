@@ -86,7 +86,7 @@ export function refinementMotion(rank,kind,profile,side,key,t,out){
  const flip=profile!=='bow'&&kind==='lightning'&&Math.floor(t*13)%2===1?-1:1;
  out.angle=vortex?wave*.065:0;out.sx=velocity;out.sy=orbit*flip*side;
  // Keep the armor rim visible without competing with the bright weapons.
- out.alpha=pulse*(key==='chest'?.66:1);
+ out.alpha=pulse*(key==='chest'?.33:1);
  return out;
 }
 export class RefinementEffects{
@@ -99,7 +99,7 @@ export class RefinementEffects{
   let view=this.nodes[key],atlas=view?.rank===visual.rank&&view.profile===profile?view.atlas:
    weaponRefinementAtlas(this.scene,visual,profile);
   if(!atlas||!this.scene.add.image)return false;
-  const frame=this.motionQuery?.matches?4:weaponRefinementFrame(elapsed,key);
+  const frame=this.motionQuery?.matches?4:weaponRefinementFrame(elapsed+(key==='shield'?.17:0),key);
   if(!view||!view.rear){
    if(view)view.node.destroy();
    const rear=this.scene.add.image(0,0,atlas.key,'0-'+frame),node=this.scene.add.image(0,0,atlas.key,'1-'+frame);
@@ -128,17 +128,20 @@ export class RefinementEffects{
    if(parent.getIndex(rear)>parent.getIndex(anchor))parent.moveBelow?.(rear,anchor);
   }
   Object.assign(view,{rank:visual.rank,profile,angle,sx,sy,side,visual});
-  rear.setVisible(true).setPosition(x,y).setRotation(angle).setScale(sx,sy*side);
-  node.setVisible(true).setPosition(x,y).setRotation(angle).setScale(sx,sy*side);
+  const scaleX=sx*atlas.w/atlas.px,scaleY=sy*side*atlas.h/atlas.py;
+  rear.setVisible(true).setPosition(x,y).setRotation(angle).setScale(scaleX,scaleY);
+  node.setVisible(true).setPosition(x,y).setRotation(angle).setScale(scaleX,scaleY);
   return true;
  }
  place(key,visual,parent,neighbor,x0,y0,x1,y1,thickness,elapsed,shape){
   if(!visual||!parent?.add||!Number.isFinite(x0+y0+x1+y1+thickness)){
    this.hide(key);return;
   }
-  const profile=shape==='bow-positive'||shape==='bow-negative'?'bow':key==='shield'||key==='chest'?'rim':'spine';
+  const shield=key==='shield'&&/^shield-(?:[0-9]|10|11)$/.test(shape||'');
+  const profile=shield?shape:shape==='bow-positive'||shape==='bow-negative'?'bow':key==='shield'||key==='chest'?'rim':'spine';
   const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),side=shape==='bow-negative'?-1:1;
-  const x=(x0+x1)/2,y=(y0+y1)/2,angle=Math.atan2(dy,dx),sx=Math.max(8,len)/31,sy=Math.max(3,thickness)/8.5;
+  const x=(x0+x1)/2,y=(y0+y1)/2,angle=Math.atan2(dy,dx),sx=Math.max(8,len)/31,sy=Math.max(3,thickness)/(shield?20:8.5);
+  if(shield&&this.placeWeapon(key,visual,parent,neighbor,x,y,angle,sx,sy,side,elapsed,profile))return;
   if((visual.kind==='orbit-ribbon'||visual.kind==='branch-lightning')&&profile!=='rim'){
    if(this.placeWeapon(key,visual,parent,neighbor,x,y,angle,sx,sy,side,elapsed,profile))return;
    // Minimal vector fallback for non-DOM preview/test clients.
@@ -156,7 +159,7 @@ export class RefinementEffects{
    if(neighbor?.parentContainer===parent&&parent.addAt)parent.addAt(node,parent.getIndex(neighbor)+1);
    else parent.add(node);
   }
-  if(view.rank!==visual.rank||view.profile!==profile){drawRefinementArt(node,visual,profile);view.rank=visual.rank;view.profile=profile;view.visual=visual;}
+  if(view.rank!==visual.rank||view.profile!==profile){drawRefinementArt(node,visual,shield?'rim':profile);view.rank=visual.rank;view.profile=profile;view.visual=visual;}
   const phase=refinementMotion(visual.rank,visual.kind,profile,side,key,elapsed,view.motion);
   view.angle=angle;view.sx=sx;view.sy=sy;view.side=side;
   node.setVisible(true).setPosition(x,y).setRotation(angle+phase.angle).setScale(sx*phase.sx,sy*phase.sy).setAlpha(phase.alpha);

@@ -31,6 +31,7 @@ const classes=process.env.AURALIS_CLASSES?.split(',')||['warrior','archer','assa
      check(v.atlas&&v.rear.visible&&parent(torch(),r.root)&&parent(v.rear,r.root),'weapon atlas unparented or empty');
      check(v.rear.parentContainer===torch().parentContainer&&v.rear.parentContainer.getIndex(v.rear)<torch().parentContainer.getIndex(torch()),'rear light misplaced');
      check(v.atlas.frames===16,'unexpected frame count');
+     check(Math.abs(v.node.displayWidth-v.atlas.w*v.sx)<.02,'2x source pixel density must not double world size');
      if(v.neighbor){
       const layer=v.node.parentContainer;
       check(layer.getIndex(v.rear)<layer.getIndex(v.neighbor)&&layer.getIndex(v.neighbor)<layer.getIndex(v.node),'not straddling actual weapon layer');
@@ -38,7 +39,12 @@ const classes=process.env.AURALIS_CLASSES?.split(',')||['warrior','archer','assa
      check(get('chest')?.visible&&nodes().chest.rank===8,'legendary armor effect absent');
      check(!get('boots'),'unsupported boots emitted glow');
      if(id==='assassin')check(get('offHand')?.visible,'missing second dagger');
-     if(id==='paladin')check(get('shield')?.visible,'missing shield');
+     if(id==='paladin'){
+      const sh=nodes().shield;
+      check(sh.node.visible&&sh.rear.visible&&sh.atlas&&sh.profile.startsWith('shield-'),'missing contour-aligned shield');
+      check(Math.abs(sh.node.displayWidth-sh.atlas.w*sh.sx)<.02,'shield expansion ignores atlas resolution');
+     }
+     check(get('chest').alpha<.36,'legendary torso should be around half as bright');
     }
     for(const tier of [0,11]){
      h.equipment={weapon:{id:'weapon_'+id+'_'+tier,rarity:tier?'legendary':'common',refinement:13},

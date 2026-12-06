@@ -37,6 +37,7 @@ const classes=process.env.AURALIS_CLASSES?.split(',')||['warrior','archer','assa
    assert.equal(await panel.locator('.equipment-cell svg.equipment-refinement-overlay').count(),0);
    assert.equal(await glow.locator('[data-refinement-slot=weapon] svg image').count(),1);
    assert.equal(await glow.locator('[data-refinement-slot=weapon] animate[attributeName=viewBox]').count(),1);
+   if(expected.includes('shield'))assert.equal(await glow.locator('[data-refinement-slot=shield] animate[attributeName=viewBox]').count(),1);
    assert.ok(await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return s.equipmentPanel.preview.resources===null;}),'no held render target between frames');
    const css=await frame.evaluate(n=>{const img=n.querySelector('img'),svg=n.querySelector('svg');return [img.offsetWidth,img.offsetHeight,svg.clientWidth,svg.clientHeight];});
    assert.deepEqual(css.slice(0,2),css.slice(2));
