@@ -47,12 +47,18 @@ const text={
    });
    const close=()=>p.locator('.npc-heading button').tap();
    await open('ronan',t.supply);await tabs();
-   assert.equal(await rows.count(),3);
+   assert.equal(await rows.count(),5);
+   assert.equal(await p.locator('[data-refinement-scroll]').count(),2);
    assert.equal(await p.getByRole('button',{name:t.buy,exact:true}).count(),2);
    assert.equal(await p.locator('[data-return-scroll=returnScroll-oakwatch]').count(),1);
    await p.getByRole('button',{name:t.buy,exact:true}).first().tap();
    await p.locator('[data-return-scroll=returnScroll-oakwatch] button').tap();
    assert.deepEqual(await hero(),{gold:9920,potions:{hp:3,mp:3},inventory:[{id:'wolfFang',rarity:'common',quantity:2},{id:'returnScroll-oakwatch',rarity:'common',quantity:1}]});
+   assert.ok(await p.locator('[data-refinement-scroll=weaponRefinementScroll] button').isDisabled());
+   await p.locator('[data-refinement-scroll=armorRefinementScroll] button').tap();
+   const afterRefinementScroll=await hero();
+   assert.equal(afterRefinementScroll.gold,3920);
+   assert.deepEqual(afterRefinementScroll.inventory.at(-1),{id:'armorRefinementScroll',rarity:'common',quantity:1});
    await p.locator('[data-npc-tab=sell]').tap();
    assert.equal(await rows.count(),2);
    assert.equal(await p.getByRole('button',{name:t.buy,exact:true}).count(),0);
@@ -66,7 +72,7 @@ const text={
    await close();
 
    await open('oakwatch-weaponsmith',t.weapon);await tabs();
-   assert.equal(await rows.count(),4);
+   assert.equal(await rows.count(),3);
    assert.equal(await p.locator('[data-return-scroll]').count(),0);
    assert.equal(await p.getByRole('button',{name:t.buy,exact:true}).count(),0);
    const offers=await page.evaluate(async()=>{
@@ -74,14 +80,14 @@ const text={
     return merchantStock(s.hero,s.npcPanel.npc).map(i=>({rarity:i.rarity,slot:itemDefinition(i).slot}));
    });
    assert.ok(offers.every(o=>o.slot==='weapon'));
-   assert.equal(offers.filter(o=>o.rarity==='legendary').length,1);
+   assert.deepEqual(offers.map(o=>o.rarity),['common','uncommon','epic']); // Lv25 stock precedes Lv30 legendary gear.
    await close();
 
    await open('forest-oakwatch-teleporter',t.travel);
    assert.deepEqual(await p.locator('.npc-tabs button').evaluateAll(nodes=>nodes.map(n=>n.dataset.npcTab)),['travel']);
    assert.equal(await rows.count(),0);
    assert.deepEqual(errors,[]);
-   console.log('PASS actual touch: Oakwatch consumables, armor, weapons, and teleport; potion+70g scroll transaction; zero JS errors:',language,width,height);
+   console.log('PASS actual touch: Oakwatch consumables, armor, weapons, and teleport; potion, return scroll and refinement scroll transactions; zero JS errors:',language,width,height);
    await context.close();
   }
  }finally{await browser?.close();await host?.close();}
