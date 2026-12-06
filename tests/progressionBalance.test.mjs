@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
 import {allocateAttribute} from '../js/systems/attributes.js';
 import {grantXp,xpForNextLevel} from '../js/systems/progression.js';
+import {v1XpForNextLevel} from '../js/systems/xpCurve.js';
 import {equipmentForLevel} from '../js/equipment/catalog.js';
 import {addItem,equipItem,itemDefinition} from '../js/equipment/items.js';
 import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
@@ -14,7 +15,7 @@ function fakeScene(){const node=()=>{const o={};for(const key of ['setDepth','se
 test('all six classes can reach42 using actual XP, gear, allocations and ordinary combat budgets',()=>{
  const metrics=[];
  for(const classId of ['warrior','archer','mage','paladin','assassin','cannoneer']){
-  const hero=createCharacter({classId,x:1370,y:1240}),system=new MonsterSystem(fakeScene(),hero,()=>{});let kills=0,attackSeconds=0;
+  const hero=createCharacter({classId,x:1370,y:1240}),system=new MonsterSystem(fakeScene(),hero,()=>{});let kills=0,attackSeconds=0,v1UpperKills=0,v1UpperSeconds=0;
   const random=Math.random;Math.random=()=>.5;
   try{while(hero.level<42){
    const level=hero.level;
@@ -25,11 +26,12 @@ test('all six classes can reach42 using actual XP, gear, allocations and ordinar
    }
    const type=level<6?'forestWolf':level<14?'bear':level<22?'skeleton':level<35?'iceWolf':'ancientSentinel',kind=monsterKind({type,level}),damage=Math.max(1,system.damage(1,false,0).damage-Math.round(kind.defense*.45));
    const attacks=Math.ceil(kind.hp/damage),needed=Math.ceil((xpForNextLevel(level)-hero.xp)/kind.xp);
+   v1UpperKills+=Math.ceil(v1XpForNextLevel(level)/kind.xp);v1UpperSeconds+=Math.ceil(v1XpForNextLevel(level)/kind.xp)*attacks*attackIntervalMs(hero)/1000;
    assert.ok(attacks<=(level>=10?36:12),`${classId} lvl${level}: ${attacks} attacks for regular enemy`);
    for(let i=0;i<needed;i++){grantXp(hero,kind.xp);kills++;attackSeconds+=attacks*attackIntervalMs(hero)/1000;}
    assert.ok(hero.level>level);assert.equal(hero.hp,hero.maxHp);assert.equal(hero.mp,hero.maxMp);
   }}finally{Math.random=random;system.destroy();}
-  assert.equal(hero.level,42);assert.equal(hero.skillPoints,82);assert.ok(kills<5500,`mechanics-only upper budget exceeded: ${classId} ${kills}`);assert.ok(attackSeconds<18*3600,`${classId}: ${attackSeconds}s fighting`);metrics.push({classId,kills,attackMinutes:Math.round(attackSeconds/60)});
+  assert.equal(hero.level,42);assert.equal(hero.skillPoints,82);assert.ok(kills>v1UpperKills&&kills<=Math.ceil(v1UpperKills*3.5),`approved XP-only kill budget: ${classId} ${kills}`);assert.ok(attackSeconds>v1UpperSeconds&&attackSeconds<=v1UpperSeconds*3.5,`approved XP-only combat-time budget: ${classId} ${attackSeconds}`);metrics.push({classId,kills,attackMinutes:Math.round(attackSeconds/60)});
  }
  console.log('Progression budget (excludes quest XP/travel, common gear assumed):',JSON.stringify(metrics));
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
 import {grantXp,xpForNextLevel} from '../js/systems/progression.js';
-import {legacyXpForNextLevel,xpCurveState} from '../js/systems/xpCurve.js';
+import {legacyXpForNextLevel,v1XpForNextLevel,xpCurveState} from '../js/systems/xpCurve.js';
 import {Save} from '../js/systems/save.js';
 import {QUESTS} from '../js/quests/quests.js';
 import {getRegionContent} from '../js/world/regionContent.js';
@@ -12,9 +12,9 @@ import {monsterKind} from '../js/monsters/monsters.js';
 const regions=['forest','north','ancient','desert'],caps=[25,38,42,56];
 const sumMonsterXp=spawns=>spawns.reduce((sum,m)=>sum+monsterKind(m).xp,0);
 const expected=[[125818,709345,1751229,3249341],[126433,710620,1752504,3250616]];
-for(const [mode,share] of ['same-unlock',false,'any-unlock'].entries())test('AUR-209 regional quest budget reaches local highest enemy without gate deadlocks (shared kills: '+share+')',()=>{
+for(const [mode,share] of ['same-unlock',false,'any-unlock'].entries())test('AUR-209 historical v1 quest budget reaches local highest enemy (shared kills: '+share+')',()=>{
  const h=createCharacter(),claimed=new Set(),totals=[];let earned=0;
- const award=xp=>{earned+=xp;grantXp(h,xp);};
+ const award=xp=>{earned+=xp;h.xp+=xp;while(h.level<56&&h.xp>=v1XpForNextLevel(h.level))h.xp-=v1XpForNextLevel(h.level++);};
  for(const [index,region] of regions.entries()){
   const world=getRegionContent(region),queue=QUESTS.filter(q=>q.region===region&&!q.daily).sort((a,b)=>a.level-b.level),bosses=new Set(),camps=new Map();
   assert.equal(Math.max(...world.camps.flatMap(c=>c.spawns.map(m=>m.level))),caps[index]);
@@ -40,6 +40,44 @@ for(const [mode,share] of ['same-unlock',false,'any-unlock'].entries())test('AUR
  }
  if(mode<2)assert.deepEqual(totals,expected[mode]);
  else totals.forEach((value,i)=>assert.ok(value<=expected[0][i],regions[i]));
+});
+test('AUR-228 quests remain reachable with ordinary hunting between level gates',()=>{
+ const h=createCharacter(),claimed=new Set(),farm=[];
+ for(const [index,region] of regions.entries()){
+  const world=getRegionContent(region),queue=QUESTS.filter(q=>q.region===region&&!q.daily).sort((a,b)=>a.level-b.level);
+  const localEnemies=world.camps.flatMap(c=>c.spawns.map(m=>monsterKind(m)));
+  let hunts=0;
+  const huntUntil=level=>{
+   while(h.level<level){
+    const choices=localEnemies.filter(m=>Math.abs(m.level-h.level)<=2);
+    assert.ok(choices.length,region+' has appropriate ordinary monsters at level '+h.level);
+    const typical=choices.map(m=>m.xp).sort((a,b)=>a-b)[Math.floor(choices.length/2)];
+    const count=Math.ceil((xpForNextLevel(h.level)-h.xp)/typical);
+    assert.ok(count>0);
+    hunts+=count;
+    grantXp(h,typical*count);
+   }
+  };
+  while(queue.length){
+   const ready=queue.findIndex(q=>(q.requires??[]).every(k=>claimed.has(k)));
+   assert.notEqual(ready,-1,region+' prerequisite chain broken');
+   huntUntil(queue[ready].level);
+   const [q]=queue.splice(ready,1);claimed.add(q.id);grantXp(h,q.xp);
+   if(q.type==='kill'){
+    const camp=world.camps.find(c=>c.id===(q.targetCampId??'forest-starter-wolves'));assert.ok(camp,q.id);
+    grantXp(h,sumMonsterXp(camp.spawns.slice(0,q.required)));
+   }else if(q.type==='boss'){
+    const boss=world.bosses.find(m=>m.id===q.target);assert.ok(boss,q.id);grantXp(h,monsterKind(boss).xp);
+   }else if(q.type==='dungeon'){
+    const d=DUNGEONS.find(d=>d.id===q.target);assert.ok(d,q.id);const c=createDungeonContent(d.id,'easy');
+    grantXp(h,sumMonsterXp([...c.camps.flatMap(x=>x.spawns),...c.bosses])+120+d.level*22);
+   }
+  }
+  huntUntil(caps[index]);assert.equal(h.level,caps[index],region);farm.push(hunts);
+ }
+ assert.equal(farm[0],0);
+ assert.ok(farm[1]>0&&farm[2]>0&&farm[3]>0,'the approved post-Forest hunt breaks are present');
+ console.log('Modeled extra ordinary kills by region (median kill XP):',JSON.stringify(farm));
 });
 test('AUR-209 no step costs less than before; existing visible save progress migrates once',()=>{
  for(let l=1;l<56;l++)assert.ok(xpForNextLevel(l)>=legacyXpForNextLevel(l),String(l));
