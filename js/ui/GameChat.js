@@ -71,10 +71,10 @@ export class GameChat{
   for(const key of channels){const tab=this.tabButtons[key];tab.textContent=t.channels[key];tab.setAttribute('aria-pressed',String(key===this.channel));}
   this.form.hidden=!!info;this.to.hidden=this.channel!=='whisper';this.to.setAttribute('aria-label',t.recipient);this.to.placeholder=t.recipient;this.draft.setAttribute('aria-label',t.prompt);this.draft.placeholder=t.prompt;this.send.textContent=t.send;
  }
- row(message){
-  const {channel,author,body}=gameChatLine(message,this.scene.language),line=node('span','game-chat-line');
+ row(message,compact=false){
+  const {channel,author,body}=gameChatLine(message,this.scene.language,compact),line=node('span','game-chat-line');
   line.style.setProperty('--chat-color',GAME_CHAT_CHANNELS[message.channel].color);line.dataset.chatMessage=String(message.id);line.dataset.chatMessageChannel=message.channel;
-  line.append(node('b','game-chat-line-prefix','['+channel+'] '+author+': '),node('span','game-chat-line-body',body));return line;
+  line.append(node('b','game-chat-line-prefix','['+channel+'] '),node('b','game-chat-line-author',author+': '),node('span','game-chat-line-body',body));return line;
  }
  renderHistory(forceBottom=false){
   const atBottom=forceBottom||this.history.scrollHeight-this.history.scrollTop-this.history.clientHeight<30,priorTop=this.history.scrollTop;
@@ -86,7 +86,7 @@ export class GameChat{
  flush(forceBottom=false){
   if(!this.dirty)return;
   this.dirty=false;const entries=this.log.preview(this.channel,PREVIEW_LINES);
-  this.previewRows.replaceChildren(...entries.map(m=>this.row(m)));
+  this.previewRows.replaceChildren(...entries.map(m=>this.row(m,true)));
   if(this.opened){const rows=this.log.entries(this.channel),last=rows.at(-1)?.id??null;
    if(last!==this.renderedMessage||forceBottom)this.renderHistory(forceBottom);
   }

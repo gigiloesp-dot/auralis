@@ -32,11 +32,15 @@ const text={
 };
 const amounts=new Map();
 export const gameChatText=language=>text[language]||text.ru;
-export function gameChatLine(message,language){
+export function gameChatLine(message,language,compact=false){
  const t=gameChatText(language),channel=t.channels[message.channel];
  if(message.type==='echo')return {channel,author:(message.author||t.player)+(message.recipient?' → '+message.recipient:''),body:message.body};
  if(!amounts.has(language))amounts.set(language,new Intl.NumberFormat(language,{maximumFractionDigits:2}));
  const amount=amounts.get(language).format(message.amount);
  const source=typeof message.source==='string'?message.source:message.source?.[language]||message.source?.ru||message.source?.en;
+ if(compact&&message.type==='damage'){
+  const brief={ru:'−'+amount+' ОЗ',en:'−'+amount+' HP',es:'−'+amount+' PS'}[language]||'−'+amount+' HP';
+  return {channel,author:t.system,body:brief+(source?' · '+source:'')};
+ }
  return {channel,author:t.system,body:t[message.type](amount,source)};
 }

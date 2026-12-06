@@ -2,7 +2,7 @@ import {targetText} from '../i18n/targetText.js';
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
 export function targetPanelBounds(width,{hudRight=260,minimapLeft=width-200,toolbarLeft=width,pauseLeft=width,toolbarBottom=50,pauseBottom=50,safeTop=5}={}){
  const leftLimit=Math.max(8,hudRight+10),rightLimit=Math.min(width-8,minimapLeft-10),available=rightLimit-leftLimit;
- const panelWidth=Math.round(Math.min(240,Math.max(112,available))*2/3);
+ const panelWidth=available>=90&&available<112?Math.floor(available):Math.round(Math.min(240,Math.max(112,available))*2/3);
  const upperRight=Math.min(rightLimit,toolbarLeft-8,pauseLeft-8),upperSpace=upperRight-leftLimit;
  if(upperSpace>=panelWidth)return {left:leftLimit+(upperSpace-panelWidth)/2,top:safeTop,width:panelWidth};
  if(available>=112)return {left:leftLimit+(available-panelWidth)/2,top:Math.max(toolbarBottom,pauseBottom)+8,width:panelWidth};

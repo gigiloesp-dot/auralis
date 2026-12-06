@@ -39,7 +39,7 @@ try{
     for(const [id,maxHp]of [['normal',999],['miniboss',4445],['boss',9090]]){
      panel.update({id,hp:201,maxHp,level:30,kind:{boss:id!=='normal',name:'Test target'}});
      const b=panel.root.getBoundingClientRect(),map=document.querySelector('#minimap').getBoundingClientRect(),hero=document.querySelector('#hud').getBoundingClientRect(),chat=document.querySelector('.game-chat-preview').getBoundingClientRect();
-     results.push({visible:!panel.root.hidden,value:panel.values.textContent,inside:b.left>=hero.right&&b.right<=map.left&&b.top>=chat.bottom&&b.top<=chat.bottom+8&&b.width<=160});
+     results.push({visible:!panel.root.hidden,value:panel.values.textContent,inside:b.left>=hero.right&&b.right<=map.left&&b.top<=16&&b.width<=160});
     }
     panel.update(null);return results;
    });
