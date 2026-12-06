@@ -37,7 +37,7 @@ test('all canonical tiers have exclusive vendor categories and real non-legendar
  for(const [id,d]of Object.entries(GENERATED_ITEMS))if(d.slot!=='helmet')for(const q of allowedGearRarities(d).filter(r=>r!=='legendary'))assert.ok(all.has(id+':'+q));
  assert.deepEqual(craftingRecipes({role:'vipMerchant',region:'forest'}),[]);
  assert.deepEqual(craftingRecipes({role:'teleporter',region:'forest',shopCategories:['weapon']}),[]);
- assert.deepEqual(recipe('weapon','shield_11:epic').classes,['paladin','warrior']);
+ assert.deepEqual(recipe('weapon','shield_11:epic').classes,['paladin']);
  assert.equal(recipe('armor','shield_11:epic'),undefined);
  for(const id of ['ring_5:epic','amulet_0:epic','weaponRefinementScroll:common','armorRefinementScroll:common'])assert.ok(recipe('consumables',id));
  assert.ok(recipe('weapon','weapon_archer_11:common').gold<recipe('weapon','weapon_archer_11:uncommon').gold);

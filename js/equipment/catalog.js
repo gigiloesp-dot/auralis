@@ -26,8 +26,8 @@ export const GENERATED_ITEMS=(()=>{
   if((slot==='shield'&&tier===0)||(slot==='helmet'&&tier>=9))continue;
   const id=slot+'_'+tier;
   const names=endNames(tier,slot);
-  out[id]={name:names?.ru??(ARMOR_NAMES[slot]+' '+TIER_NAMES[tier]),...(names?{names}:{}),slot,level:ARMOR_TIERS[tier],tier,defense:['helmet','chest','gloves','pants','boots','shield'].includes(slot)?Math.max(1,Math.round((tier+1)**1.65*(slot==='chest'?2.5:slot==='shield'?2:1))):0,attack:['ring','amulet'].includes(slot)?Math.round((tier+1)*1.6):0,...(slot==='shield'?{allowedClasses:['paladin','warrior']}: {})};
+  out[id]={name:names?.ru??(ARMOR_NAMES[slot]+' '+TIER_NAMES[tier]),...(names?{names}:{}),slot,level:ARMOR_TIERS[tier],tier,defense:['helmet','chest','gloves','pants','boots','shield'].includes(slot)?Math.max(1,Math.round((tier+1)**1.65*(slot==='chest'?2.5:slot==='shield'?2:1))):0,attack:['ring','amulet'].includes(slot)?Math.round((tier+1)*1.6):0,...(slot==='shield'?{allowedClasses:['paladin']}: {})};
  }
  return Object.freeze(out);
 })();
-export const equipmentForLevel=(level,slot='weapon',classId='warrior')=>Object.entries(GENERATED_ITEMS).filter(([,d])=>d.slot===slot&&d.level<=level&&(slot!=='weapon'||d.allowedClasses.includes(classId))).sort((a,b)=>b[1].level-a[1].level).map(([id])=>id);
+export const equipmentForLevel=(level,slot='weapon',classId='warrior')=>Object.entries(GENERATED_ITEMS).filter(([,d])=>d.slot===slot&&d.level<=level&&(!d.allowedClasses||d.allowedClasses.includes(classId))).sort((a,b)=>b[1].level-a[1].level).map(([id])=>id);

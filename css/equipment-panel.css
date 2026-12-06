@@ -8,24 +8,27 @@
 #equipment-panel button:disabled{opacity:.45;cursor:default}
 #equipment-panel .equipment-heading button,#equipment-panel .equipment-choice-close{min-width:44px;width:44px;min-height:44px;height:44px;padding:2px;flex:none}
 #equipment-panel .equipment-character-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(190px,.8fr);gap:12px;min-height:0;flex:1;overflow:hidden}
-#equipment-panel .equipment-figure{position:relative;min-width:0;min-height:0}
-#equipment-panel .equipment-avatar-frame{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(260px,80%);height:calc(100% - 48px);pointer-events:none}
+#equipment-panel .equipment-figure{position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:var(--gear-cell) minmax(0,1fr) var(--gear-cell);grid-template-rows:repeat(4,minmax(0,1fr));gap:4px;--gear-cell:clamp(60px,12vw,90px)}
+#equipment-panel .equipment-avatar-frame{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(260px,calc(100% - var(--gear-cell) * 2 - 8px));height:calc(100% - 48px);pointer-events:none}
 #equipment-panel .equipment-avatar,#equipment-panel .equipment-refinement-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #equipment-panel .equipment-avatar{object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 4px #0008)}
-#equipment-panel .equipment-preview-status{position:absolute;inset:30% 25% auto;text-align:center;font-size:11px;color:#d7bd8a}
-#equipment-panel .equipment-cell{position:absolute;display:flex;align-items:center;gap:4px;box-sizing:border-box;width:90px;height:44px;min-width:44px;min-height:44px;padding:3px;overflow:hidden;box-shadow:inset 0 0 0 1px #1b1009}
+#equipment-panel .equipment-preview-status{position:absolute;inset:30% var(--gear-cell) auto;text-align:center;font-size:11px;color:#d7bd8a}
+#equipment-panel .equipment-cell{z-index:1;align-self:center;display:flex;align-items:center;gap:3px;box-sizing:border-box;width:100%;height:min(44px,100%);min-width:44px;padding:3px;overflow:hidden;box-shadow:inset 0 0 0 1px #1b1009}
 #equipment-panel .equipment-cell small{font-size:10px;line-height:1.15;min-width:0;overflow-wrap:anywhere;text-align:left}
 #equipment-panel .equipment-cell .item-art-wrap{display:block;flex:none;width:26px;height:26px}
 #equipment-panel .equipment-cell .item-art{width:26px;height:26px;max-width:26px;max-height:26px}
 #equipment-panel .equipment-cell .empty-slot-icon{display:grid;place-items:center;flex:none;width:26px;font-size:19px;color:#9a8058}
-#equipment-panel .equipment-slot-chest{left:0;top:calc((100% - 94px)/2)}
-#equipment-panel .equipment-slot-weapon{left:0;bottom:50px}
-#equipment-panel .equipment-slot-amulet{right:0;top:0}
-#equipment-panel .equipment-slot-gloves{right:0;top:calc((100% - 94px)/2)}
-#equipment-panel .equipment-slot-shield{right:0;bottom:50px}
-#equipment-panel .equipment-slot-pants{left:0;bottom:0}
-#equipment-panel .equipment-slot-boots{left:50%;transform:translateX(-50%);bottom:0}
-#equipment-panel .equipment-slot-ring{right:0;bottom:0}
+#equipment-panel .equipment-slot-chest{grid-area:1/1}
+#equipment-panel .equipment-slot-pants{grid-area:2/1}
+#equipment-panel .equipment-slot-gloves{grid-area:3/1}
+#equipment-panel .equipment-slot-boots{grid-area:4/1}
+#equipment-panel .equipment-slot-weapon{grid-area:4/2;align-self:end;justify-self:center;width:min(90px,100%)}
+#equipment-panel .equipment-slot-amulet{grid-area:1/3}
+#equipment-panel .equipment-slot-ring{grid-area:2/3}
+#equipment-panel .equipment-slot-ring2{grid-area:3/3}
+#equipment-panel .equipment-slot-shield{grid-area:4/3}
+#equipment-panel .equipment-slot-shield:disabled{background:#272522;border-color:#706c68!important;filter:grayscale(1)}
+#equipment-panel .equipment-legacy-shield{margin-top:5px;min-height:34px}
 #equipment-panel .equipment-summary{min-width:0;min-height:0;overflow:hidden;background:var(--ui-inset,#281c12);border:1px solid #9a805655;border-radius:5px;padding:7px 9px}
 #equipment-panel .equipment-summary h3{font-size:13px;margin:0 0 6px;line-height:1.2}
 #equipment-panel .stat-line{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:20px;padding:2px 0;border-bottom:1px solid #9a805633;font-size:11px;line-height:1.2}
@@ -56,8 +59,10 @@
 @media(max-height:350px){#equipment-panel{padding:5px 8px;gap:3px}#equipment-panel .equipment-summary{padding:5px 7px}#equipment-panel .equipment-summary h3{font-size:12px;margin-bottom:3px}#equipment-panel .stat-line{font-size:10.5px;min-height:17px;padding:1px 0}#equipment-panel .equipment-notice{font-size:9px}}
 
 /* A portrait retains facial detail independently of the small gear sprite. */
-#equipment-panel .equipment-face-portrait{position:absolute;inset:0 auto auto 0;width:clamp(44px,17dvh,64px);aspect-ratio:1;border:1px solid #c5a56a;border-radius:8px;box-sizing:border-box;background:#2c241b no-repeat;box-shadow:0 2px 9px #0006;pointer-events:none}
+#equipment-panel .equipment-face-portrait{position:absolute;inset:0 auto auto calc(var(--gear-cell) + 5px);width:clamp(44px,17dvh,64px);aspect-ratio:1;border:1px solid #c5a56a;border-radius:8px;box-sizing:border-box;background:#2c241b no-repeat;box-shadow:0 2px 9px #0006;pointer-events:none}
 #equipment-panel .equipment-cell small{font-size:11px;color:#fff0ce}
 #equipment-panel .stat-line{font-size:12px}
 #equipment-panel .equipment-summary{overflow-y:auto;overscroll-behavior:contain}
 @media(max-height:340px){#equipment-panel .stat-line{font-size:11px}#equipment-panel .equipment-face-portrait{width:44px}}
+
+@media(max-width:640px){#equipment-panel .equipment-character-layout{grid-template-columns:minmax(0,1.3fr) minmax(125px,.7fr);gap:7px}#equipment-panel .equipment-cell small{font-size:9px}#equipment-panel .equipment-cell .item-art-wrap,#equipment-panel .equipment-cell .item-art,#equipment-panel .equipment-cell .empty-slot-icon{width:20px;height:20px}}

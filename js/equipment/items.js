@@ -57,19 +57,24 @@ export const normalizeEquipmentItem=(item,options)=>normalizeRefinement(normaliz
 export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),inventoryCapacity(hero)).remainder===0;}
 export function normalizeInventory(items,hero){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,inventoryCapacity(hero));}
 export {itemCount};
-export function equipItem(hero,index){
+// Ring II is an equipped position, not a second catalog/drop category.
+export const equipmentItemSlot=slot=>slot==='ring2'?'ring':slot;
+export const preferredEquipmentSlot=(hero,slot)=>slot==='ring'&&hero.equipment?.ring&&!hero.equipment?.ring2?'ring2':slot;
+export function equipItem(hero,index,requestedSlot){
  if(!Number.isInteger(index)||index<0||index>=hero.inventory.length)return {ok:false,reason:'invalid'};
  const item=hero.inventory[index],def=itemDefinition(item);
  if(!def?.slot||!EQUIPMENT_SLOTS.includes(def.slot))return {ok:false,reason:'notEquipment'};
  if((hero.level||1)<def.level)return {ok:false,reason:'level'};
  if(!canEquip(def,hero))return {ok:false,reason:'class'};
- const previous=hero.equipment[def.slot];
+ const slot=requestedSlot??preferredEquipmentSlot(hero,def.slot);
+ if(equipmentItemSlot(slot)!==def.slot)return {ok:false,reason:'slot'};
+ const previous=hero.equipment[slot];
  hero.inventory.splice(index,1);if(previous)hero.inventory.push(previous);
  const normalized=normalizeEquipmentItem(item);
- hero.equipment[def.slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix&&Object.hasOwn(item,'refinement')===Object.hasOwn(normalized,'refinement')&&item.refinement===normalized.refinement?item:normalized;return {ok:true,slot:def.slot};
+ hero.equipment[slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix&&Object.hasOwn(item,'refinement')===Object.hasOwn(normalized,'refinement')&&item.refinement===normalized.refinement?item:normalized;return {ok:true,slot};
 }
 export function unequipItem(hero,slot){
- if(!EQUIPMENT_SLOTS.includes(slot)||!hero.equipment[slot])return false;
+ if(!EQUIPMENT_SLOTS.includes(equipmentItemSlot(slot))||!hero.equipment[slot])return false;
  if(hero.inventory.length>=inventoryCapacity(hero))return false;
  hero.inventory.push(hero.equipment[slot]);delete hero.equipment[slot];return true;
 }

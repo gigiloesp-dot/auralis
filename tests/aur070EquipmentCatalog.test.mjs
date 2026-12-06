@@ -10,7 +10,7 @@ import {rollLoot} from '../js/monsters/loot.js';
 const classes={warrior:'sword',archer:'bow',mage:'staff',paladin:'sword',assassin:'daggers',cannoneer:'cannon'};
 const weapons=[1,4,8,15,22,27,33,38,42,48,52,56],armor=[1,5,9,14,21,28,32,37,42,48,52,56];
 const gear=Object.entries(ITEM_DEFS).filter(([,d])=>EQUIPMENT_SLOTS.includes(d.slot));
-const protectedClasses=['warrior','paladin'];
+const protectedClasses=['paladin'];
 const unrestricted=EQUIPMENT_SLOTS.filter(s=>s!=='weapon'&&s!=='shield');
 
 test('AUR-070: the current approved catalog has all twelve weapon tiers for six classes and all armor and accessory tiers',()=>{
@@ -27,7 +27,7 @@ test('AUR-070: the current approved catalog has all twelve weapon tiers for six 
   const id=slot+'_'+i,d=ITEM_DEFS[id];
   if(slot==='shield'&&i===0){assert.equal(d,undefined);continue;} // Approved first shield is level 5.
   assert.strictEqual(d,GENERATED_ITEMS[id]);assert.equal(d.slot,slot);assert.equal(d.level,level);
-  assert.deepEqual(d.allowedClasses,slot==='shield'?['paladin','warrior']:undefined);
+  assert.deepEqual(d.allowedClasses,slot==='shield'?['paladin']:undefined);
   const stat=['ring','amulet'].includes(slot)?'attack':'defense';
   assert.ok(d[stat]>0);
   const prev=ITEM_DEFS[slot+'_'+(i-1)];if(prev)assert.ok(d[stat]>prev[stat]);

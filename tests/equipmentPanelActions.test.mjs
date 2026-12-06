@@ -44,7 +44,7 @@ test('unequip failure preserves the equipped object, inventory and returned item
 test('all eight active slots have localized names; no model slots are invented',()=>{
  assert.deepEqual(EQUIPMENT_SLOTS,['weapon','chest','gloves','pants','boots','ring','amulet','shield']);
  for(const lang of ['ru','en','es']){for(const slot of EQUIPMENT_SLOTS)assert.notEqual(equipmentSlotName(slot,lang),slot);assert.ok(equipmentText(lang).title);if(lang!=='ru')for(const value of Object.values(equipmentText(lang)))assert.doesNotMatch(value,/[А-Яа-яЁё]/);}
- assert.deepEqual(itemDefinition(item('shield_1')).allowedClasses,['paladin','warrior']);
+ assert.deepEqual(itemDefinition(item('shield_1')).allowedClasses,['paladin']);
 });
 
 test('preview shutdown releases each GPU object and lease exactly once',async()=>{
@@ -53,9 +53,35 @@ test('preview shutdown releases each GPU object and lease exactly once',async()=
 });
 
 test('all eight real slots support independent replacement and removal without changing their catalogue',()=>{
- const ids=['weapon_warrior_1','chest_0','gloves_0','pants_0','boots_0','ring_0','amulet_0','shield_1'];const hero=createCharacter({classId:'warrior',level:56,equipment:{},inventory:ids.map(id=>item(id,'rare'))});const objects=[...hero.inventory];
+ const ids=['weapon_paladin_1','chest_0','gloves_0','pants_0','boots_0','ring_0','amulet_0','shield_1'];const hero=createCharacter({classId:'paladin',level:56,equipment:{},inventory:ids.map(id=>item(id,'rare'))});const objects=[...hero.inventory];
  for(const slot of EQUIPMENT_SLOTS){const index=hero.inventory.findIndex(i=>itemDefinition(i).slot===slot);assert.ok(index>=0);assert.equal(equipFromBag(hero,index,()=>true).ok,true);assert.equal(itemDefinition(hero.equipment[slot]).slot,slot);}
  assert.deepEqual(Object.keys(hero.equipment),EQUIPMENT_SLOTS);assert.equal(hero.inventory.length,0);
  for(const slot of EQUIPMENT_SLOTS)assert.equal(unequipFromSlot(hero,slot,()=>true).ok,true);
  assert.deepEqual(hero.equipment,{});assert.deepEqual(hero.inventory,objects);assert.equal(new Set(hero.inventory).size,8);
+});
+
+test('two ring positions have independent stats, replacements, saves, and removal',async()=>{
+ const {equipmentStats,retireEquippedHeadgear}=await import('../js/equipment/items.js');
+ const hero=createCharacter({classId:'archer',level:56,equipment:{},inventory:['ring_0','ring_1','ring_2'].map(id=>item(id,'epic'))});
+ assert.equal(equipFromBag(hero,0,()=>true).slot,'ring');
+ const first=equipmentStats(hero).attack;
+ assert.equal(equipFromBag(hero,0,()=>true).slot,'ring2');
+ assert.ok(equipmentStats(hero).attack>first);
+ const saved=JSON.parse(JSON.stringify(hero));
+ assert.deepEqual(retireEquippedHeadgear(saved.equipment,saved.inventory).equipment,hero.equipment);
+ assert.equal(equipFromBag(hero,0,()=>false,'ring2').reason,'save');
+ assert.deepEqual(hero.equipment,saved.equipment);
+ assert.equal(equipmentCandidateReason(hero,hero.inventory[0],'ring2'),null);
+ assert.equal(equipFromBag(hero,0,()=>true,'ring2').slot,'ring2');
+ assert.equal(hero.equipment.ring.id,'ring_0');
+ assert.equal(hero.equipment.ring2.id,'ring_2');
+ assert.equal(unequipFromSlot(hero,'ring2',()=>true).ok,true);
+ assert.equal(equipmentStats(hero).attack,first);
+});
+
+test('swordsman cannot equip another shield, but can safely remove a legacy one',()=>{
+ const hero=createCharacter({classId:'warrior',level:56,equipment:{shield:item('shield_1','epic')},inventory:[item('shield_2','epic')]});
+ assert.equal(equipFromBag(hero,0,()=>true).reason,'class');
+ assert.equal(unequipFromSlot(hero,'shield',()=>true).ok,true);
+ assert.equal(hero.inventory.some(i=>i.id==='shield_1'),true);
 });
