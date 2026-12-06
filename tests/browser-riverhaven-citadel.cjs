@@ -20,9 +20,11 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
   const c=canvas.getContext('2d');c.drawImage(bitmap,0,0);
   // Open arch, not an earlier procedural gate or a painted-on background.
   const a=c?.getImageData(bitmap.width*.52,bitmap.height*.62,1,1).data[3];
-  return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a,vault:gate?.getData('velaronGateDepth')};
+  const pixel=(x,y)=>c.getImageData(bitmap.width*x/685,bitmap.height*y/483,1,1).data[3];
+  return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a,vault:gate?.getData('velaronGateDepth'),plazaAlpha:pixel(83,255),towerAlpha:pixel(190,378),archAlpha:pixel(535,310)};
+
  });
- assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);assert.ok(art.vault>=40);
+ assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);assert.ok(art.vault>=40);assert.equal(art.plazaAlpha,0);assert.ok(art.towerAlpha>200&&art.archAlpha>200);
  await p.screenshot({path:path.join(output,'gate.png')});
  const touch=await p.context().newCDPSession(p);
  const walk=async (sign,x,timeout=4200)=>{
@@ -57,7 +59,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
   await p.screenshot({path:path.join(output,name+'.png')});
  }
 
- for(const [x,y,name] of [[8161,12459,'step-joint'],[8596,12850,'inside-gate']]){
+ for(const [x,y,name] of [[8161,12459,'step-joint'],[8596,12850,'inside-gate'],[8509,12722,'fountain-without-wall']]){
   await p.evaluate(([x,y])=>Auralis.game.scene.getScene('world').world.load({region:'forest',x,y}),[x,y]);
   await p.waitForFunction(([x,y])=>{const s=Auralis.game.scene.getScene('world'),c=s.world.chunkWorld;
    const o=[...c.chunks.values()].flatMap(r=>r.objects);

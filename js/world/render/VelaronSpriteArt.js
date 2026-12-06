@@ -48,6 +48,32 @@ function fitArt(scene,key,kind,towards,width,height){
  return {cacheKey,height:height*(h+2*pad)/h,base:(art[kind].base*h+pad)/(h+2*pad)};
 }
 
+// Trace only the inward curtain spur, behind the left tower. Keep the
+// approved gate's stone, tower outline, shadows and entrance alignment.
+const innerWing=[
+ [0,0],[155,0],[155,164],[157,175],[143,186],[130,194],[120,203],
+ [113,215],[115,225],[127,235],[129,252],[128,269],[124,280],
+ [120,296],[123,311],[121,330],[119,350],[117,371],[111,393],
+ [105,410],[108,428],[105,442],[0,458]
+];
+function gateWithoutInnerWing(scene,key,src){
+ const cropped=key+'-open-plaza';
+ if(!scene.textures.exists(cropped)){
+  const tex=scene.textures.createCanvas(cropped,src.width,src.height);
+  if(!tex)return key;
+  const g=tex.context,sx=src.width/685,sy=src.height/483;
+  g.drawImage(src,0,0);
+  g.globalCompositeOperation='destination-out';
+  g.beginPath();
+  for(const [i,[x,y]] of innerWing.entries()){
+   if(i)g.lineTo(x*sx,y*sy);else g.moveTo(x*sx,y*sy);
+  }
+  g.closePath();g.fillStyle='#fff';g.fill();
+  g.globalCompositeOperation='source-over';tex.refresh();
+ }
+ return cropped;
+}
+
 export function paintVelaronSprite(scene,content,d,depth,footprint){
  const kind=velaronSpriteKind(d);
  if(content.id!=='forest'||!kind||!scene.textures?.exists||!scene.textures.createCanvas||!scene.add?.image)return null;
@@ -63,7 +89,8 @@ export function paintVelaronSprite(scene,content,d,depth,footprint){
   const width=kind==='gatehouse'?363:span*1.04,height=width*src.height/src.width;
   const x=projected.x-width*(kind==='gatehouse'?.602:.5);
   const y=projected.y-height*(kind==='gatehouse'?.837:.981)+(kind==='gatehouse'?1:13);
-  const image=scene.add.image(x,y,key).setOrigin(0).setDisplaySize(width,height).setDepth(depth).setName('velaron-painted-'+kind);
+  const artKey=kind==='gatehouse'?gateWithoutInnerWing(scene,key,src):key;
+  const image=scene.add.image(x,y,artKey).setOrigin(0).setDisplaySize(width,height).setDepth(depth).setName('velaron-painted-'+kind);
   image.setData?.('velaronAsset',kind);
   if(kind==='gatehouse')image.setData?.('velaronGateDepth',width*.162);
   return {image,bounds:{x,y,width,height,right:x+width,bottom:y+height}};
