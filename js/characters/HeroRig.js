@@ -78,7 +78,6 @@ export class HeroRig{
   }
   if(this.classId==='warrior'){this.shield=part(this.leftForearm,0,12);this.shield.add(scene.add.ellipse(0,5,25,32,0x8b7858));}
   this.ring=scene.add.circle(0,13,4,0xe3c172).setStrokeStyle(1,0xffe4a3).setVisible(false);this.leftForearm.add(this.ring);
-  this.amulet=scene.add.ellipse(0,-7,7,10,0xe3c172).setVisible(false);this.torso.add(this.amulet);
   this.weaponAccent=scene.add.circle(0,-3,4,0xb4c8ce).setVisible(false);this.sword.add(this.weaponAccent);
   this.gearSignature='';
   const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){this.fallbackRefinementEffects?.destroy();this.fallbackRefinementEffects=null;for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
@@ -277,7 +276,6 @@ export class HeroRig{
   if(signature===this.gearSignature)return;this.gearSignature=signature;
   const color=item=>({common:0x84919a,uncommon:0x66876c,rare:0x547ba4,epic:0x8b64a6,legendary:0xb79c51}[item?.rarity]||0x84919a);
   this.ring.setVisible(!!gear.ring);if(gear.ring)this.ring.setFillStyle(color(gear.ring));
-  this.amulet.setVisible(!!gear.amulet);if(gear.amulet)this.amulet.setFillStyle(color(gear.amulet));
   this.weaponAccent.setVisible(!!gear.weapon);if(gear.weapon)this.weaponAccent.setFillStyle(color(gear.weapon));
   this.sword.scaleX=this.sword.scaleY=1+Math.min(42,itemDefinition(gear.weapon)?.level||0)/420;
   if(this.shield){this.shield.setVisible(this.classId==='paladin'||!!gear.shield);for(const shape of this.shield.list)if(shape.setFillStyle)shape.setFillStyle(gear.shield?color(gear.shield):0x9c8750);}

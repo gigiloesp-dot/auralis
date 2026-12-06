@@ -47,7 +47,7 @@ export class Minimap{
   const places=mapPlaces(content,h);for(const p of places){
    if(!['teleporter','receiver','catacomb','catacomb-floor'].includes(p.mapKind)){point(p,p.mapKind==='landmark'?3:4,colors[p.mapKind]);continue;}
    const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>64)continue;c.save();c.translate(at.x,at.y);c.strokeStyle=colors[p.mapKind];c.lineWidth=1.7;
-   c.beginPath();if(p.mapKind==='catacomb'||p.mapKind==='catacomb-floor'){c.moveTo(-4,4);c.lineTo(-4,-1);c.quadraticCurveTo(0,-9,4,-1);c.lineTo(4,4);c.closePath();c.fillStyle='#153f3d';c.fill();}else if(p.mapKind==='teleporter'){c.moveTo(0,-5);c.lineTo(4,0);c.lineTo(0,5);c.lineTo(-4,0);c.closePath();c.fillStyle='#234954';c.fill();}else{c.moveTo(-4,-3);c.lineTo(0,2);c.lineTo(4,-3);c.moveTo(-4,5);c.lineTo(4,5);}c.stroke();c.restore();
+   c.beginPath();if(p.mapKind==='catacomb'||p.mapKind==='catacomb-floor'){c.moveTo(-4,4);c.lineTo(-4,-1);c.quadraticCurveTo(0,-9,4,-1);c.lineTo(4,4);c.closePath();c.fillStyle='#153f3d';c.fill();}else if(p.mapKind==='teleporter'){c.moveTo(0,-5);c.lineTo(4,0);c.lineTo(0,5);c.lineTo(-4,0);c.closePath();c.fillStyle='#234954';c.fill();}else{c.arc(0,0,3.3,0,Math.PI*2);c.fillStyle='#153f3d';c.fill();}c.stroke();c.restore();
   }
   this.canvas.dataset.senderIds=JSON.stringify(places.filter(p=>p.mapKind==='teleporter').map(p=>p.id));this.canvas.dataset.receiverIds=JSON.stringify(places.filter(p=>p.mapKind==='receiver').map(p=>p.id));
   const enemies=nearbyMapMonsters(h,s.monsters?.monsters);for(const m of enemies)point(m,m.kind?.boss?3:2,'#e17d65');

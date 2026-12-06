@@ -335,7 +335,7 @@ export class PaintedActor{
   for(const dx of [-6,6])plate(items.boots,[[x+dx-4,-11],[x+dx+4,-11],[x+dx+5,-2],[x+dx-5,-2]]);
   plate(items.chest,[[x-12,-56],[x-8,-61],[x+8,-61],[x+12,-56],[x+8,-34],[x-8,-34]]);
   for(const dx of [-14,14])plate(items.gloves,[[x+dx-3,-40],[x+dx+3,-40],[x+dx+4,-32],[x+dx-4,-32]]);
-  if(!back){if(items.amulet)g.fillStyle(color(items.amulet)).fillCircle(x,-49,2.6);if(items.ring)g.lineStyle(1.6,color(items.ring)).strokeCircle(x-14,-32,2);}
+  if(!back&&items.ring)g.lineStyle(1.6,color(items.ring)).strokeCircle(x-14,-32,2);
   plate(items.shield,[[x-17,-48],[x-8,-43],[x-10,-28],[x-17,-22],[x-24,-28],[x-26,-43]]);
   // Legacy dressed appearances keep their previous accent renderer. Neutral
   // base bodies always use CharacterEquipmentLayers and contain no baked blade.

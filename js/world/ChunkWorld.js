@@ -1,3 +1,4 @@
+import {SurfaceWaterMotion} from './render/SurfaceWaterMotion.js';
 import {paintCitadelWater,paintCitadelFloors} from './render/RiverhavenArt.js';
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {capitalTownLife} from './capitalTownLife.js';
@@ -41,7 +42,7 @@ const worldLabel=(scene,x,y,label,style={})=>scene.add.text(x,y,label,{
 }).setOrigin(.5);
 
 export class ChunkWorld{
- constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.bridgeCanopyProps=new Set();this.canopyCells=new Map();this.activeCanopies=new Set();this.canopyFrame=0;this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();
+ constructor(scene,content){this.scene=scene;this.content=content;this.waterMotion=new SurfaceWaterMotion(scene,content);this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.bridgeCanopyProps=new Set();this.canopyCells=new Map();this.activeCanopies=new Set();this.canopyFrame=0;this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();
   const camera=scene.cameras?.main;
   if(dungeonInteriorStyle(content)&&camera?.backgroundColor){
    const previous=camera.backgroundColor.rgba;
@@ -135,6 +136,7 @@ export class ChunkWorld{
   const next=!loadedNear&&this.prefetch?.shift();
   if(next)this.load(next.cx,next.cy);
   this.updatePropVisibility(hero,dt);
+  this.waterMotion?.update();
  }
  updatePropVisibility(hero,dt){
   if(!this.cityRuins.size&&!this.canopyCells.size)return;
@@ -285,15 +287,15 @@ export class ChunkWorld{
    const p=project(receiver.x,receiver.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,receiver.x,receiver.y)-2),biome=arrivalAppearance(c,receiver);
    b.setData('arrivalReceiver',receiver.id);b.setData('arrivalOnly',true);b.setData('receiverBiome',biome.biome);
    // No input listener, collider or overlap trigger: this is a landing marker.
-   b.add([s.add.ellipse(0,1,52,22,biome.glow,.13),s.add.ellipse(0,1,36,14,biome.glow,.28),s.add.image(0,-2,biome.texture,biome.frame).setOrigin(biome.originX,biome.originY).setScale(biome.scale).setTint(biome.tint),worldLabel(s,0,-31,'↧',{fontSize:'20px',color:biome.ink}),worldLabel(s,0,19,named(receiver,s.language),{fontSize:'12px',color:biome.ink})]);objects.push(b);
+   b.add([s.add.ellipse(0,1,52,22,biome.glow,.13),s.add.ellipse(0,1,36,14,biome.glow,.28),s.add.image(0,-2,biome.texture,biome.frame).setOrigin(biome.originX,biome.originY).setScale(biome.scale).setTint(biome.tint),worldLabel(s,0,19,named(receiver,s.language),{fontSize:'12px',color:biome.ink})]);objects.push(b);
   }
-  this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators,npcRecords,propTextures});this.obstacleCache=null;
+  this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators,npcRecords,propTextures});this.waterMotion?.addChunk(data.key,data);this.obstacleCache=null;
  }
- unload(key){const chunk=this.chunks.get(key);if(!chunk)return;for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders){this.cityRuins.delete(prop);this.transparentCityRuins.delete(prop);this.removeCanopy(prop);}for(const o of chunk.objects)o.destroy();for(const t of chunk.propTextures||[])this.scene.textures.remove(t);this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
+ unload(key){const chunk=this.chunks.get(key);if(!chunk)return;this.waterMotion?.removeChunk(key);for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders){this.cityRuins.delete(prop);this.transparentCityRuins.delete(prop);this.removeCanopy(prop);}for(const o of chunk.objects)o.destroy();for(const t of chunk.propTextures||[])this.scene.textures.remove(t);this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
  occludes(target){const p=project(target.x,target.y,this.content),targetDepth=surfaceDepth(this.content,target.x,target.y);for(const chunk of this.chunks.values())for(const {decoration:d,depth,bounds:b}of chunk.occluders||[]){if((depth??snowRockDrawDepth(this.content,d))<=targetDepth+10)continue;const inset=d.kind==='cypress'?.36:d.kind==='pine'?.24:.12,x=p.x,y=p.y-28;if(x>b.x+b.width*inset&&x<b.x+b.width*(1-inset)&&y>b.y+b.height*.08&&y<b.y+b.height*(d.kind==='house'?.96:.78))return true;}return false;}
  get obstacles(){return this.obstacleCache??= [...this.chunks.values()].flatMap(c=>c.data.obstacles);}
  isWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius)||riverBlocked(c,x,y,radius))return false;return !this.obstacles.some(o=>blocksPoint(o,x,y,radius));}
  isFlightWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius))return false;return !blockingObstacles(this.obstacles,{movementProfile:'bat'}).some(o=>blocksPoint(o,x,y,radius));}
  get diagnostics(){return {loadedChunks:this.chunks.size,chunkTextures:this.chunks.size,objects:[...this.chunks.values()].reduce((n,c)=>n+c.objects.length,0)};}
- destroy(){for(const key of [...this.chunks.keys()])this.unload(key);this.restoreBackground?.();this.restoreBackground=null;}
+ destroy(){for(const key of [...this.chunks.keys()])this.unload(key);this.waterMotion?.destroy();this.restoreBackground?.();this.restoreBackground=null;}
 }

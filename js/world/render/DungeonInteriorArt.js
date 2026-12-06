@@ -310,15 +310,30 @@ function backdrop(ctx,t,x,y,side,heroRoom){
  ctx.restore();
 }
 const dimInk=t=>color(t.light,.36);
-function paintBackdrops(ctx,rooms,rects,chunk,t){
+const backdropsCache=new WeakMap();
+function dungeonBackdrops(content){
+ if(backdropsCache.has(content))return backdropsCache.get(content);
+ const {rooms,rects}=plan(content),result=[];
  for(const [i,r] of rooms.entries()){
   const anchors=[[r.x+r.width*.21,r.y-7,1],[r.x-7,r.y+r.height*.22,-1]];
   for(const [k,[x,y,side]] of anchors.entries()){
-   if(k===1&&i===0||!hits(chunk,x,y,0,0,116))continue;
+   if(k===1&&i===0)continue;
    const samples=side===1?[[-30,-6],[0,0],[30,-6],[-25,-25]]:[[-6,-30],[0,0],[-6,30],[-25,-25]];
    if(samples.some(([u,v])=>rects.some(a=>fits(a,x+u,y+v))))continue;
-   backdrop(ctx,t,x,y,side,i===rooms.length-1);
+   result.push({x,y,side,heroRoom:i===rooms.length-1});
   }
+ }
+ backdropsCache.set(content,result);
+ return result;
+}
+export function dungeonWaterBasins(content){
+ const theme=dungeonInteriorStyle(content);
+ if(theme?.motif!=='cistern')return [];
+ return dungeonBackdrops(content).map(a=>({...a,color:parseInt(theme.aura.slice(1),16)}));
+}
+function paintBackdrops(ctx,content,chunk,t){
+ for(const {x,y,side,heroRoom} of dungeonBackdrops(content)){
+  if(hits(chunk,x,y,0,0,116))backdrop(ctx,t,x,y,side,heroRoom);
  }
 }
 export function paintDungeonInterior(ctx,content,chunk){
@@ -339,7 +354,7 @@ export function paintDungeonInterior(ctx,content,chunk){
  ctx.clip();material(ctx,chunk,t);
  for(const [i,r] of rooms.entries())if(hits(chunk,r.x,r.y,r.width,r.height,35))decorateRoom(ctx,r,t,i,i===rooms.length-1);
  for(const e of envelope)wearEdge(ctx,e,t);
- ctx.restore();paintBackdrops(ctx,rooms,rects,chunk,t);ctx.restore();return true;
+ ctx.restore();paintBackdrops(ctx,content,chunk,t);ctx.restore();return true;
 }
 export function bakeDungeonInterior(scene,content,chunk,key){
  const t=scene.textures.createCanvas(key,chunk.width,chunk.height);

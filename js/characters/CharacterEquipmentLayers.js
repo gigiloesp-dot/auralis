@@ -29,7 +29,7 @@ const line=(g,color,width,points)=>{g.lineStyle(width,color,1).beginPath().moveT
 export class CharacterEquipmentLayers{
  constructor(scene,hero,entry,context=null){
   this.hero=hero;this.entry=entry;this.scene=scene;this.destroyed=false;this.root=scene.add.container(0,0);this.slots={};
-  for(const slot of EQUIPMENT_SLOTS.filter(slot=>slot!=='weapon')){this.slots[slot]=scene.add.graphics();this.root.add(this.slots[slot]);}
+  for(const slot of EQUIPMENT_SLOTS.filter(slot=>slot!=='weapon'&&slot!=='amulet')){this.slots[slot]=scene.add.graphics();this.root.add(this.slots[slot]);}
   const weaponRoot=scene.add.container(0,0),primary=scene.add.graphics(),secondary=scene.add.graphics();
   weaponRoot.add([primary,secondary]);this.root.add(weaponRoot);this.slots.weapon=weaponRoot;
   this.weapon={root:weaponRoot,primary,secondary};this.primary=primary;this.secondary=secondary;
@@ -181,9 +181,6 @@ export class CharacterEquipmentLayers{
     for(const hand of [a.rightHand,a.leftHand])plate(node,color,hand.x,hand.y-h*.015,w*.22,h*.09);
    }else if(slot==='ring'){
     node.lineStyle(Math.max(1,h*.018),color,1).strokeCircle(a.rightHand.x,a.rightHand.y,w*.065);
-   }else if(slot==='amulet'){
-    line(node,color,Math.max(1,h*.012),[[a.neck.x-w*.13,a.neck.y],[a.chest.x,a.chest.y-h*.02],[a.neck.x+w*.13,a.neck.y]]);
-    plate(node,color,a.chest.x,a.chest.y,w*.13,h*.055);
    }else if(slot==='shield'){
     const stowed=pose.warriorGreatsword&&state==='attack';
     const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);

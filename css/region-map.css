@@ -41,3 +41,28 @@ section.world-map{position:fixed!important;inset:0!important;width:100vw!importa
 .world-map svg text[data-capital-label]{fill:#ffe6a3;stroke:#25231bf0;stroke-width:4px}
 .map-legend [data-legend-kind=capital]>span:first-child{color:#efca7c}
 section.world-map{background:radial-gradient(ellipse at center,#394634,#18251f 76%,#101a16)!important}
+
+/* Auralis Atlas: ink lettering, parchment and landscape-specific tints.
+   The HUD/minimap do not use these styles. */
+section.world-map{background:#e5d7b4!important;--atlas-paper:#f0e2bc;--atlas-ink:#382b1c;--atlas-accent:#7d573b;--atlas-halo:#e8d8ae}
+.world-map[data-atlas-region=north]{--atlas-paper:#eeeade;--atlas-ink:#2c3540;--atlas-accent:#526470;--atlas-halo:#dee2d9}
+.world-map[data-atlas-region=ancient]{--atlas-paper:#f1ddc2;--atlas-ink:#3b2933;--atlas-accent:#6c4a59;--atlas-halo:#e4d3bb}
+.world-map[data-atlas-region=desert]{--atlas-paper:#ffe9b9;--atlas-ink:#422818;--atlas-accent:#895832;--atlas-halo:#efd8a2}
+.world-map .atlas-frame{fill:none;stroke:var(--atlas-accent);stroke-opacity:.66;stroke-width:.7}
+.world-map .atlas-compass{stroke-width:.7;stroke-opacity:.88}
+.world-map .atlas-frame text{font-size:10px;font-weight:bold;stroke:none;fill:var(--atlas-accent)}
+.world-map .atlas-frame .atlas-edition{font-size:9px;letter-spacing:1.6px}
+.world-map header h2{color:var(--atlas-ink)!important;background:none!important;text-shadow:0 1px var(--atlas-paper);padding:11px 12px 3px!important;font-weight:700;letter-spacing:.035em}
+.world-map header button,.world-map .map-legend>summary{color:var(--atlas-ink)!important;border-color:var(--atlas-accent)!important;background:var(--atlas-paper)!important;box-shadow:0 1px 5px #422b1835!important}
+.world-map .map-legend ul,.world-map .map-dungeon-info,.world-map .map-coordinates{color:var(--atlas-ink);border:1px solid var(--atlas-accent);background:var(--atlas-paper);box-shadow:0 1px 5px #422b1835}
+.world-map .map-dungeon-info small{color:var(--atlas-accent)}
+.world-map .map-dungeon-info[data-selected=true]{border-color:var(--atlas-ink);background:var(--atlas-paper)}
+.world-map .map-legend li>span:first-child{color:var(--atlas-accent)}
+.world-map svg text[data-map-kind]{fill:var(--atlas-ink);stroke:var(--atlas-halo);stroke-width:2.6px}
+.world-map svg text[data-map-kind=area]:not([data-capital-label]){font-style:italic;letter-spacing:.14px}
+.world-map svg text[data-capital-label]{fill:var(--atlas-ink);stroke:var(--atlas-paper);stroke-width:3px;letter-spacing:.15px}
+.world-map .map-legend{left:max(12px,env(safe-area-inset-left));bottom:max(11px,env(safe-area-inset-bottom))}
+.world-map .map-dungeon-info{left:max(61px,calc(env(safe-area-inset-left) + 52px));bottom:max(12px,env(safe-area-inset-bottom))}
+.world-map .map-coordinates{right:13px;bottom:11px}
+section.world-map header>button[type=button]{color:var(--atlas-ink)!important;background:var(--atlas-paper)!important;box-shadow:0 1px 5px #422b1835!important;text-shadow:none!important;opacity:1!important}
+.world-map .atlas-terrain-mark{fill:none;stroke:var(--atlas-ink);stroke-width:1.04;stroke-opacity:.66;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 0 var(--atlas-paper))}

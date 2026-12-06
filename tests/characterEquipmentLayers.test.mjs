@@ -30,23 +30,29 @@ function sceneFixture(){
 }
 const update=layers=>layers.update('idle/s','s','idle',{},{});
 
-test('real inventory equip and unequip creates and clears all eight active visual slots',()=>{
+test('real inventory equip and unequip creates and clears visible body slots but never draws the amulet',()=>{
  const scene=sceneFixture(),hero=createCharacter({classId:'paladin',level:42});
  const layers=new CharacterEquipmentLayers(scene,hero,ACTOR_ART.paladin);
  update(layers);assert.equal(layers.commandCount,0);
- assert.equal(new Set(Object.values(layers.slots)).size,8);
+ assert.equal(new Set(Object.values(layers.slots)).size,7);
  for(const slot of EQUIPMENT_SLOTS){
   const id=slot==='weapon'?'weapon_paladin_3':slot+'_1';
   hero.inventory.push({id,rarity:'rare'});
   assert.equal(equipItem(hero,hero.inventory.length-1).ok,true,id);
   const before=JSON.stringify(hero);update(layers);
   assert.equal(JSON.stringify(hero),before,'rendering does not mutate inventory, stats, or progress');
-  assert.ok(layers.commandCount>0,id+' draws geometry');
-  assert.equal(layers.slots[slot].visible,true);
-  for(const other of EQUIPMENT_SLOTS.filter(other=>other!==slot))assert.equal(layers.slots[other].visible,false);
+  if(slot==='amulet'){
+   assert.equal(hero.equipment.amulet.id,id);
+   assert.equal(layers.slots.amulet,undefined);
+   assert.equal(layers.commandCount,0,'equipped amulets never draw on the body');
+  }else{
+   assert.ok(layers.commandCount>0,id+' draws geometry');
+   assert.equal(layers.slots[slot].visible,true);
+  }
+  for(const other of Object.keys(layers.slots).filter(other=>other!==slot))assert.equal(layers.slots[other].visible,false);
   assert.equal(unequipItem(hero,slot),true);update(layers);
   assert.equal(layers.commandCount,0,id+' leaves no residual draw commands');
-  assert.equal(layers.slots[slot].visible,false);
+  if(layers.slots[slot])assert.equal(layers.slots[slot].visible,false);
  }
  layers.destroy();assert.equal(layers.root.destroyed,true);assert.equal(layers.weapon.primary.destroyed,true);assert.equal(layers.weaponMuzzleScreen(),null);
 });
