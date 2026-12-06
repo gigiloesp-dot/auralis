@@ -28,6 +28,7 @@ import {derivedAttributes} from '../systems/attributes.js';
 import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
 import {rollEncounterLoot} from './encounterLoot.js';
 import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
+import {rollFarmCatacombPotions} from './loot.js';
 import {isMonsterStunned} from '../combat/monsterStun.js';
 import {equipmentStats} from '../equipment/items.js';
 import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,monsterKind,encounterHpFactor,applyEncounterBalance} from './monsters.js';
@@ -51,7 +52,7 @@ export class MonsterSystem{
   Object.assign(this,{scene,hero,onChange,content,monsters:[],projectiles:[],hostileProjectiles:[],buffs:{},lastCombat:scene.playNow||0,lastRegen:scene.playNow||0,combo:0,pendingEffects:[]});
   this.cooldowns=new Map(Object.entries(hero.combatCooldowns||{}).map(([id,at])=>[id,(scene.playNow||0)+Math.max(0,at-Date.now())]));
   hero.worldState??={monsters:{}};hero.worldState.monsters??={};
-  if(content){if(content.dungeon)ensureDungeonVisit(hero,content);this.stream=new MonsterStream(content,hero,d=>this.spawn(d),m=>this.removeMonster(m),{viewport:()=>scene.cameras?.main?.worldView,project:(x,y)=>this.view(x,y),hot:m=>this.isCombatHot(m)});this.stream.update();}
+  if(content){if(content.dungeon&&!content.farmCatacomb)ensureDungeonVisit(hero,content);this.stream=new MonsterStream(content,hero,d=>this.spawn(d),m=>this.removeMonster(m),{viewport:()=>scene.cameras?.main?.worldView,project:(x,y)=>this.view(x,y),hot:m=>this.isCombatHot(m)});this.stream.update();}
   else for(let i=0;i<spawnPoints.length;i++)this.spawn({...spawnPoints[i],i});
  }
  view(x,y){return this.scene.project?this.scene.project(x,y):{x,y};}
@@ -81,7 +82,7 @@ export class MonsterSystem{
  stateKey(d){return `${this.content?.id||'legacy'}:${d.id}`;}
  spawn(d){
   const {x,y,type}=d,kind=this.content?monsterKind(d):applyEncounterBalance(MONSTER_TYPES[type]),key=this.stateKey(d);
-  let saved=this.content?.dungeon?dungeonMonsterState(this.hero,this.content,d):this.hero.worldState.monsters[key];
+  let saved=this.content?.dungeon&&!this.content.farmCatacomb?dungeonMonsterState(this.hero,this.content,d):this.hero.worldState.monsters[key];
   // Old eleven-second deaths remain the same encounter, but obey the new
   // thirty-second interval when restored. World boss timestamps are untouched.
   if(!this.content?.dungeon&&!kind.boss&&Number.isFinite(saved?.killedAt)&&saved.killedAt>0&&saved.deadUntil>0){
@@ -94,7 +95,7 @@ export class MonsterSystem{
   const nameLabel=this.scene.add.text(point.x,point.y-(kind.boss?(kind.visualScale||1.45)*110:76),name+' · '+kind.level,{fontFamily:'Arial',fontSize:kind.boss?'13px':'10px',color:kind.boss?'#ffd47b':'#e5d9ba',stroke:'#15251a',strokeThickness:3}).setOrigin(.5).setDepth(depth+2);
   // An elapsed ordinary death still needs a safe respawn position. Keep it
   // hidden until update() checks the hero, neighbours and current obstacles.
-  const pendingOrdinaryRespawn=!this.content?.dungeon&&!kind.boss&&saved?.deadUntil>0;
+  const pendingOrdinaryRespawn=(!this.content?.dungeon||kind.farmCatacomb)&&!kind.boss&&saved?.deadUntil>0;
   const alive=!(saved?.visitKilled||saved?.deadUntil>Date.now()||pendingOrdinaryRespawn);
   const m={...d,key,kind,nameLabel,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,kind.hp,Date.now(),kind.hp/encounterHpFactor(kind.boss,kind.level)):0,maxHp:kind.hp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
   m.animation=createMonsterAnimation(m,d,movementProfile(kind));
@@ -152,7 +153,7 @@ export class MonsterSystem{
   const label=this.scene.add.text(point.x+offsetX,point.y-60,text,{fontFamily:'Arial',fontSize:size+'px',fontStyle:'bold',color,stroke:'#332317',strokeThickness:3}).setOrigin(.5).setDepth(this.depth(x,y)+4);
   this.scene.tweens.add({targets:label,y:label.y-35,alpha:0,duration:600,onComplete:()=>label.destroy()});
  }
- canOccupy(m,x,y,radius=movementProfile(m.kind).collisionRadius){const world=this.scene.world,flight=movementProfile(m.kind).movement==='flight',check=flight?(world?.isFlightWalkable||world?.isWalkable):world?.isWalkable;return !check||check.call(world,x,y,radius);}
+ canOccupy(m,x,y,radius=movementProfile(m.kind).collisionRadius){if(m.kind.farmCatacomb&&distance({x,y},{x:m.homeX,y:m.homeY})>leashRadius(m)+.01)return false;const world=this.scene.world,flight=!m.kind.farmCatacomb&&movementProfile(m.kind).movement==='flight',check=flight?(world?.isFlightWalkable||world?.isWalkable):world?.isWalkable;return !check||check.call(world,x,y,radius);}
  move(m,x,y,amount){
   const old={x:m.x,y:m.y},radius=movementProfile(m.kind).collisionRadius,home={x:m.homeX,y:m.homeY},limit=Math.max(leashRadius(m),distance(old,home)),camp={x:m.campX??m.homeX,y:m.campY??m.homeY},patrolling=['idle','patrol'].includes(m.behaviorState),campLimit=Math.max(m.expandedPatrol?patrolCampRadius(m):m.campRadius||90,distance(old,camp));
   const allowed=(x,y)=>this.canOccupy(m,x,y,radius)&&distance({x,y},home)<=limit+.01&&(!patrolling||(distance({x,y},camp)<=campLimit&&patrolPointAllowed(this.content,m,x,y,radius,old)));
@@ -162,9 +163,9 @@ export class MonsterSystem{
   const home={x:m.homeX,y:m.homeY};if(m.kind.boss)return home;
   if(now<(m.nextRespawnCheck||0))return null;m.nextRespawnCheck=now+500;
   const radius=movementProfile(m.kind).collisionRadius,camp={x:m.campX??m.homeX,y:m.campY??m.homeY},campRadius=m.outdoorReinforcement?patrolCampRadius(m):m.campRadius||110;
-  const free=p=>distance(p,this.hero)>=radius+44&&distance(p,camp)<=campRadius&&this.canOccupy(m,p.x,p.y,radius)&&(!m.outdoorReinforcement||p===home||patrolPointAllowed(this.content,m,p.x,p.y,radius,p))&&this.monsters.every(other=>other===m||!other.alive||distance(other,p)>=radius+movementProfile(other.kind).collisionRadius+4);
+  const free=p=>distance(p,this.hero)>=radius+44&&(p===home&&m.kind.farmCatacomb||distance(p,camp)<=campRadius)&&this.canOccupy(m,p.x,p.y,radius)&&(!m.outdoorReinforcement||p===home||patrolPointAllowed(this.content,m,p.x,p.y,radius,p))&&this.monsters.every(other=>other===m||!other.alive||distance(other,p)>=radius+movementProfile(other.kind).collisionRadius+4);
   if(free(home))return home;
-  for(const spread of [32,56,80,104])for(let i=0;i<12;i++){const angle=i*Math.PI/6+(m.phase||0),p={x:home.x+Math.cos(angle)*spread,y:home.y+Math.sin(angle)*spread};if(free(p))return p;}
+  for(const spread of (m.kind.farmCatacomb?[16,26,38]:[32,56,80,104]))for(let i=0;i<12;i++){const angle=i*Math.PI/6+(m.phase||0),p={x:home.x+Math.cos(angle)*spread,y:home.y+Math.sin(angle)*spread};if(free(p))return p;}
   return null;
  }
  warnAbility(config){if(config.kind?.startsWith('stoneGiant-'))return drawStoneGiantWarning(this.scene,config);const point=this.view(config.x,config.y),colors={venom:0x91c965,frost:0x88cfff,roots:0xa6bf66,blink:0xb891ed,'aur203-guard':0x76cbe4,stun:0xffc35e},marker=this.scene.add.circle(point.x,point.y,config.radius,colors[config.kind]||0xea7750,.24).setDepth(this.depth(config.x,config.y));if(this.scene.project)marker.setScale?.(1,.5);return marker;}
@@ -234,7 +235,7 @@ export class MonsterSystem{
     if(!m.alive)continue;
    }
    const wasReturning=m.returning;
-   const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)&&patrolSegmentAllowed(this.content,m,x,y,profile.collisionRadius)}),intent=this.tacticalIntent(m,now,baseIntent);
+   const profile=movementProfile(m.kind),dist=distance(m,this.hero),visible=this.sight(m,this.hero),baseIntent=monsterIntent(m,this.hero,now,{visible,safe:this.safe(),detection:m.kind.farmCatacomb&&!m.kind.boss?Math.min(105,leashRadius(m)):Math.max(190,profile.range||0),canOccupy:(x,y)=>this.canOccupy(m,x,y)&&(!m.kind.farmCatacomb||this.sight(m,{x,y},profile.collisionRadius))&&patrolSegmentAllowed(this.content,m,x,y,profile.collisionRadius)}),intent=this.tacticalIntent(m,now,baseIntent);
    if(!wasReturning&&m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level)){m.hp=m.maxHp;m.poison=null;this.persistHealth(m,now);}
    let {x:tx,y:ty,speed}=intent;const engaged=intent.engaged;
    if(engaged){this.lastCombat=now;m.lastEngagedAt=now;if(!intent.aur203Tactic&&visible&&profile.preferredDistance){if(dist<profile.preferredDistance*.65){tx=m.x+(m.x-this.hero.x);ty=m.y+(m.y-this.hero.y);speed*=.65;}else if(dist<profile.preferredDistance){tx=m.x;ty=m.y;}}}
@@ -310,12 +311,12 @@ export class MonsterSystem{
   if(!m.alive||!Number.isFinite(amount)||amount<=0||m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level))return false;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);amount=pveScaledHit(amount,this.hero.level,m.kind.level);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);const priorHp=m.hp;m.hp=Math.max(0,priorHp-amount);const absorbed=equipmentLifeSteal(this.hero,priorHp-m.hp,equipmentStats(this.hero).lifeSteal);if(absorbed>0){const recovered=new Intl.NumberFormat(this.scene.language||'ru',{maximumFractionDigits:2}).format(absorbed);this.label(this.hero.x,this.hero.y,'+'+recovered,'#88f39f',{size:11,offsetX:14});if(m.hp>0)this.onChange();}m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
-   const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
+   const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!this.content.farmCatacomb&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
    m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+monsterDeathDuration(m);
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);grantXp(this.hero,m.kind.xp);recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollAur203GroundConsumables(m,deathAt),...rollRefinementScrollDrop(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
   }
   return true;
  }

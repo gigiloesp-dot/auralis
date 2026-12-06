@@ -18,7 +18,7 @@ function fillPolygon(ctx,points,projectPoint){
  ctx.beginPath();for(const [i,point] of points.entries()){const p=projectPoint(point);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}
  ctx.closePath();ctx.fill();
 }
-const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
+const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',catacomb:'#abffe5','catacomb-floor':'#f4df9f',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
 export class Minimap{
  constructor(scene){this.scene=scene;this.canvas=document.createElement('canvas');this.canvas.id='minimap';this.canvas.width=120;this.canvas.height=120;this.canvas.setAttribute('aria-label',text('minimap',scene.language));this.canvas.onclick=()=>scene.mapPanel.show();this.canvas.style.pointerEvents='auto';document.body.append(this.canvas);this.context=this.canvas.getContext('2d');}
  update(){
@@ -36,10 +36,10 @@ export class Minimap{
    c.save();c.translate(at.x,at.y);c.rotate(minimapBearing(b.ux,b.uy));c.strokeStyle='#ffdf9f';c.lineWidth=1;c.beginPath();c.moveTo(-4,-2);c.lineTo(4,-2);c.moveTo(-4,2);c.lineTo(4,2);c.moveTo(-3,-3);c.lineTo(-3,3);c.moveTo(3,-3);c.lineTo(3,3);c.stroke();c.restore();
   }
   const point=(p,r,color)=>{const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>61+r)return;c.fillStyle=color;c.beginPath();c.arc(at.x,at.y,r,0,Math.PI*2);c.fill();};
-  const places=mapPlaces(content);for(const p of places){
-   if(!['teleporter','receiver'].includes(p.mapKind)){point(p,p.mapKind==='landmark'?3:4,colors[p.mapKind]);continue;}
+  const places=mapPlaces(content,h);for(const p of places){
+   if(!['teleporter','receiver','catacomb','catacomb-floor'].includes(p.mapKind)){point(p,p.mapKind==='landmark'?3:4,colors[p.mapKind]);continue;}
    const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>64)continue;c.save();c.translate(at.x,at.y);c.strokeStyle=colors[p.mapKind];c.lineWidth=1.7;
-   c.beginPath();if(p.mapKind==='teleporter'){c.moveTo(0,-5);c.lineTo(4,0);c.lineTo(0,5);c.lineTo(-4,0);c.closePath();c.fillStyle='#234954';c.fill();}else{c.moveTo(-4,-3);c.lineTo(0,2);c.lineTo(4,-3);c.moveTo(-4,5);c.lineTo(4,5);}c.stroke();c.restore();
+   c.beginPath();if(p.mapKind==='catacomb'||p.mapKind==='catacomb-floor'){c.moveTo(-4,4);c.lineTo(-4,-1);c.quadraticCurveTo(0,-9,4,-1);c.lineTo(4,4);c.closePath();c.fillStyle='#153f3d';c.fill();}else if(p.mapKind==='teleporter'){c.moveTo(0,-5);c.lineTo(4,0);c.lineTo(0,5);c.lineTo(-4,0);c.closePath();c.fillStyle='#234954';c.fill();}else{c.moveTo(-4,-3);c.lineTo(0,2);c.lineTo(4,-3);c.moveTo(-4,5);c.lineTo(4,5);}c.stroke();c.restore();
   }
   this.canvas.dataset.senderIds=JSON.stringify(places.filter(p=>p.mapKind==='teleporter').map(p=>p.id));this.canvas.dataset.receiverIds=JSON.stringify(places.filter(p=>p.mapKind==='receiver').map(p=>p.id));
   const enemies=nearbyMapMonsters(h,s.monsters?.monsters);for(const m of enemies)point(m,m.kind?.boss?3:2,'#e17d65');

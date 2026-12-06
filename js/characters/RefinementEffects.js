@@ -83,7 +83,8 @@ export function refinementMotion(rank,kind,profile,side,key,t,out){
  const vortex=kind==='vortex',orbit=vortex?1+.3*wave:velocity;
  const flip=profile!=='bow'&&kind==='lightning'&&Math.floor(t*13)%2===1?-1:1;
  out.angle=vortex?wave*.065:0;out.sx=velocity;out.sy=orbit*flip*side;
- out.alpha=pulse*(key==='chest'?.80:1);
+ // Keep the armor rim visible without competing with the bright weapons.
+ out.alpha=pulse*(key==='chest'?.66:1);
  return out;
 }
 export class RefinementEffects{

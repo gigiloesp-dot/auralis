@@ -20,3 +20,11 @@ export const DUNGEON_INTERIORS=Object.freeze({
  dungeon16:kit('broken-aqueduct','sandstone','aqueduct','#675740','#50443a','#bd9d71','#8d6640','#83d5d8'), // sentinel and fallen knight
  dungeon17:kit('extinguished-sun','obsidian','orrery','#47364c','#322c40','#a078a2','#8a6354','#ed9c66') // void, extinguished sun
 });
+
+// Optional farming wings use separate palettes without altering any of the
+// existing story dungeon art keys or difficulty variants.
+export const CATACOMB_INTERIORS=Object.freeze({
+ frost:kit('troy-frost','ice','frost','#2c5368','#2a4156','#a1def2','#6698b4','#83e7fb'),
+ shadow:kit('shadow-vault','slate','moon','#453854','#30283f','#9d84be','#6c5283','#c1a0ee'),
+ beast:kit('beast-tombs','sandstone','venom','#69513c','#4f3a29','#c69b6b','#986a42','#f5b25d')
+});

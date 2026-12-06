@@ -1,29 +1,65 @@
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,canEnterDungeon} from '../dungeons/dungeonSystem.js';
 import {dungeonName} from '../dungeons/dungeonData.js';
+import {CATACOMB_ENTRANCES,catacombDefinition,nearbyCatacombAction} from '../dungeons/catacombSystem.js';
 const TEXT={
  ru:{enter:'Войти',leave:'Покинуть подземелье',choose:'Выбери сложность',level:'Требуемый уровень',close:'Закрыть',reward:'За победу над всеми боссами: опыт и золото. Награды и возрождение боссов отдельные для каждой сложности.',cooldown:'Боссы возрождаются через 60 минут после победы.',levelError:'Недостаточный уровень персонажа.',distance:'Подойди ближе ко входу.',dead:'Нельзя войти после смерти.',invalid:'Подземелье недоступно.',inside:'Сначала выйди из текущего подземелья.'},
  en:{enter:'Enter',leave:'Leave dungeon',choose:'Choose difficulty',level:'Required level',close:'Close',reward:'Defeat all bosses for experience and gold. Each difficulty has separate rewards and boss respawns.',cooldown:'Bosses respawn 60 minutes after defeat.',levelError:'Your character level is too low.',distance:'Move closer to the entrance.',dead:'You cannot enter while dead.',invalid:'Dungeon unavailable.',inside:'Leave your current dungeon first.'},
  es:{enter:'Entrar',leave:'Salir de la mazmorra',choose:'Elige dificultad',level:'Nivel requerido',close:'Cerrar',reward:'Derrota a todos los jefes para ganar experiencia y oro. Cada dificultad tiene recompensas y reapariciones independientes.',cooldown:'Los jefes reaparecen 60 minutos después de ser derrotados.',levelError:'El nivel de tu personaje es demasiado bajo.',distance:'Acércate a la entrada.',dead:'No puedes entrar mientras estás muerto.',invalid:'Mazmorra no disponible.',inside:'Sal primero de la mazmorra actual.'}
 };
+const FARM_TEXT={
+ ru:{up:'Подняться на этаж',down:'Спуститься на этаж',leave:'Выйти из катакомб',quick:'Быстрый выход',hint:'Пять этажей для охоты. Монстры возрождаются через 4 минуты, босс через 30 минут.'},
+ en:{up:'Go up to floor',down:'Go down to floor',leave:'Leave the catacombs',quick:'Quick exit',hint:'Five hunting floors. Monsters respawn after 4 minutes, the boss after 30 minutes.'},
+ es:{up:'Subir al piso',down:'Bajar al piso',leave:'Salir de las catacumbas',quick:'Salida rápida',hint:'Cinco pisos de caza. Los monstruos reaparecen tras 4 minutos y el jefe tras 30 minutos.'}
+};
+const ENTRANCES=[...DUNGEONS,...CATACOMB_ENTRANCES];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export class DungeonPanel{
  constructor(scene){
   this.scene=scene;this.opened=false;this.language=scene.language||'ru';this.text=TEXT[this.language]||TEXT.ru;
-  this.button=el('button','','dungeon-interact');this.button.type='button';this.button.hidden=true;this.button.onclick=()=>{if(this.scene.hero.dungeonSession){this.scene.controls?.reset();this.scene.withWorldLoading(this.scene.hero.returnLocation?.region,()=>this.scene.leaveDungeon?.());}else this.show();};
+  this.button=el('button','','dungeon-interact');this.button.type='button';this.button.hidden=true;this.button.onclick=()=>{
+   const scene=this.scene,hero=scene.hero;
+   if(scene.regionContent?.farmCatacomb){
+    const action=this.interactionTarget();
+    if(action&&hero.hp>0){scene.controls?.reset();scene.withWorldLoading(scene.regionContent.region,()=>scene.world.useCatacombAction(action.direction));}
+   }else if(hero.dungeonSession){scene.controls?.reset();scene.withWorldLoading(hero.returnLocation?.region,()=>scene.leaveDungeon?.());}
+   else this.show();
+  };
   this.root=el('section','','dungeon-panel');this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-label',this.text.choose);document.body.append(this.button,this.root);
   this.onKey=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.onKey);
  }
- nearest(){const h=this.scene.hero;return DUNGEONS.filter(d=>d.region===h.region&&Math.hypot(h.x-d.x,h.y-d.y)<=160).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))[0];}
+ nearest(){const h=this.scene.hero;return ENTRANCES.filter(d=>d.region===h.region&&Math.hypot(h.x-d.x,h.y-d.y)<=160).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))[0];}
+ interactionTarget(){
+  const s=this.scene;
+  return s.regionContent?.farmCatacomb?nearbyCatacombAction(s.hero,s.regionContent):s.hero.dungeonSession?s.regionContent?.exit:this.nearest();
+ }
  blocked(){return ['inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','travelPanel'].some(key=>this.scene[key]?.opened);}
  update(){
   const h=this.scene.hero;if(!h)return;const session=h.dungeonSession;
+  if(this.scene.regionContent?.farmCatacomb){
+   const portal=this.interactionTarget(),t=FARM_TEXT[this.language]||FARM_TEXT.ru;
+   this.button.hidden=this.opened||this.blocked()||!portal||h.hp<=0;
+   this.button.textContent=portal?(t[portal.direction]+(portal.toFloor?' '+portal.toFloor:'')):'';
+   if(portal)this.button.dataset.catacombAction=portal.direction;else delete this.button.dataset.catacombAction;
+   return;
+  }
+  delete this.button.dataset.catacombAction;
   if(session){const exit=this.scene.regionContent?.exit;this.button.hidden=this.opened||this.blocked()||!exit||h.hp<=0||Math.hypot(h.x-exit.x,h.y-exit.y)>(exit.radius||90);this.button.textContent=this.text.leave;}
   else{const d=this.nearest();this.button.hidden=this.opened||this.blocked()||!d||h.hp<=0;this.button.textContent=d?`${this.text.enter}: ${dungeonName(d,this.language)}`:'';if(this.opened&&!d)this.close();}
  }
  show(){const d=this.nearest();if(!d)return;for(const name of ['inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','travelPanel'])this.scene[name]?.close();this.scene.controls?.reset();this.selected=d.id;this.opened=true;this.button.hidden=true;this.root.hidden=false;this.render();}
  close(){this.opened=false;this.root.hidden=true;}
  render(message=''){
-  const d=dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head,el('p',`${t.level}: ${d.level}`),el('p',t.reward),el('p',t.cooldown),el('h3',t.choose));
+  const farm=catacombDefinition(this.selected),d=farm||dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head,el('p',`${t.level}: ${d.level}`));
+  if(farm){
+   const label=FARM_TEXT[this.language]||FARM_TEXT.ru;
+   this.root.append(el('p',label.hint));
+   const b=el('button',t.enter),status=el('p',message||(this.scene.hero.level<d.level?t.levelError:''),'dungeon-status');
+   b.type='button';b.dataset.catacombEnter=d.id;b.disabled=this.scene.hero.level<d.level;
+   status.setAttribute('role','status');
+   b.onclick=async()=>{b.disabled=true;const result=await this.scene.withWorldLoading(d.region,()=>this.scene.enterDungeon?.(d.id,'easy'));if(result?.ok===false){b.disabled=false;this.render(t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}this.close();};
+   this.root.append(b,status);return;
+  }
+  this.root.append(el('p',t.reward),el('p',t.cooldown),el('h3',t.choose));
   const choices=el('div','','dungeon-difficulties');for(const mode of Object.values(DIFFICULTIES)){
    const b=el('button',`${mode.names[this.language]||mode.names.ru} · HP/ATK ×${mode.multiplier}`);b.type='button';b.disabled=this.scene.hero.level<d.level;
    b.onclick=async()=>{const allowed=canEnterDungeon(this.scene.hero,d.id,mode.id);if(!allowed.ok){this.render(t[allowed.reason==='level'?'levelError':allowed.reason]||t.invalid);return;}const result=await this.scene.withWorldLoading(d.region,()=>this.scene.enterDungeon?.(d.id,mode.id));if(result?.ok===false){this.render(t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}this.close();};choices.append(b);

@@ -10,6 +10,7 @@ import {bridgeCoordinates,bridgeLayout,paintRegionalWater} from './regionalBridg
 import {isForestCrossingCanopy} from './approvedCrossings.js';
 import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
+import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
 import {paintCapitalArchitecture} from './render/CapitalArchitecture.js';
 import {DUNGEON_VOID,bakeDungeonInterior,dungeonInteriorStyle} from './render/DungeonInteriorArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
@@ -239,9 +240,24 @@ export class ChunkWorld{
    if(!npc.ambient)npcIndicators.push(new NpcQuestIndicator(s,b,npc));
    npcRecords.push({npc,body:b,actor:painted,x:pose.x,y:pose.y});objects.push(b);
   }
-  const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(p=>Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy),...(c.dungeon&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit].filter(p=>p&&Math.floor(p.x/512)===cx&&Math.floor(p.y/512)===cy):[])];
+  const local=p=>p&&Math.floor(p.x/CHUNK_SIZE)===cx&&Math.floor(p.y/CHUNK_SIZE)===cy;
+  const markers=[...data.portals.filter(p=>!isRegionalGroundGate(c,p)),...(c.dungeons||[]).filter(local),
+   ...(c.catacombEntrances||[]).filter(local),
+   ...(c.farmCatacomb?(c.floorLinks||[]).filter(local):[]),
+   ...(c.dungeon&&local(c.exit)&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit]:[])];
+  const floorNames={ru:'Этаж',en:'Floor',es:'Piso'};
   for(const marker of markers){
    const p=project(marker.x,marker.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,marker.x,marker.y));
+   if(marker.farmCatacomb||c.farmCatacomb){
+    const direction=marker.direction||(c.farmCatacomb?'leave':'enter');
+    const art=paintCatacombPortal(s,c.region||c.id,{interior:c.farmCatacomb===true,direction});
+    b.setData('catacombPortal',marker.id);
+    if(art)b.add(art);
+    const labels=Object.fromEntries(['ru','en','es'].map(lang=>[lang,marker.toFloor?(direction==='up'?'↑ ':'↓ ')+floorNames[lang]+' '+marker.toFloor:named(marker,lang)]));
+    const label=s.add.text(0,-110,labels[s.language]||labels.ru,{fontSize:'13px',color:'#cae8eb',stroke:'#18232d',strokeThickness:3}).setOrigin(.5);
+    label.catacombPortalNames=labels;b.add(label);
+    objects.push(b);continue;
+   }
    const arenaEntrance=!c.dungeon&&marker.toRegion==='arena';
    const cave=!c.dungeon&&(arenaEntrance||c.dungeons?.includes(marker))?paintDungeonEntrance(s,c.id):null;
    if(cave){b.setData(arenaEntrance?'arenaEntrance':'dungeonEntrance',marker.id);b.add(cave);}

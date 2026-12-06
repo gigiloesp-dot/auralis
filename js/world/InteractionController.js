@@ -8,7 +8,7 @@ export class InteractionController{
  blocked(){const s=this.scene;return !s.hero||s.hero.hp<=0||s.panelsOpen?.()||globalThis.document?.hidden||globalThis.document?.body?.classList?.contains('menu-open')||(globalThis.window&&window.innerHeight>window.innerWidth);}
  update(){
   const s=this.scene;if(this.blocked()){this.hide();return null;}
-  const candidates=[],npc=s.npcPanel?.nearest(),dungeon=s.hero.dungeonSession?s.regionContent?.exit:s.dungeonPanel?.nearest();
+  const candidates=[],npc=s.npcPanel?.nearest(),dungeon=s.dungeonPanel?.interactionTarget?s.dungeonPanel.interactionTarget():(s.hero.dungeonSession?s.regionContent?.exit:s.dungeonPanel?.nearest());
   if(npc&&!s.npcPanel.button.hidden)candidates.push({type:'npc',target:npc,button:s.npcPanel.button,distance:distance(s.hero,npc)});
   if(dungeon&&!s.dungeonPanel.button.hidden)candidates.push({type:'dungeon',target:dungeon,button:s.dungeonPanel.button,distance:distance(s.hero,dungeon)});
   if(s.world?.portal&&!s.world.button.hidden)candidates.push({type:'portal',target:s.world.portal,button:s.world.button,distance:distance(s.hero,s.world.portal)});

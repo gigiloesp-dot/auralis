@@ -18,6 +18,16 @@ const dungeonIcon=(parent,{interactive=false}={})=>{
  create('path',{d:'M-7 6L-7-2L-3-7L2-8L7-3V6H3V0Q0-5-3 0V6Z',fill:'#bfa7e5',stroke:'#efdfff','stroke-width':.85,'stroke-linejoin':'round'},parent);
  create('path',{d:'M0-3L2 1L0 5L-2 1Z',fill:'#8cf4fb'},parent);
 };
+function catacombIcon(parent,p){
+ const floor=p.mapKind==='catacomb-floor',ink=floor?(p.direction==='quick'?'#ffda78':'#bdf9dc'):({north:'#b8eeff',ancient:'#e4c4ff',desert:'#b7f4d0'}[p.region]||'#b7f4d0');
+ create('circle',{r:20,fill:'transparent','class':'map-dungeon-hit'},parent);
+ create('path',{d:floor?'M0-9L9 0L0 9L-9 0Z':'M0-12L10-6V6L0 12L-10 6V-6Z',fill:'#193039',stroke:ink,'stroke-width':1.4,'class':'map-dungeon-frame'},parent);
+ if(floor)create('path',{d:p.direction==='up'?'M-4 2L0-3L4 2':p.direction==='down'?'M-4-2L0 3L4-2':'M1-4L-3 0L1 4M-2 0H5',fill:'none',stroke:ink,'stroke-width':1.75,'stroke-linecap':'round','stroke-linejoin':'round'},parent);
+ else{
+  create('path',{d:'M-7 6V-1L-4-6L1-8L6-4L7 6H2V-1L0-3L-2-1V6Z',fill:ink,stroke:'#22454c','stroke-width':.85,'stroke-linejoin':'round'},parent);
+  create('path',{d:'M0-1L2 2L0 5L-2 2Z',fill:'#e5fff2'},parent);
+ }
+}
 function capitalIcon(parent){
  create('circle',{r:12,fill:'#242e2b',stroke:'#e8c378','stroke-width':1.5},parent);
  create('path',{d:'M-8 7V-4H-6V-7H-3V-4H-1V-7H2V-4H4V-7H7V-4H9V7H3V3Q0-1-3 3V7Z',fill:'#efca7c',stroke:'#5b4227','stroke-width':1,'stroke-linejoin':'round'},parent);
@@ -27,7 +37,7 @@ export class MapPanel{
  constructor(scene){this.scene=scene;this.opened=false;this.button=document.createElement('button');this.button.className='map-open';this.button.type='button';this.button.textContent=(labels[scene.language]||labels.ru).open;this.button.onclick=()=>this.opened?this.close():this.show();document.querySelector('.rpg-toolbar').append(this.button);this.root=document.createElement('section');this.root.className='world-map';this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');document.body.append(this.root);this.escape=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.escape);
   this.onUpdate=now=>{if(!this.opened||now-(this.lastUpdate||-Infinity)<100)return;this.lastUpdate=now;if(this.stateKey()!==this.renderedKey)this.render();else this.updatePlayer();};scene.events.on('update',this.onUpdate);
  }
- stateKey(){const s=this.scene,v=visualViewport;return s.regionContent.id+'|'+s.language+'|'+Math.round(v?.width||innerWidth)+'x'+Math.round(v?.height||innerHeight);}
+ stateKey(){const s=this.scene,v=visualViewport;return s.regionContent.id+'|'+Boolean(s.hero.dungeonSession?.quickExit)+'|'+s.language+'|'+Math.round(v?.width||innerWidth)+'x'+Math.round(v?.height||innerHeight);}
  show(){this.scene.closePanels(this);this.opened=true;this.root.hidden=false;this.render();}
  render(){
   this.art?.destroy();const s=this.scene,c=s.regionContent,t=labels[s.language]||labels.ru;this.renderedKey=this.stateKey();this.root.replaceChildren();this.root.setAttribute('aria-label',t.title+' · '+mapName(c,s.language));
@@ -42,7 +52,7 @@ export class MapPanel{
    const at=mapPoint(c,b,W,H),angle=Math.atan2(b.uy*sy,b.ux*sx)*180/Math.PI;
    create('path',{d:'M-5-2H5M-5 2H5M-4-4V4M4-4V4',transform:`translate(${at.x} ${at.y}) rotate(${angle})`,fill:'none',stroke:'#ffdf9f','stroke-width':1.25,'data-map-crossing':b.id,'pointer-events':'none'},svg);
   }
-  const places=mapPlaces(c),capital=places.find(p=>p.capital),capitalText=mapLegendText(s.language).capital,entryText=dungeonLabels[s.language]||dungeonLabels.ru;
+  const places=mapPlaces(c,s.hero),capital=places.find(p=>p.capital),capitalText=mapLegendText(s.language).capital,entryText=dungeonLabels[s.language]||dungeonLabels.ru;
   const dungeonPins=create('g',{},svg),info=document.createElement('div'),detail=document.createElement('span'),entryName=document.createElement('strong'),entryLevel=document.createElement('small');let selected=null;
   info.className='map-dungeon-info';info.dataset.selected='false';info.setAttribute('role','status');
   const legendIcon=create('svg',{viewBox:'-14 -14 28 28','aria-hidden':'true'});dungeonIcon(legendIcon);
@@ -54,13 +64,14 @@ export class MapPanel{
   };
   const capitalPins=create('g',{},svg);
   const marker=(p,kind)=>{
+   const isDungeon=['dungeon','catacomb','catacomb-floor'].includes(kind);
    const color=kind==='town'?'#eacf91':kind==='dungeon'||kind==='exit'?'#d7b6ff':kind==='receiver'?'#9de4b5':'#75e9fa';
-   const anchor=create('circle',{cx:p.x,cy:p.y,r:4/sx,fill:color,opacity:kind==='dungeon'?0:1,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);
+   const anchor=create('circle',{cx:p.x,cy:p.y,r:4/sx,fill:color,opacity:isDungeon?0:1,stroke:'#192b2c','stroke-width':1.3/sx,'data-map-kind':kind,'data-map-id':p.id,'data-world-x':p.x,'data-world-y':p.y},geography);if(p.arrivalOnly)anchor.dataset.mapArrival=p.id;const tooltip=create('title',{},anchor);tooltip.textContent=mapName(p,s.language);
    const at=mapPoint(c,p,W,H);
-   if(kind==='dungeon'){
+   if(isDungeon){
     const name=mapName(p,s.language),lvl=Number.isFinite(p.level)?', '+entryText.level+' '+p.level:'';
-    const icon=create('g',{transform:`translate(${at.x} ${at.y})`,'class':'map-dungeon-pin','data-dungeon-pin':p.id,role:'button',tabindex:0,'aria-label':name+lvl,'aria-pressed':'false'},dungeonPins);
-    dungeonIcon(icon,{interactive:true});const hint=create('title',{},icon);hint.textContent=name+lvl;
+    const icon=create('g',{transform:`translate(${at.x} ${at.y})`,'class':'map-dungeon-pin',...(kind==='dungeon'?{'data-dungeon-pin':p.id}:kind==='catacomb'?{'data-catacomb-pin':p.id}:kind==='catacomb-floor'?{'data-catacomb-floor-pin':p.direction}:{}),role:'button',tabindex:0,'aria-label':name+lvl,'aria-pressed':'false'},dungeonPins);
+    if(kind==='dungeon')dungeonIcon(icon,{interactive:true});else catacombIcon(icon,p);const hint=create('title',{},icon);hint.textContent=name+lvl;
     icon.addEventListener('click',()=>selectDungeon(p,icon));icon.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectDungeon(p,icon);}});
     return anchor;
    }
@@ -88,7 +99,7 @@ export class MapPanel{
   }
   for(const a of areas)if(a!==capitalArea)lettering.push({...a,kind:'area'});
   this.playerLayer=create('g',{'pointer-events':'none',transform:`scale(${sx} ${sy})`},svg);this.player=create('g',{'data-map-kind':'player'},this.playerLayer);create('circle',{r:11,fill:'#152929bb',stroke:'#f5eac9','stroke-width':1.3},this.player);create('path',{d:'M11 0L-7-6L-4 0L-7 6Z',fill:'#34edeb',stroke:'#072e3c','stroke-width':1.5},this.player);
-  const legend=document.createElement('details');legend.className='map-legend';const summary=document.createElement('summary');summary.textContent='?';summary.setAttribute('aria-label',mapLegendText(s.language).legend);summary.title=mapLegendText(s.language).legend;const legendItems=document.createElement('ul');for(const entry of mapLegendEntries(c,s.language)){const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('span');row.dataset.legendKind=entry.kind;icon.textContent=entry.icon;icon.setAttribute('aria-hidden','true');label.textContent=entry.label;row.append(icon,label);legendItems.append(row);}legend.append(summary,legendItems);this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);if(places.some(p=>p.mapKind==='dungeon'))this.root.append(info);this.layoutLabels(lettering);svg.append(capitalPins,this.playerLayer,dungeonPins);this.updatePlayer();
+  const legend=document.createElement('details');legend.className='map-legend';const summary=document.createElement('summary');summary.textContent='?';summary.setAttribute('aria-label',mapLegendText(s.language).legend);summary.title=mapLegendText(s.language).legend;const legendItems=document.createElement('ul');for(const entry of mapLegendEntries(c,s.language)){const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('span');row.dataset.legendKind=entry.kind;icon.textContent=entry.icon;icon.setAttribute('aria-hidden','true');label.textContent=entry.label;row.append(icon,label);legendItems.append(row);}legend.append(summary,legendItems);this.root.append(legend);this.coordinates=document.createElement('span');this.coordinates.className='map-coordinates';this.root.append(this.coordinates);if(places.some(p=>['dungeon','catacomb','catacomb-floor'].includes(p.mapKind)))this.root.append(info);this.layoutLabels(lettering);svg.append(capitalPins,this.playerLayer,dungeonPins);this.updatePlayer();
  }
  layoutLabels(points){
   const svg=this.svg,c=this.scene.regionContent,W=this.width,H=this.height,hero=mapPoint(c,this.scene.hero,W,H),occupied=[{x:hero.x-15,y:hero.y-15,width:30,height:30},{x:(W-Math.min(W-110,300))/2,y:0,width:Math.min(W-110,300),height:32},{x:W-59,y:0,width:59,height:55},{x:0,y:H-55,width:W*.68,height:55},{x:W-140,y:H-24,width:140,height:24}];

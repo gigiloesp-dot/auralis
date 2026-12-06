@@ -22,7 +22,7 @@ export class MonsterStream{
   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
   this.project=options.project||((x,y)=>project(x,y,content.height||0));
   const outdoor=!content.dungeon&&!content.arena;
-  this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(outdoor?{expandedPatrol:true}:{})}))),...(content.bosses||[])];
+  this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(content.farmCatacomb?{farmCatacomb:true}:{}),...(outdoor?{expandedPatrol:true}:{})}))),...(content.farmCatacomb?(content.bosses||[]).map(d=>({...d,farmCatacomb:true})):(content.bosses||[]))];
   this.created=0;this.removed=0;
   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
  }
@@ -36,7 +36,7 @@ export class MonsterStream{
  shouldActivate(m){if(!this.currentView&&!this.view())return this.hot(m)||distance(m,this.hero)<=700;return this.hot(m)||distance(m,this.hero)<=MONSTER_STREAM_POLICY.loadRadius||this.inView(m,16);}
  savedPosition(descriptor){
   const saved=this.hero.worldState?.monsters?.[(this.content.id||'legacy')+':'+descriptor.id];
-  if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y)||saved.deadUntil>0||distance(saved,descriptor)>leashRadius({kind:{boss:!!(descriptor.bossType||descriptor.boss),leashRadius:descriptor.leashRadius}}))return null;
+  if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y)||saved.deadUntil>0||distance(saved,descriptor)>leashRadius({kind:{boss:!!(descriptor.bossType||descriptor.boss),farmCatacomb:descriptor.farmCatacomb,leashRadius:descriptor.leashRadius}}))return null;
   return {x:saved.x,y:saved.y,bossType:descriptor.bossType};
  }
  cellRange(view){

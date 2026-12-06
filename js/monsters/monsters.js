@@ -2,6 +2,8 @@ import {createAur203MonsterTypes} from './aur203Species.js';
 import {speciesTraits} from './speciesRuntime.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 export const ORDINARY_RESPAWN_MS=30000;
+export const FARM_CATACOMB_MOB_RESPAWN_MS=240000;
+export const FARM_CATACOMB_BOSS_RESPAWN_MS=1800000;
 export const MONSTER_STATES=Object.freeze(['idle','patrol','chase','attack','return','dead']);
 const mechanics=(family,movementProfile,values)=>({family,movementProfile,...values});
 const BASE_MONSTER_TYPES=Object.freeze({
@@ -68,5 +70,10 @@ export function monsterKind(descriptor){
   respawnMs:boss?(descriptor.respawnMs||2400000):Math.max(ORDINARY_RESPAWN_MS,Number.isFinite(descriptor.respawnMs)?descriptor.respawnMs:ORDINARY_RESPAWN_MS)};
  for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
  const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
+ if(descriptor.farmCatacomb===true){
+  tuned.farmCatacomb=true;
+  tuned.respawnMs=boss?FARM_CATACOMB_BOSS_RESPAWN_MS:FARM_CATACOMB_MOB_RESPAWN_MS;
+  if(!boss)tuned.xp*=3;
+ }
  return applyEncounterBalance(tuned);
 }

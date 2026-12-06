@@ -4,6 +4,7 @@ import {isJewelry, LEGENDARY_ITEM_MIN_LEVEL} from '../equipment/rarity.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {GENERATED_ITEMS} from '../equipment/catalog.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
+import {AUR203_CONSUMABLE_RATES,consumableEventRoll} from '../loot/groundConsumables.js';
 
 // Equipment probabilities are exact, separate from materials and character luck.
 export const NORMAL_EQUIPMENT_RATES=Object.freeze({common:.008,uncommon:.003,rare:.001,epic:.0001,legendary:0});
@@ -11,6 +12,7 @@ export const NORMAL_EQUIPMENT_RATES=Object.freeze({common:.008,uncommon:.003,rar
 export const MATERIAL_DROP_RATES=Object.freeze({wolfFang:.175,wolfPelt:.10});
 const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
 const SLOTS=EQUIPMENT_SLOTS;
+const FARM_SLOTS=SLOTS.filter(slot=>!isJewelry(slot));
 const catalog=Object.entries(GENERATED_ITEMS);
 const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
 const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
@@ -33,13 +35,16 @@ function equipment(level,rarity,classId,rng,slot){
  if(!options.length)return null;
  return normalizeEquipmentItem({id:options[index(rng,options.length)][0],rarity,quantity:1},{rng});
 }
-function ordinaryEquipment(hero,level,rng){
+function ordinaryEquipment(hero,level,rng,farmCatacomb=false){
  const r=rng();let bound=0;
- for(const rarity of ['epic','rare','uncommon','common']){bound+=NORMAL_EQUIPMENT_RATES[rarity];if(r<bound)return equipment(level,rarity,heroClass(hero),rng);}
+ for(const rarity of ['epic','rare','uncommon','common']){
+  bound+=NORMAL_EQUIPMENT_RATES[rarity]*(farmCatacomb?2:1);
+  if(r<bound)return equipment(level,rarity,heroClass(hero),rng,farmCatacomb?FARM_SLOTS[index(rng,FARM_SLOTS.length)]:undefined);
+ }
  return null;
 }
-function lootRoll(hero,{type='wolf',level=1}={},rng=Math.random,thematic=false){
- const drops=materials(hero,type,rng),item=ordinaryEquipment(hero,level,rng);if(item)drops.push(item);
+function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false}={},rng=Math.random,thematic=false){
+ const drops=materials(hero,type,rng),item=ordinaryEquipment(hero,level,rng,farmCatacomb);if(item)drops.push(item);
  // New family materials roll AFTER the original equipment decision/selection,
  // preserving the exact earlier equipment RNG result. Wolf and boss paths never
  // enter this branch; their complete original roll sequence stays unchanged.
@@ -77,9 +82,16 @@ function groupedBossEquipment(hero,level,table,rng){
 }
 export function rollMonsterLoot(hero,kind,rng=Math.random){
  const level=enemyLevel(kind.level),type=kind.bossType||'mini';
- if(!kind.boss)return rollLoot(hero,{type:kind.loot,level},rng);
+ if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true},rng);
  const table=BOSS_LOOT_TABLES[type]||BOSS_LOOT_TABLES.mini;
  if(table.groups)return [...materials(hero,kind.loot,rng),...groupedBossEquipment(hero,level,table,rng)];
  const drops=lootRoll(hero,{type:kind.loot,level},rng,false),rarity=rng()<table.epic?'epic':'rare',slot=table.slots[index(rng,table.slots.length)];
  const item=equipment(level,rarity,heroClass(hero),rng,slot);if(item)drops.push(item);return drops;
+}
+
+
+// Salted separately so potion packs never perturb equipment/material rolls.
+export function rollFarmCatacombPotions(monster,killedAt,rng=consumableEventRoll){
+ if(!monster?.kind?.farmCatacomb||monster.kind.boss||typeof monster.key!=='string'||!monster.key||monster.key.length>160||!Number.isFinite(killedAt)||killedAt<0||killedAt>8640000000000000)return [];
+ return Object.entries(AUR203_CONSUMABLE_RATES).filter(([id,chance])=>rng(monster.key,killedAt,`catacomb:${id}`)<chance*3).map(([id])=>({id,rarity:'common',quantity:5}));
 }

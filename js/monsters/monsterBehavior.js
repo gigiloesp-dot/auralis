@@ -6,7 +6,7 @@ export const MONSTER_LEASH_RADIUS=360;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const hash=value=>{let h=2166136261;for(const c of String(value))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
 const random=monster=>{monster.behaviorSeed=(Math.imul(monster.behaviorSeed??hash(monster.id||monster.key||'mob'),1664525)+1013904223)>>>0;return monster.behaviorSeed/4294967296;};
-export const leashRadius=monster=>monster.kind?.boss?(Number.isFinite(monster.kind.leashRadius)?Math.max(100,Math.min(800,monster.kind.leashRadius)):300):MONSTER_LEASH_RADIUS;
+export const leashRadius=monster=>monster.kind?.boss?(Number.isFinite(monster.kind.leashRadius)?Math.max(100,Math.min(800,monster.kind.leashRadius)):300):monster.kind?.farmCatacomb&&!monster.kind.boss?115:MONSTER_LEASH_RADIUS;
 export function markMonsterThreat(monster,attacker,now){
  if(!monster.alive||!attacker)return;
  monster.aggroUntil=now+MONSTER_AGGRO_MEMORY_MS;
@@ -21,7 +21,7 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
  // A stationary ranged attacker just beyond the home leash can be approached.
  // Once it runs farther away, the monster loses that target instead of kiting
  // indefinitely after it. The monster's own position always stays leashed.
- const targetAllowed=heroHome<=limit||threatened&&distance(hero,remembered)<=40;
+ const targetAllowed=heroHome<=limit||!monster.kind.farmCatacomb&&threatened&&distance(hero,remembered)<=40;
  const abandoning=monster.behaviorState==='chase'||threatened;
  if(homeDistance>=limit-4||abandoning&&(safe||hero.hp<=0||!targetAllowed)){monster.returning=true;monster.aggroUntil=0;}
  if(monster.returning){
@@ -44,7 +44,7 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
   // Local, irregular offsets keep a camp together without pulling every member
   // towards its centre, and the sampled points respect each locomotion profile.
   for(let attempt=0;attempt<8;attempt++){
-   const angle=random(monster)*Math.PI*2,radius=(26+random(monster)*55)*factor;
+   const angle=random(monster)*Math.PI*2,radius=(monster.kind.farmCatacomb?9+random(monster)*17:26+random(monster)*55)*factor;
    const point={x:home.x+Math.cos(angle)*radius,y:home.y+Math.sin(angle)*radius};
    if(distance(point,camp)>campRadius-8||distance(point,home)>limit-30||!canOccupy(point.x,point.y))continue;
    monster.patrolTarget=point;monster.patrolUntil=now+(2500+random(monster)*2000)*factor;break;

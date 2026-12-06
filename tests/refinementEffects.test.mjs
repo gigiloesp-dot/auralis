@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RefinementEffects,placeLocal} from '../js/characters/RefinementEffects.js';
+import {RefinementEffects,placeLocal,refinementMotion} from '../js/characters/RefinementEffects.js';
 import {refinementVisual} from '../js/equipment/refinementVisuals.js';
 const color=refinement=>refinementVisual({id:'rustySword',refinement});
 function makeLayer(){
@@ -71,4 +71,23 @@ test('low white glow has contrast plus a luminous core; lightning adds brighter 
  effects.place('weapon',high,layer,null,0,0,30,0,8,1.4);
  assert.ok(node.commands.length>lowSize+20);
  assert.ok(node.commands.some(([cmd,width,col,alpha])=>cmd==='lineStyle'&&width>=4&&col===high.color&&alpha>=.8));
+});
+
+
+test('chest glow is softer in the shared world/preview motion without changing shield or weapon opacity',()=>{
+ const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer();
+ for(const rank of [1,8,9,13]){
+  const visual=color(rank);
+  const oldPhase=2.27,c=refinementMotion(rank,visual.kind,'rim',1,'chest',oldPhase-2,{}),s=refinementMotion(rank,visual.kind,'rim',1,'shield',oldPhase,{}),w=refinementMotion(rank,visual.kind,'spine',1,'weapon',oldPhase,{});
+  assert.equal(w.alpha,s.alpha);
+  assert.ok(c.alpha>=.5&&c.alpha<=.67);
+  assert.equal(c.alpha,s.alpha*.66);
+  assert.deepEqual({...c,alpha:s.alpha},s,'shape, phase and scale remain the same');
+  effects.place('chest',visual,layer,null,0,0,30,0,8,oldPhase-2);
+  assert.equal(effects.nodes.chest.node.alpha,c.alpha);
+ }
+ const plusOne=refinementMotion(1,'glow','spine',1,'weapon',0,{});
+ const plusThirteen=refinementMotion(13,'lightning','rim',1,'shield',0,{});
+ assert.equal(plusOne.alpha,.87);
+ assert.equal(plusThirteen.alpha,.96);
 });
