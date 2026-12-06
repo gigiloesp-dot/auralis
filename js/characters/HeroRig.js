@@ -1,3 +1,4 @@
+import {CombatStrideOverlay} from './CombatStrideOverlay.js';
 import {paintAssassinComboTrail} from './animations/assassinElfCombo.js';
 import {PaintedActor} from './PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
@@ -82,7 +83,7 @@ export class HeroRig{
   this.gearSignature='';
   const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){this.fallbackRefinementEffects?.destroy();this.fallbackRefinementEffects=null;for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
  }
- update(dt,axis,attacking,angle,travelDistance){
+ update(dt,axis,attacking,angle,travelDistance,travelAngle){
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
   if(this.hero?.hp<=0)return this.updateDeath(this.deathElapsed+Math.max(0,dt)*1000,angle);
   if(this.deathFacing!==null)this.resetDeathVisual();
@@ -92,7 +93,15 @@ export class HeroRig{
   this.animationState=hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
   const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
   this.basicAttackMove=basic?.move.id||null;
-  if(this.paintedActive){this.poseRoot.rotation=0;this.poseRoot.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance,joystickMagnitude:Math.hypot(axis.x,axis.y)});this.renderBasic(basic,angle);return;}
+  if(this.paintedActive){
+   this.poseRoot.rotation=0;this.poseRoot.alpha=1;
+   const state=this.animationState,pose={...attacking,basic,travelDistance,travelAngle,joystickMagnitude:Math.hypot(axis.x,axis.y)};
+   if(!this.combatStride&&travelDistance>.001&&['attack','special'].includes(state))this.combatStride=new CombatStrideOverlay(this.scene,this);
+   this.combatStride?.beforePose(state);
+   this.painted.update(state,angle,dt,pose);
+   this.combatStride?.afterPose(state,angle,pose);
+   this.renderBasic(basic,angle);return;
+  }
   if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
@@ -193,6 +202,7 @@ export class HeroRig{
   effects.place('chest',chest,this.torso,this.chestArmor,0,-24,0,0,24,elapsed);
  }
  updateDeath(elapsedMs,angle){
+  this.combatStride?.beforePose('death');
   this.animationState='death';this.basicAttackMove=null;this.deathElapsed=elapsedMs;
   if(this.deathFacing===null){
    this.deathFacing=this.lastVisualAngle??angle??0;
@@ -260,7 +270,7 @@ export class HeroRig{
   const length=this.classId==='mage'?47:this.classId==='archer'?20:this.classId==='cannoneer'?33:35;
   return matrix.transformPoint(0,length,{});
  }
- destroy(){this.fallbackRefinementEffects?.destroy();this.basicEffects?.destroy?.();this.painted?.destroy();}
+ destroy(){this.combatStride?.destroy();this.fallbackRefinementEffects?.destroy();this.basicEffects?.destroy?.();this.painted?.destroy();}
  updateEquipment(){
   const gear=this.hero?.equipment||{};
   const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));

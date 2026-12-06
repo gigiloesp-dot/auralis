@@ -144,7 +144,8 @@ export class WorldScene extends Phaser.Scene{
   }
   const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index,skillId:cast.skillId}:basicPose(swing);
   const poseFacing=isCasting?(cast.facing??this.facing):swing.active&&h.classId!=='cannoneer'?this.attackFacing:this.facing;
-  if(h.hp>0)this.rig.update(dt,this.axis,pose,projectAngle(poseFacing),travelDistance);
+  const travelAngle=this.heroMovedThisFrame?projectAngle(Math.atan2(h.y-oldY,h.x-oldX)):undefined;
+  if(h.hp>0)this.rig.update(dt,this.axis,pose,projectAngle(poseFacing),travelDistance,travelAngle);
   this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){

@@ -187,8 +187,9 @@ export class CannoneerStarterWardrobe{
    this.selected=selected;this.signature=signature;
   }
   if((!selected&&!(fitted&&armed&&tiers.weapon))||!valid(a)||!manage?.createCanvas||!b.frame?.source?.image){this.layer?.setVisible(false);this.drawn.clear();for(const slot of slots)this.layers[slot].visible=false;return this.drawn;}
-  if(fitted&&!this.swatches)this.swatches=readTierSwatches(manage.get(CANNONEER_TIER_KEY).getSourceImage());
-  if(fitted&&(this.gpuPipeline??=cannoneerTierPipeline(this.scene))){
+  const gpuFitting=fitted||this.strideFit&&manage.exists?.(CANNONEER_TIER_KEY);
+  if(gpuFitting&&!this.swatches)this.swatches=readTierSwatches(manage.get(CANNONEER_TIER_KEY).getSourceImage());
+  if(gpuFitting&&(this.gpuPipeline??=cannoneerTierPipeline(this.scene))){
    if(!this.gpuLayer){
     this.gpuLayer=this.scene.add.image(0,0,'__WHITE').setPipeline(this.gpuPipeline);
     this.parent.addAt(this.gpuLayer,this.parent.getIndex(b)+1);
