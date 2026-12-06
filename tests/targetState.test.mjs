@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {TargetState,TARGET_LINGER_MS,isBossHudCombat} from '../js/combat/targetState.js';
+import {TargetState,TARGET_LINGER_MS,isHudCombat,nearestHudThreat} from '../js/combat/targetState.js';
 import {targetPanelBounds} from '../js/ui/TargetPanel.js';
 const monster=(id,hp=100)=>({id,key:'forest:'+id,alive:true,active:true,hp,maxHp:100,level:4,kind:{names:{en:'Forest wolf'}}});
 const hero={hp:100};
@@ -33,7 +33,7 @@ test('target panel leaves room for upper controls and honor safe top inset',()=>
 const mini=()=>({...monster('mini'),x:190,y:80,kind:{boss:true,names:{en:'Miniboss'}}});
 test('mini-boss facing, windup and pursuit outlast the four-second attack timer, without disclosing obscured HP',()=>{
  const state=new TargetState(),b=mini(),h={x:100,y:80,hp:100};
- const updates=(now,hot=true,seen=true)=>state.update(now,{hero:h,monsters:[b],visible:()=>seen,bossCombat:m=>isBossHudCombat(h,m,()=>hot)});
+ const updates=(now,hot=true,seen=true)=>state.update(now,{hero:h,monsters:[b],visible:()=>seen,combat:m=>isHudCombat(h,m,()=>hot)});
  state.engage(b,200);assert.equal(updates(4199),b);assert.equal(updates(8200),b);
  b.hp=60;assert.equal(updates(8900).hp,60);b.hp=40;
  assert.equal(updates(10100,true,false).hp,60,'last seen values only');
@@ -42,13 +42,32 @@ test('mini-boss facing, windup and pursuit outlast the four-second attack timer,
 });
 test('a passive, distant, unloaded or paused boss cannot renew the timer; dead bosses vanish immediately',()=>{
  const b=mini(),h={x:100,y:80,hp:100};
- assert.equal(isBossHudCombat(h,b,()=>false),false);
- assert.equal(isBossHudCombat({...h,x:1000},b,()=>true),false);
- assert.equal(isBossHudCombat(h,{...b,active:false},()=>true),false);
- assert.equal(isBossHudCombat(h,{...b,returning:true},()=>true),false);
+ assert.equal(isHudCombat(h,b,()=>false),false);
+ assert.equal(isHudCombat({...h,x:1000},b,()=>true),false);
+ assert.equal(isHudCombat(h,{...b,active:false},()=>true),false);
+ assert.equal(isHudCombat(h,{...b,returning:true},()=>true),false);
  const s=new TargetState();s.engage(b,100);
- assert.equal(s.update(5000,{hero:h,monsters:[],bossCombat:()=>true}),null);
+ assert.equal(s.update(5000,{hero:h,monsters:[],combat:()=>true}),null);
  s.engage(b,6000);assert.equal(s.update(10100,{hero:h,monsters:[b]}),null);
- s.engage(b,11000);assert.equal(s.update(16000,{hero:h,monsters:[b],bossCombat:()=>true}),b);
- b.hp=0;assert.equal(s.update(16001,{hero:h,monsters:[b],bossCombat:()=>true}),null);
+ s.engage(b,11000);assert.equal(s.update(16000,{hero:h,monsters:[b],combat:()=>true}),b);
+ b.hp=0;assert.equal(s.update(16001,{hero:h,monsters:[b],combat:()=>true}),null);
+});
+
+test('ordinary ranged chase keeps the chosen target from flickering during a gap between attacks',()=>{
+ const h={x:100,y:100,hp:100},bat={...monster('crescent-bat'),x:190,y:145};
+ const s=new TargetState();s.engage(bat,200);
+ const update=(now,hot=true,seen=true)=>s.update(now,{hero:h,monsters:[bat],combat:m=>isHudCombat(h,m,()=>hot),visible:()=>seen});
+ assert.equal(update(4400),bat);
+ bat.hp=80;assert.equal(update(8600).hp,80);
+ bat.hp=40;assert.equal(update(9100,true,false).hp,80);
+ bat.returning=true;
+ assert.equal(update(12599,false).hp,40);
+ assert.equal(update(12600,false),null);
+});
+test('auto acquisition ignores idle, unseen, out-of-range and returning mobs',()=>{
+ const h={x:0,y:0,hp:100},bat=(name,x,fields)=>({...monster(name),x,y:0,...fields});
+ const passive=bat('idle',2),hidden=bat('hidden',4,{chase:true}),far=bat('far',600,{chase:true}),returning=bat('returning',5,{chase:true,returning:true}),near=bat('near',20,{chase:true}),other=bat('other',50,{chase:true});
+ const combat=m=>isHudCombat(h,m,m=>m.chase),visible=m=>m!==hidden;
+ assert.equal(nearestHudThreat(h,[passive,hidden,returning,far,other,near],combat,visible),near);
+ assert.equal(nearestHudThreat(h,[passive,hidden,returning,far],combat,visible),null);
 });

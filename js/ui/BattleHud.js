@@ -42,7 +42,7 @@ export class BattleHud{
    b.dataset.quickState=signature;
    if(b.dataset.quickItemId!==(id||'')){
     b.dataset.quickItemId=id||'';
-    if(resource)art.replaceChildren(potionImage(kind));
+    if(resource||kind==='wind')art.replaceChildren(potionImage(kind));
     else if(id)art.replaceChildren(itemArt({id,rarity:'common'}));
     else art.textContent=String(i+1);
    }

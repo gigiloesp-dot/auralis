@@ -39,7 +39,7 @@ import {ActorTextureCache} from '../assets/ActorTextureCache.js';
 import {GroundLootSystem} from '../loot/GroundLootSystem.js';
 import {DungeonExitPortal} from '../dungeons/DungeonExitPortal.js';
 import {heroMovementMultiplier} from '../monsters/movementProfiles.js';
-import {TargetState,isBossHudCombat} from '../combat/targetState.js';
+import {TargetState,isHudCombat,nearestHudThreat} from '../combat/targetState.js';
 import {TargetPanel} from '../ui/TargetPanel.js';
 import {InteractionController} from './InteractionController.js';
 import {SavePanel} from '../ui/SavePanel.js';
@@ -154,11 +154,16 @@ export class WorldScene extends Phaser.Scene{
   if(now-this.lastHud>100){this.lastHud=now;this.refreshHud();this.battleHud.update();this.minimap.update();}
  }
  updateTargetPanel(inPlay=false){
-  const previous=this.targetState.target,next=this.targetState.update(Date.now(),{
-   hero:this.hero,monsters:this.monsters.monsters,visible:m=>this.monsters.canSee(m),
-   bossCombat:m=>inPlay&&isBossHudCombat(this.hero,m,t=>this.monsters.isCombatHot(t,this.playNow))
-  });
-  if(previous&&!next&&this.monsters.selected===previous)this.monsters.selected=null;
+  const now=Date.now(),system=this.monsters,monsters=system.monsters;
+  const previous=this.targetState.target,visible=m=>system.canSee(m);
+  const allowCombat=inPlay&&this.hero.hp>0&&!system.safe();
+  const combat=m=>allowCombat&&isHudCombat(this.hero,m,t=>system.isCombatHot(t,this.playNow));
+  let next=this.targetState.update(now,{hero:this.hero,monsters,visible,combat});
+  if(previous&&!next&&system.selected===previous)system.selected=null;
+  if(!next&&allowCombat){
+   const threat=nearestHudThreat(this.hero,monsters,combat,visible);
+   if(threat&&system.select(threat,this.playNow))next=threat;
+  }
   this.targetPanel?.update(next);
  }
  enterDungeon(id,difficulty){return this.world.enterDungeon(id,difficulty);}

@@ -22,6 +22,15 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    scene.hero.inventory=[{id:'windPotion',quantity:2}];scene.assignQuickItem(0,'windPotion');
    scene.world.move=function(axis,speed,dt){scene._measuredSpeed=speed;return move.call(this,axis,speed,dt);};
   });
+  const wind=page.locator('[data-quick-item-slot="1"]');
+  await wind.locator('img').waitFor();
+  assert.equal(await wind.locator('svg,.item-art-wrap').count(),0);
+  assert.match(await wind.locator('img').getAttribute('src'),/wind\.png$/);
+  const look=await wind.evaluate(b=>{
+   const style=getComputedStyle(b),image=getComputedStyle(b.querySelector('img')),hp=getComputedStyle(document.querySelector('#potions .hp img'));
+   return {border:style.borderTopWidth,background:style.backgroundColor,shadow:style.boxShadow,dimensions:[image.width,image.height],sameSize:image.width===hp.width&&image.height===hp.height};
+  });
+  assert.equal(look.border,'0px');assert.equal(look.background,'rgba(0, 0, 0, 0)');assert.equal(look.shadow,'none');assert.equal(look.sameSize,true);
   const input=await context.newCDPSession(page),joy=await page.locator('#joy').boundingBox();
   assert.ok(joy);
   const sample=async magnitude=>{
