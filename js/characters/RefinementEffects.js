@@ -62,10 +62,12 @@ export class RefinementEffects{
   const wave=Math.sin(t*(visual.rank>=10?23:9));
   const small=visual.rank<7,velocity=1+.09*wave;
   const pulse=visual.rank>=10?.94+.06*wave:small?.63+.15*wave:.82+.15*wave;
-  const orbit=visual.kind==='vortex'?1+.3*wave:velocity;
+  const vortex=visual.kind==='vortex',orbit=vortex?1+.3*wave:velocity;
   const flip=visual.kind==='lightning'&&Math.floor(t*13)%2===1?-1:1;
   node.setVisible(true).setPosition((x0+x1)/2,(y0+y1)/2)
-   .setRotation(Math.atan2(dy,dx)).setScale(Math.max(8,len)/31*velocity,Math.max(3,thickness)/8.5*orbit*flip).setAlpha(pulse);
+   .setRotation(Math.atan2(dy,dx)+(vortex?wave*.065:0))
+   .setScale(Math.max(8,len)/31*velocity,Math.max(3,thickness)/8.5*orbit*flip)
+   .setAlpha(pulse*(key==='chest'?.74:1));
  }
  destroy(){for(const key of Object.keys(this.nodes))this.nodes[key].node.destroy();this.nodes={};}
 }

@@ -347,7 +347,7 @@ export class CharacterEquipmentLayers{
   const a=this.anchors,h=a.height,w=a.width;
   if(chest){
    const {neck,hips}=a,shoulders=a.leftShoulder&&a.rightShoulder?Math.hypot(a.leftShoulder.x-a.rightShoulder.x,a.leftShoulder.y-a.rightShoulder.y):w*.8;
-   effects.place('chest',chest,this.root,this.slots.chest,neck.x,neck.y+h*.023,hips.x,hips.y-h*.03,Math.max(w*.42,Math.min(w*.95,shoulders+h*.055)),elapsed);
+   effects.place('chest',chest,this.root,this.slots.chest,neck.x,neck.y+h*.023,hips.x,hips.y-h*.03,Math.max(w*.32,Math.min(w*.74,shoulders*.84+h*.04)),elapsed);
   }else effects.hide('chest');
   if(shield){
    const art=this.paladinStarterArt?.shield?.visible?this.paladinStarterArt.shield:
