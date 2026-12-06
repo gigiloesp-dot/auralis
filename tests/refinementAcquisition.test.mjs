@@ -11,6 +11,7 @@ test('consumables shops sell the two exact scrolls with the same icons in every 
   const stock=merchantRefinementScrolls(npc);
   if(!merchantSellsPotions(npc)){assert.deepEqual(stock,[]);continue;}
   assert.deepEqual(stock.map(x=>[x.id,x.price]),[['weaponRefinementScroll',10000],['armorRefinementScroll',6000]]);
+  assert.deepEqual(stock.map(x=>itemDefinition(x).name),['Свиток чарования оружия','Свиток чарования доспехов']);
   const hero={region:npc.region,hp:50,gold:16000,inventory:[]};
   const original=structuredClone(hero);
   assert.equal(commitTrade(hero,()=>buyRefinementScroll(hero,npc,'weaponRefinementScroll'),()=>false).reason,'storage');

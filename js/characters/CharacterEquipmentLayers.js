@@ -5,7 +5,7 @@ import {ARCHER_TIER_KEY,ArcherTierFit,archerTier} from './ArcherTierEquipment.js
 import {PALADIN_STARTER_SWORD,PALADIN_STARTER_SHIELD,PALADIN_WEAPON_ART} from './PaladinStarterWardrobe.js';
 import {ASSASSIN_A_DAGGERS} from './AssassinStarterWardrobe.js';
 import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from './animations/assassinStarterDaggers.js';
-import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
+import {ARCHER_BOW_LIMB_LENGTH,STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
 import {MAGE_STARTER_STAFF_ID,MAGE_STARTER_STAFF_KEY,mageStarterStaffPose} from './animations/mageStarterStaff.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
 import {refinementVisual} from '../equipment/refinementVisuals.js';
@@ -259,10 +259,10 @@ export class CharacterEquipmentLayers{
   }else if(archerBow){
    this.drawStarterBow(primary,archerBow,aim,h,archerBowTier);
   }else if(kind==='bow'){
-   const radius=h*.22;
-   line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-radius],[0,-radius*.6],[radius*.1,0],[0,radius*.6],[-radius*.32,radius]]);
+   const radius=h*.22,limb=radius*ARCHER_BOW_LIMB_LENGTH;
+   line(primary,0x795337,Math.max(2,h*.035),[[-radius*.32,-limb],[0,-limb*.6],[radius*.1,0],[0,limb*.6],[-radius*.32,limb]]);
    const draw=pose.skillGesture?pose.skillGesture.pull*.78:basic?.archerShot?basic.archerShot.draw:basic?Math.sin(Math.PI*Math.min(1,basic.progress/basic.impact))*(basic.move.shape==='draw'?.78:.48):0;
-   line(primary,0xeadcc1,1,[[-radius*.32,-radius],[-radius*(.32+draw),0],[-radius*.32,radius]]);
+   line(primary,0xeadcc1,1,[[-radius*.32,-limb],[-radius*(.32+draw),0],[-radius*.32,limb]]);
    line(primary,color,Math.max(2,h*.027),[[0,-radius*.2],[0,radius*.2]]);
    if(attack&&!pose.skillGesture&&(basic?.archerShot?basic.archerShot.hasArrow:!basic||basic.progress<basic.impact)){line(primary,0xe5d8b5,1.4,[[-radius*(.42+draw),0],[radius*.8,0]]);polygon(primary,0xd6e2e7,[[radius*.8,0],[radius*.6,-h*.025],[radius*.6,h*.025]]);}
    this.muzzlePoint={x:radius*(attack?.8:.1),y:0};
@@ -382,8 +382,10 @@ export class CharacterEquipmentLayers{
    const bow=this.refinementBow;
    if(bow){
     const p0=bow.tips[0],p1=bow.tips[1];
-    placeLocal(effects,'weapon',weapon,primary,p0[0],p0[1],p1[0],p1[1],Math.max(5,h*.085),elapsed,this.starterBowArt);
-   }else if(kind==='bow')placeLocal(effects,'weapon',weapon,primary,-h*.04,-h*.20,-h*.04,h*.20,h*.10,elapsed);
+    const dx=p1[0]-p0[0],dy=p1[1]-p0[1],mx=(p0[0]+p1[0])/2,my=(p0[1]+p1[1])/2;
+    const curve=(dy*mx-dx*my)/(Math.hypot(dx,dy)||1);
+    placeLocal(effects,'weapon',weapon,primary,p0[0],p0[1],p1[0],p1[1],Math.max(5,Math.abs(curve)*2.65),elapsed,this.starterBowArt,curve>=0?'bow-positive':'bow-negative');
+   }else if(kind==='bow')placeLocal(effects,'weapon',weapon,primary,-h*.07,-h*.22*ARCHER_BOW_LIMB_LENGTH,-h*.07,h*.22*ARCHER_BOW_LIMB_LENGTH,h*.12,elapsed,primary,'bow-negative');
    else{
     const art=kind==='staff'?(this.mageTierStaffArt?.visible?this.mageTierStaffArt:this.mageStarterStaffArt):kind==='daggers'?this.assassinTierArt?.['0-blade']:this.paladinTierArt?.sword?.visible?this.paladinTierArt.sword:this.paladinStarterArt?.sword;
     placeLocal(effects,'weapon',weapon,primary,kind==='staff'?-length*.34:length*.13,0,length,0,kind==='cannon'?h*.13:kind==='staff'?h*.09:Math.max(4,h*.065),elapsed,art);

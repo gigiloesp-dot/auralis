@@ -18,41 +18,49 @@ const key='actor-archer-starter-bow-a';
   const result=await p.evaluate(async key=>{
    const s=Auralis.game.scene.getScene('world'),p=s.rig.painted,l=p.layers;
    const {basicAttackMotion}=await import('/js/combat/attackChoreography.js');
-   const {STARTER_BOW_ID,starterBowPose}=await import('/js/characters/animations/archerStarterBow.js');
-   const results=[];
-   s.hero.equipment.weapon={id:STARTER_BOW_ID,rarity:'common'};
+   const {STARTER_BOW_ID,ARCHER_BOW_LIMB_LENGTH}=await import('/js/characters/animations/archerStarterBow.js');
+   const {archerStarterBowData}=await import('/js/characters/animations/archerStarterBowData.js');
    const angles=[['e',0],['se',Math.PI/4],['s',Math.PI/2],['sw',Math.PI*.75],['w',Math.PI],['nw',-Math.PI*.75],['n',-Math.PI/2],['ne',-Math.PI/4]];
-   for(const [direction,angle] of angles){
-    const test=(state,props)=>{
-     p.update(state,angle,0,props);
-     const f=l.starterBowArt,primary=l.weapon.primary;
-     const expected=starterBowPose({direction,state,gait:p.archerGaitPace?{pace:p.archerGaitPace,phase:p.gaitPhase,originX:p.sprite.x}:null,anchors:l.anchors,scale:p.entry.scale,basic:props.basic});
-     results.push({direction,state,frame:+f.frame.name,expected:expected.frame,visible:f.visible,tx:f.texture.key,xy:Math.abs(f.x-expected.grip.x)+Math.abs(f.y-expected.grip.y),sameLayer:f.parentContainer===primary.parentContainer,commands:primary.commandBuffer.length,string:expected.showString});
-    };
-    test('idle',{});
-    test('run',{joystickMagnitude:.32,travelDistance:8});
-    for(let i=0;i<5;i++)test('run',{joystickMagnitude:.97,travelDistance:6});
-    for(const [i,impact] of [.63,.65,.70].entries())test('attack',{progress:.58,basic:basicAttackMotion('archer',i,.58,impact)});
+   let samples=0;
+   for(let tier=0;tier<=11;tier++){
+    s.hero.equipment.weapon={id:'weapon_archer_'+tier,rarity:'common'};
+    let atlas=null;
+    for(const [direction,angle] of angles){
+     const test=(state,props)=>{
+      p.update(state,angle,.016,props);
+      const f=l.starterBowArt,primary=l.weapon.primary,bow=l.refinementBow;
+      const hand=l.anchors[state==='attack'?'leftHand':'rightHand'];
+      if(!bow||!f.visible||f.x!==hand.x||f.y!==hand.y||f.parentContainer!==primary.parentContainer)throw Error('Grip or depth mismatch '+tier+'/'+direction+'/'+state);
+      if(Math.abs(f.scaleX-bow.scaleX)+Math.abs(f.scaleY-bow.scaleY)+Math.abs(Math.sin((f.rotation-bow.rotation)/2))>1e-6)throw Error('Bow pose lost length or angle '+JSON.stringify([tier,direction,state,f.scaleX,f.scaleY,f.rotation,bow.scaleX,bow.scaleY,bow.rotation]));
+      if(tier===0&&f.texture.key!==key)throw Error('Starter art replaced');
+      if(tier>0){
+       atlas??=f.texture.key;
+       if(f.texture.key!==atlas||!atlas.startsWith('archer-fit-bow-atlas-'))throw Error('Tier art was regenerated rather than reused');
+      }
+      const thickness=state==='attack'?1:.82;
+      const base=state==='attack'?archerStarterBowData[direction].tips[10]:archerStarterBowData[bow.frame===88?'e':'w'].tips[0];
+      const factor=state==='attack'?(Math.abs(base[2]-base[0])>Math.abs(base[3]-base[1])?1:ARCHER_BOW_LIMB_LENGTH):thickness;
+      if(Math.abs(bow.tips[0][1]-(base[1]*p.entry.scale*factor))>1e-5)throw Error('Limb or string misaligned '+direction+'/'+state);
+      if(bow.carry&&(bow.tips[0][1]>=0||bow.tips[1][1]>=0))throw Error('Bowstring flipped below hand');
+      samples++;
+     };
+     test('idle',{});
+     test('run',{joystickMagnitude:.32,travelDistance:8});
+     test('run',{joystickMagnitude:.97,travelDistance:6});
+     for(const [i,impact] of [.63,.65,.70].entries())test('attack',{progress:.58,basic:basicAttackMotion('archer',i,.58,impact)});
+    }
    }
-   s.hero.equipment.weapon={id:'weapon_archer_1',rarity:'common'};
-   p.update('idle',0,0,{});
-   const otherUnchanged=!l.starterBowArt.visible&&l.weapon.primary.commandBuffer.length>0;
    s.hero.equipment.weapon={id:STARTER_BOW_ID,rarity:'common'};
-   const saved=s.save();
-   return {results,otherUnchanged,saved};
+   return {samples,saved:s.save()};
   },key);
-  assert.equal(result.results.length,80);
-  assert.ok(result.otherUnchanged&&result.saved);
-  for(const a of result.results){
-   assert.ok(a.frame===a.expected&&a.visible&&a.tx===key&&a.xy<.001&&a.sameLayer,JSON.stringify(a));
-   if(!a.string)assert.equal(a.commands,0);
-  }
+  assert.equal(result.samples,576);
+  assert.ok(result.saved);
   await p.reload();
   await p.getByRole('button',{name:'Продолжить',exact:true}).tap();
   await p.locator('.slot-row').filter({hasText:'ShortbowQA'}).getByRole('button',{name:'Продолжить',exact:true}).tap();
   await p.waitForFunction(ready,key,{timeout:35000});
   await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.hero.equipment.weapon?.id==='weapon_archer_0'&&s.rig.painted.layers.starterBowArt?.visible;});
   assert.deepEqual(errors,[]);
-  console.log('PASS Android landscape: 80 Phaser poses, starter vs higher-tier item, equipped save and reload.');
+  console.log('PASS Android landscape: 576 Phaser poses, all 12 bow looks and exact grip, equipped save and reload.');
  }finally{await browser.close();await host?.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

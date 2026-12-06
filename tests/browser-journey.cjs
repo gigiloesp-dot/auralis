@@ -117,6 +117,7 @@ const path=require('node:path');
   assert.equal(await page.locator('[data-npc-tab=shop]').getAttribute('aria-pressed'),'true');
   const beforePurchase=await read();assert.ok(beforePurchase.gold>=10);
   await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
+  await page.locator('[data-npc-trade-confirm]').click();
   const purchased=await read();assert.equal(purchased.potions.hp,beforePurchase.potions.hp+1);assert.equal(purchased.gold,beforePurchase.gold-10);
   await page.locator('.npc-heading button').click();
   await page.screenshot({path:path.join(root,'work/browser/journey-earned-progress.png')});

@@ -37,7 +37,7 @@ test('refuses incompatible equipment and full backpacks without modifying invent
  assert.equal(testGearPatch(h,'pants_11','epic').error,'full');
  assert.ok(h.inventory.every(i=>i.id==='pants_0'));
 });
-test('the 100,000 gold grant is repeatable and restore returns persisted gold to its first checkpoint',async t=>{
+test('the 1,000,000 gold grant is repeatable and restore returns persisted gold to its first checkpoint',async t=>{
  const storage=new Map(),storageAPI={
   getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)
  };
@@ -71,7 +71,7 @@ test('the 100,000 gold grant is repeatable and restore returns persisted gold to
 });
 test('test gold never mutates the input and refuses invalid or overflowing amounts',()=>{
  const hero={gold:120};
- assert.deepEqual(testGoldPatch(hero),{patch:{gold:100120}});
+ assert.deepEqual(testGoldPatch(hero),{patch:{gold:1_000_120}});
  assert.equal(hero.gold,120);
  for(const gold of [-1,1.5,NaN,Number.MAX_SAFE_INTEGER,Infinity])assert.deepEqual(testGoldPatch({gold}),{error:'invalid'});
 });

@@ -45,3 +45,30 @@ test('fire, spark, vortex and lightning use visibly distinguishable vector comma
  }
  assert.equal(commands.size,8);assert.equal(layer.list.length,1);assert.equal(scene.allocations,1);
 });
+
+test('shield is edge-lit, while turning the bowed profile mirrors the same cached electric glow',()=>{
+ const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer(),visual=color(12);
+ effects.place('weapon',visual,layer,null,0,0,30,0,8,2,'bow-positive');
+ const w=effects.nodes.weapon.node;
+ const initial=w.scaleY,moves=w.draws;
+ effects.place('weapon',visual,layer,null,0,0,30,0,8,2,'bow-negative');
+ assert.equal(w.scaleY,-initial);assert.equal(w.draws,moves);
+ effects.place('shield',visual,layer,null,0,0,30,0,8,2);
+ const shield=effects.nodes.shield.node;
+ assert.notDeepEqual(w.commands,shield.commands);
+ assert.ok(shield.commands.some(([cmd,x,y])=>cmd==='moveTo'&&x===-15&&y===-1));
+ assert.ok(!shield.commands.some(([cmd])=>cmd==='strokeEllipse'));
+});
+
+test('low white glow has contrast plus a luminous core; lightning adds brighter rays without altering palette',()=>{
+ const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer(),low=color(1),high=color(10);
+ effects.place('weapon',low,layer,null,0,0,30,0,8,1.4);
+ const node=effects.nodes.weapon.node;
+ assert.ok(node.alpha>=.77);
+ assert.ok(node.commands.some(([cmd,width,col,alpha])=>cmd==='lineStyle'&&width>7&&col===low.color&&alpha>0));
+ assert.ok(node.commands.some(([cmd,width,col,alpha])=>cmd==='lineStyle'&&width<2&&col===low.accent&&alpha>=.9));
+ const lowSize=node.commands.length;
+ effects.place('weapon',high,layer,null,0,0,30,0,8,1.4);
+ assert.ok(node.commands.length>lowSize+20);
+ assert.ok(node.commands.some(([cmd,width,col,alpha])=>cmd==='lineStyle'&&width>=4&&col===high.color&&alpha>=.8));
+});

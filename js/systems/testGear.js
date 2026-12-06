@@ -1,13 +1,13 @@
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {EQUIPMENT_SLOTS,canEquip} from '../equipment/armor.js';
-import {ITEM_DEFS,addItem,itemDefinition} from '../equipment/items.js';
+import {ITEM_DEFS,addItem,itemDefinition,normalizeEquipmentItem} from '../equipment/items.js';
 import {allowedGearRarities} from '../equipment/rarity.js';
 import {grantXp,xpForNextLevel} from './progression.js';
 import {Save} from './save.js';
 import {createCharacter} from '../characters/Character.js';
 
 const TEST_HOST='auralis-master-test.alertpine18.chatgpt.site';
-export const TEST_GOLD_AMOUNT=100000;
+export const TEST_GOLD_AMOUNT=1_000_000;
 export const isGearTestHost=(hostname=globalThis.location?.hostname)=>hostname===TEST_HOST;
 function eligible(hero,def){
  return !!def?.slot&&EQUIPMENT_SLOTS.includes(def.slot)&&canEquip(def,hero);
@@ -24,11 +24,12 @@ export function testLevelPatch(hero){
  const fields=['level','xp','skillPoints','skillPointPolicy','attributePoints','hp','mp','maxHp','maxMp'];
  return Object.fromEntries(fields.map(key=>[key,h[key]]));
 }
-export function testGearPatch(hero,id,rarity){
+export function testGearPatch(hero,id,rarity,rng=Math.random){
  const item={id,rarity},def=itemDefinition(item);
  if(!eligible(hero,def)||!allowedGearRarities(def).includes(rarity))return {error:'invalid'};
  const fork={inventory:[...hero.inventory]};
- if(!addItem(fork,item))return {error:'full'};
+ // Give every newly granted legendary its own roll, just like boss loot.
+ if(!addItem(fork,normalizeEquipmentItem(item,{rng})))return {error:'full'};
  return {patch:{inventory:fork.inventory}};
 }
 // In-place grants use commitGearTest: exact host, active slot, first checkpoint

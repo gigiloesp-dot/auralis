@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buyPotion,sellMaterial,materialPrice} from '../js/systems/trading.js';
+import {buyPotion,sellMaterial,materialPrice,sellItem} from '../js/systems/trading.js';
 test('buy potion spends actual gold and increments only chosen potion',()=>{
  const h={gold:20,potions:{hp:0,mp:3}};assert.equal(buyPotion(h,'hp').ok,true);assert.deepEqual(h,{gold:10,potions:{hp:1,mp:3}});
  assert.equal(buyPotion(h,'mp').ok,true);assert.equal(h.gold,0);assert.equal(buyPotion(h,'hp').reason,'funds');assert.equal(h.potions.hp,1);
@@ -117,4 +117,15 @@ test('AUR-150: Dalia sells potions, never equipment (even with special rarity pr
    assert.deepEqual(hero.inventory,[]);
   }
  }
+});
+
+test('refined sales require the exact validated item and rank; stale requests cannot sell replacements',()=>{
+ const first={id:'ironSword',refinement:7},same={...first};
+ const h={gold:120,inventory:[first]};
+ assert.equal(sellItem(h,0).reason,'confirmation');
+ assert.equal(sellItem(h,0,1,{expectedItem:same,confirmedRank:7}).reason,'stale');
+ assert.equal(sellItem(h,0,1,{expectedItem:first,confirmedRank:6}).reason,'stale');
+ assert.deepEqual(h,{gold:120,inventory:[first]});
+ assert.equal(sellItem(h,0,1,{expectedItem:first,confirmedRank:7}).ok,true);
+ assert.deepEqual(h.inventory,[]);
 });

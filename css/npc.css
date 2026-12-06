@@ -31,3 +31,19 @@
 .npc-panel .npc-vip-actions button{display:flex;min-height:44px!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.1;padding:3px 6px}
 .npc-vip-actions button small{color:#f0d498;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:500px){.npc-vip-card{align-items:stretch;flex-direction:column}.npc-vip-actions{width:100%}}
+
+/* Separate transaction prompt: keep the catalog scroll position and prevent ghost taps. */
+.npc-trade-overlay{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#08120ece;padding:8px;box-sizing:border-box;touch-action:pan-y}
+.npc-trade-modal{width:min(380px,100%);box-sizing:border-box;max-height:calc(var(--npc-trade-height,100dvh) - 16px);overflow:auto;overscroll-behavior:contain;padding:12px 14px;border:2px solid #c8a265;border-radius:12px;background:#25372b;color:#fbedce;box-shadow:0 12px 40px #000b;font:15px/1.35 Georgia,serif}
+.npc-trade-modal h3{margin:0;color:#ffe1a0}
+.npc-trade-modal p{margin:6px 0}
+.npc-trade-quantity,.npc-trade-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.npc-trade-quantity input{width:7ch;min-height:44px;box-sizing:border-box;background:#14251e;border:1px solid #bc9c60;border-radius:6px;color:#fff4d8;text-align:center;font-size:16px}
+.npc-trade-actions button{min-height:44px;padding:5px 14px;border:1px solid #bc9c60;border-radius:7px;background:#4b613d;color:#fff4d8;font:inherit;touch-action:manipulation}
+.npc-trade-actions [data-npc-trade-cancel]{background:#494136}
+.npc-trade-actions button:disabled{opacity:.5}
+.npc-trade-warning,.npc-trade-error{color:#ffb6a1}
+.npc-trade-error:empty{display:none}
+.npc-panel .npc-purchased{border-color:#b1e49a;background:#426d35!important;color:#efffe7;box-shadow:0 0 0 2px #90df8180}
+.npc-trade-feedback{position:fixed;z-index:2;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0!important;padding:4px 14px;border:1px solid #a3d487;border-radius:8px;background:#284424;color:#ecffe4;font-weight:700;pointer-events:none}
+.npc-refinement-badge{display:inline-block;padding:0 4px;border:1px solid #b3894f;border-radius:4px;background:#4f361e;color:#ffe2a0;font-size:.92em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:baseline}

@@ -47,7 +47,10 @@ const matrix=[['forest','ru','VIP-магазин','Защита и удача д
    assert.match(path,/^assets\/icons\/vip\/.*\.svg$/);
    const asset=await p.request.get(new URL(path,p.url()).href);
    assert.ok(asset.ok());assert.match(await asset.text(),/<svg/);
-   await p.locator('[data-vip-offer="'+id+':'+quantity+'"]').tap();
+   const buy=p.locator('[data-vip-offer="'+id+':'+quantity+'"]');
+   await buy.tap();
+   assert.equal(await p.locator('[data-npc-buy-quantity]').count(),0);
+   assert.equal(await buy.evaluate(n=>n.classList.contains('npc-purchased')),true);
    await p.locator('.npc-panel [role=status]').waitFor({state:'visible'});
    await p.locator('.npc-heading button').tap();
    assert.equal(await p.locator('.npc-panel').isVisible(),false);

@@ -335,8 +335,8 @@ const path=require('node:path');
   const goldAfterGear=(await read()).gold;
   await page.locator('.npc-heading button').click();
   await walkTo({x:1000,y:1120},24);await openNpc(page,'mira');
-  while((await read()).potions.mp<18&&(await read()).gold>=10)await page.locator('.npc-shop-row').nth(1).getByRole('button',{name:'Купить',exact:true}).click();
-  while((await read()).potions.hp<28&&(await read()).gold>=10)await page.locator('.npc-shop-row').first().getByRole('button',{name:'Купить',exact:true}).click();
+  while((await read()).potions.mp<18&&(await read()).gold>=10){await page.locator('[data-npc-consumable-buy=mpPotion]').click();await page.locator('[data-npc-trade-confirm]').click();}
+  while((await read()).potions.hp<28&&(await read()).gold>=10){await page.locator('[data-npc-consumable-buy=hpPotion]').click();await page.locator('[data-npc-trade-confirm]').click();}
   await page.locator('.npc-heading button').click();
   const sword=(await read()).inventory.find(i=>i.id==='weapon_warrior_1');
   if(sword){await openPausePanel(page,'inventory');await page.getByRole('button',{name:'Стальной меч',exact:true}).click();await page.getByRole('button',{name:'Надеть',exact:true}).click();await page.locator('.inventory-heading button').click();await resumeGame(page);}

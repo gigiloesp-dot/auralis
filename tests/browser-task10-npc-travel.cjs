@@ -29,7 +29,7 @@ const uiOnly=process.env.AURALIS_NPC_TRAVEL_UI_ONLY==='1';
     assert.deepEqual(await p.locator('.npc-tabs button').evaluateAll(nodes=>nodes.map(n=>n.dataset.npcTab)),hasQuests?['shop','sell','quest']:['shop','sell']);
     assert.equal(await p.locator('[data-npc-tab=shop]').getAttribute('aria-pressed'),'true');
     const offer=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,n=s.npcPanel.npc;return{stock:s.npcPanel.root.querySelectorAll('.npc-shop-row').length,hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});
-    const buy=p.locator('.npc-panel .npc-shop-row:not([data-return-scroll])').getByRole('button',{name:npc.shopCategories[0]==='consumables'?t.buy:new RegExp('^'+t.buy+':')}).first();await buy.tap();
+    const buy=p.locator('.npc-panel .npc-shop-row:not([data-return-scroll])').getByRole('button',{name:npc.shopCategories[0]==='consumables'?t.buy:new RegExp('^'+t.buy+':')}).first();await buy.tap();if(npc.shopCategories[0]==='consumables')await p.locator('[data-npc-trade-confirm]').tap();
     const after=await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return{hp:h.potions.hp,inventory:h.inventory.length,gold:h.gold};});if(npc.shopCategories[0]==='consumables'){assert.equal(after.hp,offer.hp+1);assert.equal(after.gold,offer.gold-10);}else{assert.equal(after.inventory,offer.inventory+1);assert.equal(after.hp,offer.hp);assert.ok(after.gold<offer.gold);}
    }
    if(npc.id==='desert-storekeeper'){

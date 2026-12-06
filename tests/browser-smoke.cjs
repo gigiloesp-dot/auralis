@@ -39,6 +39,7 @@ await run('quest completion, reward and merchant',async()=>{
  await scene(()=>{const s=Auralis.game.scene.getScene('world');s.hero.gold+=20;s.npcPanel.render();});
  const count=await scene(()=>Auralis.game.scene.getScene('world').hero.potions.hp);
  await p.locator('.npc-panel').getByRole('button',{name:'Купить',exact:true}).first().click();
+ await p.locator('[data-npc-trade-confirm]').click();
  assert.equal(await scene(()=>Auralis.game.scene.getScene('world').hero.potions.hp),count+1);await closeToGame(p);
 });
 await run('shared storage deposit and withdraw',async()=>{

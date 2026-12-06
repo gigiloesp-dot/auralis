@@ -7,8 +7,8 @@ const scroll=(names,icon,refineUse,price)=>Object.freeze({
  refinementScroll:true,refineUse,price,iconURL:'assets/icons/vip/'+icon+'.svg'
 });
 export const REFINEMENT_SCROLL_ITEMS=Object.freeze({
- [REFINEMENT_SCROLL_IDS.weapon]:scroll({ru:'Свиток дарования оружия',en:'Weapon Enchantment Scroll',es:'Pergamino de mejora de armas'},'weapon-scroll','weaponScroll',10000),
- [REFINEMENT_SCROLL_IDS.armor]:scroll({ru:'Свиток дарования доспехов',en:'Armor Enchantment Scroll',es:'Pergamino de mejora de armaduras'},'armor-scroll','armorScroll',6000)
+ [REFINEMENT_SCROLL_IDS.weapon]:scroll({ru:'Свиток чарования оружия',en:'Weapon Enchantment Scroll',es:'Pergamino de mejora de armas'},'weapon-scroll','weaponScroll',10000),
+ [REFINEMENT_SCROLL_IDS.armor]:scroll({ru:'Свиток чарования доспехов',en:'Armor Enchantment Scroll',es:'Pergamino de mejora de armaduras'},'armor-scroll','armorScroll',6000)
 });
 const armorSlots=new Set(['chest','gloves','pants','boots','shield']);
 const chances=Object.freeze({

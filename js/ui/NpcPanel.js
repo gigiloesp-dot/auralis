@@ -6,7 +6,8 @@ import {itemArt,itemSummary} from './itemPresentation.js';
 import {itemRarityLabel} from './gearLabels.js';
 import {text as message} from '../i18n/messages.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
-import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll} from '../systems/trading.js';
+import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,POTION_LIMIT,CONSUMABLE_ORDER_LIMIT,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll} from '../systems/trading.js';
+import {refinementRank} from '../equipment/refinement.js';
 import {itemCount,itemName,itemDefinition} from '../equipment/items.js';
 import {NPCS} from '../npc/npcData.js';
 import {REGIONS} from '../world/worldData.js';
@@ -19,6 +20,11 @@ const TRADE_TABS={
  ru:{goods:'Товары',quests:'Задания',empty:'В сумке нет предметов для продажи.'},
  en:{goods:'Goods',quests:'Quests',empty:'There are no items to sell in your bag.'},
  es:{goods:'Productos',quests:'Misiones',empty:'No hay objetos para vender en la mochila.'},
+};
+const SHOP_DIALOG={
+ ru:{buy:'Количество',total:'Итого',cancel:'Отмена',purchased:'Куплено',refined:'Продать улучшенный предмет?',warning:'Улучшения будут потеряны. Продажу нельзя отменить.',stale:'Предмет изменился. Открой продажу заново.'},
+ en:{buy:'Quantity',total:'Total',cancel:'Cancel',purchased:'Purchased',refined:'Sell refined equipment?',warning:'Refinement will be lost. This sale cannot be undone.',stale:'The item changed. Open the sale again.'},
+ es:{buy:'Cantidad',total:'Total',cancel:'Cancelar',purchased:'Comprado',refined:'¿Vender equipo mejorado?',warning:'Perderás las mejoras. No puedes deshacer esta venta.',stale:'El objeto cambió. Vuelve a abrir la venta.'}
 };
 // Keep the live hero identity used by combat, but make quest acceptance and
 // rewards atomic with their durable save (including level-up side effects).
@@ -40,14 +46,14 @@ export class NpcPanel{
   this.journal=element('div','','quest-tracker');this.journal.hidden=true;this.journal.setAttribute('role','button');this.journal.tabIndex=0;this.journal.setAttribute('aria-label',message('questMap',this.language));this.journal.title=message('questMap',this.language);this.journal.onclick=()=>this.scene.mapPanel?.show();this.journal.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.scene.mapPanel?.show();}};
   this.root=element('section','','npc-panel');this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');
   document.body.append(this.button,this.journal,this.root);
-  this.onKey=e=>{if(e.key==='Escape'&&this.opened)this.close();};document.addEventListener('keydown',this.onKey);
+  this.onKey=e=>{if(e.key==='Escape'&&this.opened){if(this.tradeDialog)this.closeTradeDialog();else this.close();}};document.addEventListener('keydown',this.onKey);
  }
  name(npc){return npcDisplayName(npc,this.language);}
  residents(){return (this.scene.world?.npcResidents?.()||this.scene.regionContent?.npcs||NPCS).filter(n=>(!n.region||n.region===(this.scene.hero.region||'forest'))&&Math.hypot(this.scene.hero.x-n.x,this.scene.hero.y-n.y)<=150).sort((a,b)=>Math.hypot(this.scene.hero.x-a.x,this.scene.hero.y-a.y)-Math.hypot(this.scene.hero.x-b.x,this.scene.hero.y-b.y));}
  nearest(){return this.residents()[0];}
  nearby(){return !!this.nearest()&&this.scene.hero.hp>0;}
  update(){
-  if(this.messageUntil&&Date.now()>=this.messageUntil){this.messageUntil=0;this.root.querySelectorAll('.npc-status').forEach(node=>node.remove());}
+  if(this.messageUntil&&Date.now()>=this.messageUntil){this.messageUntil=0;this.root.querySelectorAll('.npc-status,.npc-trade-feedback').forEach(node=>node.remove());this.root.querySelectorAll('.npc-purchased').forEach(node=>node.classList.remove('npc-purchased'));}
   if(this.opened&&this.dailyViewKey!==dailyQuestViewKey(this.scene.hero))this.render();
   const blocked=['storagePanel','inventoryPanel','characterPanel','skillsPanel','savePanel','mapPanel','dungeonPanel','travelPanel'].some(key=>this.scene[key]?.opened);
   const npc=this.nearest();this.button.hidden=this.opened||blocked||!npc||this.scene.hero.hp<=0;
@@ -65,10 +71,10 @@ export class NpcPanel{
   if(!vip&&recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!vip&&!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.renderFromTop();
  }
  renderFromTop(){this.render();this.root.scrollTop=0;}
- close(){this.opened=false;this.root.scrollTop=0;this.messageUntil=0;this.root.hidden=true;}
+ close(){this.closeTradeDialog(false);this.opened=false;this.root.scrollTop=0;this.messageUntil=0;this.root.hidden=true;}
  action(label,fn){const button=element('button',label);button.type='button';button.onclick=fn;return button;}
  render(message=''){
-  if(!this.npc)return;this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':isVipMerchant(npc)?' npc-vip-shop':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
+  if(!this.npc)return;this.closeTradeDialog(false);this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':isVipMerchant(npc)?' npc-vip-shop':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)),this.action(t.close,()=>this.close()));this.root.append(heading);
   if(isVipMerchant(npc)){
    this.renderVipShop(message);
@@ -146,10 +152,10 @@ export class NpcPanel{
     const button=this.action('',()=>{
      const live=this.residents().find(n=>n.id===npc.id);
      const result=commitTrade(h,()=>buyVipItem(h,live,offer.offerId),()=>this.scene.save());
-     if(result.ok)this.persistTrade(t.bought);
+     if(result.ok)this.persistTrade(this.tradeCopy.purchased,'vip:'+offer.offerId);
      else this.render(result.reason==='storage'?t.storageFailure:t[result.reason]||t.invalid);
     });
-    button.dataset.vipOffer=offer.offerId;
+    button.dataset.vipOffer=offer.offerId;button.dataset.npcBuyFeedback='vip:'+offer.offerId;
     button.setAttribute('aria-label',copy.buy+': '+name+' ×'+offer.quantity+' · '+format.format(offer.price)+' '+t.gold);
     button.append(element('strong','×'+offer.quantity),element('small',format.format(offer.price)+' '+t.gold));
     button.disabled=(h.gold||0)<offer.price;actions.append(button);
@@ -158,40 +164,117 @@ export class NpcPanel{
   }
   if(message){const status=element('p',message,'npc-status');status.setAttribute('role','status');this.root.append(status);}
  }
+ get tradeCopy(){return SHOP_DIALOG[this.language]||SHOP_DIALOG.ru;}
+ tradeText(result){return result.reason==='storage'?this.t.storageFailure:result.reason==='stale'?this.tradeCopy.stale:this.t[result.reason]||this.t.invalid;}
+ closeTradeDialog(restoreFocus=true){
+  if(!this.tradeDialog)return;
+  this.tradeViewportCleanup?.();this.tradeViewportCleanup=null;
+  this.tradeDialog.remove();this.tradeDialog=null;this.root.inert=false;
+  if(restoreFocus&&this.tradeOpener?.isConnected)this.tradeOpener.focus({preventScroll:true});
+  this.tradeOpener=null;
+ }
+ openTradeDialog({title,name,opener,onConfirm,confirmText,warning,price,max}){
+  this.closeTradeDialog(false);
+  const c=this.tradeCopy,localNumber=new Intl.NumberFormat(this.language),overlay=element('div','','npc-trade-overlay'),box=element('section','','npc-trade-modal');
+  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);
+  box.append(element('h3',title),element('p',name,'npc-trade-item'));
+  if(warning)box.append(element('p',warning,'npc-trade-warning'));
+  let input;
+  const total=element('p','','npc-trade-total');total.setAttribute('aria-live','polite');
+  const error=element('p','','npc-trade-error');error.setAttribute('role','status');
+  const read=()=>input&&/^\d+$/.test(input.value)?Number(input.value):input?0:1;
+  const valid=amount=>Number.isSafeInteger(amount)&&amount>0&&amount<=(max??1);
+  const confirm=this.action(confirmText,()=>{
+   if(!overlay.isConnected||confirm.disabled)return;
+   const amount=read();if(!valid(amount))return;
+   confirm.disabled=true;
+   const result=onConfirm(amount);
+   if(result?.ok||!overlay.isConnected)return;
+   error.textContent=this.tradeText(result||{reason:'invalid'});confirm.disabled=false;
+  });
+  confirm.dataset.npcTradeConfirm='';
+  if(max!==undefined){
+   const label=element('label',c.buy,'npc-trade-quantity');input=element('input');
+   input.type='text';input.inputMode='numeric';input.enterKeyHint='done';input.pattern='[0-9]*';input.maxLength=String(CONSUMABLE_ORDER_LIMIT).length;input.value='1';
+   input.dataset.npcBuyQuantity='';
+   const sync=()=>{
+    const amount=read();error.textContent='';confirm.disabled=!valid(amount);
+    total.textContent=c.total+': '+(valid(amount)?localNumber.format(amount*price)+' '+this.t.gold:'—');
+   };
+   input.addEventListener('input',sync);
+   input.addEventListener('focus',()=>input.select());
+   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirm.click();}});
+   label.append(input);box.append(label);sync();
+  }else total.textContent=c.total+': '+localNumber.format(price)+' '+this.t.gold;
+  const actions=element('div','','npc-trade-actions'),cancel=this.action(c.cancel,()=>this.closeTradeDialog());
+  cancel.dataset.npcTradeCancel='';
+  actions.append(cancel,confirm);box.append(total,error,actions);overlay.append(box);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)this.closeTradeDialog();});
+  box.addEventListener('keydown',e=>{
+   if(e.key!=='Tab')return;
+   const choices=[...box.querySelectorAll('input:not(:disabled),button:not(:disabled)')];
+   if(e.shiftKey&&document.activeElement===choices[0]){e.preventDefault();choices.at(-1)?.focus();}
+   else if(!e.shiftKey&&document.activeElement===choices.at(-1)){e.preventDefault();choices[0]?.focus();}
+  });
+  this.tradeOpener=opener;this.tradeDialog=overlay;this.root.inert=true;document.body.append(overlay);cancel.focus({preventScroll:true});
+  // Android's numeric keyboard can shrink the visible viewport without
+  // changing layout viewport units. Keep the dialog scrollable above it.
+  const viewport=input&&window.visualViewport;
+  if(viewport){
+   const fit=()=>{
+    if(!overlay.isConnected)return;
+    const px=n=>Math.round(n)+'px';
+    Object.assign(overlay.style,{inset:'auto',left:px(viewport.offsetLeft),top:px(viewport.offsetTop),width:px(viewport.width),height:px(viewport.height)});
+    overlay.style.setProperty('--npc-trade-height',px(viewport.height));
+   };
+   viewport.addEventListener('resize',fit);viewport.addEventListener('scroll',fit);fit();
+   this.tradeViewportCleanup=()=>{viewport.removeEventListener('resize',fit);viewport.removeEventListener('scroll',fit);};
+  }
+ }
+ buyConsumable(id,name,price,max,operation){
+  const npc=this.npc,h=this.scene.hero,t=this.text,c=this.tradeCopy;
+  const buy=this.action(t.buy,()=>{
+   this.openTradeDialog({title:c.buy,name,opener:buy,price,max,confirmText:t.buy,onConfirm:amount=>{
+    const live=this.residents().find(n=>n.id===npc.id);
+    if(this.scene.hero!==h||this.npc?.id!==npc.id||this.tab!=='shop'||!merchantSellsPotions(live)||!(h.hp>0))return {ok:false,reason:'invalid'};
+    const result=commitTrade(h,()=>operation(h,live,amount),()=>this.scene.save());
+    if(result.ok)this.persistTrade(c.purchased,'consumable:'+id);
+    return result;
+   }});
+  });
+  buy.dataset.npcConsumableBuy=id;buy.dataset.npcBuyFeedback='consumable:'+id;buy.setAttribute('aria-label',t.buy+': '+name);
+  buy.disabled=(h.gold||0)<price||max<1;
+  return buy;
+ }
  renderShop(message=''){
   const h=this.scene.hero,t=this.text,u=this.t;this.root.append(element('h3',`${t.gold}: ${h.gold||0}`));
-  for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){const row=element('div','','npc-shop-row');row.append(itemSummary({id:resource+'Potion',rarity:'common'},{language:this.language,definition:{level:1},name:resource==='hp'?t.hpPotion:t.mpPotion,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));const buy=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyPotion(h,resource,this.npc),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:result.reason==='funds'?u.funds:u.limit);});buy.disabled=(h.gold||0)<POTION_PRICE||(h.potions?.[resource]||0)>=99;row.append(buy);this.root.append(row);}
+  for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){
+   const row=element('div','','npc-shop-row'),id=resource+'Potion',name=resource==='hp'?t.hpPotion:t.mpPotion;
+   row.append(itemSummary({id,rarity:'common'},{language:this.language,definition:{level:1},name,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));
+   row.append(this.buyConsumable(id,name,POTION_PRICE,POTION_LIMIT,(hero,npc,amount)=>buyPotion(hero,resource,npc,amount)));
+   row.lastChild.removeAttribute('aria-label');
+   if((h.potions?.[resource]||0)>=POTION_LIMIT)row.lastChild.disabled=true;
+   this.root.append(row);
+  }
   const scroll=merchantReturnScroll(this.npc);
   if(scroll){
    const row=element('div','','npc-shop-row'),name=itemName(scroll,this.language);
    row.dataset.returnScroll=scroll.id;row.title=name;
    row.append(itemSummary(scroll,{language:this.language,name,quantity:1,price:scroll.price,currency:t.gold}));
-   const buy=this.action(t.buy,()=>{
-    const result=commitTrade(h,()=>buyReturnScroll(h,this.npc),()=>this.scene.save());
-    if(result.ok)this.persistTrade(u.bought);
-    else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);
-   });
-   buy.setAttribute('aria-label',t.buy+': '+name);buy.disabled=(h.gold||0)<scroll.price;row.append(buy);this.root.append(row);
+   row.append(this.buyConsumable(scroll.id,name,scroll.price,CONSUMABLE_ORDER_LIMIT,buyReturnScroll));this.root.append(row);
   }
   for(const offer of merchantRefinementScrolls(this.npc)){
-   const row=element('div','','npc-shop-row');
+   const row=element('div','','npc-shop-row'),name=itemName(offer,this.language);
    row.dataset.refinementScroll=offer.id;
-   const name=itemName(offer,this.language);
    row.append(itemSummary(offer,{language:this.language,name,quantity:1,price:offer.price,currency:t.gold}));
-   const buy=this.action(t.buy,()=>{
-    const live=this.residents().find(n=>n.id===this.npc.id);
-    const result=commitTrade(h,()=>buyRefinementScroll(h,live,offer.id),()=>this.scene.save());
-    if(result.ok)this.persistTrade(u.bought);
-    else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);
-   });
-   buy.setAttribute('aria-label',t.buy+': '+name);buy.disabled=(h.gold||0)<offer.price;
-   row.append(buy);this.root.append(row);
+   row.append(this.buyConsumable(offer.id,name,offer.price,CONSUMABLE_ORDER_LIMIT,(hero,npc,amount)=>buyRefinementScroll(hero,npc,offer.id,amount)));
+   this.root.append(row);
   }
   const stock=merchantStock(h,this.npc);
   if(stock.length)this.root.append(element('h3',u.goods));
   for(const offer of stock){
    const row=element('div','','npc-shop-row'),definition=itemDefinition(offer);row.append(itemSummary(offer,{language:this.language,definition,classId:h.classId,quantity:1,price:offer.price,currency:t.gold}));
-   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+itemRarityLabel(offer,this.language,definition));button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
+   const button=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyEquipment(h,this.npc,offer.offerId),()=>this.scene.save());if(result.ok)this.persistTrade(this.tradeCopy.purchased,'gear:'+offer.offerId);else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);});button.dataset.npcBuyFeedback='gear:'+offer.offerId;button.setAttribute('aria-label',t.buy+': '+itemName(offer,this.language)+' · '+itemRarityLabel(offer,this.language,definition));button.disabled=(h.gold||0)<offer.price||(h.level||1)<offer.minLevel;row.append(button);this.root.append(row);
   }
   if(message)this.root.append(element('p',message,'npc-status'));
  }
@@ -203,19 +286,42 @@ export class NpcPanel{
    const price=itemDefinition(item)?.slot?Math.max(1,Math.floor(equipmentPrice(item)*.25)):materialPrice(item);
    if(!price)return;
    count++;
-   const quantity=itemCount(item),row=element('div','','npc-shop-row');
-   row.append(itemSummary(item,{language:this.language,classId:h.classId,quantity,price,currency:t.gold}));
-   const sell=this.action(`${t.sell} ×${quantity} (+${price*quantity})`,()=>{
-    const result=commitTrade(h,()=>sellItem(h,index,quantity),()=>this.scene.save());
+   const quantity=itemCount(item),rank=refinementRank(item),row=element('div','','npc-shop-row');
+   const summary=itemSummary(item,{language:this.language,classId:h.classId,quantity,price,currency:t.gold});
+   if(rank>0){
+    const title=summary.querySelector('.item-summary-name'),prefix='+'+rank+' ';
+    if(title?.textContent.startsWith(prefix))title.replaceChildren(element('span',prefix.trim(),'npc-refinement-badge'),' '+title.textContent.slice(prefix.length));
+   }
+   row.append(summary);
+   const npc=this.npc;
+   const runSale=(options,confirming=false)=>{
+    if(this.scene.hero!==h||this.npc?.id!==npc.id||this.tab!=='sell'||!(h.hp>0)||!this.residents().some(n=>n.id===npc.id))return {ok:false,reason:'invalid'};
+    const result=commitTrade(h,()=>sellItem(h,index,quantity,options),()=>this.scene.save());
     if(result.ok)this.persistTrade(u.sold);
-    else this.render(result.reason==='storage'?u.storageFailure:u.invalid);
+    else if(!confirming)this.render(this.tradeText(result));
+    return result;
+   };
+   const sell=this.action(`${t.sell} ×${quantity} (+${price*quantity})`,()=>{
+    const c=this.tradeCopy;
+    if(rank>0){
+     this.openTradeDialog({title:c.refined,name:itemName(item,this.language),opener:sell,price:price*quantity,
+      warning:c.warning,confirmText:t.sell,onConfirm:()=>runSale({expectedItem:item,confirmedRank:rank},true)});
+    }else runSale({expectedItem:item});
    });
+   sell.dataset.npcSellIndex=String(index);
    row.append(sell);this.root.append(row);
   });
   if(!count)this.root.append(element('p',(TRADE_TABS[this.language]||TRADE_TABS.ru).empty));
   this.root.append(element('p',u.equipped));
   if(message)this.root.append(element('p',message,'npc-status'));
  }
- persistTrade(message){this.scene.refreshHud();this.scene.refreshPotions?.();this.scene.notify?.(message);this.messageUntil=Date.now()+3000;this.render(message);}
- destroy(){document.removeEventListener('keydown',this.onKey);this.button.remove();this.journal.remove();this.root.remove();this.opened=false;}
+ persistTrade(message,purchasedId){
+  this.scene.refreshHud();this.scene.refreshPotions?.();this.messageUntil=Date.now()+3000;
+  if(!purchasedId){this.scene.notify?.(message);this.render(message);return;}
+  const top=this.root.scrollTop;
+  this.render();this.root.scrollTop=top;
+  this.root.querySelector('[data-npc-buy-feedback="'+purchasedId+'"]')?.classList.add('npc-purchased');
+  const feedback=element('p',message,'npc-trade-feedback');feedback.setAttribute('role','status');this.root.append(feedback);
+ }
+ destroy(){this.closeTradeDialog(false);document.removeEventListener('keydown',this.onKey);this.button.remove();this.journal.remove();this.root.remove();this.opened=false;}
 }

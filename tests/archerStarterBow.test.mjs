@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {itemDefinition} from '../js/equipment/items.js';
 import {basicAttackMotion} from '../js/combat/attackChoreography.js';
-import {starterBowPose,STARTER_BOW_ID,STARTER_BOW_URL} from '../js/characters/animations/archerStarterBow.js';
+import {starterBowPose,ARCHER_BOW_LIMB_LENGTH,STARTER_BOW_ID,STARTER_BOW_URL} from '../js/characters/animations/archerStarterBow.js';
 const anchors={leftHand:{x:14,y:-44},rightHand:{x:-11,y:-41}};
 const dirs=['e','se','s','sw','w','nw','n','ne'];
 
@@ -44,7 +44,7 @@ test('new Archer keeps the wooden arc below her right fist and a thin straight s
    assert.equal(a.grip,anchors.rightHand);
    assert.ok(a.carry&&a.showString&&a.stringWidth<1&&!a.hasArrow);
    assert.ok(a.frame===88||a.frame===89);
-   assert.ok(a.scaleX<.46&&a.scaleY<.46);
+   assert.ok(a.scaleX<.46*ARCHER_BOW_LIMB_LENGTH&&a.scaleY<.46);
    const screenY=([x,y])=>x*Math.sin(a.rotation)+y*Math.cos(a.rotation);
    assert.ok(a.tips.map(screenY).every(y=>y < -3));
    assert.ok(Math.abs(screenY(a.nock)-(screenY(a.tips[0])+screenY(a.tips[1]))/2)<.00001);
@@ -52,6 +52,7 @@ test('new Archer keeps the wooden arc below her right fist and a thin straight s
   const shot=starterBowPose({direction,state:'attack',anchors,scale:.46,registered:true,basic:basicAttackMotion('archer',0,.6,.63)});
   assert.equal(shot.grip,anchors.leftHand);
   assert.equal(shot.frame,dirs.indexOf(direction)*11+10);
-  assert.equal(shot.scaleX,undefined);
+  assert.equal(Math.max(shot.scaleX,shot.scaleY),.46*ARCHER_BOW_LIMB_LENGTH);
+  assert.equal(Math.min(shot.scaleX,shot.scaleY),.46);
  }
 });

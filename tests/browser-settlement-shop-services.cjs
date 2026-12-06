@@ -52,10 +52,13 @@ const text={
    assert.equal(await p.getByRole('button',{name:t.buy,exact:true}).count(),2);
    assert.equal(await p.locator('[data-return-scroll=returnScroll-oakwatch]').count(),1);
    await p.getByRole('button',{name:t.buy,exact:true}).first().tap();
+   await page.locator('[data-npc-trade-confirm]').tap();
    await p.locator('[data-return-scroll=returnScroll-oakwatch] button').tap();
+   await page.locator('[data-npc-trade-confirm]').tap();
    assert.deepEqual(await hero(),{gold:9920,potions:{hp:3,mp:3},inventory:[{id:'wolfFang',rarity:'common',quantity:2},{id:'returnScroll-oakwatch',rarity:'common',quantity:1}]});
    assert.ok(await p.locator('[data-refinement-scroll=weaponRefinementScroll] button').isDisabled());
    await p.locator('[data-refinement-scroll=armorRefinementScroll] button').tap();
+   await page.locator('[data-npc-trade-confirm]').tap();
    const afterRefinementScroll=await hero();
    assert.equal(afterRefinementScroll.gold,3920);
    assert.deepEqual(afterRefinementScroll.inventory.at(-1),{id:'armorRefinementScroll',rarity:'common',quantity:1});
@@ -71,6 +74,7 @@ const text={
    assert.equal(await p.locator('.npc-shop-row svg[data-item-kind=weapon]').count(),0);
    await close();
 
+   await page.evaluate(()=>{Auralis.game.scene.getScene('world').hero.gold=100000;});
    await open('oakwatch-weaponsmith',t.weapon);await tabs();
    assert.equal(await rows.count(),3);
    assert.equal(await p.locator('[data-return-scroll]').count(),0);
@@ -81,6 +85,11 @@ const text={
    });
    assert.ok(offers.every(o=>o.slot==='weapon'));
    assert.deepEqual(offers.map(o=>o.rarity),['common','uncommon','epic']); // Lv25 stock precedes Lv30 legendary gear.
+   const buyWeapon=rows.first().locator('button');
+   await buyWeapon.tap();
+   assert.equal(await page.locator('[data-npc-buy-quantity]').count(),0);
+   assert.equal(await buyWeapon.evaluate(n=>n.classList.contains('npc-purchased')),true);
+   assert.equal(await page.locator('.npc-trade-feedback').innerText(),{ru:'Куплено',en:'Purchased',es:'Comprado'}[language]);
    await close();
 
    await open('forest-oakwatch-teleporter',t.travel);

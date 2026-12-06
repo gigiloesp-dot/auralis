@@ -1,22 +1,26 @@
-import {REFINEMENT_SCROLL_ITEMS} from '../equipment/refinement.js';
+import {REFINEMENT_SCROLL_ITEMS,refinementRank} from '../equipment/refinement.js';
 import {isVipMerchant,VIP_MERCHANTS} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
 import {TOWNS} from '../world/towns.js';
-import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,normalizeEquipmentItem,addItem} from '../equipment/items.js';
+import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,INVENTORY_CAPACITY,normalizeEquipmentItem,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {allowedGearRarities, LEGENDARY_ITEM_MIN_LEVEL} from '../equipment/rarity.js';
+import {STACK_LIMIT} from '../equipment/stacking.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
+export const CONSUMABLE_ORDER_LIMIT=INVENTORY_CAPACITY*STACK_LIMIT;
+const validQuantity=quantity=>Number.isSafeInteger(quantity)&&quantity>0&&quantity<=CONSUMABLE_ORDER_LIMIT;
 export const merchantSellsPotions=npc=>npcShopCategory(npc)==='consumables';
 const funds=hero=>Number.isSafeInteger(hero.gold)&&hero.gold>=0?hero.gold:0;
-export function buyPotion(hero,resource,npc){
- if(npc!==undefined&&!merchantSellsPotions(npc)||!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
+export function buyPotion(hero,resource,npc,amount=1){
+ if(!hero||!validQuantity(amount)||npc!==undefined&&!merchantSellsPotions(npc)||!['hp','mp'].includes(resource))return {ok:false,reason:'invalid'};
  const quantity=Number.isSafeInteger(hero.potions?.[resource])?Math.max(0,hero.potions[resource]):0;
- if(quantity>=POTION_LIMIT)return {ok:false,reason:'limit'};
- if(funds(hero)<POTION_PRICE)return {ok:false,reason:'funds'};
- hero.gold=funds(hero)-POTION_PRICE;hero.potions??={hp:0,mp:0};hero.potions[resource]=quantity+1;
+ if(quantity+amount>POTION_LIMIT)return {ok:false,reason:'limit'};
+ const price=POTION_PRICE*amount;
+ if(funds(hero)<price)return {ok:false,reason:'funds'};
+ hero.gold=funds(hero)-price;hero.potions??={hp:0,mp:0};hero.potions[resource]=quantity+amount;
  return {ok:true};
 }
 export function merchantReturnScroll(npc){
@@ -24,14 +28,24 @@ export function merchantReturnScroll(npc){
  if(!town||npc.region!==town.region||!merchantSellsPotions(npc))return null;
  return {id:returnScrollId(town.id),rarity:'common',price:RETURN_SCROLL_PRICE};
 }
-export function buyReturnScroll(hero,npc){
+function buyConsumableStack(hero,offer,amount){
+ if(!validQuantity(amount))return {ok:false,reason:'invalid'};
+ const price=offer.price*amount;
+ if(!Number.isSafeInteger(price)||funds(hero)<price)return {ok:false,reason:'funds'};
+ // addItem handles one stack-sized batch; simulate every batch on one clone
+ // before changing either the hero inventory or gold.
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ for(let pending=amount;pending>0;pending-=STACK_LIMIT){
+  if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:Math.min(pending,STACK_LIMIT)}))return {ok:false,reason:'full'};
+ }
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-price;
+ return {ok:true,id:offer.id,quantity:amount,price};
+}
+export function buyReturnScroll(hero,npc,amount=1){
  const offer=merchantReturnScroll(npc);
  if(!offer||!hero||hero.region!==npc.region)return {ok:false,reason:'invalid'};
- if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
- if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
- hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
- return {ok:true,price:offer.price,id:offer.id};
+ const {quantity,...result}=buyConsumableStack(hero,offer,amount);
+ return result;
 }
 const refinementScrollOffers=Object.freeze(Object.entries(REFINEMENT_SCROLL_ITEMS).map(([id,def])=>
  Object.freeze({id,price:def.price,rarity:'common',quantity:1})
@@ -40,15 +54,10 @@ const NO_REFINEMENT_STOCK=Object.freeze([]);
 export function merchantRefinementScrolls(npc){
  return merchantSellsPotions(npc)?refinementScrollOffers:NO_REFINEMENT_STOCK;
 }
-export function buyRefinementScroll(hero,npc,id){
+export function buyRefinementScroll(hero,npc,id,amount=1){
  if(!hero||hero.region!==npc?.region||!(hero.hp>0))return {ok:false,reason:'invalid'};
  const offer=merchantRefinementScrolls(npc).find(o=>o.id===id);
- if(!offer)return {ok:false,reason:'invalid'};
- if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
- if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:offer.quantity}))return {ok:false,reason:'full'};
- hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
- return {ok:true,id:offer.id,quantity:offer.quantity,price:offer.price};
+ return offer?buyConsumableStack(hero,offer,amount):{ok:false,reason:'invalid'};
 }
 const vipOffers=Object.freeze([
  ['weaponRefinementWard',80000,600000],
@@ -126,10 +135,14 @@ export function buyEquipment(hero,npc,offerId){
  if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;return {ok:true,price:offer.price};
 }
-export function sellItem(hero,index,quantity=1){
+export function sellItem(hero,index,quantity=1,{expectedItem,confirmedRank}={}){
  const item=hero.inventory?.[index],definition=itemDefinition(item);
+ if(expectedItem!==undefined&&item!==expectedItem)return {ok:false,reason:'stale'};
  if(!definition)return {ok:false,reason:'invalid'};
  if(!definition.slot)return sellMaterial(hero,index,quantity);
+ const rank=refinementRank(item);
+ if(rank>0&&(expectedItem!==item||confirmedRank===undefined))return {ok:false,reason:'confirmation'};
+ if(confirmedRank!==undefined&&confirmedRank!==rank)return {ok:false,reason:'stale'};
  if(!Number.isInteger(index)||quantity!==1)return {ok:false,reason:'invalid'};
  const gold=Math.max(1,Math.floor(equipmentPrice(item)*.25));
  if(!Number.isSafeInteger(funds(hero)+gold))return {ok:false,reason:'invalid'};
