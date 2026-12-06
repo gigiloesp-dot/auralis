@@ -59,6 +59,9 @@ import {HeroRig} from '../characters/HeroRig.js';
 import {createCharacter} from '../characters/Character.js';
 import {updateHud} from '../ui/hud.js';
 import {TouchControls} from '../input/TouchControls.js';
+import {itemDefinition} from '../equipment/items.js';
+import {TOWNS} from './towns.js';
+import {commitQuickItemAssignment,commitQuickRecovery,commitWindPotion,normalizeQuickItemSlots,quickItemKind,windRunFactor} from '../systems/quickItems.js';
 import {CameraPinch,baseWorldZoom} from '../input/CameraPinch.js';
 import {queueAssets} from '../assets/AssetLoader.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
@@ -110,7 +113,7 @@ export class WorldScene extends Phaser.Scene{
   this.playNow+=dt*1000;this.world.tickTerrain(dt);
   const oldX=h.x,oldY=h.y;
   const joystickScale=heroJoystickScale(h.classId,this.axis.x,this.axis.y);
-  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,heroNominalSpeed(h.classId,h.speed)*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow),dt);
+  if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,heroNominalSpeed(h.classId,h.speed)*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow)*windRunFactor(h,Math.hypot(this.axis.x,this.axis.y)),dt);
   const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
@@ -139,7 +142,7 @@ export class WorldScene extends Phaser.Scene{
   this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){
-   if(h.deathStartedAt===undefined){cancelMonsterStun(h);this.clearTarget();this.controls.reset();h.deathStartedAt=this.playNow;this.refreshHud();}
+   if(h.deathStartedAt===undefined){cancelMonsterStun(h);h.windPotionUntil=0;this.clearTarget();this.controls.reset();h.deathStartedAt=this.playNow;this.refreshHud();}
    const fall=this.rig.updateDeath(this.playNow-h.deathStartedAt,projectAngle(this.facing));
    this.shadow.setPosition(p.x+fall.x+Math.sin(fall.rotation)*20,p.y+7+Math.max(0,fall.y)*.45)
     .setScale(1+.82*Math.abs(Math.sin(fall.rotation)),1-.34*Math.abs(Math.sin(fall.rotation))).setAlpha(.4*fall.alpha);
@@ -226,6 +229,42 @@ export class WorldScene extends Phaser.Scene{
   if(!live())return;
   await revealLoadedWorld(ticket);
   if(this.loadingTicket===ticket)this.loadingTicket=null;
+ }
+ assignQuickItem(slot,id){
+  if(this.closed)return {ok:false,reason:'invalid'};
+  const result=commitQuickItemAssignment(this.hero,slot,id,()=>this.save());
+  if(result.ok)this.battleHud?.update();
+  return result;
+ }
+ async useQuickSlot(slot){
+  if(!Number.isInteger(slot)||slot<0||slot>=2)return {ok:false,reason:'invalid'};
+  if(!this.sys.isActive()||this.panelsOpen()||window.Auralis?.pauseInterface?.active)return {ok:false,reason:'busy'};
+  return this.useQuickItem(normalizeQuickItemSlots(this.hero)[slot]);
+ }
+ async useQuickItem(id){
+  const hero=this.hero,kind=quickItemKind(id);
+  if(this.closed||!hero)return {ok:false,reason:'invalid'};
+  if(!(hero.hp>0))return {ok:false,reason:'dead'};
+  if(worldLoadingActive())return {ok:false,reason:'busy'};
+  if(!kind)return {ok:false,reason:id===null?'empty':'invalid'};
+  let result;
+  if(kind==='return'){
+   const townId=itemDefinition({id})?.returnTownId;
+   const town=TOWNS[townId];
+   if(!town)return {ok:false,reason:'invalid'};
+   if(!hero.inventory?.some(item=>item?.id===id))return {ok:false,reason:'empty'};
+   result=await this.withWorldLoading(town.region,()=>{
+    if(this.closed||this.hero!==hero)return {ok:false,reason:'invalid'};
+    const index=hero.inventory.findIndex(item=>item?.id===id);
+    return index<0?{ok:false,reason:'empty'}:this.world.useReturnScroll(index);
+   });
+  }else if(kind==='wind'){
+   result=commitWindPotion(hero,()=>this.save());
+  }else{
+   result=commitQuickRecovery(hero,kind,this.playNow,this.battleHud?.potionState,()=>this.save());
+  }
+  if(result?.ok){this.refreshHud();this.battleHud?.update();}
+  return result;
  }
  async withWorldLoading(region,transition){
   if(worldLoadingActive())return {ok:false,reason:'busy'};

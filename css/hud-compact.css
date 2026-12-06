@@ -19,3 +19,25 @@
 
 #notice{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:36vw;text-align:center;padding:3px 6px;border-radius:4px;z-index:10}
 #notice:empty{display:none}
+
+/* Extend the potion row left without moving the familiar health and mana buttons. */
+#actions #potions .quick-item-slot{
+ width:44px;height:44px;min-width:44px;min-height:44px;
+ border:1px solid #c6a674aa;background:#241810e8;box-shadow:0 2px 6px #100905aa;
+}
+#actions #potions .quick-item-slot[data-quick-item-id=""]{border:1px dashed #c3a97b9e;background:#23190fc9;color:#f8dfaf}
+#potions .quick-item-art{display:grid;place-items:center;min-width:32px;min-height:32px;color:#f7dca8;font:700 15px/1 system-ui;pointer-events:none}
+#potions .quick-item-art .item-art-wrap,#potions .quick-item-art .item-art,#potions .quick-item-art img{width:34px;height:34px;display:block}
+#potions .quick-item-slot .potion-count[hidden]{display:none}
+@media(max-width:640px) and (orientation:landscape){
+ #actions #potions{gap:4px}
+ #actions #potions button{width:44px;height:44px}
+ #actions #potions img{width:32px;height:32px}
+}
+@media(max-width:532px) and (orientation:landscape){
+ #actions #potions{right:164px}
+ #joy{width:clamp(88px,calc(100vw - 396px),136px);height:clamp(88px,calc(100vw - 396px),136px)}
+}
+@media(max-width:480px) and (orientation:landscape){
+ #actions #potions{bottom:calc(12px + 118px)}
+}

@@ -7,16 +7,43 @@ import {leashRadius,monsterIntent} from '../js/monsters/monsterBehavior.js';
 import {GENERATED_ITEMS} from '../js/equipment/catalog.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
+import {CATACOMBS,createCatacombContent} from '../js/dungeons/catacombData.js';
+import {movementProfile,tickMonsterAbility} from '../js/monsters/movementProfiles.js';
 
 const heroData={classId:'warrior',level:56,region:'north',x:2000,y:2000};
 
-test('catacomb ordinary enemies triple XP but retain same-species gold and combat stats',()=>{
- for(const level of [25,38,56])for(const type of ['iceWolf','iceBat','frostGolem']){
-  const base=monsterKind({type,level}),farm=monsterKind({type,level,farmCatacomb:true});
-  assert.equal(farm.xp,base.xp*3);
-  assert.equal(farm.gold,base.gold);
-  assert.equal(farm.hp,base.hp);
-  assert.equal(farm.attack,base.attack);
+test('ordinary encounters on all 15 catacomb floors have triple HP, sixfold ordinary XP and +30% attack',()=>{
+ let compared=0;
+ for(const {id} of CATACOMBS)for(let floor=1;floor<=5;floor++){
+  const content=createCatacombContent(id,floor);
+  for(const spawn of content.camps.flatMap(c=>c.spawns)){
+   const base=monsterKind({...spawn,farmCatacomb:false}),farm=monsterKind(spawn);
+   assert.equal(Boolean(base.boss),false,spawn.id);
+   assert.equal(farm.xp,base.xp*6);
+   assert.equal(farm.gold,base.gold);
+   assert.equal(farm.hp,base.hp*3);
+   assert.equal(farm.attack,Math.round(base.attack*1.30));
+   for(const prop of ['defense','magicDefense','speed','loot'])assert.equal(farm[prop],base[prop],spawn.id+' '+prop);
+   compared++;
+  }
+  for(const boss of content.bosses){
+   const base=monsterKind({...boss,farmCatacomb:false}),farm=monsterKind(boss);
+   for(const prop of ['hp','xp','attack','gold','defense','magicDefense','speed','loot','respawnMs'])assert.equal(farm[prop],base[prop],boss.id+' '+prop);
+  }
+ }
+ assert.ok(compared>900);
+});
+
+test('hostile melee abilities and ranged projectiles use the same stronger attack',()=>{
+ for(const [type,ability,damageKey] of [['frostGolem','stomp','direct'],['arcaneWisp','blink','projectile']]){
+  const damage=[];
+  for(const farmCatacomb of [false,true]){
+   const kind=monsterKind({type,level:38,farmCatacomb}),m={kind,attack:kind.attack,alive:true,x:10,y:10,specialState:{target:{x:10,y:10},releaseAt:0,ability}};
+   const profile=movementProfile(kind),record=(path,n)=>{assert.equal(path,damageKey);assert.equal(n,m.attack*profile.multiplier);damage.push(n);};
+   tickMonsterAbility({monster:m,hero:{hp:10,x:10,y:10},now:10,engaged:true,damage:(n)=>record('direct',n),shoot:shot=>record('projectile',shot.damage)});
+  }
+  assert.ok(damage[1]>damage[0]);
+  assert.ok(Math.abs((damage[1]/damage[0])-1.3)<.015);
  }
 });
 
@@ -76,5 +103,21 @@ test('farm deaths persist across another floor and save reload, respawning after
   assert.equal(restored.boss.alive,false);
   time++;restored.system.update(700001,0);
   assert.equal(restored.boss.alive,true);restored.system.destroy();
+ }finally{Date.now=realNow;}
+});
+
+
+test('a wounded creature preserves its HP fraction across the balance update and repeated save reload',()=>{
+ const realNow=Date.now;Date.now=()=>2000000;
+ const kind=monsterKind({type:'iceWolf'}),oldHp=kind.hp,wounded=oldHp*.42;
+ const key='catacomb:test:5:mob';
+ try{
+  let saved={worldState:{monsters:{[key]:{hp:wounded,maxHp:oldHp,healthAt:2000000,recoverAfter:2005000,x:2310,y:2000}}}};
+  for(let n=0;n<3;n++){
+   const {hero,system,m}=setup(saved);
+   assert.equal(m.maxHp,oldHp*3);
+   assert.ok(Math.abs(m.hp/m.maxHp-.42)<1e-8);
+   system.persistHealth(m,0);saved=Save.normalize(hero);system.destroy();
+  }
  }finally{Date.now=realNow;}
 });

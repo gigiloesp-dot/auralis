@@ -6,7 +6,7 @@ import {itemArt,itemSummary} from './itemPresentation.js';
 import {itemRarityLabel} from './gearLabels.js';
 import {text as message} from '../i18n/messages.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
-import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,POTION_LIMIT,CONSUMABLE_ORDER_LIMIT,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll} from '../systems/trading.js';
+import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,POTION_LIMIT,CONSUMABLE_ORDER_LIMIT,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll,merchantWindPotion,buyWindPotion} from '../systems/trading.js';
 import {refinementRank} from '../equipment/refinement.js';
 import {itemCount,itemName,itemDefinition} from '../equipment/items.js';
 import {NPCS} from '../npc/npcData.js';
@@ -16,6 +16,8 @@ import {TASK10_QUEST_TEXT} from '../quests/task10QuestStrings.js';
 import {npcTravelOptions,isNpcTeleporter} from '../world/npcTravel.js';
 import {CraftingView} from './CraftingView.js';
 import {craftingText} from './craftingText.js';
+import {quickItemCount} from '../systems/quickItems.js';
+import {potionDescription} from './potionPresentation.js';
 const element=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 const roles=npc=>npc.roles||[npc.role];
 const TRADE_TABS={
@@ -282,6 +284,14 @@ export class NpcPanel{
    row.lastChild.removeAttribute('aria-label');
    if((h.potions?.[resource]||0)>=POTION_LIMIT)row.lastChild.disabled=true;
    this.root.append(row);
+  }
+  const wind=merchantWindPotion(this.npc);
+  if(wind){
+   const row=element('div','','npc-shop-row'),name=itemName(wind,this.language);
+   row.dataset.windPotion=wind.id;row.title=name;
+   const summary=itemSummary(wind,{language:this.language,name,quantity:quickItemCount(h,wind.id),price:wind.price,currency:t.gold});
+   summary.querySelector('.item-summary-copy')?.append(element('small',potionDescription('wind',this.language),'item-summary-meta'));
+   row.append(summary,this.buyConsumable(wind.id,name,wind.price,CONSUMABLE_ORDER_LIMIT,buyWindPotion));this.root.append(row);
   }
   const scroll=merchantReturnScroll(this.npc);
   if(scroll){

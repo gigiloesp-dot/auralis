@@ -73,7 +73,13 @@ export function monsterKind(descriptor){
  if(descriptor.farmCatacomb===true){
   tuned.farmCatacomb=true;
   tuned.respawnMs=boss?FARM_CATACOMB_BOSS_RESPAWN_MS:FARM_CATACOMB_MOB_RESPAWN_MS;
-  if(!boss)tuned.xp*=3;
+  if(!boss){
+   // Catacomb-only progression: triple previous HP, double previous XP,
+   // and increase the attack used by both basic and special damage.
+   tuned.hp*=3;
+   tuned.xp*=6;
+   tuned.attack=Math.round(tuned.attack*1.3);
+  }
  }
  return applyEncounterBalance(tuned);
 }

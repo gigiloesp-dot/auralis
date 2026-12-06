@@ -28,13 +28,24 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    });
    await openPausePanel(page,'inventory');
    const bag=page.locator('#inventory-panel');
+   const assertLeafFits=async()=>{
+    const bounds=await bag.evaluate(panel=>{
+     const leaf=panel.querySelector('.inventory-page'),grid=panel.querySelector('.bag-row-grid'),strip=panel.querySelector('.inventory-potions');
+     const gift=panel.querySelector('[data-starter-gift]'),hp=panel.querySelector('[data-resource=hp]'),mp=panel.querySelector('[data-resource=mp]');
+     return {scroll:leaf.scrollHeight-leaf.clientHeight,bottom:grid.getBoundingClientRect().bottom,limit:leaf.getBoundingClientRect().bottom,
+      singleStrip:panel.querySelectorAll('.inventory-potions').length===1&&gift?.parentElement===strip&&hp?.parentElement===strip&&mp?.parentElement===strip};
+    });
+    assert.ok(bounds.singleStrip,'The gift and both potions share one row');
+    assert.ok(bounds.scroll<=1&&bounds.bottom<=bounds.limit+1,JSON.stringify({language,width,height,...bounds}));
+   };
+   await assertLeafFits();
    const next=bag.locator('[data-bag-turn=next]'),prev=bag.locator('[data-bag-turn=previous]');
    assert.equal(await prev.isDisabled(),true);
    assert.equal(await bag.locator('[data-bag-slot]').count(),60);
    // Ten slot buttons fit in a row without horizontal scrolling on all tested devices.
    const rects=await bag.locator('[data-bag-slot]').evaluateAll(nodes=>nodes.slice(0,11).map(n=>n.getBoundingClientRect().toJSON()));
    assert.equal(rects[0].y,rects[9].y);assert.ok(rects[10].y>rects[0].y&&rects[9].right<width);
-   await next.tap();assert.equal(await bag.locator('[data-bag-row="2"]').isDisabled(),true);
+   await next.tap();await assertLeafFits();assert.equal(await bag.locator('[data-bag-row="2"]').isDisabled(),true);
    await bag.locator('[data-bag-row="1"]').tap();
    const modal=bag.locator('.bag-buy-dialog');
    assert.match(await modal.innerText(),/10[,.\s]?000/);
@@ -69,7 +80,7 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    await page.waitForFunction(()=>window.Auralis?.game.scene.getScene('world').hero?.inventory.length>=80);
    await openPausePanel(page,'inventory');
    assert.match(await bag.locator('.inventory-heading strong').innerText(),new RegExp(end+' / '+end));
-   for(let i=0;i<(language==='ru'?4:1);i++)await next.tap();
+   for(let i=0;i<(language==='ru'?4:1);i++){await next.tap();await assertLeafFits();}
    await bag.locator('[data-bag-slot="'+(end-1)+'"]').tap();
    assert.ok(await bag.locator('.item-detail h3').isVisible());
    await prev.tap();

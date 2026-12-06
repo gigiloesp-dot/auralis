@@ -1,4 +1,6 @@
 import {potionImage,potionName,potionDescription} from './potionPresentation.js';
+import {normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID} from '../systems/quickItems.js';
+import {quickItemText,quickItemFailure} from './quickItemText.js';
 import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiActions.js';
 import {className} from '../characters/classes.js';
 import {uiText,uiLanguage} from '../i18n/uiText.js';
@@ -77,6 +79,7 @@ export class InventoryPanel{
  renderDetail(){
   this.root.querySelector('.item-detail')?.remove();
   if(this.selected?.source==='gift'){this.renderGiftDetail();return;}
+  if(this.selected?.source==='potion'){this.renderPotionDetail();return;}
   const item=this.item();if(!item||!this.anchor?.isConnected)return;
   const def=itemDefinition(item);if(!def)return;const wearable=EQUIPMENT_SLOTS.includes(def.slot),town=TOWNS[def.returnTownId],scroll=RETURN_SCROLL_TEXT[this.language]||RETURN_SCROLL_TEXT.ru;
   const box=el('section',undefined,'item-detail');box.setAttribute('role','dialog');box.setAttribute('aria-label',this.t('Сведения о предмете'));this.root.append(box);
@@ -84,7 +87,7 @@ export class InventoryPanel{
   const head=el('div',undefined,'detail-heading');head.append(itemArt(item,undefined,this.scene.hero.classId),el('h3',itemName(item,this.language)));box.append(head);
   const rarity=el('p',itemRarityLabel(item,this.language,def));rarity.style.color=RARITY_COLORS[itemUiRarity(item,def)]||'#fff';box.append(rarity);
   box.append(el('p',itemSaleText(item,this.language),'item-sale-value'));
-  const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):town||def.vipRefinementSupply?scroll.type:this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
+  const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):town||item.id===WIND_POTION_ID||def.vipRefinementSupply?scroll.type:this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / '+(def.stackLimit||100)]);
   if(town)props.push([scroll.destination,town.names[this.language]||town.names.ru]);
   const itemRows=wearable?gearRows(item,this.scene.hero,this.language):[];
@@ -92,12 +95,15 @@ export class InventoryPanel{
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
   for(const [k,v] of props)box.append(el('p',k+': '+v));
   if(town)box.append(el('p',scroll.rules));
+  if(item.id===WIND_POTION_ID)box.append(el('p',potionDescription('wind',this.language)));
   if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[def.slot];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(stat=>[stat.key,stat]));for(const {key,label,value:newVal,max:newMax=newVal} of itemRows){const {value:oldVal=0,max:oldMax=oldVal}=previous[key]||{};if(oldVal||newVal){const diff=newVal-oldVal,diffMax=newMax-oldMax,fmt=(n,m,signed=false)=>gearRangeValue(key,n,m,this.language,signed);const line=el('p',label+': '+fmt(oldVal,oldMax)+' → '+fmt(newVal,newMax)+' ('+fmt(diff,diffMax,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
   const actions=el('div',undefined,'item-actions');box.append(actions);
   const h=this.scene.hero;
   if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),()=>{const result=equipFromBag(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
   if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),()=>{const result=unequipFromSlot(h,this.selected.key,()=>this.scene.save());if(!result.ok){this.notice(result.reason==='save'?this.t('Не удалось сохранить персонажа'):this.t('Сумка заполнена'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
-  if(this.selected.source==='bag'&&town){const index=this.selected.key;actions.append(btn(scroll.use,async()=>{
+  if(this.selected.source==='bag'&&quickItemKind(item.id))this.renderQuickAssignment(actions,item.id);
+  if(this.selected.source==='bag'&&item.id===WIND_POTION_ID)actions.append(this.quickUseButton(item.id,box));
+  if(this.selected.source==='bag'&&town){const index=this.selected.key,use=btn(scroll.use,async()=>{
    if(this.scene.hero.inventory[index]!==item){this.closeDetail();return;}
    const result=await this.scene.withWorldLoading(town.region,()=>this.scene.world?.useReturnScroll?.(index));
    if(result?.ok){this.close();if(globalThis.Auralis?.pauseInterface?.active)globalThis.Auralis.pauseInterface.resume();this.scene.notify?.(scroll.success+(town.names[this.language]||town.names.ru));return;}
@@ -106,10 +112,52 @@ export class InventoryPanel{
    this.notice(failure);this.scene.notify?.(failure);
    this.root.querySelector('.item-use-error')?.remove();
    const feedback=el('p',failure,'item-use-error');feedback.setAttribute('role','alert');box.querySelector('.item-detail-body')?.append(feedback);
-  },'primary'));}
+  },'primary');use.dataset.quickUse=item.id;actions.append(use);}
   if(this.selected.source==='bag')actions.append(btn(this.t('Выкинуть'),()=>this.confirmDiscard(),'danger'));
   this.extraDetailActions?.(actions,item);
   actions.append(btn(this.t('Закрыть'),()=>this.closeDetail()));
+  this.wrapDetailContent(box,actions);this.positionDetail();
+ }
+ renderQuickAssignment(actions,id){
+  const t=quickItemText(this.language),slots=normalizeQuickItemSlots(this.scene.hero);
+  for(const [i,entry]of slots.entries()){
+   const assigned=entry===id;
+   const control=btn((assigned?t.clear:t.assign)+' '+(i+1),()=>{
+    const result=this.scene.assignQuickItem(i,assigned?null:id);
+    if(!result?.ok){this.notice(quickItemFailure(result?.reason,this.language));return;}
+    this.renderDetail();this.notice((assigned?t.clear:t.set)+' '+(i+1));
+    this.root.querySelector('[data-quick-assign="'+(i+1)+'"]')?.focus({preventScroll:true});
+   });
+   control.dataset.quickAssign=String(i+1);control.setAttribute('aria-pressed',String(assigned));actions.append(control);
+  }
+ }
+ quickUseButton(id,box){
+  const t=quickItemText(this.language),hero=this.scene.hero;
+  const use=btn(t.use,async()=>{
+   if(use.disabled||this.scene.hero!==hero)return;
+   use.disabled=true;
+   try{
+    const result=await this.scene.useQuickItem(id);
+    if(this.scene.hero!==hero||!this.opened)return;
+    if(result?.ok){this.selected=null;this.anchor=null;this.render();this.notice(t.used);return;}
+    const fail=quickItemFailure(result?.reason,this.language);
+    const status=box.querySelector('.item-use-error')||el('p',undefined,'item-use-error');
+    status.setAttribute('role','alert');status.textContent=fail;box.querySelector('.item-detail-body')?.append(status);
+    this.positionDetail();
+   }finally{if(use.isConnected)use.disabled=false;}
+  },'primary');
+  use.dataset.quickUse=id;return use;
+ }
+ renderPotionDetail(){
+  const resource=this.selected.key,l=this.language,h=this.scene.hero,count=h.potions?.[resource]||0;
+  if(!this.anchor?.isConnected||!['hp','mp'].includes(resource)||!count)return;
+  const name=potionName(resource,l),box=el('section',undefined,'item-detail potion-item-detail');
+  box.setAttribute('role','dialog');box.setAttribute('aria-label',name);this.root.append(box);
+  const head=el('div',undefined,'detail-heading'),art=potionImage(resource);art.width=40;art.height=40;head.append(art,el('h3',name));box.append(head);
+  box.append(el('p',potionDescription(resource,l)),el('p',this.t('Количество')+': '+count));
+  const actions=el('div',undefined,'item-actions'),id='potion:'+resource;box.append(actions);
+  this.renderQuickAssignment(actions,id);
+  actions.append(this.quickUseButton(id,box),btn(this.t('Закрыть'),()=>this.closeDetail()));
   this.wrapDetailContent(box,actions);this.positionDetail();
  }
  renderGiftDetail(){
@@ -159,7 +207,12 @@ export class InventoryPanel{
   const header=el('header',undefined,'inventory-heading');this.goldBadge=el('span',undefined,'inventory-gold');this.displayedGold=null;this.refreshGold();header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+inventoryCapacity(h)+this.t(' ячеек')),this.goldBadge,btn('✕',()=>this.close()));r.append(header);
   const refinementStrip=this.refinement.strip();if(refinementStrip)r.append(refinementStrip);
   const content=el('main',undefined,'inventory-page');r.append(content);
-  const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
+  const supplies=el('div',undefined,'inventory-potions');
+  for(const resource of ['hp','mp']){
+   const count=h.potions?.[resource]||0;if(!count)continue;
+   const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=btn('',()=>this.select('potion',resource,tile),'inventory-potion');
+   tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);
+  }
   const gift=nextStarterGift(h);
   if(gift){
    const t=starterGiftText(this.language);
@@ -167,8 +220,9 @@ export class InventoryPanel{
    button.dataset.starterGift=String(gift.level);button.setAttribute('aria-label',t.name(gift.level));
    button.innerHTML=starterGiftIcon;button.append(el('b',t.name(gift.level)));
    if(h.level<gift.level){button.style.opacity='.76';button.title=t.locked+' '+gift.level;}
-   const section=el('div',undefined,'inventory-potions');section.append(button);content.append(section);
+   supplies.append(button);
   }
+  if(supplies.childElementCount)content.append(supplies);
   this.renderBagRows(content,h);
   const t=bagExpansionText(this.language),footer=el('nav',undefined,'bag-pagination');footer.setAttribute('aria-label',t.page);
   const prev=btn('‹',()=>this.turnBagPage(-1),'bag-page-arrow'),next=btn('›',()=>this.turnBagPage(1),'bag-page-arrow');

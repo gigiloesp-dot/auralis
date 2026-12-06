@@ -1,6 +1,7 @@
 import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refinementRank, refinementStatMultiplier} from './refinement.js';
 import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
 import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
+import {WIND_POTION_ID,WIND_POTION_ITEM} from './windPotionItem.js';
 import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
@@ -28,6 +29,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...CRAFTING_MATERIALS,
  ...MONSTER_MATERIALS,
  ...RETURN_SCROLL_ITEMS,
+ [WIND_POTION_ID]:WIND_POTION_ITEM,
  ...REFINEMENT_SCROLL_ITEMS,
  ...VIP_REFINEMENT_ITEMS
 });

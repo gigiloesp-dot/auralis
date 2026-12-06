@@ -2,6 +2,7 @@ import {REFINEMENT_SCROLL_ITEMS,refinementRank} from '../equipment/refinement.js
 import {isVipMerchant,VIP_MERCHANTS} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
+import {WIND_POTION_ID,WIND_POTION_PRICE} from '../equipment/windPotionItem.js';
 import {TOWNS} from '../world/towns.js';
 import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,normalizeEquipmentItem,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
@@ -47,6 +48,13 @@ export function buyReturnScroll(hero,npc,amount=1){
  if(!offer||!hero||hero.region!==npc.region)return {ok:false,reason:'invalid'};
  const {quantity,...result}=buyConsumableStack(hero,offer,amount);
  return result;
+}
+const WIND_POTION_OFFER=Object.freeze({id:WIND_POTION_ID,rarity:'common',price:WIND_POTION_PRICE});
+export const merchantWindPotion=npc=>merchantSellsPotions(npc)?WIND_POTION_OFFER:null;
+export function buyWindPotion(hero,npc,amount=1){
+ const offer=merchantWindPotion(npc);
+ if(!offer||!hero||hero.region!==npc.region||!(hero.hp>0))return {ok:false,reason:'invalid'};
+ return buyConsumableStack(hero,offer,amount);
 }
 const refinementScrollOffers=Object.freeze(Object.entries(REFINEMENT_SCROLL_ITEMS).map(([id,def])=>
  Object.freeze({id,price:def.price,rarity:'common',quantity:1})

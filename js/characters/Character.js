@@ -1,3 +1,4 @@
+import {normalizeQuickItemSlots,normalizeWindPotionUntil} from '../systems/quickItems.js';
 import {xpCurveState} from '../systems/xpCurve.js';
 import {skillPointState} from '../systems/progressionPolicy.js';
 import {normalizePersistentProgress} from '../systems/progressState.js';
@@ -19,7 +20,7 @@ export function createCharacter(data={}){
  const hp=Math.max(0,Math.min(resources.maxHp,number(data.hp,resources.maxHp))),mp=Math.max(0,Math.min(resources.maxMp,number(data.mp,resources.maxMp)));
  const points=skillPointState(data,{fresh:true});
  return {
-  ...normalizePersistentProgress(data),
+  ...normalizePersistentProgress(data),quickItemSlots:normalizeQuickItemSlots(data),windPotionUntil:normalizeWindPotionUntil(data),
   id,name:typeof data.name==='string'?data.name:'',classId,x,y,level,hp,mp,...xpCurveState(data,level),region,...points,attributePoints:Math.max(0,Math.floor(number(data.attributePoints,0))),
   ...resources,stats,storageTransaction:typeof data.storageTransaction==='string'?data.storageTransaction.slice(0,128):null,gold:Math.max(0,Math.floor(number(data.gold,0))),potions:{hp:Math.max(0,Math.floor(number(data.potions?.hp,3))),mp:Math.max(0,Math.floor(number(data.potions?.mp,3)))},
   ...gear,bagExtraRows:bagExtraRows(data),inventory:normalizeInventory(gear.inventory,data),
