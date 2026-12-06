@@ -29,7 +29,7 @@ try{
    assert.ok(Math.abs(q.width-Math.min(180,width*.23333))<1&&q.y>=feed.y+feed.height&&q.y-(feed.y+feed.height)<60);
    const ui=await quest.evaluate(e=>{const style=getComputedStyle(e);return {background:style.backgroundColor,border:style.borderTopWidth,title:getComputedStyle(e.querySelector('strong')).whiteSpace,goal:e.querySelector('.quest-tracker-goal').textContent}});
    assert.equal(ui.background,'rgba(0, 0, 0, 0)');assert.equal(ui.border,'0px');assert.equal(ui.title,'normal');assert.ok(ui.goal);
-   for(const id of ['#hero-level','#hptext','#mptext','#xptext']){
+   for(const id of ['#hero-level','#hptext','#mptext']){
     const b=await p.locator(id).boundingBox(),t=(await p.locator(id).textContent()).trim();assert.ok(b?.width>0&&b.height>=9&&t, id+' is readable');
     if(id!=='#hero-level')assert.match(t,/\d+\s*\/\s*\d+/);
    }

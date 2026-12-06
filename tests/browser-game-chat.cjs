@@ -25,6 +25,17 @@ const {launchOptions,startServer,openNpc}=require('./browserHarness.cjs');
     return {aligned:r.left===bars.left&&r.right===bars.right&&r.top>bars.bottom&&r.width>=145&&r.width<160&&r.left<=16&&bars.height<=40&&lines.height/parseFloat(getComputedStyle(document.querySelector('.chat-preview-rows')).lineHeight)===4,visible:r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,blocked:blockers.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top)};
    });
    assert.deepEqual(zones,{aligned:true,visible:true,blocked:false});
+   assert.deepEqual(await p.locator('#experience').evaluate(el=>{
+    const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
+    return {full:rect.left===0&&rect.right===innerWidth,bottom:rect.bottom===innerHeight,height:rect.height,border:style.borderTopWidth,passive:style.pointerEvents==='none',noText:el.querySelector('#xptext').hidden,outside:!el.closest('#hud'),topBars:document.querySelectorAll('.combat-resource-row .resource-bar').length};
+   }),{full:true,bottom:true,height:4,border:'0px',passive:true,noText:true,outside:true,topBars:2});
+   const asXP=await p.evaluate(async()=>{
+    const s=Auralis.game.scene.getScene('world'),{xpForNextLevel}=await import('/js/systems/progression.js'),hero=s.hero,old=hero.xp;
+    const max=xpForNextLevel(hero.level);hero.xp=Math.floor(max/2);s.refreshHud();
+    const result={width:document.querySelector('#xpbar').style.width,aria:document.querySelector('#experience').getAttribute('aria-valuenow')};
+    hero.xp=old;s.refreshHud();return result;
+   });
+   assert.ok(parseFloat(asXP.width)>48&&parseFloat(asXP.width)<=50);assert.equal(asXP.aria,'50');
    assert.equal((await preview.innerText()).trim(),'');
    assert.equal(await preview.getAttribute('data-selected-channel'),'info');
    const originalBounds=await preview.boundingBox();
