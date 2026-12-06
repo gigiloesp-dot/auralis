@@ -5,9 +5,9 @@ import {itemArt} from './itemPresentation.js';
 import {gearRangeValue,gearStatLabel} from './gearLabels.js';
 
 const copy={
- ru:{title:'Дарование',arm:'Выбери предмет для улучшения',equipped:'Надето на персонаже',cancel:'Отмена',close:'Закрыть',confirm:'Улучшить',again:'Следующая попытка',now:'Сейчас',next:'При успехе',chance:'Шанс успеха',failure:'При неудаче',same:'Уровень заточки сохранится',materials:'Нужно / В наличии',gold:'Золото',stone:'Счастливый камень',luck:'+10 процентных пунктов',ward:'Защита от понижения',incompatible:'Этот свиток не подходит для предмета.',cap:'Предмет уже заточен на +13.',unavailable:'Не хватает ресурсов или предмет больше недоступен.',save:'Не удалось сохранить. Ресурсы не потрачены.',success:'Дарование удалось',failed:'Дарование не удалось',rank:'Уровень заточки',spent:'Потрачено',empty:'Момент попытки расходует выбранные материалы.'},
- en:{title:'Refinement',arm:'Choose an item to refine',equipped:'Equipped gear',cancel:'Cancel',close:'Close',confirm:'Refine',again:'Next attempt',now:'Current',next:'On success',chance:'Success chance',failure:'On failure',same:'Refinement rank stays the same',materials:'Needed / Owned',gold:'Gold',stone:'Lucky stone',luck:'+10 percentage points',ward:'Prevent rank loss',incompatible:'This scroll does not match the item.',cap:'This item is already at +13.',unavailable:'Not enough resources or the item is no longer available.',save:'Save failed. No resources were spent.',success:'Refinement succeeded',failed:'Refinement failed',rank:'Refinement rank',spent:'Spent',empty:'Selected materials are spent when you confirm an attempt.'},
- es:{title:'Mejora de equipo',arm:'Elige un objeto para mejorar',equipped:'Equipo puesto',cancel:'Cancelar',close:'Cerrar',confirm:'Mejorar',again:'Siguiente intento',now:'Actual',next:'Si tiene éxito',chance:'Probabilidad de éxito',failure:'Si falla',same:'El rango de mejora no baja',materials:'Necesario / Disponible',gold:'Oro',stone:'Piedra de la suerte',luck:'+10 puntos porcentuales',ward:'Evitar pérdida de rango',incompatible:'Este pergamino no sirve para este objeto.',cap:'Este objeto ya está en +13.',unavailable:'Faltan recursos o el objeto ya no está disponible.',save:'No se guardó. No se gastaron recursos.',success:'Mejora lograda',failed:'Mejora fallida',rank:'Rango de mejora',spent:'Gastado',empty:'Los materiales seleccionados se gastan al confirmar el intento.'}
+ ru:{title:'Дарование',arm:'Выбери предмет в рюкзаке. Надетые вещи сначала сними.',cancel:'Отмена',close:'Закрыть',confirm:'Улучшить',again:'Следующая попытка',now:'Сейчас',next:'При успехе',chance:'Шанс успеха',failure:'При неудаче',same:'Уровень заточки сохранится',materials:'Нужно / В наличии',gold:'Золото',stone:'Счастливый камень',luck:'+10 процентных пунктов',ward:'Защита от понижения',incompatible:'Этот свиток не подходит для предмета.',cap:'Предмет уже заточен на +13.',unavailable:'Не хватает ресурсов или предмет больше недоступен.',save:'Не удалось сохранить. Ресурсы не потрачены.',success:'Дарование удалось',failed:'Дарование не удалось',rank:'Уровень заточки',spent:'Потрачено',empty:'Момент попытки расходует выбранные материалы.'},
+ en:{title:'Refinement',arm:'Choose an item in the backpack. Unequip worn gear first.',cancel:'Cancel',close:'Close',confirm:'Refine',again:'Next attempt',now:'Current',next:'On success',chance:'Success chance',failure:'On failure',same:'Refinement rank stays the same',materials:'Needed / Owned',gold:'Gold',stone:'Lucky stone',luck:'+10 percentage points',ward:'Prevent rank loss',incompatible:'This scroll does not match the item.',cap:'This item is already at +13.',unavailable:'Not enough resources or the item is no longer available.',save:'Save failed. No resources were spent.',success:'Refinement succeeded',failed:'Refinement failed',rank:'Refinement rank',spent:'Spent',empty:'Selected materials are spent when you confirm an attempt.'},
+ es:{title:'Mejora de equipo',arm:'Elige un objeto de la mochila. Quítate primero el equipo puesto.',cancel:'Cancelar',close:'Cerrar',confirm:'Mejorar',again:'Siguiente intento',now:'Actual',next:'Si tiene éxito',chance:'Probabilidad de éxito',failure:'Si falla',same:'El rango de mejora no baja',materials:'Necesario / Disponible',gold:'Oro',stone:'Piedra de la suerte',luck:'+10 puntos porcentuales',ward:'Evitar pérdida de rango',incompatible:'Este pergamino no sirve para este objeto.',cap:'Este objeto ya está en +13.',unavailable:'Faltan recursos o el objeto ya no está disponible.',save:'No se guardó. No se gastaron recursos.',success:'Mejora lograda',failed:'Mejora fallida',rank:'Rango de mejora',spent:'Gastado',empty:'Los materiales seleccionados se gastan al confirmar el intento.'}
 };
 
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -20,22 +20,22 @@ export const refinementScrollId=item=>{const id=item?.id;return scrollIds.includ
 export class RefinementPanel{
  constructor(panel){this.panel=panel;this.cancel();}
  get t(){return copy[this.panel.language]||copy.ru;}
- cancel(){this.armed=null;this.item=null;this.slot=null;this.result=null;this.error=null;this.options={};}
+ cancel(){this.armed=null;this.item=null;this.result=null;this.error=null;this.options={};}
  arm(id){this.cancel();this.armed=id;}
  get active(){return !!this.item;}
- showGear(source,key,item){
+ showGear(item){
   if(!this.armed||!item||scrollIdFor(item)!==this.armed){if(this.armed&&item)this.panel.notice(this.t.incompatible);return;}
-  this.item=item;this.slot=source==='equip'?key:null;this.result=null;this.error=null;this.options={};this.panel.closeDetail();this.render();
+  this.item=item;this.result=null;this.error=null;this.options={};this.panel.closeDetail();this.render();
  }
  number(n){return Number(n||0).toLocaleString(this.panel.language);}
  material(id){return itemName({id},this.panel.language);}
  target(){
   if(!this.item)return null;
   const h=this.panel.scene.hero;
-  return this.slot?{source:'equip',slot:this.slot,expectedItem:this.item}:{source:'bag',index:h.inventory.indexOf(this.item),expectedItem:this.item};
+  return {source:'bag',index:h.inventory.indexOf(this.item),expectedItem:this.item};
  }
  leave(){
-  this.item=null;this.slot=null;this.result=null;this.error=null;this.options={};
+  this.item=null;this.result=null;this.error=null;this.options={};
   const root=this.panel.root;
   root.querySelector('.refinement-overlay')?.remove();
   for(const entry of root.children)entry.inert=false;
@@ -47,19 +47,6 @@ export class RefinementPanel{
   const line=node('div',undefined,'refinement-strip-header');
   line.append(node('strong',this.t.arm),button(this.t.cancel,()=>{this.cancel();this.panel.render();}));
   b.append(line);
-  const h=this.panel.scene.hero;
-  const equipped=Object.entries(h.equipment||{}).filter(([,item])=>item&&scrollIdFor(item)===this.armed);
-  if(equipped.length){
-   const list=node('div',undefined,'refinement-worn');
-   list.append(node('span',this.t.equipped));
-   for(const [slot,item] of equipped){
-    const select=button('',()=>this.showGear('equip',slot,item));
-    select.dataset.refinementSlot=slot;
-    select.title=itemName(item,this.panel.language);select.setAttribute('aria-label',select.title);
-    select.append(itemArt(item,undefined,h.classId));list.append(select);
-   }
-   b.append(list);
-  }
   return b;
  }
  decorate(button,item){
@@ -71,9 +58,9 @@ export class RefinementPanel{
   }
   if(this.armed&&scrollIdFor(item)===this.armed)button.classList.add('refinement-compatible');
  }
- pick(source,key,item){
-  if(source==='gift')return false;
-  const id=source==='bag'&&refinementScrollId(item);
+ pick(source,item){
+  if(source!=='bag')return false;
+  const id=refinementScrollId(item);
   if(id){
    const toggle=this.armed===id;
    this.panel.closeDetail();if(toggle)this.cancel();else this.arm(id);
@@ -84,7 +71,7 @@ export class RefinementPanel{
    return true;
   }
   if(!this.armed)return false;
-  this.showGear(source,key,item);return true;
+  this.showGear(item);return true;
  }
  render({focus=true}={}){
   if(!this.active)return;

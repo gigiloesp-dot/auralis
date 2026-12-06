@@ -45,7 +45,7 @@ export function retireEquippedHeadgear(equipment,inventory,reserve){
 export function itemName(item,language='ru'){
  const def=itemDefinition(item),base=localizedItemName(item,def,language);
  const rank=refinementCategory(def)?refinementRank(item):0;
- return rank?base+' +'+rank:base;
+ return rank?'+'+rank+' '+base:base;
 }
 export const equipmentRarity=item=>normalizedRarity(item?.rarity,itemDefinition(item));
 export const normalizeEquipmentItem=(item,options)=>normalizeRefinement(normalizeItemRarity(item,itemDefinition(item),options),itemDefinition(item));

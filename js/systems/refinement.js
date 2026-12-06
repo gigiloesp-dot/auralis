@@ -1,6 +1,5 @@
 import {equipmentItemStats,itemCount,itemDefinition,normalizeEquipmentItem,weaponAttackRange} from '../equipment/items.js';
 import {refinementCategory,refinementRank,refinementRules,MAX_REFINEMENT} from '../equipment/refinement.js';
-import {maxResources} from './attributes.js';
 
 const count=(inventory,id)=>inventory.reduce((total,item)=>total+(item?.id===id?itemCount(item):0),0);
 const gold=hero=>Number.isSafeInteger(hero.gold)&&hero.gold>=0?hero.gold:0;
@@ -10,13 +9,13 @@ const describe=(item,hero)=>{
 };
 const getTarget=(hero,target)=>{
  if(target?.source==='bag'&&Number.isInteger(target.index)&&target.index>=0)return hero.inventory[target.index];
- if(target?.source==='equip'&&Object.hasOwn(hero.equipment||{},target.slot))return hero.equipment[target.slot];
 };
 export function previewRefinement(hero,target,{useProtection=false,useLuckyStone=false}={}){
  if(!hero||!Array.isArray(hero.inventory))return {ok:false,reason:'invalid'};
+ if(target?.source==='equip')return {ok:false,reason:'equipped'};
  const item=getTarget(hero,target),definition=itemDefinition(item),category=refinementCategory(definition);
  if(target?.expectedItem!==undefined&&target.expectedItem!==item)return {ok:false,reason:'stale'};
- if(!category||target.source==='equip'&&target.slot!==definition.slot)return {ok:false,reason:'invalid'};
+ if(!category)return {ok:false,reason:'invalid'};
  const current=refinementRank(item),before=describe(item,hero);
  if(current===MAX_REFINEMENT)return {ok:false,reason:'max',item,current,before,category};
  const rules=refinementRules(category,current,{useProtection,useLuckyStone});
@@ -44,22 +43,15 @@ export function commitRefinement(hero,target,options={},persist=()=>true,rng=Mat
  const success=preview.chance===1||rng()<preview.chance;
  const rank=success?preview.next:preview.failureRank;
  const item=normalizeEquipmentItem({...preview.item,refinement:rank});
- const keys=['inventory','equipment','gold','hp','maxHp'];
+ const keys=['inventory','gold'];
  const previous=keys.map(key=>[key,Object.hasOwn(hero,key),hero[key]]);
  let nextInventory=hero.inventory.slice();
- if(target.source==='bag')nextInventory[target.index]=item;
+ nextInventory[target.index]=item;
  nextInventory=spend(nextInventory,preview.scrollId,preview.scrollsRequired);
  if(options.useProtection)nextInventory=spend(nextInventory,preview.protectionId,preview.protectionsRequired);
  if(options.useLuckyStone)nextInventory=spend(nextInventory,preview.luckyId,1);
  hero.inventory=nextInventory;
  if(preview.goldRequired)hero.gold=preview.goldOwned-preview.goldRequired;
- if(target.source==='equip'){
-  hero.equipment={...hero.equipment,[target.slot]:item};
-  if(Number.isFinite(hero.level)&&Number.isFinite(hero.hp)){
-   hero.maxHp=maxResources(hero).maxHp;
-   hero.hp=Math.min(hero.hp,hero.maxHp);
-  }
- }
  let saved=false;
  try{saved=persist()===true;}catch{}
  if(!saved){

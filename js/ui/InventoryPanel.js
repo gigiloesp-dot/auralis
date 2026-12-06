@@ -54,8 +54,7 @@ export class InventoryPanel{
  }
  changePage(page){if(page==='equipment'&&this.scene.equipmentPanel){this.close();this.scene.equipmentPanel.show();return;}this.page='bag';this.selected=null;this.anchor=null;this.render();}
  select(source,key,button){
-  const h=this.scene.hero,item=source==='bag'?h.inventory[key]:source==='equip'?h.equipment[key]:null;
-  if(this.refinement.pick(source,key,item))return;
+  if(source==='bag'&&this.refinement.pick(source,this.scene.hero.inventory[key]))return;
   this.selected={source,key};this.anchor=button;this.renderDetail();
  }
  item(){const h=this.scene.hero;return this.selected?.source==='bag'?h.inventory[this.selected.key]:this.selected?.source==='equip'?h.equipment[this.selected.key]:null;}

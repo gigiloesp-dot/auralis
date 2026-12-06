@@ -8,6 +8,8 @@ import {drawAssassinDaggerA,drawAssassinDaggerHilt,restingAssassinDaggers} from 
 import {STARTER_BOW_ID,STARTER_BOW_KEY,starterBowPose} from './animations/archerStarterBow.js';
 import {MAGE_STARTER_STAFF_ID,MAGE_STARTER_STAFF_KEY,mageStarterStaffPose} from './animations/mageStarterStaff.js';
 import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
+import {refinementVisual} from '../equipment/refinementVisuals.js';
+import {RefinementEffects,placeLocal} from './RefinementEffects.js';
 import {itemDefinition} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {bodyAttachments} from './bodyAttachments.js';
@@ -25,7 +27,7 @@ const line=(g,color,width,points)=>{g.lineStyle(width,color,1).beginPath().moveT
 // slot nodes without changing the body's animation or inventory/stat logic.
 export class CharacterEquipmentLayers{
  constructor(scene,hero,entry,context=null){
-  this.hero=hero;this.entry=entry;this.destroyed=false;this.root=scene.add.container(0,0);this.slots={};
+  this.hero=hero;this.entry=entry;this.scene=scene;this.destroyed=false;this.root=scene.add.container(0,0);this.slots={};
   for(const slot of EQUIPMENT_SLOTS.filter(slot=>slot!=='weapon')){this.slots[slot]=scene.add.graphics();this.root.add(this.slots[slot]);}
   const weaponRoot=scene.add.container(0,0),primary=scene.add.graphics(),secondary=scene.add.graphics();
   weaponRoot.add([primary,secondary]);this.root.add(weaponRoot);this.slots.weapon=weaponRoot;
@@ -185,23 +187,25 @@ export class CharacterEquipmentLayers{
     const stowed=pose.warriorGreatsword&&state==='attack';
     const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);
     if(classId==='paladin'&&pose.registeredAnchors){
-     node.setPosition(p.x,cy).setRotation(pose.paladinShieldAngle||0);
+     node.x=p.x;node.y=cy;node.rotation=pose.paladinShieldAngle||0;
      if(item.item.id===PALADIN_STARTER_SHIELD)continue;
      plate(node,color,0,0,w*.76,h*.31);
      node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(0,0,w*.13);
      line(node,0xe9dcae,1.4,[[0,-h*.126],[0,h*.105]]);
      continue;
     }
-    node.setPosition(0,0).setRotation(0);
+    node.x=0;node.y=0;node.rotation=0;
     plate(node,color,p.x,cy,w*(dwarf?.65:.76),h*.31);
     node.lineStyle(1.2,0xd8c6a3,1).strokeCircle(p.x,cy,w*.13);
     if(classId==='paladin')line(node,0xe9dcae,2,[[a.leftHand.x,a.leftHand.y-h*.17],[a.leftHand.x,a.leftHand.y+h*.06]]);
    }
   }
   const primary=this.weapon.primary,secondary=this.weapon.secondary;
+  this.refinementBow=null;this.refinementWeaponLength=0;
   primary.clear();secondary.clear();this.starterBowArt?.setVisible(false);const weapon=valid('weapon');this.hasWeapon=!!weapon;
   this.weapon.root.setVisible(this.hasWeapon&&!pose.bakedCannoneer);
   const kind=weapon&&(weapon.definition.kind||({archer:'bow',mage:'staff',assassin:'daggers',cannoneer:'cannon'}[classId]||'sword'));
+  this.refinementWeaponKind=kind;this.refinementShieldStowed=pose.warriorGreatsword&&state==='attack';
   const archerBowTier=kind==='bow'&&classId==='archer'?archerTier(gear.weapon,'weapon'):0;
   if(!archerBowTier&&this.tierBowFit?.activeBow)this.tierBowFit.clearBows();
   const archerBow=kind==='bow'&&classId==='archer'&&(gear.weapon?.id===STARTER_BOW_ID&&this.depthContext?.scene.textures?.exists(STARTER_BOW_KEY)||archerBowTier&&this.depthContext?.scene.textures?.exists(ARCHER_TIER_KEY))?
@@ -245,6 +249,7 @@ export class CharacterEquipmentLayers{
   if(basic?.move.id==='shield-bash')primary.rotation=aim+.85;
   if(classId==='paladin'&&Number.isFinite(pose.paladinBladeAngle))primary.rotation=pose.paladinBladeAngle;
   const color=weapon.color,length=h*(kind==='daggers'?.24:kind==='staff'?.52:kind==='cannon'?.34:classId==='paladin'?.29:.36);
+  this.refinementWeaponLength=length;
   const swordTier=classId==='paladin'&&kind==='sword'?paladinTier(gear.weapon,'weapon'):0;
   if(swordTier&&pose.registeredAnchors&&this.placePaladinTierArt('sword',swordTier,primary,length)){
    this.muzzlePoint={x:length,y:0};
@@ -316,7 +321,7 @@ export class CharacterEquipmentLayers{
   const sprite=this.starterBowArt;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);
   if(sprite.parentContainer!==parent)parent.addAt(sprite,Math.max(0,parent.getIndex(primary)));
-  primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=bow.rotation;
+  primary.setPosition(bow.grip.x,bow.grip.y);primary.rotation=bow.rotation;this.refinementBow=bow;
   sprite.setPosition(primary.x,primary.y).setScale(bow.scaleX??bow.scale,bow.scaleY??bow.scale).setRotation(bow.rotation).setFrame(frame).setVisible(true);
   if(bow.showString)line(primary,bow.carry?0xcfc1a6:0xdfd5b9,bow.stringWidth??1,[bow.tips[0],bow.nock,bow.tips[1]]);
   if(bow.hasArrow){
@@ -332,11 +337,65 @@ export class CharacterEquipmentLayers{
   const a=aim-this.root.rotation-bow.rotation;
   this.muzzlePoint={x:Math.cos(a)*h*.176,y:Math.sin(a)*h*.176};
  }
+ updateRefinementEffects(actor,elapsed){
+  const gear=this.hero?.equipment;
+  const weapon=gear?.weapon?.refinement?refinementVisual(gear.weapon):null;
+  const shield=gear?.shield?.refinement?refinementVisual(gear.shield):null;
+  const chest=gear?.chest?.refinement?refinementVisual(gear.chest):null;
+  if(!weapon&&!shield&&!chest&&!this.refinementEffects)return;
+  const effects=this.refinementEffects??=new RefinementEffects(this.scene);
+  const a=this.anchors,h=a.height,w=a.width;
+  if(chest){
+   const {neck,hips}=a,shoulders=a.leftShoulder&&a.rightShoulder?Math.hypot(a.leftShoulder.x-a.rightShoulder.x,a.leftShoulder.y-a.rightShoulder.y):w*.8;
+   effects.place('chest',chest,this.root,this.slots.chest,neck.x,neck.y+h*.023,hips.x,hips.y-h*.03,Math.max(w*.42,Math.min(w*.95,shoulders+h*.055)),elapsed);
+  }else effects.hide('chest');
+  if(shield){
+   const art=this.paladinStarterArt?.shield?.visible?this.paladinStarterArt.shield:
+    this.paladinTierArt?.shield?.visible?this.paladinTierArt.shield:this.reference?.parts.shield?.visible?this.reference.parts.shield:null;
+   const node=this.slots.shield, hand=this.refinementShieldStowed?a.chest:a.leftHand;
+   if(art){
+    const dh=art.displayHeight||h*.28,dw=art.displayWidth||w*.65,origin=art.originY??.5;
+    placeLocal(effects,'shield',shield,art,0,-origin*dh*.69,0,(1-origin)*dh*.72,dw*.87,elapsed);
+   }else if(node.parentContainer){
+    if(node.x||node.y||node.rotation)placeLocal(effects,'shield',shield,node,0,-h*.12,0,h*.12,w*.66,elapsed);
+    else effects.place('shield',shield,node.parentContainer,node,hand.x,hand.y-h*.16,hand.x,hand.y+h*.10,w*.66,elapsed);
+   }else effects.hide('shield');
+  }else effects.hide('shield');
+  const kind=this.refinementWeaponKind,length=this.refinementWeaponLength,primary=this.weapon.primary;
+  if(!weapon){effects.hide('weapon');effects.hide('offHand');return;}
+  if(kind!=='daggers')effects.hide('offHand');
+  const sword=actor.tierSword,refWeapon=this.reference?.weaponImage;
+  if(sword?.blade?.visible){
+   const blade=sword.blade;
+   effects.place('weapon',weapon,blade.parentContainer,blade,blade.x,blade.y,sword.refinementTipX,sword.refinementTipY,8,elapsed);
+  }else if(actor.swordsmanGreatsword&&actor.swordsmanRefinementGrip){
+   const {x,y,angle,near,far}=actor.swordsmanRefinementGrip,scale=this.entry.scale*2;
+   const reach=scale*(9+61.5*near+61.5*far)/2,gripX=x*scale,gripY=y*scale;
+   effects.place('weapon',weapon,this.root,null,gripX,gripY,gripX+Math.cos(angle)*reach,gripY+Math.sin(angle)*reach,8,elapsed);
+  }else if(refWeapon?.visible&&refWeapon.parentContainer){
+   const [tipX,tipY]=this.reference.weaponTip;
+   placeLocal(effects,'weapon',weapon,refWeapon,0,0,(tipX-refWeapon.displayOriginX)*refWeapon.scaleX,(tipY-refWeapon.displayOriginY)*refWeapon.scaleY,7,elapsed);
+  }else if(actor.cannoneerMuzzle){
+   const muzzle=actor.cannoneerMuzzle,hand=a.rightHand;
+   effects.place('weapon',weapon,this.root,null,hand.x,hand.y-2,muzzle.x,muzzle.y,Math.max(7,h*.115),elapsed);
+  }else if(length>0&&primary.parentContainer){
+   const bow=this.refinementBow;
+   if(bow){
+    const p0=bow.tips[0],p1=bow.tips[1];
+    placeLocal(effects,'weapon',weapon,primary,p0[0],p0[1],p1[0],p1[1],Math.max(5,h*.085),elapsed,this.starterBowArt);
+   }else if(kind==='bow')placeLocal(effects,'weapon',weapon,primary,-h*.04,-h*.20,-h*.04,h*.20,h*.10,elapsed);
+   else{
+    const art=kind==='staff'?(this.mageTierStaffArt?.visible?this.mageTierStaffArt:this.mageStarterStaffArt):kind==='daggers'?this.assassinTierArt?.['0-blade']:this.paladinTierArt?.sword?.visible?this.paladinTierArt.sword:this.paladinStarterArt?.sword;
+    placeLocal(effects,'weapon',weapon,primary,kind==='staff'?-length*.34:length*.13,0,length,0,kind==='cannon'?h*.13:kind==='staff'?h*.09:Math.max(4,h*.065),elapsed,art);
+    if(kind==='daggers')placeLocal(effects,'offHand',weapon,this.weapon.secondary,length*.13,0,length,0,Math.max(4,h*.065),elapsed,this.assassinTierArt?.['1-blade']);
+   }
+  }else{effects.hide('weapon');effects.hide('offHand');}
+ }
  weaponMuzzleScreen(){
   if(this.destroyed)return null;
   const painted=this.reference?.weaponMuzzleScreen();if(painted)return painted;
   if(this.hasWeapon)return this.weapon.primary.getWorldTransformMatrix().transformPoint(this.muzzlePoint.x,this.muzzlePoint.y,{});
   const hand=this.anchors.rightHand;return this.root.getWorldTransformMatrix().transformPoint(hand.x,hand.y,{});
  }
- destroy(){if(this.destroyed)return;this.destroyed=true;this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of [...Object.values(this.paladinStarterArt||{}),...Object.values(this.paladinTierArt||{}),...Object.values(this.assassinTierArt||{})])im.destroy();this.underlay?.destroy();this.root.destroy();}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.refinementEffects?.destroy();this.reference?.destroy();this.starterBowArt?.destroy();this.tierBowFit?.destroy();this.mageStarterStaffArt?.destroy();this.mageTierStaffArt?.destroy();this.mageTierGlow?.destroy();for(const im of [...Object.values(this.paladinStarterArt||{}),...Object.values(this.paladinTierArt||{}),...Object.values(this.assassinTierArt||{})])im.destroy();this.underlay?.destroy();this.root.destroy();}
 }

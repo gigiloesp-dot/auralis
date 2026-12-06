@@ -51,6 +51,8 @@ export class SwordsmanTierSword{
   sprite.setFrame(swordsmanTierArtFrame(tier,10));
   const [gx,gy,tx,ty]=swordsmanTierArtGrips[tier-1],len=Math.hypot(tx-gx,ty-gy),axis=Math.atan2(ty-gy,tx-gx);
   const reach=(9+61.5*pose.near+61.5*pose.far)/2;
+  this.refinementTipX=(pose.x+Math.cos(pose.angle)*reach)*scale;
+  this.refinementTipY=(pose.y+Math.sin(pose.angle)*reach)*scale;
   sprite.setOrigin(gx/SWORDSMAN_TIER_CELL,gy/SWORDSMAN_TIER_CELL)
    .setPosition(pose.x*scale,pose.y*scale).setScale(scale*reach/len,scale*67/len)
    .setRotation(pose.angle-axis).setVisible(true).setAlpha(body.alpha);

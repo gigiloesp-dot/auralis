@@ -1,0 +1,29 @@
+import {equipmentRarity,itemDefinition} from './items.js';
+import {refinementRank} from './refinement.js';
+
+// World-only effects. Rarity governs eligibility, not the upgrade palette.
+const rankEffects = [
+ null,
+ [0xffffff,0xe2ecff,'aura'],
+ [0xffdb4d,0xfff0a2,'aura'],
+ [0x73ddff,0xd1f9ff,'aura'],
+ [0xd057ed,0xf3b5ff,'aura'],
+ [0xff902e,0xffca71,'aura'],
+ [0x4ce953,0xc0ff86,'aura'],
+ [0x225dff,0xace7ff,'spark'],
+ [0xf52c20,0xffae3e,'fire'],
+ [0x08070b,0x675a78,'vortex'],
+ [0xff2538,0xffced4,'lightning'],
+ [0xffdc26,0xfffab5,'lightning'],
+ [0x39ff4e,0xd1ffd2,'lightning'],
+ [0xff4227,0xffdc72,'lightning']
+].map((effect,rank)=>effect&&Object.freeze({
+ rank,color:effect[0],accent:effect[1],kind:effect[2]
+}));
+export function refinementVisual(item){
+ const rank=refinementRank(item);
+ if(!rank)return null;
+ const slot=itemDefinition(item)?.slot;
+ if(slot==='weapon'||slot==='shield'||(slot==='chest'&&equipmentRarity(item)==='legendary'))return rankEffects[rank];
+ return null;
+}

@@ -54,6 +54,11 @@ export class PaintedActor{
   });
  }
  update(state,angle,dt,pose={}){
+  this.updatePose(state,angle,dt,pose);
+  this.updateRefinementEffects();
+ }
+ updateRefinementEffects(elapsed=this.elapsed){if(this.sprite&&!this.destroyed)this.layers?.updateRefinementEffects?.(this,elapsed);}
+ updatePose(state,angle,dt,pose={}){
   if(!this.sprite||this.destroyed)return;this.elapsed+=Math.max(0,dt);
   const p=actorPose(state,angle,this.elapsed,pose.progress||0);if(this.entry.refreshCannoneer){this.updateRefreshedCannoneer(p,state,angle,dt,pose);return;}if(this.entry.refreshMage){this.updateRefreshedMage(p,state,angle,dt,pose);return;}if(this.entry.refreshPaladin){this.updateRefreshedPaladin(p.direction,state,angle,dt,pose);return;}if(this.entry.refreshWarrior){this.updateRefreshedSwordsman(p,state,angle,dt,pose);return;}if(this.entry.refreshArcher&&this.scene.textures.exists(ARCHER_REFRESH_KEY)){this.updateRefreshedArcher(p.direction,state,angle,dt,pose);return;}if(['hurt','death'].includes(state)&&this.entry.poseBanks?.includes(state)){p.bank=state;p.frame=state+'/'+p.direction;}this.currentFrame=p.frame;this.poseBank=p.bank;this.directionAngle=angle;
   if(this.stride&&pose.travelDistance>0)this.stridePhase=advanceArcherStride(this.stridePhase,pose.travelDistance);
@@ -248,6 +253,7 @@ export class PaintedActor{
   const sword=usesGreatswordVisual(this.hero)&&this.scene.textures.exists(SWORDSMAN_GREATSWORD_TEXTURE)?
    swordsmanGreatswordPose(p.direction,state,pace,this.swordsmanPhase??0,pose,this.entry.scale):null;
   this.swordsmanGreatsword=sword;
+  this.swordsmanRefinementGrip=sword&&this.hero.equipment?.weapon?.refinement?swordsmanTierSwordPose(sword.frame):null;
   const a=skill||sword||swordsmanPose(p.direction,hasAtlas?p.bank:state==='run'?'idle':p.bank,pace,this.swordsmanPhase??0,this.entry.scale);
   const painted=!!(skill||sword)||hasAtlas,direction=a.direction??p.direction;
   const tier=swordsmanTier(this.hero.equipment?.weapon,'weapon');
@@ -269,7 +275,7 @@ export class PaintedActor{
   this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword||custom,warriorPainted:painted&&!sword?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
   if(custom&&this.layers?.reference){
    const limb=this.tierSword??(this.tierSword=new SwordsmanTierSword(this.scene,this.layers.reference));
-   const authored=sword?swordsmanTierSwordPose(sword.frame):null;
+   const authored=this.swordsmanRefinementGrip||(sword?swordsmanTierSwordPose(sword.frame):null);
    const spriteScale=this.entry.scale*2;
    const grip=authored??{x:a.anchors.rightHand.x/spriteScale,y:a.anchors.rightHand.y/spriteScale,
     angle:skill?.bladeAngle??(direction==='e'||direction==='ne'||direction==='se'?-Math.PI*.78:-Math.PI*.23),near:1,far:1,depth:direction.startsWith('n')?1:0};

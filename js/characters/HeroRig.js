@@ -2,6 +2,8 @@ import {paintAssassinComboTrail} from './animations/assassinElfCombo.js';
 import {PaintedActor} from './PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
+import {refinementVisual} from '../equipment/refinementVisuals.js';
+import {RefinementEffects} from './RefinementEffects.js';
 import {itemDefinition} from '../equipment/items.js';
 import {SpriteAnimator} from '../assets/SpriteAnimator.js';
 import { swingPose } from '../combat/attackTiming.js';
@@ -78,7 +80,7 @@ export class HeroRig{
   this.amulet=scene.add.ellipse(0,-7,7,10,0xe3c172).setVisible(false);this.torso.add(this.amulet);
   this.weaponAccent=scene.add.circle(0,-3,4,0xb4c8ce).setVisible(false);this.sword.add(this.weaponAccent);
   this.gearSignature='';
-  const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
+  const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){this.fallbackRefinementEffects?.destroy();this.fallbackRefinementEffects=null;for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
  }
  update(dt,axis,attacking,angle,travelDistance){
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
@@ -174,7 +176,21 @@ export class HeroRig{
   this.poseRoot.rotation=hurt?Math.sin(now*.055)*.08:0;
   this.poseRoot.alpha=hurt?.72+.28*Math.abs(Math.sin(now*.07)):1;
   if(hurt)this.torso.rotation+=.12;
+  this.updateFallbackRefinement(this.elapsed);
   this.renderBasic(basic,angle);
+ }
+ updateFallbackRefinement(elapsed){
+  const gear=this.hero?.equipment,weapon=gear?.weapon?.refinement?refinementVisual(gear.weapon):null;
+  const shield=gear?.shield?.refinement?refinementVisual(gear.shield):null,chest=gear?.chest?.refinement?refinementVisual(gear.chest):null;
+  if(!weapon&&!shield&&!chest&&!this.fallbackRefinementEffects)return;
+  const effects=this.fallbackRefinementEffects??=new RefinementEffects(this.scene);
+  const c=this.classId,w=this.sword;
+  if(c==='archer')effects.place('weapon',weapon,w,null,-4,-4,-4,43,12,elapsed);
+  else if(c==='cannoneer')effects.place('weapon',weapon,w,null,0,2,0,33,16,elapsed);
+  else effects.place('weapon',weapon,w,null,0,0,0,c==='mage'?47:c==='assassin'?25:40,7,elapsed);
+  effects.place('offHand',weapon,this.offHand,null,0,0,0,24,7,elapsed);
+  effects.place('shield',shield,this.shield,null,0,-10,0,22,25,elapsed);
+  effects.place('chest',chest,this.torso,this.chestArmor,0,-24,0,0,24,elapsed);
  }
  updateDeath(elapsedMs,angle){
   this.animationState='death';this.basicAttackMove=null;this.deathElapsed=elapsedMs;
@@ -211,6 +227,8 @@ export class HeroRig{
    this.leftThigh.rotation=fold('leftThigh',-.25);this.rightThigh.rotation=fold('rightThigh',-.43);
    this.leftArm.rotation=fold('leftArm',.58);this.rightArm.rotation=fold('rightArm',-.4);
   }
+  if(this.paintedActive)this.painted.updateRefinementEffects?.(this.elapsed+elapsedMs/1000);
+  else if(!this.spriteAnimator)this.updateFallbackRefinement(this.elapsed+elapsedMs/1000);
   return p;
  }
  resetDeathVisual(){
@@ -242,7 +260,7 @@ export class HeroRig{
   const length=this.classId==='mage'?47:this.classId==='archer'?20:this.classId==='cannoneer'?33:35;
   return matrix.transformPoint(0,length,{});
  }
- destroy(){this.basicEffects?.destroy?.();this.painted?.destroy();}
+ destroy(){this.fallbackRefinementEffects?.destroy();this.basicEffects?.destroy?.();this.painted?.destroy();}
  updateEquipment(){
   const gear=this.hero?.equipment||{};
   const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));

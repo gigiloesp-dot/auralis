@@ -61,34 +61,43 @@ test('wrong ward cannot protect; the matching type and one stone are consumed on
  assert.equal(hero.gold,0);assert.deepEqual(hero.inventory.map(i=>i.id),[weaponId,'armorRefinementWard']);
 });
 
-test('stats scale linearly and only the three approved attributes change; armor HP upgrades do not heal',()=>{
+test('stats scale linearly and only the three approved attributes change; backpack upgrades leave character HP unchanged',()=>{
  const upgraded={...weapon,refinement:13};
  const before=equipmentItemStats(weapon,'warrior'),after=equipmentItemStats(upgraded,'warrior');
  const beforeRange=weaponAttackRange(weapon,'warrior'),afterRange=weaponAttackRange(upgraded,'warrior');
  for(const key of ['attack','defense','maxHpBonus'])assert.ok(Math.abs(after[key]-before[key]*1.26)<.0002);
  for(const key of ['attackSpeedBonus','criticalChance','criticalDamageBonus','lifeSteal'])assert.equal(after[key],before[key]);
  assert.ok(Math.abs(afterRange.max-beforeRange.max*1.26)<.0002);
- assert.equal(itemName(upgraded),itemName(weapon)+' +13');
+ assert.equal(itemName(upgraded),'+13 '+itemName(weapon));
  const torso=Object.keys(ITEM_DEFS).find(id=>ITEM_DEFS[id].slot==='chest'&&ITEM_DEFS[id].level===56&&(ITEM_DEFS[id].allowedClasses?.includes('warrior')??true));
- const hero=createCharacter({classId:'warrior',level:56,equipment:{chest:{id:torso,refinement:9}},inventory:[scroll('armor',3)]});
+ const hero=createCharacter({classId:'warrior',level:56,inventory:[{id:torso,refinement:9},scroll('armor',3)]});
  const oldMax=hero.maxHp,oldHp=hero.hp;
- assert.equal(commitRefinement(hero,eq('chest'),{},fixed(true),fixed(0)).rank,10);
- assert.ok(hero.maxHp>oldMax);assert.equal(hero.hp,oldHp);
- hero.hp=hero.maxHp;
- assert.equal(commitRefinement(hero,eq('chest'),{},fixed(true),fixed(.99)).rank,8);
- assert.equal(hero.hp,hero.maxHp);assert.ok(hero.hp<=oldHp);
+ assert.equal(commitRefinement(hero,bag(0),{},fixed(true),fixed(0)).rank,10);
+ assert.equal(hero.maxHp,oldMax);assert.equal(hero.hp,oldHp);
+ assert.equal(commitRefinement(hero,bag(0),{},fixed(true),fixed(.99)).rank,8);
+ assert.equal(hero.maxHp,oldMax);assert.equal(hero.hp,oldHp);
 });
 
-test('failed save rolls back actual deductions, equipped item and HP; stale item and jewelry fail validation',()=>{
- const hero=createCharacter({gold:100000,level:56,equipment:{weapon:{...weapon,refinement:12}},inventory:[scroll('weapon',5),ward('weapon',9),stone,{id:'copperRing'}]});
- const snapshot=JSON.stringify(hero),oldInventory=hero.inventory,oldEquipment=hero.equipment;
+test('equipped targets are rejected without rolling, spending materials or saving',()=>{
+ const hero=createCharacter({gold:100000,level:56,equipment:{weapon:{...weapon,refinement:12}},inventory:[scroll('weapon',5),ward('weapon',9),stone]});
+ const snapshot=JSON.stringify(hero);
+ const opts={useProtection:true,useLuckyStone:true};
+ assert.equal(previewRefinement(hero,eq('weapon'),opts).reason,'equipped');
+ assert.equal(commitRefinement(hero,eq('weapon'),opts,()=>assert.fail('save must not run'),()=>assert.fail('no roll')).reason,'equipped');
+ assert.equal(JSON.stringify(hero),snapshot);
+});
+
+test('failed save rolls back actual deductions in the bag; stale item and jewelry fail validation',()=>{
+ const hero=createCharacter({gold:100000,level:56,inventory:[scroll('weapon',5),ward('weapon',9),stone,{id:'copperRing'},{...weapon,refinement:12}]});
+ const snapshot=JSON.stringify(hero),oldInventory=hero.inventory;
  assert.equal(previewRefinement(hero,bag(0,{})).reason,'stale');
  assert.equal(previewRefinement(hero,bag(3)).reason,'invalid');
  const opts={useProtection:true,useLuckyStone:true};
- const failed=commitRefinement(hero,eq('weapon'),opts,()=>{assert.equal(hero.gold,0);assert.equal(hero.inventory.length,1);throw Error('quota');},fixed(0));
- assert.equal(failed.reason,'storage');assert.equal(JSON.stringify(hero),snapshot);
- assert.equal(hero.inventory,oldInventory);assert.equal(hero.equipment,oldEquipment);
- assert.equal(commitRefinement(hero,eq('weapon'),opts,fixed(false),fixed(0)).reason,'storage');
+ let tried=false;
+ const failed=commitRefinement(hero,bag(4),opts,()=>{tried=true;assert.equal(hero.gold,0);assert.equal(hero.inventory.length,2);throw Error('quota');},fixed(0));
+ assert.equal(tried,true);assert.equal(failed.reason,'storage');assert.equal(JSON.stringify(hero),snapshot);
+ assert.equal(hero.inventory,oldInventory);
+ assert.equal(commitRefinement(hero,bag(4),opts,fixed(false),fixed(0)).reason,'storage');
  assert.equal(JSON.stringify(hero),snapshot);
 });
 
