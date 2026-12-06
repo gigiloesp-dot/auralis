@@ -7,6 +7,8 @@ export function updateHud(character,language='ru',content){
 
  const level=document.getElementById('hero-level');if(level)level.textContent=({ru:'Ур.',en:'Lv.',es:'Nv.'}[language]||'Lv.')+' '+character.level;
  const e=document.getElementById('coords');if(e)e.textContent='X '+Math.round(character.x)+' / Y '+Math.round(character.y);
+ const codes=({ru:['ОЗ','ОМ','Опыт'],en:['HP','MP','XP'],es:['PS','PM','EXP']}[language]||['HP','MP','XP']);
+ ['hptext','mptext','xptext'].forEach((id,i)=>{const label=document.getElementById(id);if(label&&label.dataset.resource!==codes[i])label.dataset.resource=codes[i];});
  const set=(bar,label,current,max)=>{const b=document.getElementById(bar),t=document.getElementById(label);const a=Math.max(0,Math.floor(Number(current)||0)),m=Math.max(1,Math.floor(Number(max)||1));if(b)b.style.width=Math.max(0,Math.min(100,100*a/m))+'%';if(t)t.textContent=a+' / '+m;};
  set('hpbar','hptext',character.hp,character.maxHp);
  set('mpbar','mptext',character.mp,character.maxMp);

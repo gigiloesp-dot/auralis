@@ -6,12 +6,12 @@ button{touch-action:manipulation}
 #brand{font-size:18px;font-weight:900;letter-spacing:3px;color:#ffe6a0}
 #brand small{font-size:9px;letter-spacing:1px;color:#fff8;vertical-align:middle}
 #status{font-size:12px;margin-top:2px}
-#hud .resource-bar{position:relative;width:238px;height:19px;margin-top:5px;border:1px solid #e8e1c480;border-radius:6px;overflow:hidden;background:#17221eaa;isolation:isolate}
-#hud .resource-bar>span{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;transition:width .15s linear}
+:is(#hud,#combat-hud-strip) .resource-bar{position:relative;width:238px;height:19px;margin-top:5px;border:1px solid #e8e1c480;border-radius:6px;overflow:hidden;background:#17221eaa;isolation:isolate}
+:is(#hud,#combat-hud-strip) .resource-bar>span{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;transition:width .15s linear}
 #hpbar{background:linear-gradient(90deg,#a72627,#ed6a48)}
 #mpbar{background:linear-gradient(90deg,#1977c8,#5cd4f6)}
 #xpbar{background:linear-gradient(90deg,#b47c19,#ffda61)}
-#hud .resource-bar .bar-text{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;letter-spacing:.4px;font-weight:800;text-shadow:0 1px 3px #000,0 0 2px #000}
+:is(#hud,#combat-hud-strip) .resource-bar .bar-text{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;letter-spacing:.4px;font-weight:800;text-shadow:0 1px 3px #000,0 0 2px #000}
 #hud .hud-bottom{display:flex;align-items:center;gap:10px;margin-top:5px}
 #hero-level{font-size:19px;color:#ffe3a1;text-shadow:0 2px 4px #000}
 #coords{font-size:11px;color:#f7efb9;margin:0}
@@ -33,7 +33,7 @@ button{touch-action:manipulation}
 #rotate-hint[hidden]{display:none!important}#rotate-hint div{font-size:55px}
 @media(max-height:450px) and (orientation:landscape){
  #brand{font-size:14px}#status,#coords{font-size:10px}
- #hud .resource-bar{width:205px;height:17px;margin-top:4px}#hero-level{font-size:17px}
+ :is(#hud,#combat-hud-strip) .resource-bar{width:205px;height:17px;margin-top:4px}#hero-level{font-size:17px}
  #joy{width:182px;height:182px}#nub{width:76px;height:76px;left:calc(50% - 38px);top:calc(50% - 38px)}
  #actions{bottom:max(32px,calc(env(safe-area-inset-bottom) + 24px));width:245px;height:205px}
  #actions #attack{width:88px;height:88px;font-size:39px}

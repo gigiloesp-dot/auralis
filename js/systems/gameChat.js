@@ -43,8 +43,17 @@ export class GameChatLog{
   const position=Number.isFinite(x)&&Number.isFinite(y)?Object.freeze({x,y}):null;
   return {ok:true,message:this.#add(channel,{type:'echo',body,author:name,recipient:channel==='whisper'?to:'',map:safeName(map),position})};
  }
+ receiveWhisper({text,author,recipient}={},heroName){
+  const body=cleanGameChatText(text),name=safeName(author),to=safeName(recipient);
+  if(!body||!name||!to||to!==safeName(heroName))return null;
+  return this.#add('whisper',{type:'echo',body,author:name,recipient:to,incoming:true});
+ }
+ preview(channel,limit=4){
+  const rows=this.entries(channel);
+  return (channel==='whisper'?rows:rows.concat(this.messages.whisper)).sort((a,b)=>a.id-b.id).slice(-limit);
+ }
  event(type,amount,source=''){
-  if(!['damage','xp'].includes(type)||!Number.isFinite(amount)||amount<=0)return null;
+  if(!['damage','xp','xpCap'].includes(type)||!Number.isFinite(amount)||(type==='xpCap'?amount!==0:amount<=0))return null;
   return this.#add('info',{type,amount,source:infoSource(source)});
  }
  entries(channel){return channelValid(channel)?this.messages[channel].slice():[];}

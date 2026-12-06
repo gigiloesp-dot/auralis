@@ -166,7 +166,7 @@ export class WorldScene extends Phaser.Scene{
  onTarget(m,now){if(this.hero?.hp>0){this.targetState?.engage(m,Date.now());this.targetPanel?.update(m);}}
  onTargetLost(m){if(!m.alive&&this.targetState?.clear(m))this.targetPanel?.update(null);}
  clearTarget(){this.targetState?.clear();if(this.monsters)this.monsters.selected=null;this.targetPanel?.update(null);}
- onMonsterKilled(m,xp){this.gameChat?.event('xp',xp,m.kind?.names||m.name||m.type);this.world?.onKill(m);}
+ onMonsterKilled(m,xp){this.gameChat?.event(xp===0&&this.hero.level>=GAME_CONFIG.maxLevel?'xpCap':'xp',xp,m.kind?.names||m.name||m.type);this.world?.onKill(m);}
  onHeroDamage(amount,source){this.gameChat?.event('damage',amount,source?.kind?.names||source?.names||source?.name||source?.type);}
  onQuestAward(quest,xp){this.gameChat?.event('xp',xp,Object.fromEntries(['ru','en','es'].map(lang=>[lang,questTitle(quest,lang)])));}
  onDungeonAward(content,xp){this.gameChat?.event('xp',xp,content.names||content.name);}

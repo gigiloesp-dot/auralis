@@ -6,7 +6,8 @@ const text={
   notice:'Одиночная игра. Сообщения видны только тебе.',infoNotice:'Журнал игры. Здесь нельзя писать.',
   prompt:'Сообщение',send:'Добавить',channelLabel:'Канал чата',
   xp:(n,source)=>'Получено '+n+' опыта'+(source?' · '+source:''),
-  damage:(n,source)=>'Потеряно '+n+' ОЗ'+(source?' · '+source:'')
+  xpCap:(_,source)=>'Получено 0 опыта (максимальный уровень)'+(source?' · '+source:''),
+  damage:(n,source)=>source?source+' наносит '+n+' урона':'Получено '+n+' урона'
  },
  en:{
   title:'Chat',open:'Open chat',close:'Close chat',preview:'Chat and combat log',history:'Channel history',
@@ -15,7 +16,8 @@ const text={
   notice:'Single-player. Messages are visible only to you.',infoNotice:'Game log. This channel is read-only.',
   prompt:'Message',send:'Add',channelLabel:'Chat channel',
   xp:(n,source)=>'Gained '+n+' XP'+(source?' · '+source:''),
-  damage:(n,source)=>'Lost '+n+' HP'+(source?' · '+source:'')
+  xpCap:(_,source)=>'Gained 0 XP (max level)'+(source?' · '+source:''),
+  damage:(n,source)=>source?source+' deals '+n+' damage':'Took '+n+' damage'
  },
  es:{
   title:'Chat',open:'Abrir chat',close:'Cerrar chat',preview:'Chat y registro de combate',history:'Historial del canal',
@@ -24,7 +26,8 @@ const text={
   notice:'Partida individual. Solo tú puedes ver los mensajes.',infoNotice:'Registro del juego. Este canal es de solo lectura.',
   prompt:'Mensaje',send:'Añadir',channelLabel:'Canal de chat',
   xp:(n,source)=>'Ganaste '+n+' EXP'+(source?' · '+source:''),
-  damage:(n,source)=>'Perdiste '+n+' PS'+(source?' · '+source:'')
+  xpCap:(_,source)=>'Ganaste 0 EXP (nivel máximo)'+(source?' · '+source:''),
+  damage:(n,source)=>source?source+' inflige '+n+' de daño':'Recibiste '+n+' de daño'
  }
 };
 const amounts=new Map();

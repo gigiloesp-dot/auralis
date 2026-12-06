@@ -1,13 +1,21 @@
-/* One compact clickable piece of HUD. Outside its bounds, the world still
-   receives ordinary touch input and two-finger camera zoom. */
-.game-chat-preview{position:fixed;z-index:2;display:flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:2px 6px;box-sizing:border-box;border:0;border-radius:7px;background:linear-gradient(90deg,#121a149c,#121a1410);text-align:left;color:#fff4d8;touch-action:manipulation;cursor:pointer}
-.game-chat-preview[hidden],.game-chat-dialog[hidden],.game-chat-form[hidden],.game-chat-form input[hidden],.menu-open .game-chat-preview,.pause-open .game-chat-preview{display:none!important}
+/* Dedicated, safe-area aligned band. Other HUD panels never relocate the feed. */
+:root{--combat-hud-top:max(4px,env(safe-area-inset-top));--combat-hud-left:max(8px,env(safe-area-inset-left));--combat-hud-right:max(8px,env(safe-area-inset-right));--combat-hud-height:76px;--combat-body-top:calc(var(--combat-hud-top) + var(--combat-hud-height) + 4px)}
+#combat-hud-strip{position:fixed;top:var(--combat-hud-top);left:var(--combat-hud-left);right:var(--combat-hud-right);height:var(--combat-hud-height);z-index:4;display:grid;grid-template-rows:14px 58px;gap:4px;pointer-events:none}
+#combat-hud-strip .combat-resource-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#combat-hud-strip .resource-bar{width:100%;height:14px;margin:0;border-radius:4px}
+#combat-hud-strip .bar-text{font-size:10px;font-weight:750;line-height:11px;font-variant-numeric:tabular-nums}
+#combat-hud-strip .bar-text:before{content:attr(data-resource);margin-right:5px;color:#fff4d9}
+#hud{top:var(--combat-body-top);left:var(--combat-hud-left)}
+#pause-btn{top:var(--combat-body-top);right:var(--combat-hud-right)}
+#minimap{top:var(--combat-body-top);right:calc(var(--combat-hud-right) + 51px);width:92px;height:92px}
+#active-effects{top:58px;left:205px;width:108px}
+@media(max-height:350px){#minimap{width:75px;height:75px}}
+.game-chat-preview{width:100%;height:58px;min-width:44px;min-height:44px;padding:3px 8px;display:block;border:0;border-radius:5px;background:linear-gradient(90deg,#121a148c,#121a1428);text-align:left;color:#fff4d8;touch-action:manipulation;cursor:pointer;pointer-events:auto}
+.game-chat-preview:has(.chat-preview-rows:empty){background:#121a141f}
+.game-chat-preview[hidden],.game-chat-dialog[hidden],.game-chat-form[hidden],.game-chat-form input[hidden],.menu-open #combat-hud-strip,.pause-open #combat-hud-strip{display:none!important}
 .game-chat-preview:focus-visible,.game-chat-dialog :focus-visible{outline:2px solid #f5d490;outline-offset:1px}
-.chat-preview-mark{flex:none;width:21px;height:21px;display:grid;place-items:center;border:1px solid #c8a572;border-radius:5px;color:#fae3ac;background:#231b13d0;font:700 18px/1 system-ui,sans-serif}
-.chat-preview-rows{display:block;min-width:0;width:100%;font:650 11px/15px system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 2px #050403}
-.chat-preview-rows .game-chat-line,.game-chat-idle{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.game-chat-preview.icon-only{justify-content:center;padding:0;background:#231b1399}
-.game-chat-preview.icon-only .chat-preview-rows{display:none}
+.chat-preview-rows{display:block;width:100%;height:52px;font:650 11px/13px system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 2px #050403}
+.chat-preview-rows .game-chat-line{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .game-chat-line-prefix{color:var(--chat-color,#f7efd1)}
 .game-chat-dialog{position:fixed;isolation:isolate;z-index:65;left:50%;top:calc(var(--chat-view-offset,0px) + var(--chat-view-height,100dvh)/2);transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;box-sizing:border-box;width:min(666px,calc(100vw - 24px));height:min(430px,calc(var(--chat-view-height,100dvh) - 24px));max-height:calc(var(--chat-view-height,100dvh) - 12px);padding:10px 12px;border:1px solid #af8d57;border-radius:12px;background:linear-gradient(#191812f7,#261c13fa);color:#fff3d3;box-shadow:0 0 0 100vmax #0b090666,0 8px 29px #05050399;font:500 13px/1.35 system-ui,sans-serif}
 .game-chat-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px}

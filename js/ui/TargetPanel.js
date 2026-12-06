@@ -17,7 +17,7 @@ export class TargetPanel{
   this.resize=()=>this.position();window.addEventListener('resize',this.resize);this.position();
  }
  position(){
-  const health=document.getElementById('health')?.getBoundingClientRect(),map=document.getElementById('minimap')?.getBoundingClientRect(),toolbar=document.querySelector('.rpg-toolbar')?.getBoundingClientRect(),pause=document.getElementById('pause-btn')?.getBoundingClientRect();
+  const health=document.getElementById('hud')?.getBoundingClientRect(),map=document.getElementById('minimap')?.getBoundingClientRect(),toolbar=document.querySelector('.rpg-toolbar')?.getBoundingClientRect(),pause=document.getElementById('pause-btn')?.getBoundingClientRect();
   const bounds=targetPanelBounds(window.innerWidth,{hudRight:health?.right,minimapLeft:map?.left,toolbarLeft:toolbar?.width?toolbar.left:undefined,pauseLeft:pause?.width?pause.left:undefined,toolbarBottom:toolbar?.bottom,pauseBottom:pause?.bottom,safeTop:Math.max(5,document.getElementById('hud')?.getBoundingClientRect().top||0)});
   this.root.style.left=bounds.left+'px';this.root.style.top=bounds.top+'px';this.root.style.width=bounds.width+'px';
  }

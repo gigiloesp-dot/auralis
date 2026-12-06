@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GAME_CHAT_CHANNELS,GAME_CHAT_HISTORY_LIMIT,GameChatLog,cleanGameChatText} from '../js/systems/gameChat.js';
 import {gameChatLine,gameChatText} from '../js/ui/gameChatText.js';
-import {gameChatPlacement} from '../js/ui/GameChat.js';
 import {grantXp,xpForNextLevel} from '../js/systems/progression.js';
 import {createCharacter} from '../js/characters/Character.js';
 
@@ -40,8 +39,8 @@ test('each channel caps at 50 independently; compact preview merges latest chron
  assert.equal(chat.entries('party').length,GAME_CHAT_HISTORY_LIMIT);
  assert.equal(chat.entries('party')[0].body,'10');
  assert.deepEqual(chat.recent().map(x=>x.type),['echo','damage','xp']);
- assert.equal(gameChatLine(chat.entries('info')[0],'en').body,'Lost 2.25 HP · Wolf');
- assert.match(gameChatLine(chat.entries('info')[0],'es').body,/2,25 PS · Lobo/);
+ assert.equal(gameChatLine(chat.entries('info')[0],'en').body,'Wolf deals 2.25 damage');
+ assert.match(gameChatLine(chat.entries('info')[0],'es').body,/Lobo inflige 2,25 de daño/);
 });
 test('XP reporting is exact across leveling and logs nothing unusable at level cap',()=>{
  const h=createCharacter({level:55,xp:xpForNextLevel(55)-5}),a=[];
@@ -52,13 +51,17 @@ test('XP reporting is exact across leveling and logs nothing unusable at level c
  const earlier=createCharacter({level:1,xp:xpForNextLevel(1)-1});grantXp(earlier,7,{onAward:n=>a.push(n)});
  assert.equal(earlier.level,2);assert.deepEqual(a,[5,7]);
 });
-test('HUD preview reserves space around compact landscape controls and avoids their clickable zones',()=>{
- const cases=[[844,390],[640,276],[520,290]];
- for(const [w,h] of cases){
-  const blocks=[{left:8,right:239,top:6,bottom:112},{left:42,right:183,top:115,bottom:165},{left:w-168,right:w-78,top:55,bottom:137},{left:18,right:140,top:h-143,bottom:h-12},{left:w-219,right:w-13,top:h-135,bottom:h-12}];
-  const a=gameChatPlacement(w,h,blocks);
-  assert.ok(a);if(w>=640)assert.equal(a.iconOnly,false);
-  assert.ok(a.x>=8&&a.x+a.width<=w-8&&a.y+a.height<=h*.66+1);
-  assert.ok(blocks.every(b=>a.x>=b.right||a.x+a.width<=b.left||a.y>=b.bottom||a.y+a.height<=b.top));
- }
+test('four preview lines merge only the selected channel and addressed private messages',()=>{
+ const chat=new GameChatLog();
+ chat.event('damage',10,'Волк');chat.event('xp',20,'Волк');
+ chat.echo('guild',{text:'Guild'});chat.echo('world',{text:'World'});
+ assert.equal(chat.receiveWhisper({author:'Мира',recipient:'Другой',text:'not mine'},'Герой'),null);
+ const incoming=chat.receiveWhisper({author:'Мира',recipient:'Герой',text:'Привет'},'Герой');
+ const outgoing=chat.echo('whisper',{author:'Герой',recipient:'Мира',text:'Ответ'}).message;
+ assert.deepEqual(chat.preview('guild').map(m=>m.body),['Guild','Привет','Ответ']);
+ assert.deepEqual(chat.preview('info').map(m=>m.channel),['info','info','whisper','whisper']);
+ assert.deepEqual(chat.preview('whisper'),[incoming,outgoing]);
+ chat.event('xpCap',0,'Волк');
+ assert.equal(chat.preview('info').length,4);
+ assert.match(gameChatLine(chat.entries('info').at(-1),'ru').body,/0 опыта.*максимальный уровень/);
 });
