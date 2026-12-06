@@ -10,6 +10,7 @@ import {INVENTORY_CAPACITY,itemName,itemDefinition,itemCount} from '../equipment
 import {TOWNS} from '../world/towns.js';
 import {nextStarterGift,claimStarterGift} from '../systems/starterGift.js';
 import {starterGiftIcon,starterGiftText} from './starterGiftPresentation.js';
+import {RefinementPanel} from './RefinementPanel.js';
 const SLOT_NAMES={weapon:'Оружие',helmet:'Шлем',chest:'Броня',gloves:'Перчатки',pants:'Штаны',boots:'Обувь',ring:'Кольцо',amulet:'Амулет',shield:'Щит'};
 const RETURN_SCROLL_TEXT={
  ru:{type:'Расходник',destination:'Назначение',success:'Возврат: ',rules:'Одноразовый. Работает вне боя и только в открытом мире.',use:'Использовать',combat:'Нельзя использовать свиток в бою.',blocked:'Сейчас вернуться в этот город нельзя.',invalid:'Здесь нельзя использовать этот свиток.',instance:'Сначала покинь подземелье или арену.'},
@@ -34,9 +35,9 @@ const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclic
 export class InventoryPanel{
  constructor(scene,{root=null,bindButton=true}={}){
   this.scene=scene;this.root=root||document.getElementById('inventory-panel');this.button=bindButton?document.getElementById('inventory-btn'):null;
-  this.opened=false;this.page='bag';this.selected=null;this.anchor=null;
+  this.opened=false;this.page='bag';this.selected=null;this.anchor=null;this.refinement=new RefinementPanel(this);
   this.onButton=()=>this.toggle();this.button?.addEventListener('click',this.onButton);
-  this.onEscape=e=>{if(e.key==='Escape'&&this.opened){if(this.selected||this.root.querySelector('.equipment-choice-popup'))this.closeDetail();else this.close();}};
+  this.onEscape=e=>{if(e.key==='Escape'&&this.opened){if(this.refinement.active)this.refinement.leave();else if(this.selected||this.root.querySelector('.equipment-choice-popup'))this.closeDetail();else if(this.refinement.armed){this.refinement.cancel();this.render();}else this.close();}};
   this.onResize=()=>this.positionDetail();
   document.addEventListener('keydown',this.onEscape);window.addEventListener('resize',this.onResize);
  }
@@ -44,7 +45,7 @@ export class InventoryPanel{
  t(key){return uiText(key,this.language);}
  toggle(){this.opened?this.close():this.show();}
  show(){this.scene.closePanels?.(this);this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.travelPanel?.close();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.npcPanel?.close();this.scene.controls?.reset?.();this.scene.skillsPanel?.close();this.scene.characterPanel?.close();this.opened=true;this.root.hidden=false;this.page='bag';this.selected=null;this.render();}
- close(){this.opened=false;this.selected=null;this.anchor=null;this.root.hidden=true;}
+ close(){this.refinement.cancel();this.opened=false;this.selected=null;this.anchor=null;this.root.hidden=true;}
  closeDetail(){this.selected=null;this.anchor=null;this.root.querySelector('.item-detail')?.remove();this.root.querySelector('.equipment-choice-popup')?.remove();}
  sort(mode){
   const h=this.scene.hero,before=h.inventory;h.inventory=sortedInventory(before,mode,this.language);let saved=false;
@@ -53,6 +54,8 @@ export class InventoryPanel{
  }
  changePage(page){if(page==='equipment'&&this.scene.equipmentPanel){this.close();this.scene.equipmentPanel.show();return;}this.page='bag';this.selected=null;this.anchor=null;this.render();}
  select(source,key,button){
+  const h=this.scene.hero,item=source==='bag'?h.inventory[key]:source==='equip'?h.equipment[key]:null;
+  if(this.refinement.pick(source,key,item))return;
   this.selected={source,key};this.anchor=button;this.renderDetail();
  }
  item(){const h=this.scene.hero;return this.selected?.source==='bag'?h.inventory[this.selected.key]:this.selected?.source==='equip'?h.equipment[this.selected.key]:null;}
@@ -76,7 +79,7 @@ export class InventoryPanel{
   const head=el('div',undefined,'detail-heading');head.append(itemArt(item,undefined,this.scene.hero.classId),el('h3',itemName(item,this.language)));box.append(head);
   const rarity=el('p',itemRarityLabel(item,this.language,def));rarity.style.color=RARITY_COLORS[itemUiRarity(item,def)]||'#fff';box.append(rarity);
   box.append(el('p',itemSaleText(item,this.language),'item-sale-value'));
-  const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):town?scroll.type:this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
+  const props=[[this.t('Тип'),def.slot?this.t(SLOT_NAMES[def.slot]):town||def.vipRefinementSupply?scroll.type:this.t('Материал')],[this.t('Требуемый уровень'),String(def.level||1)]];
   if(!def.slot)props.push([this.t('Количество'),itemCount(item)+' / '+(def.stackLimit||100)]);
   if(town)props.push([scroll.destination,town.names[this.language]||town.names.ru]);
   const itemRows=wearable?gearRows(item,this.scene.hero,this.language):[];
@@ -149,6 +152,7 @@ export class InventoryPanel{
  render(){
   const h=this.scene.hero,r=this.root;r.replaceChildren();
   const header=el('header',undefined,'inventory-heading');this.goldBadge=el('span',undefined,'inventory-gold');this.displayedGold=null;this.refreshGold();header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')),this.goldBadge,btn('✕',()=>this.close()));r.append(header);
+  const refinementStrip=this.refinement.strip();if(refinementStrip)r.append(refinementStrip);
   const content=el('main',undefined,'inventory-page');r.append(content);
   const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
   const gift=nextStarterGift(h);
@@ -161,8 +165,9 @@ export class InventoryPanel{
    const section=el('div',undefined,'inventory-potions');section.append(button);content.append(section);
   }
   const grid=el('div',undefined,'inventory-grid');content.append(grid);
-  for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(itemArt(item,undefined,this.scene.hero.classId));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
+  for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(itemArt(item,undefined,this.scene.hero.classId));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';this.refinement.decorate(b,item);}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
   r.append(el('p',undefined,'inventory-message'));
+  this.refinement.render();
  }
  destroy(){this.button?.removeEventListener('click',this.onButton);document.removeEventListener('keydown',this.onEscape);window.removeEventListener('resize',this.onResize);this.close();}
 }

@@ -1,3 +1,4 @@
+import {refinementRank} from '../equipment/refinement.js';
 import {itemUiRarity,itemRarityLabel,gearStatLabel,gearRangeValue} from './gearLabels.js';
 import {fittedCannoneerItemArt} from './cannoneerStarterItemArt.js';
 import {fittedMageItemArt} from './mageStarterItemArt.js';
@@ -17,6 +18,8 @@ const labels={
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function itemArt(item,definition=itemDefinition(item),classId){
  const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=itemUiRarity(item,definition);
+ const refined=definition?.slot?refinementRank(item):0;
+ if(refined>=4)art.dataset.refineGlow=refined>=11?'bright':refined>=8?'blue':'warm';
  const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId)||fittedWarriorItemArt(item,definition,classId)||fittedPaladinItemArt(item,definition,classId)||fittedMageItemArt(item,definition,classId)||fittedCannoneerItemArt(item,definition,classId);
  if(fitted){
   const rarity=RARITY_COLORS[art.dataset.rarity]||RARITY_COLORS.common;

@@ -1,3 +1,5 @@
+import {REFINEMENT_SCROLL_ITEMS} from '../equipment/refinement.js';
+import {isVipMerchant,VIP_MERCHANTS} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
 import {TOWNS} from '../world/towns.js';
@@ -30,6 +32,43 @@ export function buyReturnScroll(hero,npc){
  if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
  return {ok:true,price:offer.price,id:offer.id};
+}
+const refinementScrollOffers=Object.freeze(Object.entries(REFINEMENT_SCROLL_ITEMS).map(([id,def])=>
+ Object.freeze({id,price:def.price,rarity:'common',quantity:1})
+));
+const NO_REFINEMENT_STOCK=Object.freeze([]);
+export function merchantRefinementScrolls(npc){
+ return merchantSellsPotions(npc)?refinementScrollOffers:NO_REFINEMENT_STOCK;
+}
+export function buyRefinementScroll(hero,npc,id){
+ if(!hero||hero.region!==npc?.region||!(hero.hp>0))return {ok:false,reason:'invalid'};
+ const offer=merchantRefinementScrolls(npc).find(o=>o.id===id);
+ if(!offer)return {ok:false,reason:'invalid'};
+ if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:offer.quantity}))return {ok:false,reason:'full'};
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
+ return {ok:true,id:offer.id,quantity:offer.quantity,price:offer.price};
+}
+const vipOffers=Object.freeze([
+ ['weaponRefinementWard',80000,600000],
+ ['armorRefinementWard',50000,300000],
+ ['refinementLuckyStone',300000,2500000]
+].flatMap(([id,unit,pack])=>[[1,unit],[10,pack]].map(([quantity,price])=>Object.freeze({id,quantity,price,rarity:'common',offerId:id+':'+quantity}))));
+const EMPTY_VIP_STOCK=Object.freeze([]);
+export function vipShopStock(npc){
+ return isVipMerchant(npc)&&VIP_MERCHANTS.some(shop=>shop.id===npc.id&&shop.region===npc.region&&shop.townId===npc.townId)?vipOffers:EMPTY_VIP_STOCK;
+}
+export function buyVipItem(hero,npc,offerId){
+ if(!hero||hero.region!==npc?.region||!(hero.hp>0))return {ok:false,reason:'invalid'};
+ const offer=vipShopStock(npc).find(o=>o.offerId===offerId);
+ if(!offer)return {ok:false,reason:'invalid'};
+ if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
+ // A failed ten-pack must not partially top off another stack.
+ const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:offer.quantity}))return {ok:false,reason:'full'};
+ hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
+ return {ok:true,id:offer.id,quantity:offer.quantity,price:offer.price};
 }
 export function materialPrice(item){
  const definition=itemDefinition(item);if(!definition||definition.slot)return 0;

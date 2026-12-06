@@ -18,3 +18,16 @@
 .npc-panel.npc-travel-only .npc-travel-hint{font-size:10px;line-height:1.25;margin:4px 0;color:#d5c49e}
 .npc-panel.npc-travel-only .npc-travel-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .npc-panel.npc-travel-only .npc-travel-list button{min-height:44px!important;font-size:11px;line-height:1.2;padding:5px;white-space:normal;overflow-wrap:anywhere}
+
+/* The VIP catalog is a one-screen shop with two pack choices per product. */
+.npc-panel.npc-vip-shop .npc-heading h2{color:#f1ce7b}
+.npc-vip-balance{font-weight:700;color:#f1ce7b;font-variant-numeric:tabular-nums}
+.npc-vip-hint{font-size:.84em}
+.npc-vip-stock{display:grid;gap:6px}
+.npc-vip-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;border:1px solid #ad8b494d;border-radius:8px;background:#120d095c}
+.npc-vip-title{display:flex;align-items:center;gap:7px;min-width:0;line-height:1.15}
+.npc-vip-title .item-art-wrap{width:37px;height:37px}
+.npc-vip-actions{display:grid;grid-template-columns:repeat(2,minmax(78px,1fr));gap:5px;flex:none}
+.npc-panel .npc-vip-actions button{display:flex;min-height:44px!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.1;padding:3px 6px}
+.npc-vip-actions button small{color:#f0d498;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:500px){.npc-vip-card{align-items:stretch;flex-direction:column}.npc-vip-actions{width:100%}}

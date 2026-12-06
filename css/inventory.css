@@ -78,3 +78,42 @@
 #inventory-panel .inventory-potion{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;background:#1a110c;border:1px solid #aa8555;border-radius:6px;color:#ffe7b0;font-size:12px}
 #inventory-panel .inventory-potion img{width:26px;height:26px;object-fit:contain}
 #inventory-panel .inventory-gold{margin-inline-start:auto;flex:none;color:#f3ce79;font-weight:700;font-size:clamp(11px,2.2vw,15px);white-space:nowrap}
+
+/* Refinement is a small, touch-friendly anvil over the bag. */
+.refinement-strip{flex:none;padding:4px max(12px,4vw);background:#333121;border-bottom:1px solid #ad9256;color:#ffdd91}
+.refinement-strip-header,.refinement-worn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.refinement-strip-header{justify-content:space-between}
+.refinement-strip button,.refinement-dialog button{min-height:36px;border:1px solid #bc9c60;border-radius:6px;background:#514537;color:#fff4d8;padding:4px 10px;touch-action:manipulation;cursor:pointer}
+.refinement-worn button{min-width:36px;padding:1px;display:grid;place-items:center}
+.refinement-worn .item-art-wrap{width:30px;height:30px}
+#inventory-panel .inventory-cell.refinement-armed{outline:2px solid #ffdf71;outline-offset:-2px;background:#716139;box-shadow:inset 0 0 10px #ffe3779c}
+#inventory-panel .inventory-cell.refinement-compatible{outline:1px solid #d5bd71;outline-offset:-2px;box-shadow:inset 0 0 10px #e3c36a40}
+.refinement-overlay{position:fixed;inset:0;z-index:45;background:#08120dcc;display:grid;place-items:center;padding:8px;box-sizing:border-box;touch-action:pan-y}
+.refinement-dialog{width:min(590px,100%);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;min-height:0;overflow:hidden;border:2px solid #c8a265;border-radius:12px;background:#27392d;box-shadow:0 12px 40px #000b;color:#fbedce}
+.refinement-header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#364332;border-bottom:1px solid #86714d;flex:none}
+.refinement-header h3{margin:0;color:#ffe0a2;font-size:clamp(14px,2.4vw,18px)}
+.refinement-header .item-art-wrap{width:36px;height:36px}
+.refinement-header button{margin-inline-start:auto}
+.refinement-kicker{font-size:11px;color:#d9bd80;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.refinement-main{min-height:0;overflow:auto;overscroll-behavior:contain;padding:7px 10px;font-size:13px;touch-action:pan-y}
+.refinement-main p{margin:6px 0}
+.refinement-columns{display:grid;grid-template-columns:1fr 1.15fr;gap:8px}
+.refinement-columns section{min-width:0;background:#1a2a21;border:1px solid #78694c;border-radius:7px;padding:5px 8px}
+.refinement-columns h4{margin:2px 0 5px;color:#ebce93;font-size:13px}
+.refinement-line{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 0;border-bottom:1px solid #ffffff1a}
+.refinement-line strong{white-space:nowrap;color:#f4d893}
+.refinement-option{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:5px;min-height:40px;border-bottom:1px solid #ffffff1a}
+.refinement-option .refinement-line{border:0;padding:0}
+.refinement-option input{width:18px;height:18px;accent-color:#e9c66c}
+.refinement-option:has(input:disabled){opacity:.7}
+.refinement-option small,.refinement-help{color:#d8cab0}
+.refinement-odds,.refinement-result.is-success{color:#a7e7aa;font-weight:700}
+.refinement-line.is-short strong,.refinement-error,.refinement-result.is-failure{color:#ffb4a1}
+.refinement-actions{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #86714d;padding:6px 10px;flex:none}
+.refinement-actions .primary{background:#527645;font-weight:700;min-width:105px}
+.refinement-actions button:disabled{opacity:.55;cursor:default}
+@media(max-width:500px){.refinement-columns{grid-template-columns:1fr}}
+/* A static, rarity-independent refinement glow for shared item art. */
+.item-art-wrap[data-refine-glow=warm] .item-art{filter:drop-shadow(0 0 2px #dcaa50a6) drop-shadow(0 2px 2px #0008)}
+.item-art-wrap[data-refine-glow=blue] .item-art{filter:drop-shadow(0 0 3px #8bd1ffd9) drop-shadow(0 2px 2px #0008)}
+.item-art-wrap[data-refine-glow=bright] .item-art{filter:drop-shadow(0 0 4px #ffc967ef) drop-shadow(0 0 2px #ffecad) drop-shadow(0 2px 2px #0008)}

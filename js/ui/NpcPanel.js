@@ -2,11 +2,11 @@ import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from '../quests/questReturnNpc.js';
-import {itemSummary} from './itemPresentation.js';
+import {itemArt,itemSummary} from './itemPresentation.js';
 import {itemRarityLabel} from './gearLabels.js';
 import {text as message} from '../i18n/messages.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
-import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions,merchantReturnScroll,buyReturnScroll} from '../systems/trading.js';
+import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll} from '../systems/trading.js';
 import {itemCount,itemName,itemDefinition} from '../equipment/items.js';
 import {NPCS} from '../npc/npcData.js';
 import {REGIONS} from '../world/worldData.js';
@@ -68,10 +68,10 @@ export class NpcPanel{
  close(){this.opened=false;this.root.scrollTop=0;this.messageUntil=0;this.root.hidden=true;}
  action(label,fn){const button=element('button',label);button.type='button';button.onclick=fn;return button;}
  render(message=''){
-  if(!this.npc)return;this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
+  if(!this.npc)return;this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':isVipMerchant(npc)?' npc-vip-shop':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)),this.action(t.close,()=>this.close()));this.root.append(heading);
   if(isVipMerchant(npc)){
-   this.root.append(element('p',t.vipEmpty,'npc-dialogue npc-vip-empty'));
+   this.renderVipShop(message);
    return;
   }
   const residents=this.residents();if(residents.length>1&&!isNpcTeleporter(npc)){const label=element('label',t.nearby,'npc-selector'),select=element('select');for(const resident of residents){const option=element('option',this.name(resident));option.value=resident.id;select.append(option);}select.value=npc.id;select.onchange=()=>this.show(residents.find(n=>n.id===select.value));label.append(select);this.root.append(label);}
@@ -132,6 +132,32 @@ export class NpcPanel{
   }
   if(message)body.append(element('p',message,'npc-status'));this.root.append(body);
  }
+ renderVipShop(message=''){
+  const h=this.scene.hero,npc=this.npc,t=this.t,copy=this.text,format=new Intl.NumberFormat(this.language),stock=vipShopStock(npc);
+  this.root.append(element('p',copy.gold+': '+format.format(h.gold||0),'npc-vip-balance'));
+  this.root.append(element('p',t.vipRefinementHint,'npc-dialogue npc-vip-hint'));
+  const list=element('div','','npc-vip-stock');this.root.append(list);
+  for(const id of new Set(stock.map(o=>o.id))){
+   const offers=stock.filter(o=>o.id===id),item=offers[0],name=itemName(item,this.language);
+   const card=element('section','','npc-vip-card'),heading=element('div','','npc-vip-title');
+   card.dataset.vipItem=id;heading.append(itemArt(item),element('strong',name));card.append(heading);
+   const actions=element('div','','npc-vip-actions');
+   for(const offer of offers){
+    const button=this.action('',()=>{
+     const live=this.residents().find(n=>n.id===npc.id);
+     const result=commitTrade(h,()=>buyVipItem(h,live,offer.offerId),()=>this.scene.save());
+     if(result.ok)this.persistTrade(t.bought);
+     else this.render(result.reason==='storage'?t.storageFailure:t[result.reason]||t.invalid);
+    });
+    button.dataset.vipOffer=offer.offerId;
+    button.setAttribute('aria-label',copy.buy+': '+name+' ×'+offer.quantity+' · '+format.format(offer.price)+' '+t.gold);
+    button.append(element('strong','×'+offer.quantity),element('small',format.format(offer.price)+' '+t.gold));
+    button.disabled=(h.gold||0)<offer.price;actions.append(button);
+   }
+   card.append(actions);list.append(card);
+  }
+  if(message){const status=element('p',message,'npc-status');status.setAttribute('role','status');this.root.append(status);}
+ }
  renderShop(message=''){
   const h=this.scene.hero,t=this.text,u=this.t;this.root.append(element('h3',`${t.gold}: ${h.gold||0}`));
   for(const resource of merchantSellsPotions(this.npc)?['hp','mp']:[]){const row=element('div','','npc-shop-row');row.append(itemSummary({id:resource+'Potion',rarity:'common'},{language:this.language,definition:{level:1},name:resource==='hp'?t.hpPotion:t.mpPotion,quantity:h.potions?.[resource]||0,price:POTION_PRICE,currency:t.gold}));const buy=this.action(t.buy,()=>{const result=commitTrade(h,()=>buyPotion(h,resource,this.npc),()=>this.scene.save());if(result.ok)this.persistTrade(u.bought);else this.render(result.reason==='storage'?u.storageFailure:result.reason==='funds'?u.funds:u.limit);});buy.disabled=(h.gold||0)<POTION_PRICE||(h.potions?.[resource]||0)>=99;row.append(buy);this.root.append(row);}
@@ -146,6 +172,20 @@ export class NpcPanel{
     else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);
    });
    buy.setAttribute('aria-label',t.buy+': '+name);buy.disabled=(h.gold||0)<scroll.price;row.append(buy);this.root.append(row);
+  }
+  for(const offer of merchantRefinementScrolls(this.npc)){
+   const row=element('div','','npc-shop-row');
+   row.dataset.refinementScroll=offer.id;
+   const name=itemName(offer,this.language);
+   row.append(itemSummary(offer,{language:this.language,name,quantity:1,price:offer.price,currency:t.gold}));
+   const buy=this.action(t.buy,()=>{
+    const live=this.residents().find(n=>n.id===this.npc.id);
+    const result=commitTrade(h,()=>buyRefinementScroll(h,live,offer.id),()=>this.scene.save());
+    if(result.ok)this.persistTrade(u.bought);
+    else this.render(result.reason==='storage'?u.storageFailure:u[result.reason]||u.invalid);
+   });
+   buy.setAttribute('aria-label',t.buy+': '+name);buy.disabled=(h.gold||0)<offer.price;
+   row.append(buy);this.root.append(row);
   }
   const stock=merchantStock(h,this.npc);
   if(stock.length)this.root.append(element('h3',u.goods));

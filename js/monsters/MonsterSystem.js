@@ -25,6 +25,7 @@ import {projectAngle} from '../world/projection.js';
 import {recoverLivingMonster,restoredLivingHp,MONSTER_RECOVERY_DELAY} from './health.js';
 import {placeTrap,tickClassEffects,guardBlock,guardResponse,clearClassEffects} from '../combat/classEffects.js';
 import {derivedAttributes} from '../systems/attributes.js';
+import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
 import {rollEncounterLoot} from './encounterLoot.js';
 import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
 import {isMonsterStunned} from '../combat/monsterStun.js';
@@ -314,7 +315,7 @@ export class MonsterSystem{
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);grantXp(this.hero,m.kind.xp);recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollAur203GroundConsumables(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollAur203GroundConsumables(m,deathAt),...rollRefinementScrollDrop(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
   }
   return true;
  }

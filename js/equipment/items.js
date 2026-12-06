@@ -1,3 +1,5 @@
+import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refinementRank, refinementStatMultiplier} from './refinement.js';
+import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
 import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
 import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
@@ -22,7 +24,9 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...ENDGAME_MATERIALS,
  ...QUEST_MATERIALS,
  ...MONSTER_MATERIALS,
- ...RETURN_SCROLL_ITEMS
+ ...RETURN_SCROLL_ITEMS,
+ ...REFINEMENT_SCROLL_ITEMS,
+ ...VIP_REFINEMENT_ITEMS
 });
 export const itemDefinition=item=>(Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:null);
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
@@ -38,9 +42,13 @@ export function retireEquippedHeadgear(equipment,inventory,reserve){
  for(const slot of Object.keys(gear))if(itemDefinition(gear[slot])?.slot)gear[slot]=normalizeEquipmentItem(gear[slot]);
  return {equipment:gear,inventory:oldBag.filter(item=>!isRetiredHeadgear(item)).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),...(retired.length?{retiredHeadgear:retired}:{})};
 }
-export const itemName=(item,language='ru')=>localizedItemName(item,itemDefinition(item),language);
+export function itemName(item,language='ru'){
+ const def=itemDefinition(item),base=localizedItemName(item,def,language);
+ const rank=refinementCategory(def)?refinementRank(item):0;
+ return rank?base+' +'+rank:base;
+}
 export const equipmentRarity=item=>normalizedRarity(item?.rarity,itemDefinition(item));
-export const normalizeEquipmentItem=(item,options)=>normalizeItemRarity(item,itemDefinition(item),options);
+export const normalizeEquipmentItem=(item,options)=>normalizeRefinement(normalizeItemRarity(item,itemDefinition(item),options),itemDefinition(item));
 export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
 export function normalizeInventory(items){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,INVENTORY_CAPACITY);}
 export {itemCount};
@@ -53,7 +61,7 @@ export function equipItem(hero,index){
  const previous=hero.equipment[def.slot];
  hero.inventory.splice(index,1);if(previous)hero.inventory.push(previous);
  const normalized=normalizeEquipmentItem(item);
- hero.equipment[def.slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix?item:normalized;return {ok:true,slot:def.slot};
+ hero.equipment[def.slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix&&Object.hasOwn(item,'refinement')===Object.hasOwn(normalized,'refinement')&&item.refinement===normalized.refinement?item:normalized;return {ok:true,slot:def.slot};
 }
 export function unequipItem(hero,slot){
  if(!EQUIPMENT_SLOTS.includes(slot)||!hero.equipment[slot])return false;
@@ -75,9 +83,9 @@ export function equipmentItemStats(item,heroOrClass){
  const hp=weapon?Math.max(1,(def.level||1)*.22):Math.max(2,2+defense*.38);
  const speed=rarity!=='common'?(weapon ? .01 : .005):0;
  const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
- const affix=affixFor(item,def);
- return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power),
-  defense:rounded(defense*protection*power*3),maxHpBonus:rounded(hp*power),attackSpeedBonus:speed,criticalChance:crit,
+ const affix=affixFor(item,def),enhancement=refinementStatMultiplier(item,def);
+ return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*enhancement),
+  defense:rounded(defense*protection*power*3*enhancement),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:speed,criticalChance:crit,
   ...(affix?LEGENDARY_AFFIXES[affix]:{})};
 }
 // The old weapon bonus is the floor. Jewelry and other fixed stats never roll.
