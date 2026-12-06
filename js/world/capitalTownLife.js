@@ -41,10 +41,10 @@ function buildCitadel(content){
  const city=content.riverhavenCitadel,walkable=npcWalkableChecker(content),local=([x,y])=>({x:city.x+x,y:city.y+y});
  const residents=[],routes=new Map(),chunks=new Map();
  for(const [role,id,raw] of [
-  // Take the guards out from under the arch: no resident is needed
-  // to flank the gate itself, where either tower can mask the actor.
-  ['guard','torvin',[[234,-42]]],['guard','orion',[[370,126]]],
-  ['pace','tera',[[95,-234],[69,-151],[95,-234]]],
+  // Put the guards in opposite quarters rather than lining both up
+  // with the weapon shop when the plaza is seen from the bridge.
+  ['guard','torvin',[[-153,-332]]],['guard','orion',[[420,279]]],
+  ['pace','tera',[[64,-104],[129,-94],[64,-104]]],
   ['pace','sella',[[92,203],[166,203],[92,203]]],
   ['pace','elia',[[-200,-65],[-215,-127],[-200,-65]]]
  ]){

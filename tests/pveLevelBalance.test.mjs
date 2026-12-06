@@ -83,3 +83,35 @@ test('actual Lv42 Ancient and Lv56 Desert ordinary hits separate underleveled fr
  fight(geared,m,{id:'ancient',towns:[]}).hurtHero(kind.attack,2300,false,m);
  assert.ok(hp-geared.hp>1&&hp-geared.hp<(3000-under.hp)/2,hp-geared.hp);
 });
+
+test('forest mobs lose one quarter of base, special and poison attack without affecting other maps or bosses',()=>{
+ const forest=getRegionContent('forest');
+ const spawn=forest.camps.flatMap(c=>c.spawns).find(s=>s.level===14);
+ assert.ok(spawn,'an actual creature at the reported hero level');
+ const kind=monsterKind(spawn),m={id:spawn.id,kind,alive:true};
+ const hit=(content,enemy,attack,magic=false)=>{
+  const hero=createCharacter({level:14,classId:'archer'}),before=hero.hp;
+  fight(hero,enemy,content).hurtHero(attack,2000,magic,enemy);
+  return before-hero.hp;
+ };
+ for(const [attack,magic] of [[kind.attack,false],[kind.attack*2,true]]){
+  const outdoor=hit({id:'forest'},m,attack,magic),unchanged=hit({id:'north'},m,attack,magic);
+  assert.ok(unchanged>4&&Math.abs(outdoor-unchanged*.75)<=1,{outdoor,unchanged});
+  for(const id of ['ancient','desert'])assert.equal(hit({id},m,attack,magic),unchanged);
+  const dungeon={id:'fixture-dungeon',dungeon:true};
+  assert.equal(hit({...dungeon,id:'forest'},m,attack,magic),hit(dungeon,m,attack,magic));
+ }
+ for(const descriptor of forest.bosses){
+  const boss={id:descriptor.id,kind:{...monsterKind(descriptor),level:14},alive:true};
+  assert.equal(hit({id:'forest'},boss,30),hit({id:'north'},boss,30));
+ }
+ const poison=Object.freeze({type:'poison',damage:40,duration:4000});
+ for(const [content,want] of [[{id:'forest'},30],[{id:'north'},40],[{id:'forest',dungeon:true},40],[{id:'forest',farmCatacomb:true},40]]){
+  const hero=createCharacter({level:14,classId:'archer'}),system=fight(hero,m,content);
+  system.applyEnemyAffliction(poison,1000,m);
+  assert.deepEqual(hero.monsterAfflictions.poison,{damage:want,until:5000,next:2000});
+  const boss={kind:{boss:true,bossType:'mini'}};
+  system.applyEnemyAffliction(poison,1000,boss);
+  assert.equal(hero.monsterAfflictions.poison.damage,40);
+ }
+});

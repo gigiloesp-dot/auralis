@@ -18,10 +18,10 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
   const gate=images.find(o=>o.getData('velaronAsset')==='gatehouse'),bitmap=gate?.frame.source.image;
   const c=bitmap?.getContext('2d');
   // Open arch, not an earlier procedural gate or a painted-on background.
-  const a=c?.getImageData(bitmap.width*.50,bitmap.height*.62,1,1).data[3];
-  return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a};
+  const a=c?.getImageData(bitmap.width*.52,bitmap.height*.68,1,1).data[3];
+  return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a,vault:gate?.getData('velaronGateDepth')};
  });
- assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);
+ assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);assert.ok(art.vault>=40);
  await p.screenshot({path:path.join(output,'gate.png')});
  const touch=await p.context().newCDPSession(p);
  const walk=async (sign,x,timeout=4200)=>{
@@ -49,6 +49,16 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
  });
  assert.ok(repaired.walls>12&&repaired.opaque&&repaired.plinths>=12,JSON.stringify(repaired));
  await p.screenshot({path:path.join(output,'north-wall.png')});
+ for(const [x,y,name] of [[8161,12459,'step-joint'],[8596,12850,'inside-gate']]){
+  await p.evaluate(([x,y])=>Auralis.game.scene.getScene('world').world.load({region:'forest',x,y}),[x,y]);
+  await p.waitForFunction(([x,y])=>{const s=Auralis.game.scene.getScene('world'),c=s.world.chunkWorld;
+   const o=[...c.chunks.values()].flatMap(r=>r.objects);
+   return s.hero.x===x&&s.hero.y===y&&o.some(a=>a.name==='velaron-step-joint--410')&&o.some(a=>a.getData?.('velaronGateDepth')>=40);
+  },[x,y]);
+  await p.waitForTimeout(600);
+  await p.screenshot({path:path.join(output,name+'.png')});
+ }
+
  await p.locator('#minimap').tap();
  await p.locator('[data-map-kind="citadel-bridge"]').waitFor({state:'attached'});
  assert.equal(await p.locator('[data-map-kind="citadel-bridge"]').count(),1);

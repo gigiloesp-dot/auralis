@@ -1,4 +1,5 @@
 import {projectSurface} from '../surface.js';
+import {bakeVelaronGateDepth} from './VelaronGateDepth.js';
 import {velaronSpriteKey} from '../../assets/capitalSpriteArt.js';
 
 const art=Object.freeze({
@@ -72,9 +73,12 @@ export function paintVelaronSprite(scene,content,d,depth,footprint){
  if(!framed)return null;
  const baseShift=kind==='ward'?6:kind==='tower'?9:4;
  const y=center.y-framed.height*framed.base+baseShift,x=center.x-width/2;
- const image=scene.add.image(x,y,framed.cacheKey).setOrigin(0).setDisplaySize(width,framed.height).setDepth(depth).setName('velaron-painted-'+kind);
+ const expanded=kind==='gatehouse'?bakeVelaronGateDepth(scene,framed.cacheKey):null;
+ const scale=width/src.width,drawX=x-(expanded?.left||0)*scale,drawWidth=expanded?expanded.width*scale:width;
+ const image=scene.add.image(drawX,y,expanded?.key||framed.cacheKey).setOrigin(0).setDisplaySize(drawWidth,framed.height).setDepth(depth).setName('velaron-painted-'+kind);
+ if(expanded)image.setData?.('velaronGateDepth',expanded.left*scale);
  image.setData?.('velaronAsset',kind);
- return {image,bounds:{x,y,width,height:framed.height,right:x+width,bottom:y+framed.height}};
+ return {image,bounds:{x:drawX,y,width:drawWidth,height:framed.height,right:drawX+drawWidth,bottom:y+framed.height}};
 }
 
 // Ground-projected mass: bevels and contact shadows are drawn from the actual

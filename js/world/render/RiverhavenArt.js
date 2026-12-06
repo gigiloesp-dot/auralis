@@ -175,15 +175,15 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
  const lip=(axis,fixed,l,r,z)=>{
   if(l>=r)return;
   const e=axis==='x'?(t,z)=>p(t,fixed,z):(t,z)=>p(fixed,t,z);
-  const a=e(l,z+5),b=e(r,z+5),c=e(r,-9),d=e(l,-9);
+  const raised=z+22,a=e(l,raised),b=e(r,raised),c=e(r,-9),d=e(l,-9);
   const toe=scene.add.graphics().setName('velaron-solid-ward-base-'+axis+'-'+fixed+'-'+l).setDepth(terraceDepth-1);
   objects.push(toe);
   fill(toe,[a,b,c,d],0x746953);
-  for(let z0=-8;z0<z+4;z0+=9){
+  for(let z0=-8;z0<raised;z0+=9){
    for(let j=Math.floor((l-(z0%2)*8)/24);j*24+(z0%2)*8<r;j++){
     const u=Math.max(l,j*24+(z0%2)*8+.58),v=Math.min(r,(j+1)*24+(z0%2)*8-.53);
     if(v<=u)continue;
-    const h=Math.min(z+4,z0+8.45),q=[e(u,z0),e(v,z0),e(v,h),e(u,h)];
+    const h=Math.min(raised,z0+8.45),q=[e(u,z0),e(v,z0),e(v,h),e(u,h)];
     fill(toe,q,cold[Math.floor(hash(j,z0,fixed)*cold.length)]);
     line(toe,[q[2],q[3]],.7,0xd5c4a0,.49);
    }
@@ -199,6 +199,44 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
  if(A.right>=u0&&A.right<u1){
   lip('y',A.right,Math.max(A.top,v0),Math.min(-A.gate,v1),0);
   lip('y',A.right,Math.max(A.gate,v0),Math.min(A.bottom,v1),0);
+ }
+ // The upper curtain wall and the lower wall stand at different levels.
+ // A solid dressed-stone pier ties the two runs together at each level break.
+ for(const v of [A.top,A.bottom]){
+  const u=A.upperEdge+13,half=23;
+  if(u<u0||u>=u1||v<v0||v>=v1)continue;
+  const g=scene.add.graphics().setName('velaron-step-joint-'+v).setDepth(c.x+u+c.y+v+(v<0?-28:23));
+  objects.push(g);
+  const a=u-half,b=u+half,y=v-15,w=v+15,h=124;
+  const footing=(scale,z)=>{
+   const k=half*scale,d=17*scale;
+   return [p(u-k,v-d,z),p(u+k,v-d,z),p(u+k,v+d,z),p(u-k,v+d,z)];
+  };
+  const walls=(bottom,top)=>{
+   fill(g,[bottom[2],bottom[3],top[3],top[2]],0x71624c);
+   fill(g,[bottom[1],bottom[2],top[2],top[1]],0x8c7c61);
+  };
+  walls(footing(1.11,-9),footing(1.02,0));
+  walls(footing(1,0),footing(1,h));
+  for(let row=0;row<12;row++){
+   const j=row*10.4,z=Math.min(h,j+9.75);
+   for(const [which,from,to] of [[0,a,b],[1,y,w]]){
+    const sample=(t,zz)=>which?p(b,t,zz):p(t,w,zz);
+    const cross=(from+to)/2+(row%2?7:-6);
+    for(const [start,end] of [[from,cross-.5],[cross+.5,to]]){
+     const q=[sample(start,j),sample(end,j),sample(end,z),sample(start,z)];
+     const colours=which?stone:cold;
+     fill(g,q,colours[Math.floor(hash(row,Math.round(start),which+v)*colours.length)]);
+     line(g,[q[2],q[3]],.8,0xe2cca0,which?.75:.44);
+    }
+   }
+  }
+  const cap=footing(1.16,h+4);walls(footing(1.1,h-2),cap);fill(g,cap,0xb0a080);
+  line(g,[cap[3],cap[2],cap[1]],1.3,0xe4d2a8,.91);
+  for(const [i,t] of [0.19,.74].entries()){
+   const x=a+(b-a)*t,block=footing(.34,0),q=block.map(pt=>({x:pt.x+p(x,v,h+13).x-p(u,v,0).x,y:pt.y+p(x,v,h+13).y-p(u,v,0).y}));
+   walls(q.map(pt=>({x:pt.x,y:pt.y+10})),q);fill(g,q,i?0xbfaf8d:0xc9b894);
+  }
  }
  const bx=c.x+(A.right+A.outerX+32)/2,by=c.y;
  if(bx>=chunk.x&&bx<chunk.x+chunk.width&&by>=chunk.y&&by<chunk.y+chunk.height){

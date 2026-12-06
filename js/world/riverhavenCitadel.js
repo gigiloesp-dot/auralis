@@ -91,11 +91,12 @@ export function buildRiverhavenCitadel(content,town){
  return {...content,riverhavenCitadel:c,capital:{townId:town.id,x:c.x,y:c.y,halfSize:650},capitalProps:props,capitalClearedScenery:new Set()};
 }
 const posts={
- // Keep the storage and weapon-shop approaches visible before the
- // gateway fades. Both posts sit on the open plaza, off its main lane.
- sella:[194,126],oren:[192,-205],tovis:[319,130],
- 'forest-teleporter':[-269,109],'forest-weaponsmith':[168,-98],
- 'riverhaven-armorsmith':[-302,-190],'vip-merchant-forest':[-215,201]
+ // Three public posts are on separate sides of the lower courtyard.
+ // The storehouse, armor shop, terminal and VIP counter are distributed
+ // along the upper terrace, away from the gate and the stair landing.
+ sella:[240,169],oren:[56,-232],tovis:[-392,204],
+ 'forest-teleporter':[-269,109],'forest-weaponsmith':[453,-342],
+ 'riverhaven-armorsmith':[-307,-224],'vip-merchant-forest':[-179,347]
 };
 export const riverhavenResident=(content,npc)=>{
  const c=citadelFor(content),p=posts[npc.id];

@@ -112,3 +112,15 @@ test('native isometric buildings keep their original aspect and anchor to the ne
  }
  assert.equal(velaronSolidFrame('gatehouse',diamond,{width:500,height:420}),null);
 });
+
+test('fixed services and guards occupy separate visible positions on both levels',()=>{
+ const posts=c.npcs.filter(n=>n.townId==='riverhaven');
+ const life=capitalTownLife(c);
+ const all=[...posts,...life.residents.filter(n=>life.routes.get(n.id)?.kind==='stand')];
+ assert.equal(all.length,9);
+ assert.equal(posts.filter(n=>walkingSurfaceHeight(c,n.x,n.y)>0).length,4);
+ for(const [i,n] of all.entries())for(const k of all.slice(i+1)){
+  const a=projectSurface(n.x,n.y,c),b=projectSurface(k.x,k.y,c);
+  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>110,n.id+' / '+k.id);
+ }
+});

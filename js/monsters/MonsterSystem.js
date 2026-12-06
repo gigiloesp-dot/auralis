@@ -37,7 +37,7 @@ import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
 import {createMonsterAnimation,markMonsterAnimationAttack,resetMonsterAnimation,monsterDeathDuration,paintMonsterAnimation} from './monsterAnimation.js';
 import {calculateDamage,equipmentLifeSteal} from '../combat/combat.js';
-import {isOrdinaryPveEnemy,ordinaryEnemyAttack,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
+import {isOrdinaryPveEnemy,ordinaryEnemyAttack,ordinaryForestAttackMultiplier,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
 import {pveLevelMiss,pveScaledHit,pveReturningIsProtected,pveMitigatedDamage} from '../combat/pveLevelBalance.js';
 import {grantXp} from '../systems/progression.js';
 import {nearestTarget} from '../combat/targeting.js';
@@ -140,7 +140,7 @@ export class MonsterSystem{
   if(!evade){
    if(ordinary){
     const base=source.kind.attack||attack;
-    const adjusted=attack*(ordinaryEnemyAttack(source.kind,base)/base);
+    const adjusted=attack*(ordinaryEnemyAttack(source.kind,base)/base)*ordinaryForestAttackMultiplier(source.kind,this.content);
     const defense=trainedDefense+(magic?gearDefense*.35+(this.hero.stats.intelligence||5)*.4+spec.magicDefense:gearDefense+derivedAttributes(this.hero).defense);
     damage=pveMitigatedDamage(adjusted,defense,armorCurveForLevel(level),level,this.hero.level);
    }else{
@@ -153,6 +153,13 @@ export class MonsterSystem{
   if(this.buffs.aura>now)damage=Math.ceil(damage*.55);
   if(this.buffs.iceWard>0&&this.buffs.guard>now){const absorbed=Math.min(damage,this.buffs.iceWard);damage-=absorbed;this.buffs.iceWard-=absorbed;for(const m of this.monsters)if(distance(m,this.hero)<100)m.slowUntil=now+1500;}
   damage=archerVeilDamage(this.buffs,damage,now);damage=assassinSmokeDamage(this.hero,this.buffs,damage,now);damage=guardBlock(this,damage,now);damage=warriorDamageTaken(this.hero,this.buffs,damage,now,magic,source);damage=paladinDamageTaken(this.hero,this.buffs,damage,now,magic);damage=mageDamageTaken(this.hero,this.buffs,damage,now,magic);damage=cannoneerDamageTaken(this.hero,this.buffs,damage,now,periodic);const beforeDamage=this.hero.hp;this.hero.hp=Math.max(0,beforeDamage-damage);if(this.hero.hp<beforeDamage)this.scene.onHeroDamage?.(beforeDamage-this.hero.hp,source);guardResponse(this,now);if(this.hero.hp<=0){clearPaladinEffects(this.buffs);clearMageEffects(this);clearCannoneerEffects(this);delete this.hero.warriorRhythm;delete this.buffs.warriorIntercept;delete this.buffs.warriorExactAnswer;delete this.buffs.warriorLastStand;for(const m of this.monsters)cancelAur203Tactics(m);}if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();return !cannonEvade;
+ }
+ applyEnemyAffliction(status,now,source){
+  // Poison ticks no longer have an attacker object. Carry the local reduction
+  // in the applied status once so ticks cannot scale it a second time.
+  const scale=ordinaryForestAttackMultiplier(source?.kind,this.content);
+  const applied=status?.type==='poison'&&scale!==1?{...status,damage:(status.damage||1)*scale}:status;
+  applyHeroAffliction(this.hero,applied,now);
  }
  safe(){return (this.content?.towns||Object.values(TOWNS)).some(t=>t.region===this.hero.region&&distance(this.hero,t.spawn||t)<t.safeRadius)||(this.content?.portals||[]).some(p=>p.safeRadius&&distance(this.hero,p)<p.safeRadius);}
  label(x,y,text,color='#fff1a0',{size=14,offsetX=0}={}){
@@ -179,9 +186,9 @@ export class MonsterSystem{
  abilityEffect(config){if(config.kind?.startsWith('stoneGiant-')){drawStoneGiantWarning(this.scene,config,{impact:true});if(/quake|hammer|charge/i.test(config.kind))this.scene.cameras?.main?.shake?.(160,.003);return;}const point=this.view(config.x,config.y),ring=this.scene.add.circle(point.x,point.y,config.radius,config.kind==='blink'?0xb891ed:0xe0b17b,.25).setDepth(this.depth(config.x,config.y)+1);if(this.scene.project)ring.setScale?.(1,.5);this.scene.tweens.add({targets:ring,alpha:0,duration:350,onComplete:()=>ring.destroy()});if(config.kind==='stomp')this.scene.cameras?.main?.shake?.(130,.003);}
  shootHostile(m,shot){const angle=Math.atan2(shot.targetY-shot.y,shot.targetX-shot.x)+(shot.angleOffset||0),p={...shot,vx:Math.cos(angle)*shot.speed,vy:Math.sin(angle)*shot.speed,remaining:shot.range||600,source:m};const screen=this.view(p.x,p.y);p.renderHeight=m.kind.projectileOriginHeight||18;p.stoneBoulder=shot.visual==='stoneBoulder';p.throwDistance=Math.max(1,Math.hypot(shot.targetX-shot.x,shot.targetY-shot.y));p.originHeight=p.renderHeight;p.traveled=0;p.needle=m.kind.projectile==='needle';p.body=(p.stoneBoulder&&this.scene.textures?.exists?.('paintedEnvironment')?this.scene.add.image(screen.x,screen.y-p.renderHeight,'paintedEnvironment','rock').setOrigin(.5).setScale(.065):p.needle?this.scene.add.rectangle(screen.x,screen.y-p.renderHeight,13,2,0xe6d8a7).setRotation(projectAngle(angle)):this.scene.add.circle(screen.x,screen.y-p.renderHeight,shot.magic?6:4,shot.status?.type==='poison'?0x9ac76b:shot.magic?0xb49aeb:0xd5b98a)).setDepth(this.depth(p.x,p.y)+5);this.hostileProjectiles.push(p);return p;}
  removeHostileProjectile(p){if(!this.hostileProjectiles.includes(p))return;p.body.destroy();this.hostileProjectiles=this.hostileProjectiles.filter(q=>q!==p);}
- giantContext(m,now=this.now||0,dt=0,engaged=false){return {monster:m,hero:this.hero,participants:[this.hero],now,dt,engaged,safe:this.safe(),leashRadius:leashRadius(m),collisionRadius:movementProfile(m.kind).collisionRadius,canSee:(a,b)=>this.sight(a,b),canOccupy:(x,y,r)=>this.canOccupy(m,x,y,r),move:(x,y,amount)=>this.move(m,x,y,amount),damage:(attack,magic,status)=>{if(this.hurtHero(attack,now,magic,m)!==false)applyHeroAffliction(this.hero,status,now);},shoot:shot=>this.shootHostile(m,shot),warn:config=>this.warnAbility(config),effect:config=>this.abilityEffect(config),clearProjectile:(p,id)=>{if(p?.source===m&&p.encounterId===id)this.removeHostileProjectile(p);},clearProjectiles:(source,id)=>{for(const p of [...this.hostileProjectiles])if(p.source===source&&p.encounterId===id)this.removeHostileProjectile(p);},onPhase:p=>{m.giantPhase=p.phase;this.label(m.x,m.y,p.names[this.scene.language]||p.names.ru,'#ffd48c');}};}
+ giantContext(m,now=this.now||0,dt=0,engaged=false){return {monster:m,hero:this.hero,participants:[this.hero],now,dt,engaged,safe:this.safe(),leashRadius:leashRadius(m),collisionRadius:movementProfile(m.kind).collisionRadius,canSee:(a,b)=>this.sight(a,b),canOccupy:(x,y,r)=>this.canOccupy(m,x,y,r),move:(x,y,amount)=>this.move(m,x,y,amount),damage:(attack,magic,status)=>{if(this.hurtHero(attack,now,magic,m)!==false)this.applyEnemyAffliction(status,now,m);},shoot:shot=>this.shootHostile(m,shot),warn:config=>this.warnAbility(config),effect:config=>this.abilityEffect(config),clearProjectile:(p,id)=>{if(p?.source===m&&p.encounterId===id)this.removeHostileProjectile(p);},clearProjectiles:(source,id)=>{for(const p of [...this.hostileProjectiles])if(p.source===source&&p.encounterId===id)this.removeHostileProjectile(p);},onPhase:p=>{m.giantPhase=p.phase;this.label(m.x,m.y,p.names[this.scene.language]||p.names.ru,'#ffd48c');}};}
  cancelGiant(m){if(m.giantEncounter)cancelStoneGiantEncounter(m,this.giantContext(m));}
- tickAbility(m,now,dt,engaged){if(m.kind.encounter==='stoneGiant')return tickStoneGiantEncounter(this.giantContext(m,now,dt,engaged));return tickMonsterAbility({monster:m,hero:this.hero,now,dt,engaged,safe:this.safe(),canSee:(a,b)=>this.sight(a,b),canOccupy:(x,y,r)=>this.canOccupy(m,x,y,r),move:(x,y,amount)=>this.move(m,x,y,amount),damage:(attack,magic,status)=>{if(this.hurtHero(attack,now,magic,m)!==false)applyHeroAffliction(this.hero,status,now);},shoot:shot=>this.shootHostile(m,shot),warn:config=>this.warnAbility(config.kind==='stomp'&&m.kind.abilityConfig?.stunOnStomp>0?{...config,kind:'stun'}:config),effect:config=>this.abilityEffect(config)});}
+ tickAbility(m,now,dt,engaged){if(m.kind.encounter==='stoneGiant')return tickStoneGiantEncounter(this.giantContext(m,now,dt,engaged));return tickMonsterAbility({monster:m,hero:this.hero,now,dt,engaged,safe:this.safe(),canSee:(a,b)=>this.sight(a,b),canOccupy:(x,y,r)=>this.canOccupy(m,x,y,r),move:(x,y,amount)=>this.move(m,x,y,amount),damage:(attack,magic,status)=>{if(this.hurtHero(attack,now,magic,m)!==false)this.applyEnemyAffliction(status,now,m);},shoot:shot=>this.shootHostile(m,shot),warn:config=>this.warnAbility(config.kind==='stomp'&&m.kind.abilityConfig?.stunOnStomp>0?{...config,kind:'stun'}:config),effect:config=>this.abilityEffect(config)});}
 
  // Opt-in tactics receive the same physical movement/LOS constraints as the
  // normal AI. Existing kinds return their exact original intent unchanged.
@@ -290,7 +297,7 @@ export class MonsterSystem{
   for(const p of [...this.hostileProjectiles]){
    const next={x:p.x+p.vx*dt,y:p.y+p.vy*dt};p.remaining-=Math.hypot(p.vx*dt,p.vy*dt);
    const blocked=!this.sight(p,next,7),hit=!this.safe()&&segmentDistanceSquared(p,next,this.hero)<21**2;
-   if(blocked||hit||p.remaining<=0||this.hero.hp<=0){if(hit&&!blocked){if(this.hurtHero(p.damage,now,p.magic,p.source)!==false)applyHeroAffliction(this.hero,p.status,now);}this.removeHostileProjectile(p);}else{Object.assign(p,next);p.traveled=(p.traveled||0)+Math.hypot(p.vx*dt,p.vy*dt);if(p.stoneBoulder){const t=Math.min(1,p.traveled/p.throwDistance);p.renderHeight=18+(p.originHeight-18)*(1-t)+Math.sin(t*Math.PI)*35;p.body.rotation=(p.body.rotation||0)+dt*3;}const screen=this.view(p.x,p.y);p.body.setPosition(screen.x,screen.y-(p.renderHeight||18)).setDepth(this.depth(p.x,p.y)+5);}
+   if(blocked||hit||p.remaining<=0||this.hero.hp<=0){if(hit&&!blocked){if(this.hurtHero(p.damage,now,p.magic,p.source)!==false)this.applyEnemyAffliction(p.status,now,p.source);}this.removeHostileProjectile(p);}else{Object.assign(p,next);p.traveled=(p.traveled||0)+Math.hypot(p.vx*dt,p.vy*dt);if(p.stoneBoulder){const t=Math.min(1,p.traveled/p.throwDistance);p.renderHeight=18+(p.originHeight-18)*(1-t)+Math.sin(t*Math.PI)*35;p.body.rotation=(p.body.rotation||0)+dt*3;}const screen=this.view(p.x,p.y);p.body.setPosition(screen.x,screen.y-(p.renderHeight||18)).setDepth(this.depth(p.x,p.y)+5);}
   }
   if(now-this.lastCombat>=10000&&this.hero.hp>0&&now-this.lastRegen>=1000){this.lastRegen=now;const h=this.hero,old=h.hp+h.mp;h.hp=Math.min(h.maxHp,h.hp+Math.max(1,Math.round(h.maxHp*.07)));h.mp=Math.min(h.maxMp,h.mp+Math.max(1,Math.round(h.maxMp*.04)));if(h.hp+h.mp!==old)this.onChange();}
  }
