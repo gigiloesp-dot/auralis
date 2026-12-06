@@ -30,7 +30,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     },[x,y],{timeout:5000});
     await send('touchEnd');
     await p.locator('#minimap').tap();
-    const [mini,full]=await p.evaluate(()=>{
+    const [mini,full,miniStep,fullStep]=await p.evaluate(async()=>{
      const s=Auralis.game.scene.getScene('world'),{canvas,context}=s.minimap,rotate=context.rotate;
      let draw;
      context.rotate=function(...args){
@@ -38,10 +38,15 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
       const {a,b}=this.getTransform();draw=[a*canvas.clientWidth/canvas.width,b*canvas.clientHeight/canvas.height];
      };
      try{s.minimap.update();}finally{context.rotate=rotate;}
-     const {a,b}=s.mapPanel.player.getScreenCTM();return [draw,[a,b]];
+
+     const {a,b}=s.mapPanel.player.getScreenCTM(),{minimapPoint}=await import('/js/ui/Minimap.js'),{point}=s.mapPanel.projection;
+     const h=s.hero,d={x:h.x+Math.cos(s.facing)*100,y:h.y+Math.sin(s.facing)*100};
+     const m=minimapPoint(d,h,canvas.clientWidth/canvas.clientHeight),from=point(h),to=point(d);
+     return [draw,[a,b],[(m.x-60)*canvas.clientWidth,(m.y-60)*canvas.clientHeight],[to.x-from.x,to.y-from.y]];
+
     });
     const target=Math.hypot(x,y);
-    for(const [dx,dy] of [mini,full]){const n=Math.hypot(dx,dy);close(dx/n,x/target);close(dy/n,y/target);}
+    for(const [dx,dy] of [mini,full,miniStep,fullStep]){const n=Math.hypot(dx,dy);close(dx/n,x/target);close(dy/n,y/target);}
     await p.locator('.world-map header button').tap();
    }
    console.log('PASS matching map/canvas bearings for all eight actual joystick directions:',width,height);

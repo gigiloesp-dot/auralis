@@ -4,16 +4,14 @@ import {regionRoads} from '../world/chunkGeometry.js';
 import {roadDisplayWidth} from '../world/render/RoadCurves.js';
 import {climateAt} from '../world/climate.js';
 import {project} from '../world/projection.js';
-import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters,mapPlayerBearing} from '../world/mapPresentation.js';
-// Keep the game camera's directions, but undo its vertical compression to
-// preserve a circular world radius. The minimap follows the player; it does
-// not rotate with the player's heading.
-const minimapVector=(x,y)=>{const p=project(x,y);return {x:p.x,y:2*p.y};};
-export function minimapPoint(point,hero){
- const p=minimapVector(point.x-hero.x,point.y-hero.y);
- return {x:60+p.x/15,y:60+p.y/15};
+import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters,mapSceneBearing} from '../world/mapPresentation.js';
+// Match the camera's ground projection for both the scrolling map and
+// the avatar. CSS aspect compensation also applies to the actual terrain.
+export function minimapPoint(point,hero,aspect=1){
+ const p=project(point.x-hero.x,point.y-hero.y);
+ return {x:60+p.x/15,y:60+p.y*aspect/15};
 }
-export function minimapBearing(x,y){const p=minimapVector(x,y);return Math.atan2(p.y,p.x);}
+export function minimapBearing(x,y,aspect=1){const p=project(x,y);return Math.atan2(p.y*aspect,p.x);}
 function fillPolygon(ctx,points,projectPoint){
  ctx.beginPath();for(const [i,point] of points.entries()){const p=projectPoint(point);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}
  ctx.closePath();ctx.fill();
@@ -25,15 +23,16 @@ export class Minimap{
   const c=this.context,s=this.scene,h=s.hero,content=s.regionContent;if(!c)return;
   c.clearRect(0,0,240,240);c.save();c.scale(2,2);c.beginPath();c.arc(60,60,59,0,Math.PI*2);c.clip();
   const ground=climateAt(content,h.x,h.y)?.color||content.palette?.ground||0x10291e;c.fillStyle='#'+ground.toString(16).padStart(6,'0');c.fillRect(0,0,120,120);
-  const xy=p=>minimapPoint(p,h);
+  const {clientWidth:w,clientHeight:hgt}=this.canvas,aspect=w>0&&hgt>0?w/hgt:1;
+  const xy=p=>minimapPoint(p,h,aspect);
   if(content.dungeon){c.fillStyle='#74705a';for(const {x,y,width,height} of content.walkableRects||[]){
    fillPolygon(c,[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],xy);
   }}
-  else{const water=channelOutline(content,Math.max(0,h.y-900),Math.min(content.height,h.y+900),32,8);if(water.length){c.fillStyle='#4b8cad';fillPolygon(c,water,xy);}}
+  else{const water=channelOutline(content,Math.max(0,h.y-1500),Math.min(content.height,h.y+1500),32,8);if(water.length){c.fillStyle='#4b8cad';fillPolygon(c,water,xy);}}
   c.lineCap='round';c.lineJoin='round';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.strokeStyle=road.accessTrail?'#d5bb86':road.secondary?'#e4c898':'#ffe1a0';c.globalAlpha=road.accessTrail?.65:.9;c.lineWidth=Math.max(1,roadDisplayWidth(road)/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.globalAlpha=1;
   if(content.id!=='desert')for(const b of bridgeLayout(content)){
    const at=xy(b);if(Math.hypot(at.x-60,at.y-60)>64)continue;
-   c.save();c.translate(at.x,at.y);c.rotate(minimapBearing(b.ux,b.uy));c.strokeStyle='#ffdf9f';c.lineWidth=1;c.beginPath();c.moveTo(-4,-2);c.lineTo(4,-2);c.moveTo(-4,2);c.lineTo(4,2);c.moveTo(-3,-3);c.lineTo(-3,3);c.moveTo(3,-3);c.lineTo(3,3);c.stroke();c.restore();
+   c.save();c.translate(at.x,at.y);c.rotate(minimapBearing(b.ux,b.uy,aspect));c.strokeStyle='#ffdf9f';c.lineWidth=1;c.beginPath();c.moveTo(-4,-2);c.lineTo(4,-2);c.moveTo(-4,2);c.lineTo(4,2);c.moveTo(-3,-3);c.lineTo(-3,3);c.moveTo(3,-3);c.lineTo(3,3);c.stroke();c.restore();
   }
   const point=(p,r,color)=>{const at=xy(p);if(Math.hypot(at.x-60,at.y-60)>61+r)return;c.fillStyle=color;c.beginPath();c.arc(at.x,at.y,r,0,Math.PI*2);c.fill();};
   const places=mapPlaces(content,h);for(const p of places){
@@ -53,8 +52,8 @@ export class Minimap{
   c.save();c.font='700 9px system-ui';c.textAlign='center';c.textBaseline='bottom';c.lineWidth=2;c.strokeStyle='#21180fe8';c.fillStyle='#fff0c9';const short=area.length>25?area.slice(0,24)+'…':area;c.strokeText(short,60,97,86);c.fillText(short,60,97,86);c.restore();
   // The rectangular CSS viewport stretches the otherwise square canvas;
   // compensate for that stretch on the screen-facing player symbol only.
-  const angle=mapPlayerBearing(s.facing),{clientWidth:w,clientHeight:hgt}=this.canvas;
-  c.save();c.translate(60,60);if(w>0&&hgt>0)c.scale(1,w/hgt);c.rotate(angle);c.shadowColor='#062b35';c.shadowBlur=3;c.fillStyle='#34edeb';c.strokeStyle='#072e3c';c.lineWidth=1.7;c.beginPath();c.moveTo(9,0);c.lineTo(-6,-5.5);c.lineTo(-3,0);c.lineTo(-6,5.5);c.closePath();c.fill();c.stroke();c.restore();c.restore();
+  const angle=mapSceneBearing(s);
+  c.save();c.translate(60,60);c.scale(1,aspect);c.rotate(angle);c.shadowColor='#062b35';c.shadowBlur=3;c.fillStyle='#34edeb';c.strokeStyle='#072e3c';c.lineWidth=1.7;c.beginPath();c.moveTo(9,0);c.lineTo(-6,-5.5);c.lineTo(-3,0);c.lineTo(-6,5.5);c.closePath();c.fill();c.stroke();c.restore();c.restore();
  }
  destroy(){this.canvas.remove();}
 }

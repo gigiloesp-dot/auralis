@@ -2,7 +2,7 @@
 
 ## Yellow story quests
 
-A short first line appears on the quest card. **Read the story** opens a paged briefing with Back, Next and Skip. Reading isn't an acceptance step: players can take the quest immediately or keep reading without committing. Daily and repeatable quests don't show the story reader.
+A yellow offer shows the NPC’s briefing directly in the quest card, above the objective, reward and Accept. The text scrolls in the same card. Reading is optional and there is no separate reader, extra tap or forced wait. Daily and repeatable quests remain brief.
 
 Thirty authored briefings connect Rivenor, Velaron and Talmeron to witnesses in the North, the dispute at Eldoras and the waterways near Sarvel. Other one-time quests have a short localized briefing. Briefings are independent of quest IDs, mechanics, items, rewards and saved progress.
 
@@ -13,3 +13,7 @@ Each of the eight settlements offers one repeat hunt for the character's current
 ## Forest boss health
 
 The four minibosses and two world bosses in the first overworld region now have 65% of their previous maximum HP (rounded). No changes to their attack, defense, rewards, respawn or to boss health in other regions or instanced content.
+
+## Karos reference
+
+The offer comes directly from the NPC, as in the first-quest flow described in the Karos getting-started guide. Auralis uses its own authored story, layout and controls. None of the other quest kinds gain story screens.

@@ -1,3 +1,4 @@
+import {EQUIPMENT_PREVIEW_NATIVE} from '../assets/equipmentPreviewArt.js';
 import {PaintedActor} from '../characters/PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
 import {createEquipmentPreviewOverlay,equipmentPreviewEffectGeometry,withPreviewBodyOnly} from './EquipmentPreviewEffects.js';
@@ -15,7 +16,7 @@ const drawPreview=(texture,root,baseline)=>{
 // in a transparent, display-list-independent texture. No second art catalogue.
 export class EquipmentPreview{
  constructor(scene,image,status){this.scene=scene;this.image=image;this.status=status;this.generation=0;this.closed=false;this.resources=null;this.overlay=null;}
- release(record=this.resources){if(!record||record.released)return;record.released=true;record.actor?.destroy();record.root?.destroy();record.texture?.destroy();if(this.resources===record)this.resources=null;}
+ release(record=this.resources){if(!record||record.released)return;record.released=true;record.actor?.destroy();record.root?.destroy();record.texture?.destroy();record.art?.release();if(this.resources===record)this.resources=null;}
  clearOverlay(){this.overlay?.remove();this.overlay=null;}
  async refresh(hero){
   this.closed=false;const generation=++this.generation;this.clearOverlay();this.release();const entry=ACTOR_ART[hero.classId];if(!entry||!this.scene.actorTextures)return false;
@@ -24,12 +25,18 @@ export class EquipmentPreview{
   this.image.dataset.previewClass=hero.classId;this.image.dataset.previewStatus='loading';
   const live=()=>!this.closed&&generation===this.generation;
   try{
+   // Only the two armed classes carry a reduced world idle copy. The native
+   // preview atlas is leased once and released with this offscreen draw.
+   if(selected.equipment.weapon&&['warrior','cannoneer'].includes(hero.classId))record.art=scene.actorTextures.acquire(EQUIPMENT_PREVIEW_NATIVE);
    if(!await record.actor.ready||!live())return false;
-   record.actor.update('idle',Math.PI/2,0,{});
+   if(record.art)await record.art.ready;
+   if(!live())return false;
+   const pose={previewNative:true};
+   record.actor.update('idle',Math.PI/2,0,pose);
    const reference=record.actor.layers?.reference;
    if(reference)await Promise.all(Object.values(reference.records).map(r=>r.lease.ready));
    if(!live())return false;
-   const actor=record.actor;actor.update('idle',Math.PI/2,0,{});root.setScale(hero.classId==='mage'?2.43:2.65);
+   const actor=record.actor;actor.update('idle',Math.PI/2,0,pose);root.setScale(hero.classId==='mage'?2.43:2.65);
    const texture=record.texture=scene.add.renderTexture(0,0,320*PREVIEW_RESOLUTION,320*PREVIEW_RESOLUTION);texture.removeFromDisplayList();texture.clear();// Two taller rigs extended beyond the preview crop, even barefoot.
    const baseline=({archer:270,warrior:274,cannoneer:272,mage:280})[hero.classId]??286;
    const host=this.image.parentElement?.classList.contains('equipment-avatar-frame')?this.image.parentElement:null;
@@ -55,7 +62,7 @@ export class EquipmentPreview{
    }
    this.image.src=image.src;
    if(overlay){host.append(overlay);this.overlay=overlay;}
-   this.image.dataset.previewStatus='ready';this.image.dataset.previewEquipment=JSON.stringify(selected.equipment);this.status.hidden=true;
+   this.image.dataset.previewStatus='ready';this.image.dataset.previewEquipment=JSON.stringify(selected.equipment);this.image.dataset.previewSource=actor.sprite.texture.key;this.image.dataset.previewSourceSize=actor.sprite.frame.realWidth+'x'+actor.sprite.frame.realHeight;this.status.hidden=true;
    return true;
   }catch{if(live())this.image.dataset.previewStatus='error';return false;}
   finally{this.release(record);}

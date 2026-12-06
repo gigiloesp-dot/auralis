@@ -1,3 +1,4 @@
+import {EQUIPMENT_PREVIEW_NATIVE} from '../assets/equipmentPreviewArt.js';
 import {CANNONEER_OUTFIT_KEY,CANNONEER_OUTFIT_SLOTS,cannoneerOutfitAPose} from './animations/cannoneerOutfitA.js';
 import {CannoneerStarterWardrobe} from './CannoneerStarterWardrobe.js';
 import {CANNONEER_GAIT_KEY,cannoneerGaitPace,advanceCannoneerGait,cannoneerGaitPose,cannoneerShotPose,cannoneerGaitWardrobePage} from './animations/cannoneerGait.js';
@@ -171,12 +172,16 @@ export class PaintedActor{
   const ability=state==='special'&&pose.skillId&&this.scene.textures.exists(CANNONEER_SKILL_KEY)?cannoneerSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
   const drawn=(armed&&ability)||attack||gait;
   const fitting=armed&&this.scene.textures.exists(CANNONEER_OUTFIT_KEY)?cannoneerOutfitAPose(this.hero.equipment,direction,state,pose.basic?.progress??pose.progress,pose.basic?.impact??pose.impactAt):null;
-  const visual=fitting||drawn;
-  const key=gaitReady?visual.key:this.entry.key,frame=gaitReady?visual.frame:'idle/'+direction;
+  const preview=pose.previewNative&&state==='idle'&&direction==='s';
+  const nativeBare=preview&&!armed&&this.scene.textures.get(this.entry.key).has('idle/s');
+  const nativeArmed=preview&&armed&&this.scene.textures.exists(EQUIPMENT_PREVIEW_NATIVE.key);
+  const visual=nativeArmed?{...drawn,key:EQUIPMENT_PREVIEW_NATIVE.key,frame:fitting?'cannonStarter':'cannonArmed',pixelScale:1}:fitting||drawn;
+  const useGait=gaitReady&&!nativeBare;
+  const key=useGait?visual.key:this.entry.key,frame=useGait?visual.frame:'idle/'+direction;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,gaitReady?visual.baseline:gait.nativeBaseline);
-  const scale=this.entry.scale*(gaitReady?visual.pixelScale??2:1);
-  sprite.setScale(scale,this.entry.scale*(gaitReady?visual.pixelScaleY??visual.pixelScale??2:1));
+  sprite.setOrigin(.5,useGait?visual.baseline:gait.nativeBaseline);
+  const scale=this.entry.scale*(useGait?visual.pixelScale??2:1);
+  sprite.setScale(scale,this.entry.scale*(useGait?visual.pixelScaleY??visual.pixelScale??2:1));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
@@ -185,7 +190,7 @@ export class PaintedActor{
   this.currentFrame=frame;this.poseBank=drawn.bank;this.directionAngle=angle;this.cannoneerGaitPace=pace;
   this.cannoneerMuzzle=armed?(drawn.muzzle??drawn.anchors?.muzzle):null;
   this.cannoneerSkill=ability;
-  const frames=!this.wardrobe?.gpuPipeline&&gaitReady&&drawn.key===CANNONEER_GAIT_KEY?cannoneerGaitWardrobePage(drawn,pace,this.entry.scale,armed):null;
+  const frames=!nativeBare&&!nativeArmed&&!this.wardrobe?.gpuPipeline&&gaitReady&&drawn.key===CANNONEER_GAIT_KEY?cannoneerGaitWardrobePage(drawn,pace,this.entry.scale,armed):null;
   const liveFit=this.wardrobe?.update(fitting?null:drawn.anchors,{direction,armed,frames});
   this.cannoneerPaintedOutfit=!!fitting;
   this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors:drawn.anchors,bakedCannoneer:armed,fittedSlots:fitting?CANNONEER_OUTFIT_SLOTS:liveFit,aimAngle:angle},{rotation:sprite.rotation,y:0,scaleY:1});
@@ -266,26 +271,31 @@ export class PaintedActor{
   const tierTexture=tier&&this.scene.textures.exists(SWORDSMAN_TIER_KEY);
   const clean=tierTexture&&sword?swordsmanTierBodyFrame('clean',sword.frame):null;
   const custom=!!(tierTexture&&(!sword||clean));
-  const sprite=this.sprite,key=clean?.key||(painted?a.key:this.entry.key),frame=clean?.frame||(painted?a.frame:a.bank+'/'+direction);
+  const preview=pose.previewNative&&state==='idle'&&direction==='s';
+  const nativeBare=preview&&!sword&&this.scene.textures.get(this.entry.key).has('idle/s');
+  const nativeArmed=preview&&sword&&this.scene.textures.exists(EQUIPMENT_PREVIEW_NATIVE.key);
+  const native=!!(nativeBare||nativeArmed);
+  const sprite=this.sprite,key=nativeArmed?EQUIPMENT_PREVIEW_NATIVE.key:nativeBare?this.entry.key:clean?.key||(painted?a.key:this.entry.key),
+   frame=nativeArmed?(custom?'swordClean':'swordArmed'):nativeBare?'idle/s':clean?.frame||(painted?a.frame:a.bank+'/'+direction);
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);
   else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,painted?a.baseline:a.nativeBaseline);
-  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,scale=this.entry.scale*(painted?2:1);
-  sprite.setScale(scale*(clean?SWORDSMAN_CLEAN_SCALE_X:1),scale*(1+breath)*(clean?SWORDSMAN_CLEAN_SCALE_Y:1));
+  sprite.setOrigin(.5,painted&&!nativeBare?a.baseline:a.nativeBaseline);
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,scale=this.entry.scale*(painted&&!native?2:1);
+  sprite.setScale(scale*(clean&&!native?SWORDSMAN_CLEAN_SCALE_X:1),scale*(1+breath)*(clean&&!native?SWORDSMAN_CLEAN_SCALE_Y:1));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:state==='attack'&&!sword?pose.basic?.lean||0:0;
   sprite.alpha=1-fall*.35;
   if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!skill)sprite.setTint(0xc9e8ff);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.swordsmanGaitPace=pace;
-  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword||custom,warriorPainted:painted&&!sword?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,warriorSockets:a.anchors,warriorGreatsword:!!sword||custom,warriorPainted:painted&&!sword&&!nativeBare?{key,frame,baseline:a.baseline,pixelScale:2}:null,aimAngle:skill?.bladeAngle??angle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
   if(custom&&this.layers?.reference){
    const limb=this.tierSword??(this.tierSword=new SwordsmanTierSword(this.scene,this.layers.reference));
    const authored=this.swordsmanRefinementGrip||(sword?swordsmanTierSwordPose(sword.frame):null);
    const spriteScale=this.entry.scale*2;
    const grip=authored??{x:a.anchors.rightHand.x/spriteScale,y:a.anchors.rightHand.y/spriteScale,
     angle:skill?.bladeAngle??(direction==='e'||direction==='ne'||direction==='se'?-Math.PI*.78:-Math.PI*.23),near:1,far:1,depth:direction.startsWith('n')?1:0};
-   limb.update({tier,pose:grip,scale:spriteScale,body:sprite,handFrame:clean?swordsmanTierBodyFrame('hands',sword.frame):null});
+   limb.update({tier,pose:grip,scale:spriteScale,body:sprite,handFrame:nativeArmed?{key,frame:'swordHand'}:clean?swordsmanTierBodyFrame('hands',sword.frame):null});
    (this.layers.reference.tierWardrobe||this.layers.reference.tierArmor)?.bringBracersToTop();
   }else this.tierSword?.hide();
  }

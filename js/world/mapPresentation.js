@@ -4,11 +4,10 @@ import {biomeZones} from './biomes.js';
 import {climateAt} from './climate.js';
 import {CATACOMB_ENTRANCES,catacombFloorActions} from '../dungeons/catacombSystem.js';
 import {projectAngle} from './projection.js';
-// The avatar arrow is a screen-space indicator, not a compass heading.
-// Both maps use the same facing as the rendered player, despite having
-// different projections for geography and landmark coordinates.
 export const mapPlayerBearing=facing=>Number.isFinite(facing)?projectAngle(facing):-Math.PI/2;
-// The minimap covers a900-unit radius, but only350 units disclose enemies.
+// Combat can render the avatar facing its target, not its last travel axis.
+export const mapSceneBearing=scene=>Number.isFinite(scene.rig?.lastVisualAngle)?scene.rig.lastVisualAngle:mapPlayerBearing(scene.facing);
+// The minimap shows terrain around the hero, but only 350 units disclose enemies.
 // This is a world-distance rule independent of screen size and streaming margin.
 export const MINIMAP_MONSTER_RADIUS=350;
 export const mapName=(point,language='ru')=>isTeleportService(point)?npcDisplayName(point,language):point.names?.[language]||point.names?.ru||point.name||point.id||'';

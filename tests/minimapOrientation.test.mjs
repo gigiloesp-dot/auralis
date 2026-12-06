@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {Minimap,minimapBearing,minimapPoint} from '../js/ui/Minimap.js';
 import {MapPanel} from '../js/ui/MapPanel.js';
 import {mapPlayerBearing} from '../js/world/mapPresentation.js';
-import {screenDirection} from '../js/world/projection.js';
+import {makeMapProjection} from '../js/ui/RegionMapArt.js';
+import {project,screenDirection} from '../js/world/projection.js';
 import {bridgeLayout,channelOutline} from '../js/world/regionalBridges.js';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
@@ -13,21 +14,22 @@ const center={x:60,y:60};
 const origin={x:1200,y:1500,hp:100};
 const vectors=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
 
-test('all eight joystick directions share minimap orientation and keep equal world distances',()=>{
+test('all eight joystick directions share minimap orientation and match the camera’s ground projection',()=>{
  for(const [x,y] of vectors){
   const axis=screenDirection(x,y);
   const marker={x:origin.x+axis.x*900,y:origin.y+axis.y*900};
   const p=minimapPoint(marker,origin),dx=p.x-60,dy=p.y-60;
   assert.equal(Math.abs(dx)<1e-9?0:Math.sign(dx),x);
   assert.equal(Math.abs(dy)<1e-9?0:Math.sign(dy),y);
-  close(Math.hypot(dx,dy),60);
+  const projected=project(axis.x*900,axis.y*900);
+  close(dx,projected.x/15);close(dy,projected.y/15);
   onBearing(dx,dy,minimapBearing(axis.x,axis.y));
   // A static marker translates opposite the hero's travel on the scrolling map.
   samePoint(minimapPoint(origin,marker),{x:60-dx,y:60-dy});
  }
 });
 
-function recordDraw(scene,clientWidth=120,clientHeight=90){
+function recordDraw(scene,clientWidth=120,clientHeight=120){
  let path=[];
  const draw={fills:[],strokes:[],rotations:[],scales:[],clips:[]};
  const context={clearRect(){},save(){},restore(){},clip(){draw.clips.push(path);},fillRect(){},
@@ -52,7 +54,7 @@ test('outdoor water, roads, bridges, dungeon pins and nearby enemies use the sha
  samePoint(pin,{x:48,y:60});
  samePoint(draw.fills.find(o=>o.style==='#e17d65').path[0],minimapPoint(enemy,origin));
  assert.deepEqual(JSON.parse(draw.canvas.dataset.monsterIds),[enemy.id]);
- const water=channelOutline(content,origin.y-900,content.height<origin.y+900?content.height:origin.y+900,32,8);
+ const water=channelOutline(content,Math.max(0,origin.y-1500),Math.min(content.height,origin.y+1500),32,8);
  samePoint(draw.fills.find(o=>o.style==='#4b8cad').path[0],minimapPoint(water[0],origin));
  const roadStroke=draw.strokes.find(o=>o.style==='#ffe1a0').path;
  samePoint(roadStroke[0],minimapPoint(road.from,origin));
@@ -86,8 +88,13 @@ test('both player arrows point in exactly the eight rendered directions, without
    const miniAngle=draw.rotations.at(-1),compensation=draw.scales.at(-1);
    const miniVisible=[Math.cos(miniAngle)*minimapWidth*compensation.x,Math.sin(miniAngle)*minimapHeight*compensation.y];
    const attrs={},player={dataset:{},setAttribute(k,v){attrs[k]=v;}},coordinates={textContent:''};
-   MapPanel.prototype.updatePlayer.call({scene,player,coordinates,scales:{sx:width/regionContent.width,sy:height/regionContent.height}});
-   assert.match(attrs.transform,new RegExp('^translate\\('+origin.x+' '+origin.y+'\\) scale\\('));
+   const projection=makeMapProjection(regionContent,width,height),at=projection.point(origin);
+   MapPanel.prototype.updatePlayer.call({scene,player,coordinates,projection});
+   assert.ok(attrs.transform.startsWith(`translate(${at.x} ${at.y}) rotate(`));
+   const dest={x:origin.x+axis.x*500,y:origin.y+axis.y*500},p=projection.point(dest),m=minimapPoint(dest,origin,minimapWidth/minimapHeight);
+   for(const [dx,dy] of [[p.x-at.x,p.y-at.y],[(m.x-60)*minimapWidth,(m.y-60)*minimapHeight]]){
+    onBearing(dx,dy,Math.atan2(y,x));assert.ok(dx*x+dy*y>0);
+   }
    assert.deepEqual(player.dataset,{worldX:origin.x,worldY:origin.y});
    assert.equal(coordinates.textContent,'X 1200 / Y 1500');
    const fullAngle=Number(/rotate\(([^)]+)\)/.exec(attrs.transform)[1])*Math.PI/180;
@@ -98,4 +105,12 @@ test('both player arrows point in exactly the eight rendered directions, without
   }
  }
  assert.equal(mapPlayerBearing(undefined),-Math.PI/2);
+});
+
+test('map arrows follow the rendered attack and skill pose, not stale travel facing',()=>{
+ const scene={facing:1,rig:{lastVisualAngle:Math.PI},hero:origin,regionContent:{id:'fixture',width:20000,height:20000,river:false,roads:[]},language:'ru'};
+ close(recordDraw(scene).rotations.at(-1),Math.PI);
+ const player={dataset:{},setAttribute(key,value){this[key]=value;}};
+ MapPanel.prototype.updatePlayer.call({scene,player,coordinates:{},projection:makeMapProjection({width:20000,height:20000},844,390)});
+ assert.match(player.transform,/rotate\(180\)$/);
 });
