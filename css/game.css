@@ -83,3 +83,12 @@ button{touch-action:manipulation}
 
 #notice{bottom:auto;top:12px;max-width:28vw}
 .menu-open .storage-interact{display:none}
+
+/* Approved attack medallion B. Use exact art from the concept sheet; the old
+   inline icon remains visible if the image is unavailable. Same touch target. */
+#actions #attack::before{
+ content:"";position:absolute;inset:-1px;border-radius:50%;pointer-events:none;
+ background-image:url("../assets/ui/attack-button-designs.webp");
+ background-repeat:no-repeat;background-size:383% 127.5%;background-position:49.9% 20%;
+}
+#actions #attack:active::before{filter:brightness(1.2)}
