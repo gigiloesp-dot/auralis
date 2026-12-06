@@ -268,6 +268,12 @@ export class ChunkWorld{
     objects.push(b);continue;
    }
    const arenaEntrance=!c.dungeon&&marker.toRegion==='arena';
+   if(c.arenaFloor&&marker.id==='arena-exit'){
+    b.setData('arenaExit',marker.id);
+    b.add(paintCatacombPortal(s,'arena',{interior:true,direction:'leave'}).setScale(.86));
+    b.add(worldLabel(s,0,-94,named(marker,s.language),{color:'#e2fbff',stroke:'#18232d'}));
+    objects.push(b);continue;
+   }
    const cave=!c.dungeon&&(arenaEntrance||c.dungeons?.includes(marker))?paintDungeonEntrance(s,c.id):null;
    if(cave){b.setData(arenaEntrance?'arenaEntrance':'dungeonEntrance',marker.id);b.add(cave);}
    else b.add([s.add.ellipse(0,0,55,25,0x85cfca,.45),s.add.rectangle(0,-33,40,65,0x394d62).setStrokeStyle(3,0xd5c485),s.add.ellipse(0,-33,26,49,0x51a5bb,.7)]);

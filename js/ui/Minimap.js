@@ -25,7 +25,11 @@ export class Minimap{
   const ground=climateAt(content,h.x,h.y)?.color||content.palette?.ground||0x10291e;c.fillStyle='#'+ground.toString(16).padStart(6,'0');c.fillRect(0,0,120,120);
   const {clientWidth:w,clientHeight:hgt}=this.canvas,aspect=w>0&&hgt>0?w/hgt:1;
   const xy=p=>minimapPoint(p,h,aspect);
-  if(content.dungeon){c.fillStyle='#74705a';for(const {x,y,width,height} of content.walkableRects||[]){
+  if(content.arenaFloor){
+  c.fillStyle='#171821';c.fillRect(0,0,120,120);
+  const a=content.arenaFloor,at=xy(a);c.fillStyle='#62594d';c.strokeStyle='#c8ae7d';c.lineWidth=1;
+  c.beginPath();c.ellipse(at.x,at.y,a.radius/15,a.radius*aspect/30,0,0,Math.PI*2);c.fill();c.stroke();
+ }else if(content.dungeon){c.fillStyle='#74705a';for(const {x,y,width,height} of content.walkableRects||[]){
    fillPolygon(c,[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],xy);
   }}
   else{const water=channelOutline(content,Math.max(0,h.y-1500),Math.min(content.height,h.y+1500),32,8);if(water.length){c.fillStyle='#4b8cad';fillPolygon(c,water,xy);}}

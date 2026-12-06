@@ -1,3 +1,4 @@
+import {paintArenaInterior} from './ArenaInteriorArt.js';
 import {CATACOMB_INTERIORS,DUNGEON_INTERIORS} from './DungeonInteriorThemes.js';
 
 export const DUNGEON_VOID='#100e17';
@@ -14,7 +15,7 @@ function circleLight(ctx,x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r
 function polygon(n,r,angle=0){return Array.from({length:n},(_,i)=>{const a=angle+i*TAU/n;return [Math.cos(a)*r,Math.sin(a)*r];});}
 const fits=(r,x,y)=>x>r.x&&x<r.x+r.width&&y>r.y&&y<r.y+r.height;
 const hits=(c,x,y,w,h,pad=0)=>x+w+pad>=c.x&&y+h+pad>=c.y&&x-pad<=c.x+c.width&&y-pad<=c.y+c.height;
-export function dungeonInteriorStyle(c){return c.dungeon?(c.farmCatacomb?CATACOMB_INTERIORS[c.theme]:DUNGEON_INTERIORS[c.dungeonId]):null;}
+export function dungeonInteriorStyle(c){return c.dungeon?(c.arenaFloor?{id:'round-trial'}:c.farmCatacomb?CATACOMB_INTERIORS[c.theme]:DUNGEON_INTERIORS[c.dungeonId]):null;}
 
 // Sample the rectangular union once per world instance. Only true perimeter
 // edges survive, so no wall or floor seam crosses a room/corridor junction.
@@ -321,6 +322,7 @@ function paintBackdrops(ctx,rooms,rects,chunk,t){
  }
 }
 export function paintDungeonInterior(ctx,content,chunk){
+ if(content.arenaFloor){paintArenaInterior(ctx,content.arenaFloor,chunk,DUNGEON_VOID);return true;}
  const t=dungeonInteriorStyle(content);if(!t)return false;
  const {edges,rooms,rects}=plan(content),envelope=edges
   .filter(e=>hits(chunk,e[0],e[1],e[2]-e[0],e[3]-e[1],80));

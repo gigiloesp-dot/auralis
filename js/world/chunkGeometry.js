@@ -243,6 +243,8 @@ export function describeChunk(content,cx,cy){
  return {key:`${cx},${cy}`,cx,cy,x,y,width,height,decorations,obstacles,npcs:(content.npcs||[]).filter(p=>owned(p,cx,cy)),portals:(content.portals||[]).filter(p=>owned(p,cx,cy)),bridges:bridgeLayout(content).filter(p=>owned(p,cx,cy))};
 }
 export function dungeonFloorContains(content,x,y,radius=12){
+ const floor=content.arenaFloor;
+ if(floor)return Math.hypot(x-floor.x,y-floor.y)+radius<=floor.radius;
  const rects=content.walkableRects||[];
  // Cardinal and diagonal samples reject clipping through room/corridor corners.
  return [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],[radius*.707,radius*.707],[-radius*.707,radius*.707],[radius*.707,-radius*.707],[-radius*.707,-radius*.707]].every(([dx,dy])=>rects.some(r=>x+dx>=r.x&&x+dx<=r.x+r.width&&y+dy>=r.y&&y+dy<=r.y+r.height));

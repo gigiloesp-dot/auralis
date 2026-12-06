@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {makeMapProjection} from '../js/ui/RegionMapArt.js';
 import {MapPanel} from '../js/ui/MapPanel.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS,createDungeonContent} from '../js/dungeons/dungeonData.js';
@@ -34,8 +35,8 @@ test('all 17 dungeon pins project exact landmarks and expose a localized touch/k
     const pins=all.filter(n=>n.attrs.has('data-dungeon-pin')),card=all.find(n=>n.className==='map-dungeon-info');
     assert.equal(pins.length,dungeons.length);assert.equal(card.dataset.selected,'false');
     for(const d of dungeons){
-     const pin=pins.find(n=>n.attrs.get('data-dungeon-pin')===d.id),p=[d.x/content.width*size[0],d.y/content.height*size[1]];
-     assert.equal(pin.attrs.get('transform'),`translate(${p.join(' ')})`);
+     const pin=pins.find(n=>n.attrs.get('data-dungeon-pin')===d.id),p=makeMapProjection(content,...size).point(d);
+     assert.equal(pin.attrs.get('transform'),`translate(${p.x} ${p.y})`);
      assert.equal(pin.attrs.get('role'),'button');assert.equal(pin.attrs.get('tabindex'),'0');
      assert.ok(pin.attrs.get('aria-label').startsWith(d.names[language]));
      assert.equal(pin.children.find(n=>n.tag==='circle').attrs.get('r'),'20');
