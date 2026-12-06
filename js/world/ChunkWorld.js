@@ -27,7 +27,7 @@ import {ENVIRONMENT_ART,environmentFrame} from '../assets/environmentArt.js';
 import {bakeTexture} from '../assets/bakeTexture.js';
 import {biomeZones,paintBiomes,paintLavaPools,paintOasisPools} from './biomes.js';
 import {CHUNK_SIZE,visibleChunkCoordinates,chunkDistance,describeChunk,roadsForChunk,riverBlocked,dungeonFloorContains} from './chunkGeometry.js';
-import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief} from './surface.js';
+import {projectSurface as project,unprojectSurface as unproject,surfaceDepth,paintRelief,createSurfaceGround,chunkHasRelief,projectTerrain} from './surface.js';
 const CHUNK_PREFETCH=500, CHUNK_VISIBLE_GUARD=120, CHUNK_KEEP=700;
 const TREE_CANOPIES=new Set(['oak','pine','cypress','palm','charredTree','snowPine']);
 const CANOPY_CELL=160,canopyCell=(x,y)=>Math.floor(x/CANOPY_CELL)+':'+Math.floor(y/CANOPY_CELL);
@@ -226,7 +226,7 @@ export class ChunkWorld{
     finally{s.textures.remove(overlay);}
    }else bakeTexture(g,sourceKey,data.width,data.height);
   }
-  let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=project(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
+  let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=projectTerrain(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const objects=[ground],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[],propTextures=[];
   for(const d of data.decorations){
    const depth=d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);

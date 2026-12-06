@@ -1,3 +1,4 @@
+import {consolidateNorthBridgeRoads} from './northBridgeApproaches.js';
 import {protectGroundContact} from './trimmedGroundContact.js';
 import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFootprints.js';
 import {rockObstacle,rockDrawDepth} from './rockFootprints.js';
@@ -16,12 +17,13 @@ export function regionRoads(content){
  const main=content.roads||emptyRoads,side=biomeSidePaths(content),access=content.accessPaths||emptyRoads,cached=roadSegmentCache.get(content);
  if(cached&&cached.main===main&&cached.side===side&&cached.access===access)return cached.segments;
  const segments=[...main,...side,...access].flatMap((r,i)=>{const points=r.points||[r.from,r.to];return points.slice(1).map((b,j)=>({id:r.id||`road-${i}-${j}`,from:points[j],to:b,width:r.width||70,secondary:r.secondary===true,...(r.accessTrail?{accessTrail:true,goalId:r.goalId,goalKind:r.goalKind}:{})}));}).filter(r=>r.from&&r.to);
- roadSegmentCache.set(content,{main,side,access,segments});return segments;
+ const merged=consolidateNorthBridgeRoads(content,segments);
+ roadSegmentCache.set(content,{main,side,access,segments:merged,original:segments});return merged;
 }
 // Access trails weave through existing decoration; reserving their corridor
 // would remove trees and change later decoration choices in the same chunk.
 const decorationRoadCache=new WeakMap();
-const decorationRoads=content=>{const roads=regionRoads(content),cached=decorationRoadCache.get(roads);if(cached)return cached;const original=roads.filter(r=>!r.accessTrail);decorationRoadCache.set(roads,original);return original;};
+const decorationRoads=content=>{const roads=regionRoads(content),cached=decorationRoadCache.get(roads);if(cached)return cached;const original=roadSegmentCache.get(content).original.filter(r=>!r.accessTrail);decorationRoadCache.set(roads,original);return original;};
 
 export function roadsForChunk(content,chunk){return regionRoads(content).filter(r=>{const pad=r.width;return Math.max(r.from.x,r.to.x)+pad>=chunk.x&&Math.min(r.from.x,r.to.x)-pad<=chunk.x+chunk.width&&Math.max(r.from.y,r.to.y)+pad>=chunk.y&&Math.min(r.from.y,r.to.y)-pad<=chunk.y+chunk.height;});}
 export const riverX=(content,y)=>(content.river?.baseX??content.width*.58)+Math.sin(y/(content.river?.wavelength||850))*(content.river?.amplitude??48);

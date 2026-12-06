@@ -9,13 +9,14 @@ import {commitQuestChange} from '../js/ui/NpcPanel.js';
 const day=86400000,base=Date.UTC(2026,10,16,12),daily=TASK10_DAILY_QUESTS[0];
 const clock=fn=>{const real=Date.now;let now=base;Date.now=()=>now;try{return fn(v=>now=v);}finally{Date.now=real;}};
 const finish=(hero,q)=>{for(let i=0;i<q.required;i++)recordKill(hero,q.target,{region:q.region,campId:q.targetCampId,speciesId:q.targetSpeciesId});assert.equal(questProgress(hero,q.id).state,'completed');};
-test('all104 original identities,XP,gold,item rewards and claimed prerequisite records survive the149-definition extension',()=>{
+test('all104 original identities, XP, item rewards and claimed prerequisite records survive the149-definition extension',()=>{
  assert.equal(QUESTS.filter(q=>q.repeat!=='unlimited').length,149);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,QUESTS.length);
  // Four shop quest desks deliberately moved offers without changing hand-in or rewards.
  const approvedOfferDesks={north_message:'frostford-weaponsmith',north_dispatch_1:'frostford-armorsmith',ancient_message:'dawncamp-weaponsmith',ancient_dispatch_1:'dawncamp-armorsmith'};
  for(const old of LEGACY_QUESTS){
   const q=questDefinition(old.id);
-  for(const key of ['id','turnInNpcId','xp','gold','reward','requires'])assert.deepEqual(q[key],old[key],old.id+'/'+key);
+  for(const key of ['id','turnInNpcId','xp','reward','requires'])assert.deepEqual(q[key],old[key],old.id+'/'+key);
+  assert.equal(q.gold,old.gold>0?old.gold*100:old.gold,old.id+'/gold');
   assert.equal(q.npcId,Object.hasOwn(approvedOfferDesks,old.id)?approvedOfferDesks[old.id]:old.npcId,old.id+'/npcId');
  }
  const hero=createCharacter({level:42,quests:{forestWolves:{state:'claimed',progress:5}}});assert.equal(questProgress(hero,'forestWolves').state,'claimed');assert.equal(questProgress(hero,'forestFangs').state,'available');assert.equal(acceptQuest(hero,'forestWolves'),false);
@@ -29,7 +30,7 @@ test('six accepted contracts include ready rewards;the seventh cannot mutate the
 });
 test('all eight daily tiers become available only in their seven-level band and reward exactly10HP/5MP once perUTCday',()=>clock(()=>{
  for(const q of TASK10_DAILY_QUESTS){const hero=createCharacter({level:q.level,region:q.region,potions:{hp:3,mp:2}});assert.equal(questProgress(hero,q.id).state,'available');assert.equal(acceptQuest(hero,q.id,q.npcId),true);finish(hero,q);
-  const gold=hero.gold;assert.equal(claimQuest(hero,q.id,q.npcId).ok,true);assert.deepEqual(hero.potions,{hp:13,mp:7});assert.equal(hero.gold-gold,q.gold);assert.equal(questProgress(hero,q.id).state,'claimed');const before=structuredClone(hero);assert.equal(claimQuest(hero,q.id).ok,false);assert.equal(acceptQuest(hero,q.id),false);assert.deepEqual(hero,before);
+  const gold=hero.gold;assert.equal(claimQuest(hero,q.id,q.npcId).ok,true);assert.deepEqual(hero.potions,{hp:13,mp:7});assert.equal(hero.gold-gold,q.gold*100);assert.equal(questProgress(hero,q.id).state,'claimed');const before=structuredClone(hero);assert.equal(claimQuest(hero,q.id).ok,false);assert.equal(acceptQuest(hero,q.id),false);assert.deepEqual(hero,before);
   for(const other of TASK10_DAILY_QUESTS.filter(other=>other!==q))assert.equal(questProgress(hero,other.id).state,'locked');
  }
 }));

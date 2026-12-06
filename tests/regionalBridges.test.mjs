@@ -9,7 +9,7 @@ import {BRIDGE_DESIGNS,paintReferenceBridge} from '../js/world/render/ReferenceB
 import {describeChunk,riverBlocked} from '../js/world/chunkGeometry.js';
 import {projectSurface,walkingSurfaceHeight,terrainSurfaceHeight,unprojectSurface} from '../js/world/surface.js';
 
-for(const [id,count] of [['forest',3],['north',4],['ancient',3],['desert',1]])test(id+': each raised bridge connects dry banks without blocking movement or teleporting the feet',()=>{
+for(const [id,count] of [['forest',3],['north',2],['ancient',3],['desert',1]])test(id+': each raised bridge connects dry banks without blocking movement or teleporting the feet',()=>{
  const c=getRegionContent(id),bs=bridgeLayout(c);assert.equal(bs.length,count);
  const chunks=new Map(),world={content:c,get obstacles(){return [...chunks.values()].flatMap(r=>r.obstacles);}};
  for(const b of bs){
@@ -49,7 +49,7 @@ test('approved bridge references have distinct silhouettes, decking and rail con
  ]);
 });
 
-test('AUR-216: all eleven crossings reject feet beside their painted deck over water',()=>{
+test('AUR-216: all regional crossings reject feet beside their painted deck over water',()=>{
  for(const id of ['forest','north','ancient','desert']){
   const c=getRegionContent(id),bs=bridgeLayout(c);
   for(const b of bs){
@@ -96,4 +96,27 @@ test('AUR-218: two approved bridge sites retain clear approaches to existing tra
   }
  }
  for(const id of ['north','desert'])assert.deepEqual(approvedCrossingPaths(id),[]);
+});
+
+test('North: all four old approaches and camp 072 use one wider, walkable river crossing',()=>{
+ const c=getRegionContent('north'),roads=regionRoads(c),x=8125,y=8175;
+ const crossings=bridgeLayout(c).filter(b=>Math.hypot(b.x-x,b.y-y)<380);
+ assert.equal(crossings.length,1);
+ const [b]=crossings;
+ assert.ok(b.halfDeck>=100,'snow bridge has a genuinely wider deck');
+ assert.ok(Math.hypot(b.x-x,b.y-y)<35,'the bridge stays at the reported junction');
+ const trunk=roads.find(r=>r.id==='north-unified-crossing');
+ for(const id of ['north-road-1','north-road-2','north-road-3','north-basin-trail']){
+  const local=roads.filter(r=>r.id===id&&r.from.x>=7730&&r.to.x<=8530&&r.from.y>7350&&r.to.y<9050);
+  assert.ok(local.some(r=>r.to===trunk.from),id+' joins west bank');
+  assert.ok(local.some(r=>r.from===trunk.to),id+' joins east bank');
+  assert.ok(local.every(r=>Math.max(r.from.x,r.to.x)<=trunk.from.x||Math.min(r.from.x,r.to.x)>=trunk.to.x),id+' does not continue past a shared junction');
+ }
+ for(const v of [0,-54,54])for(let u=-b.halfLength;u<=b.halfLength;u+=6){
+  const p=bridgePoint(b,u,v);
+  assert.equal(riverBlocked(c,p.x,p.y,18),false,'a continuous usable deck lane');
+ }
+ const branch=roads.filter(r=>r.id==='north-unified-bank-link');
+ assert.ok(branch.some(r=>r.to===trunk.to));
+ assert.deepEqual(branch[0].from,roads.find(r=>r.id==='aur205-north-spot-072').from);
 });

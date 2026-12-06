@@ -22,7 +22,9 @@ export function unprojectSurface(x,y,content){let p=unproject(x,y,content.height
 // Camera forward depth: elevation moves a point towards the viewing camera;
 // planar physics/range/saved XY remain untouched by this visual height field.
 export const surfaceDepth=(content,x,y)=>x+y+walkingSurfaceHeight(content,x,y)*Math.SQRT1_2;
-function projectTerrain(x,y,c){const p=project(x,y,c.height);p.y-=terrainSurfaceHeight(c,x,y);return p;}
+// Ground follows terrain relief only. A bridge raises actors and its deck above
+// the ground, never the entire streaming chunk underneath its anchor.
+export function projectTerrain(x,y,c){const p=project(x,y,c.height);p.y-=terrainSurfaceHeight(c,x,y);return p;}
 export function surfaceMesh(content,chunk,step=64){
  const vertices=[],triangles=[];
  // Partial edge chunks need their exact endpoint even when not a multiple64.

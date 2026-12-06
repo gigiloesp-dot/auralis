@@ -34,8 +34,13 @@ const currentLegacyOffers=LEGACY_RUNTIME_QUESTS.map(q=>
  Object.hasOwn(SETTLEMENT_QUEST_OFFER_DESKS,q.id)&&q.turnInNpcId?{...q,npcId:SETTLEMENT_QUEST_OFFER_DESKS[q.id]}:q
 );
 const ordinaryQuests=[...currentLegacyOffers,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS];
-export const REPEAT_QUESTS=makeRepeatQuests(regions,ordinaryQuests);
-export const QUESTS=Object.freeze([...ordinaryQuests,...REPEAT_QUESTS]);
+// Apply the economy change to quest payouts only, once, after comparisons
+// used to author daily and repeatable rewards. Saves still store quest IDs.
+export const QUEST_GOLD_MULTIPLIER=100;
+const withLiveQuestGold=q=>Number.isSafeInteger(q.gold)&&q.gold>0
+ ?Object.freeze({...q,gold:q.gold*QUEST_GOLD_MULTIPLIER}):q;
+export const REPEAT_QUESTS=Object.freeze(makeRepeatQuests(regions,ordinaryQuests).map(withLiveQuestGold));
+export const QUESTS=Object.freeze([...ordinaryQuests.map(withLiveQuestGold),...REPEAT_QUESTS]);
 export const MAX_ACTIVE_QUESTS=6;
 export const dailyQuestViewKey=hero=>dailyEpoch(hero,TASK10_DAILY_QUESTS)+':'+hero.level;
 export const STARTER_QUESTS=Object.freeze(QUESTS.filter(q=>q.id==='forestWolves'));
