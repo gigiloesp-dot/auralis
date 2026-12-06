@@ -1,3 +1,4 @@
+import {citadelCameraWeight} from './riverhavenCitadel.js';
 import {queueAssassinTierArt} from '../characters/AssassinTierProfile.js';
 import {queuePaladinTierArt} from '../characters/PaladinTierProfile.js';
 import {queueMageTierArt} from '../characters/MageTierProfile.js';
@@ -117,6 +118,8 @@ export class WorldScene extends Phaser.Scene{
   if(h.hp>0&&joystickScale>0)this.facing=this.world.move(this.axis,heroNominalSpeed(h.classId,h.speed)*joystickScale*heroScreenPaceFactor(h.classId,this.axis.x,this.axis.y)*heroMovementMultiplier(h,this.playNow)*windRunFactor(h,Math.hypot(this.axis.x,this.axis.y)),dt);
   const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
+  const view=citadelCameraWeight(this.world.content,h.x,h.y);
+  this.cameras.main.setFollowOffset(38*view,79*view);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
   const cast=h.castAnimation,isCasting=cast?.until>this.playNow;
   const basicPose=swing=>({...swing,index:this.basicPoseIndex,cycleId:this.attackCycle.startedAt});

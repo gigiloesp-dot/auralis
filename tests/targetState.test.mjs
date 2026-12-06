@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {TargetState,TARGET_LINGER_MS,isHudCombat,nearestHudThreat} from '../js/combat/targetState.js';
-import {targetPanelBounds} from '../js/ui/TargetPanel.js';
+import {targetPanelBounds,targetPoisonLabel} from '../js/ui/TargetPanel.js';
 const monster=(id,hp=100)=>({id,key:'forest:'+id,alive:true,active:true,hp,maxHp:100,level:4,kind:{names:{en:'Forest wolf'}}});
 const hero={hp:100};
 test('selected target tracks real damage and recovery, replacement removes the old target',()=>{
@@ -70,4 +70,31 @@ test('auto acquisition ignores idle, unseen, out-of-range and returning mobs',()
  const combat=m=>isHudCombat(h,m,m=>m.chase),visible=m=>m!==hidden;
  assert.equal(nearestHudThreat(h,[passive,hidden,returning,far,other,near],combat,visible),near);
  assert.equal(nearestHudThreat(h,[passive,hidden,returning,far],combat,visible),null);
+});
+
+test('living mobs and bosses show the exact remaining poison time in the active locale',()=>{
+ for(const boss of [false,true]){
+  const m=monster('poisoned');m.kind.boss=boss;m.poison={damage:11,next:2000,until:6100,ticks:5};
+  assert.equal(targetPoisonLabel(m,1100),'Яд · 5 с');
+  assert.equal(targetPoisonLabel(m,2100,'en'),'Poison · 4 s');
+  assert.equal(targetPoisonLabel(m,6099,'es'),'Veneno · 1 s');
+  assert.equal(targetPoisonLabel(m,6100),'');
+  assert.equal(targetPoisonLabel({...m,alive:false},1100),'');
+  assert.equal(targetPoisonLabel({...m,hp:0},1100),'');
+  assert.equal(targetPoisonLabel({...m,poison:{...m.poison,magic:true}},1100),'','mage burn shares the slot but is not poison');
+  assert.equal(targetPoisonLabel({...m,poison:{...m.poison,ticks:0}},1100),'');
+  assert.equal(targetPoisonLabel({...m,poison:null},1100),'','consumption or a reset hides it without waiting for the original expiry');
+ }
+});
+test('target replacement discards old poison and obscured targets cannot leak hidden reapplications',()=>{
+ const state=new TargetState(),a=monster('a'),b=monster('b');
+ a.poison={until:2500,ticks:2};state.engage(a,1000);
+ state.update(1200,{hero,monsters:[a,b]});
+ a.poison.until=9900;a.poison.ticks=7;
+ const hidden=now=>state.update(now,{hero,monsters:[a,b],visible:()=>false});
+ assert.equal(targetPoisonLabel(hidden(1300),1300),'Яд · 2 с');
+ assert.equal(targetPoisonLabel(hidden(2500),2500),'');
+ assert.equal(targetPoisonLabel(state.update(2600,{hero,monsters:[a,b]}),2600),'Яд · 8 с');
+ state.engage(b,2700);
+ assert.equal(targetPoisonLabel(state.update(2800,{hero,monsters:[a,b]}),2800),'');
 });

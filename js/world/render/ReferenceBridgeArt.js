@@ -19,7 +19,7 @@ const line=(g,ps,w,c,a=1)=>g.lineStyle(w,c,a).strokePoints(ps,false);
 const dot=(g,p,w,h,c,a=1)=>g.fillStyle(c,a).fillEllipse(p.x,p.y,w,h);
 
 export function paintReferenceBridge(scene,content,b){
- const t=BRIDGE_DESIGNS[b.capitalBridge?'ancient':content.id],wood=t.concept===1,snow=t.concept===3,old=t.concept===5,sand=t.concept===7;
+ const t=b.capitalBridge?{...BRIDGE_DESIGNS.ancient,base:0xa99c80,light:0xe6d6ad,shade:0x5c584a,wall:0x8a8268,cap:0xd3c5a0}:BRIDGE_DESIGNS[content.id],wood=t.concept===1,snow=t.concept===3,old=t.concept===5,sand=t.concept===7;
  const deck=scene.add.graphics().setName(b.id+'-deck').setDepth(-98900),objects=[deck],L=b.halfLength,D=b.halfDeck;
  const H=u=>bridgeDeckHeight(b,u);
  const ground=(u,v,z=0)=>{const q=bridgePoint(b,u,v),p=project(q.x,q.y,content.height);p.y-=terrainSurfaceHeight(content,q.x,q.y)+z;return p;};
@@ -173,9 +173,9 @@ export function paintReferenceBridge(scene,content,b){
     }
     if(i===bays-1)box(g,p,z-3,v-3,5,6,0,wood?23:21,wood?glint:0xe7eff1,wood?oak:t.wall,t.shade);
    }else if(old){
-    const broken=i%6===2?3:i%5===1?6:9;
+    const broken=b.capitalBridge?9:i%6===2?3:i%5===1?6:9;
     box(g,p,a+.3,v-2.7,len-.75,5.4,0,broken,t.cap,t.wall,t.mortar);
-    if(i%3===0||i===bays-1)box(g,p,a-.4,v-3.8,7.2,7.6,0,13,t.cap,t.wall,t.mortar);
+    if(i%3===0||i===bays-1)box(g,p,a-.4,v-3.8,7.2,7.6,0,b.capitalBridge?17:13,t.cap,t.wall,t.mortar);
     if(i%3!==1){const o=p(m,v,broken+.5);dot(g,o,5+random(i)*4,2.5,t.detail,.95);}
    }else{
     box(g,p,a+.15,v-2.9,len-.3,5.8,0,9,t.cap,t.wall,t.mortar);

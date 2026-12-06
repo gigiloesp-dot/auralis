@@ -23,6 +23,16 @@ export function citadelMapGeometry(content){
   island:points([[a.left,a.top],[a.right,a.top],[a.right,a.bottom],[a.left,a.bottom]]),
   bridge:points([[a.right,-a.gate],[a.outerX+32,-a.gate],[a.outerX+32,a.gate],[a.right,a.gate]])};
 }
+// A restrained look-ahead frames the tall roofs as the hero comes up
+// the only bridge. This is purely camera framing, not a zone transition.
+export function citadelCameraWeight(content,x,y){
+ const c=citadelFor(content);if(!c)return 0;
+ const u=x-c.x,v=y-c.y;
+ const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
+ const gate=ease((u-300)/178)*ease((976-u)/150)*ease((245-Math.abs(v))/125);
+ const upper=.68*ease((-120-u)/170)*ease((310-Math.abs(v))/185);
+ return Math.max(gate,upper);
+}
 export function citadelBlocks(content,x,y,radius=0){
  const c=citadelFor(content);if(!c)return false;
  const a=CITADEL,u=x-c.x,v=y-c.y;
@@ -65,10 +75,10 @@ export function buildRiverhavenCitadel(content,town){
   if(Math.abs(y)>=150)add('wall-e-'+i,'capitalWall',a.right,y,28,101,75,'citadel-wall');
  }
  for(const x of [a.left,a.right])for(const y of [a.top,a.bottom])
-  add('tower-'+x+'-'+y,'capitalTower',x,y,72,72,113,'citadel-tower');
- for(const y of [-116,116])add('gate-tower-'+y,'capitalTower',a.right,y,87,74,135,'citadel-tower');
- add('gate','capitalGate',a.right,0,49,164,147,'citadel-open-gate',false);
- add('castle','capitalHouse',-390,0,178,188,102,'citadel-keep');
+  add('tower-'+x+'-'+y,'capitalTower',x,y,72,72,126,'citadel-tower');
+ for(const y of [-116,116])add('gate-tower-'+y,'capitalTower',a.right,y,87,74,159,'citadel-tower');
+ add('gate','capitalGate',a.right,0,49,164,181,'citadel-open-gate',false);
+ add('castle','capitalHouse',-390,0,178,188,126,'citadel-keep');
  for(const [i,[x,y]] of [[352,-313],[130,-325],[308,318],[85,322],[-326,-293],[-317,289],[325,195]].entries())
   add('house-'+i,'capitalHouse',x,y,104,75,51,'cottage-'+i%3);
  for(const [i,x,y] of [[0,330,-132],[1,236,-153],[2,370,145],[3,-200,253],[4,133,227],[5,-204,-231]])

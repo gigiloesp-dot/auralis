@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {CITADEL as A,citadelBlocks,citadelMapGeometry} from '../js/world/riverhavenCitadel.js';
-import {citadelFor} from '../js/world/riverhavenCitadel.js';
+import {citadelCameraWeight,citadelFor} from '../js/world/riverhavenCitadel.js';
 import {worldWalkable,describeChunk,regionRoads} from '../js/world/chunkGeometry.js';
 import {walkingSurfaceHeight,projectSurface,projectTerrain,unprojectSurface} from '../js/world/surface.js';
 import {npcWalkableChecker,npcLineClear,settlementNpcPatrols} from '../js/world/settlementNpcPatrols.js';
@@ -69,4 +69,12 @@ test('all seven service posts and landing are fixed, reachable and preserve NPC 
  for(const {decoration:d} of c.capitalProps){
   assert.ok(describeChunk(c,Math.floor(d.x/512),Math.floor(d.y/512)).decorations.some(p=>p.id===d.id));
  }
+});
+
+test('scenic framing is local to the approach and upper courtyard and leaves other maps unchanged',()=>{
+ assert.equal(citadelCameraWeight(c,x+655,y),1);
+ assert.ok(citadelCameraWeight(c,x-300,y)>.6);
+ assert.equal(citadelCameraWeight(c,x+655,y+300),0);
+ assert.equal(citadelCameraWeight(c,x+1000,y),0);
+ assert.equal(citadelCameraWeight(getRegionContent('north'),x+655,y),0);
 });

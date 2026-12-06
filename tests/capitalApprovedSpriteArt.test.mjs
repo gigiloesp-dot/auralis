@@ -12,6 +12,14 @@ test('approved sprites use four small WebP images per selected city and every la
  }
  for(const region of Object.keys(CAPITAL_SPRITE_REGIONS)){
   const c=getRegionContent(region),counts={};
+  // Velaron uses its own two-level masonry, with the original cottages
+  // as accents. The doorway is intentionally open, not a blocking sprite.
+  if(c.riverhavenCitadel){
+   const keep=c.capitalProps.find(p=>p.decoration.style==='citadel-keep');
+   assert.ok(keep);assert.equal(capitalSpriteVariant(region,keep.decoration),null);
+   assert.deepEqual(keep.decoration.groundFootprint,keep.obstacle.polygons[0]);
+   continue;
+  }
   for(const {decoration:d,obstacle:b} of c.capitalProps){
    const variant=capitalSpriteVariant(region,d);
    assert.ok(variant&&CAPITAL_SPRITE_ART['capital-sprite-'+region+'-'+variant]);counts[variant]=(counts[variant]||0)+1;

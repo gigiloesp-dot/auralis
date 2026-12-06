@@ -233,7 +233,7 @@ export class ChunkWorld{
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=projectTerrain(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
   const propTextures=[],objects=[ground,...paintCitadelFloors(s,c,data,key,propTextures)],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[];
   for(const d of data.decorations){
-   const depth=d.style==='citadel-open-gate'?surfaceDepth(c,d.x+60,d.y):d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
+   const depth=d.style==='citadel-open-gate'?surfaceDepth(c,d.x+60,d.y):d.style==='citadel-keep'?surfaceDepth(c,d.x+98,d.y):d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
    if(d.kind.startsWith('capital')&&d.groundFootprint){
     const architecture=paintCapitalArchitecture(s,c,d,depth,`capital-art-${key}-${propTextures.length}`);
     if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'){occluders.push(prop);this.cityRuins.add(prop);}}

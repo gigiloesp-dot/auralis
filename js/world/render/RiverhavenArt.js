@@ -67,6 +67,31 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
   tiles(a,d,top,Math.min(bottom,-A.stairHalf),0,false);
   tiles(a,d,Math.max(top,A.stairHalf),bottom,0,false);
   tiles(Math.max(left,A.stairFoot),right,top,bottom,0,false);
+  // Worn brass inlay at the market and upper hall; clip every piece
+  // to the current floor tile so streamed chunk boundaries stay seamless.
+  for(const [u,v,z,r] of [[145,0,0,54],[-255,0,A.levelHeight,68]]){
+   const emit=(a,b,color,width,opacity)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1];let mn=0,mx=1;
+    for(const [value,delta,lo,hi] of [[a[0],dx,left,right],[a[1],dy,top,bottom]]){
+     if(!delta){if(value<lo||value>hi)return;}
+     else{const loT=(lo-value)/delta,hiT=(hi-value)/delta;
+      mn=Math.max(mn,Math.min(loT,hiT));mx=Math.min(mx,Math.max(loT,hiT));}
+    }
+    if(mn>=mx)return;
+    const project=t=>{const q=p(a[0]+dx*t,a[1]+dy*t,z+.25);return bake?{x:q.x-ox,y:q.y-oy}:q;};
+    line(g,[project(mn),project(mx)],width,color,opacity);
+   };
+   for(const [k,col,w] of [[1,0x4e493c,2.4],[.97,0xcdab69,1.35],[.84,0xa89366,.82]]){
+    const points=Array.from({length:25},(_,i)=>[u+Math.cos(i*Math.PI/12)*r*k,v+Math.sin(i*Math.PI/12)*r*k]);
+    for(let i=1;i<points.length;i++)emit(points[i-1],points[i],col,w,.82);
+   }
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,pt=(d,b=0)=>[u+Math.cos(a+b)*r*d,v+Math.sin(a+b)*r*d];
+    emit(pt(.12),pt(.78),0xe1bb74,1.44,.88);
+    emit(pt(.78),pt(.24,-.25),0xb08f56,.94,.85);
+    emit(pt(.78),pt(.24,.25),0xb08f56,.94,.85);
+   }
+  }
   if(bake){
    const texture=key+'-riverhaven-floor';
    g.generateTexture(texture,Math.ceil(Math.max(...corners.map(p=>p.x)))-ox+2,Math.ceil(Math.max(...corners.map(p=>p.y)))-oy+2);
@@ -82,6 +107,11 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
     const z=row*A.levelHeight/5,zh=(row+1)*A.levelHeight/5-.65;
     const q=[p(A.upperEdge,lo,z),p(A.upperEdge,hi,z),p(A.upperEdge,hi,zh),p(A.upperEdge,lo,zh)];
     fill(wall,q,cold[Math.floor(hash(j,row,8)*cold.length)]);line(wall,[q[2],q[3]],.9,0xc0b796,.48);
+   }
+   for(let i=Math.ceil(v0/45);i*45+41<=v1;i++){
+    const v=i*45,span=32,z=A.levelHeight;
+    const q=[p(A.upperEdge,v+4,4),p(A.upperEdge,v+span+4,4),...Array.from({length:11},(_,n)=>p(A.upperEdge,v+4+span*(1-n/10),15+Math.sin(n*Math.PI/10)*(z-23)))];
+    fill(wall,q,0x302d28,.40);line(wall,q.slice(1).concat(q[0]),2,0xa89977,.80);
    }
    line(wall,[p(A.upperEdge,v0,A.levelHeight+1),p(A.upperEdge,v1,A.levelHeight+1)],3,0xd7c8a4,.94);
   }
@@ -106,6 +136,11 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
     const z1=zz(a),z2=zz(d);
     fill(g,[p(a,edge,z1),p(d,edge,z2),p(d,edge,z2+13),p(a,edge,z1+13)],0x837a5e);
     line(g,[p(a,edge,z1+13),p(d,edge,z2+13)],3,0xd3c098);
+    for(let j=Math.ceil(a/20);j*20<=d;j++){
+     const x=j*20,z=zz(x),w=Math.min(d,x+6);if(w<=x)continue;
+     const q=[p(x,edge,z),p(w,edge,zz(w)),p(w,edge,zz(w)+17),p(x,edge,z+17)];
+     fill(g,q,0xafa180);line(g,[q[2],q[3]],1.3,0xd9c298);
+    }
    }
   }
  }

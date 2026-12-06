@@ -1,6 +1,6 @@
 export const TARGET_LINGER_MS=4000;
 const alive=monster=>!!monster&&monster.alive!==false&&Number.isFinite(monster.hp)&&monster.hp>0;
-const snapshot=monster=>({id:monster.id,key:monster.key,type:monster.type,kind:monster.kind,name:monster.name,level:monster.level,hp:monster.hp,maxHp:monster.maxHp,alive:true});
+const snapshot=monster=>({id:monster.id,key:monster.key,type:monster.type,kind:monster.kind,name:monster.name,level:monster.level,hp:monster.hp,maxHp:monster.maxHp,alive:true,poison:monster.poison&&!monster.poison.magic?{until:monster.poison.until,ticks:monster.poison.ticks}:undefined});
 // Keep live combat targets, including evasive ranged mobs, within local range.
 const COMBAT_HUD_RANGE=480;
 export function isHudCombat(hero,monster,isCombatHot){
