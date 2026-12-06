@@ -120,7 +120,7 @@ export class WorldScene extends Phaser.Scene{
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
   const cast=h.castAnimation,isCasting=cast?.until>this.playNow;
   const basicPose=swing=>({...swing,index:this.basicPoseIndex,cycleId:this.attackCycle.startedAt});
-  const aimAt=m=>m?Math.atan2(m.y-h.y,m.x-h.x):this.facing;
+  const aimAt=m=>h.classId==='cannoneer'?this.facing:m?Math.atan2(m.y-h.y,m.x-h.x):this.facing;
   let swing=this.attackCycle.state(this.playNow);
   if(h.hp>0&&!stunned&&swing.impact){
    const target=this.monsters.basicAttackTarget(this.playNow);
@@ -128,7 +128,11 @@ export class WorldScene extends Phaser.Scene{
     this.attackFacing=aimAt(target);if(h.classId==='paladin')this.basicPoseIndex=this.monsters.combo;
     // Launch from the impact pose's actual bow, staff or barrel socket, not
     // the previous animation frame (which may face the travel direction).
-    if(!isCasting&&['archer','mage','cannoneer'].includes(h.classId))this.rig.update(0,this.axis,basicPose(swing),projectAngle(this.attackFacing));
+    if(!isCasting&&['archer','mage','cannoneer'].includes(h.classId)){
+     const impactPose=basicPose(swing);
+     if(h.classId==='cannoneer')impactPose.progress=swing.impactAt;
+     this.rig.update(0,this.axis,impactPose,projectAngle(this.attackFacing));
+    }
     this.monsters.attack(this.playNow,target);
    }
   }
@@ -139,7 +143,8 @@ export class WorldScene extends Phaser.Scene{
    this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
   }
   const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index,skillId:cast.skillId}:basicPose(swing);
-  if(h.hp>0)this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:isCasting?(cast.facing??this.facing):this.facing),travelDistance);
+  const poseFacing=isCasting?(cast.facing??this.facing):swing.active&&h.classId!=='cannoneer'?this.attackFacing:this.facing;
+  if(h.hp>0)this.rig.update(dt,this.axis,pose,projectAngle(poseFacing),travelDistance);
   this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
   if(h.hp<=0){

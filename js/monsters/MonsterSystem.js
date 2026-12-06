@@ -329,8 +329,12 @@ export class MonsterSystem{
  attack(now,target){
   if(isMonsterStunned(this.hero,now)||this.hero.hp<=0)return false;
   const spec=combatSpec(this.hero.classId),m=target===undefined?this.basicAttackTarget(now):target;if(!m)return false;
-  this.select(m,now);this.scene.facing=Math.atan2(m.y-this.hero.y,m.x-this.hero.x);this.combo=(this.combo+1)%3;
-  const cannon=this.hero.classId==='cannoneer',moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
+  const cannon=this.hero.classId==='cannoneer';
+  this.select(m,now);
+  // The cannoneer keeps the last player-directed facing on basic attacks.
+  if(!cannon)this.scene.facing=Math.atan2(m.y-this.hero.y,m.x-this.hero.x);
+  this.combo=(this.combo+1)%3;
+  const moving=this.scene.heroMovedThisFrame??(Math.hypot(this.scene.axis?.x||0,this.scene.axis?.y||0)>.08);
   const handlingMiss=this.hero.level!==m.kind.level?0:cannon?cannoneerMissChance(this.hero,spec.missChance??.05,moving):spec.missChance??.05;
   if(handlingMiss>0&&Math.random()<handlingMiss&&!(this.buffs.focus>now)){this.label(m.x,m.y,'·');return true;}
   if(cannon){
