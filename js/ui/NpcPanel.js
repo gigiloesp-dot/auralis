@@ -1,3 +1,4 @@
+import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from '../quests/questReturnNpc.js';
@@ -60,8 +61,8 @@ export class NpcPanel{
   npc=this.residents().find(n=>n.id===npc.id);if(!npc)return;
   this.scene.closePanels?.(this);this.scene.interactions?.hide();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.controls?.reset?.();
   this.scene.inventoryPanel?.close();this.scene.characterPanel?.close();this.scene.skillsPanel?.close();this.npc=npc;
-  const openShop=!!npcShopCategory(npc);this.tab=isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;
-  if(recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.renderFromTop();
+  const vip=isVipMerchant(npc),openShop=!!npcShopCategory(npc);this.tab=vip?'vip':isNpcTeleporter(npc)?'travel':openShop?'shop':npc.appearanceId&&!roles(npc).includes('questGiver')?'info':'quest';this.opened=true;this.button.hidden=true;this.journal.hidden=true;this.root.hidden=false;
+  if(!vip&&recordEvent(this.scene.hero,'talk',{npcId:npc.id,region:this.scene.hero.region}))this.scene.save();if(!vip&&!openShop&&!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).some(q=>questProgress(this.scene.hero,q.id).state==='completed'&&questTurnInNpcId(q)===npc.id))this.tab='quest';this.renderFromTop();
  }
  renderFromTop(){this.render();this.root.scrollTop=0;}
  close(){this.opened=false;this.root.scrollTop=0;this.messageUntil=0;this.root.hidden=true;}
@@ -69,6 +70,10 @@ export class NpcPanel{
  render(message=''){
   if(!this.npc)return;this.dailyViewKey=dailyQuestViewKey(this.scene.hero);const t=this.t,npc=this.npc;this.root.className='npc-panel'+(isNpcTeleporter(npc)?' npc-travel-only':'');this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)),this.action(t.close,()=>this.close()));this.root.append(heading);
+  if(isVipMerchant(npc)){
+   this.root.append(element('p',t.vipEmpty,'npc-dialogue npc-vip-empty'));
+   return;
+  }
   const residents=this.residents();if(residents.length>1&&!isNpcTeleporter(npc)){const label=element('label',t.nearby,'npc-selector'),select=element('select');for(const resident of residents){const option=element('option',this.name(resident));option.value=resident.id;select.append(option);}select.value=npc.id;select.onchange=()=>this.show(residents.find(n=>n.id===select.value));label.append(select);this.root.append(label);}
   const tabs=element('div','','npc-tabs'),tradeTabs=TRADE_TABS[this.language]||TRADE_TABS.ru;
   const isShop=!!npcShopCategory(npc),hasQuests=!isNpcTeleporter(npc)&&questsForNpc(this.scene.hero,npc.id).length>0;

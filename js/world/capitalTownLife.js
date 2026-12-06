@@ -1,3 +1,4 @@
+import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {CAPITAL_LOCATIONS} from './capitalLocations.js';
 import {npcWalkableChecker,npcLineClear,settlementNpcPatrols} from './settlementNpcPatrols.js';
 import {CHUNK_SIZE} from './chunkGeometry.js';
@@ -49,7 +50,8 @@ function build(content){
  const movingNamed=originals.filter(n=>named.get(n.id)?.kind!=='stand'&&named.get(n.id)?.speed>0).length;
  // Keep a third of the previous ambient budget, including the two
  // conversation spots. Named residents and their routes are not part of it.
- const previousWalkers=Math.max(3,Math.round((.6*(originals.length+2)-movingNamed)/.4));
+ const budgetNamed=originals.filter(n=>!isVipMerchant(n)).length;
+ const previousWalkers=Math.max(3,Math.round((.6*(budgetNamed+2)-movingNamed)/.4));
  const residentLimit=Math.round((previousWalkers+2)/3);
  const add=(point,kind,points,speed,offset=0,facingAt)=>{
   const i=residents.length,appearanceId=appearances[content.id][i%appearances[content.id].length];

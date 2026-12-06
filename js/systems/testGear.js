@@ -7,6 +7,7 @@ import {Save} from './save.js';
 import {createCharacter} from '../characters/Character.js';
 
 const TEST_HOST='auralis-master-test.alertpine18.chatgpt.site';
+export const TEST_GOLD_AMOUNT=100000;
 export const isGearTestHost=(hostname=globalThis.location?.hostname)=>hostname===TEST_HOST;
 function eligible(hero,def){
  return !!def?.slot&&EQUIPMENT_SLOTS.includes(def.slot)&&canEquip(def,hero);
@@ -29,6 +30,13 @@ export function testGearPatch(hero,id,rarity){
  const fork={inventory:[...hero.inventory]};
  if(!addItem(fork,item))return {error:'full'};
  return {patch:{inventory:fork.inventory}};
+}
+// In-place grants use commitGearTest: exact host, active slot, first checkpoint
+// and rollback on a failed save, just like gear and level grants.
+export function testGoldPatch(hero){
+ const gold=hero.gold;
+ if(!Number.isSafeInteger(gold)||gold<0||gold>Number.MAX_SAFE_INTEGER-TEST_GOLD_AMOUNT)return {error:'invalid'};
+ return {patch:{gold:gold+TEST_GOLD_AMOUNT}};
 }
 const testKey=slot=>Save.key(slot)+'_master_test_gear_checkpoint';
 const currentSave=(scene)=>!scene?.closed&&scene?.hero&&Number.isInteger(scene.saveSlot)&&scene.saveSlot===Save.activeSlot;
@@ -60,7 +68,9 @@ export function commitGearTest(scene,change,storage=globalThis.localStorage){
  if(!ensureCheckpoint(scene,storage))return 'save';
  const before=Object.fromEntries(Object.keys(patch).map(key=>[key,scene.hero[key]]));
  Object.assign(scene.hero,patch);
- if(!scene.save()){
+ let saved=false;
+ try{saved=scene.save();}catch{}
+ if(!saved){
   Object.assign(scene.hero,before);
   return 'save';
  }

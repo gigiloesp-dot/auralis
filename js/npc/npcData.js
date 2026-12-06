@@ -1,9 +1,10 @@
+import {VIP_MERCHANT_ROLE,VIP_MERCHANTS} from './settlementVipMerchants.js';
 import {SETTLEMENT_TELEPORTERS} from './settlementTeleporters.js';
 import {relocatedCapitalResident} from '../world/capitalLocations.js';
 import {TOWNS} from '../world/towns.js';
 import {TASK10_NPCS} from './task10NpcData.js';
 import {LEGACY_STOCK_TIERS,SETTLEMENT_GEAR_SHOPS} from './settlementShops.js';
-export const NPC_ROLES=Object.freeze(['merchant','questGiver','storage','resident','specialMerchant','teleporter','dailyGiver','story']);
+export const NPC_ROLES=Object.freeze(['merchant','questGiver','storage','resident','specialMerchant','teleporter','dailyGiver','story',VIP_MERCHANT_ROLE]);
 const npc=(id,townId,dx,dy,roles,names,minLevel,maxLevel,shopCategory)=>{
  const town=TOWNS[townId];
  return Object.freeze({id,townId,region:town.region,x:town.x+dx,y:town.y+dy,name:names.ru,names:Object.freeze(names),role:roles[0],roles:Object.freeze(roles),level:minLevel,minLevel,maxLevel,...(shopCategory?{shopCategories:Object.freeze([shopCategory])}:{}),...(id==='tera'?{additionalGearTiers:Object.freeze([LEGACY_STOCK_TIERS.starterMira])}:{})});
@@ -33,6 +34,6 @@ export const LEGACY_NPCS=Object.freeze([
 ]);
 export const RELEASE29_NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
 export const PRE_RELOCATION_NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS,...SETTLEMENT_GEAR_SHOPS]);
-export const NPCS=Object.freeze(PRE_RELOCATION_NPCS.map(relocatedCapitalResident));
+export const NPCS=Object.freeze([...PRE_RELOCATION_NPCS.map(relocatedCapitalResident),...VIP_MERCHANTS]);
 export const STARTER_NPCS=Object.freeze(NPCS.filter(npc=>npc.townId==='forestVillage'));
 export const getRegionNpcs=region=>NPCS.filter(npc=>npc.region===region);

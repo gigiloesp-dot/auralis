@@ -1,3 +1,4 @@
+import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {CHUNK_SIZE,describeChunk,riverBlocked} from './chunkGeometry.js';
 import {blocksPoint} from '../combat/geometry.js';
 
@@ -59,7 +60,8 @@ function settlementCircuit(area,post,clear){
  return null;
 }
 function buildPlan(c){
- const result=new Map(),npcs=c.npcs||[],towns=c.towns||[];
+ const result=new Map(),npcs=(c.npcs||[]).filter(npc=>!isVipMerchant(npc)),towns=c.towns||[];
+ for(const npc of c.npcs||[])if(isVipMerchant(npc))result.set(npc.id,{kind:'stand',points:[npc],phase:0,speed:0});
  if(c.dungeon||c.arena||!npcs.length||!towns.length)return result;
  const walkable=npcWalkableChecker(c);
  for(const town of towns){

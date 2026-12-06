@@ -8,7 +8,7 @@ import {NPC_ART} from '../js/assets/npcArt.js';
 import {npcWalkRig} from '../js/characters/npcGait.js';
 
 const formerAmbient={forest:9,north:13,ancient:11,desert:13};
-const namedCounts={forest:20,north:13,ancient:11,desert:7};
+const namedCounts={forest:21,north:14,ancient:12,desert:8};
 for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital keeps one third of ambient residents without changing named NPCs',()=>{
  const c=getRegionContent(id),before=structuredClone(c.npcs),old=c.npcs.filter(n=>n.townId===spec.townId);
  const namedRoutes=structuredClone(settlementNpcPatrols(c));

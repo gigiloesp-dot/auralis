@@ -1,3 +1,4 @@
+import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {relocateCapital} from './capitalLocations.js';
 import {addCapital} from './capitalLayout.js';
 import {approvedCrossingPaths} from './approvedCrossings.js';
@@ -128,7 +129,10 @@ export function getRegionContent(id='forest'){
   const dungeonApproachIds=new Set((access?.paths||[]).filter(p=>p.goalKind==='dungeon').map(p=>p.goalId));
   // Monster paths are unchanged. The former roadside dungeon stubs should
   // no longer announce entrances or terminate at empty clearings.
-  expandedActiveCache.set(id,addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},getRegionNpcs(id),regionTravelReceivers(id)),LIVE_DUNGEONS));
+  const npcs=getRegionNpcs(id);
+  const capital=addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},npcs.filter(npc=>!isVipMerchant(npc)),regionTravelReceivers(id)),LIVE_DUNGEONS);
+  // Fit the capital using its original residents: these shops do not move walls, roads or spawns.
+  expandedActiveCache.set(id,{...capital,npcs});
  }
  return expandedActiveCache.get(id);
 }

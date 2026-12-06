@@ -1,3 +1,4 @@
+import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {capitalTownLife} from './capitalTownLife.js';
 import {ROAD_ART_KEY,ROAD_STYLES,roadDisplayWidth} from './render/RoadAppearance.js';
 import {propCoversHero} from './propVisibility.js';
@@ -229,8 +230,9 @@ export class ChunkWorld{
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of [...data.npcs,...(capitalTownLife(c).chunks.get(cx+','+cy)||[])]){
    const pose=this.npcPose(npc),p=project(pose.x,pose.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,pose.x,pose.y));
-   const torso=s.add.ellipse(0,-24,23,34,npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);
-   const nameLabel=npc.ambient?null:s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:'11px',color:'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
+   const vip=isVipMerchant(npc);
+   const torso=s.add.ellipse(0,-24,23,34,vip?0x8e527c:npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);
+   const nameLabel=npc.ambient?null:s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:vip?'12px':'11px',fontStyle:vip?'bold':'normal',color:vip?'#ffcd68':'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
    if(nameLabel)nameLabel.npcLabelId=npc.id;
    b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,...(nameLabel?[nameLabel]:[])]);
    const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);
