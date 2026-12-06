@@ -1,3 +1,4 @@
+import {citadelMapGeometry} from '../world/riverhavenCitadel.js';
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
 import {regionRoads} from '../world/chunkGeometry.js';
@@ -51,6 +52,9 @@ export class MapPanel{
   for(const r of c.accessPaths||[])if(r.goalKind==='catacomb'){
    create('polyline',{points:r.points.map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:'#ffe1a5','stroke-width':Math.max(roadDisplayWidth(r),1.25/scale),opacity:.83,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':'true','data-map-kind':'road','data-map-id':r.id,'pointer-events':'none'},geography);
   }
+  const citadel=citadelMapGeometry(c);
+  if(citadel)for(const [part,fill] of [['moat','#427e94'],['island','#b8a887'],['bridge','#dac596']])
+   create('polygon',{points:citadel[part].map(p=>p.x+','+p.y).join(' '),fill,'data-map-kind':'citadel-'+part},geography);
   if(c.id!=='desert')for(const b of bridgeLayout(c)){
    const at=point(b),end=point({x:b.x+b.ux,y:b.y+b.uy}),angle=Math.atan2(end.y-at.y,end.x-at.x)*180/Math.PI;
    create('path',{d:'M-5-2H5M-5 2H5M-4-4V4M4-4V4',transform:`translate(${at.x} ${at.y}) rotate(${angle})`,fill:'none',stroke:'#ffdf9f','stroke-width':1.25,'data-map-crossing':b.id,'pointer-events':'none'},svg);
@@ -97,7 +101,7 @@ export class MapPanel{
   if(capital)lettering.push(capitalArea?{...capitalArea,kind:'area',capitalId:capital.id,x:capital.x,y:capital.y}:{...capital,kind:'place-label',capitalId:capital.id});
   for(const p of places){
    marker(p,p.mapKind);
-   const colocatedArrival=capital&&p.mapKind==='receiver'&&Math.hypot(p.x-capital.x,p.y-capital.y)<1;
+   const colocatedArrival=capital&&p.mapKind==='receiver'&&Math.hypot(p.x-capital.x,p.y-capital.y)<(c.riverhavenCitadel?130:1);
    if(p!==capital&&!colocatedArrival&&['town','portal','receiver','teleporter'].includes(p.mapKind)&&!areas.some(a=>coversPlace(a,p)))lettering.push({...p,kind:'place-label'});
   }
   for(const a of areas)if(a!==capitalArea)lettering.push({...a,kind:'area'});

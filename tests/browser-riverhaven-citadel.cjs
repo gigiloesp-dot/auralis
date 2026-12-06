@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict');
+const {mkdirSync}=require('node:fs');
+const path=require('node:path');
+const output=path.resolve('work/browser/riverhaven');mkdirSync(output,{recursive:true});
+const {chromium,devices}=require('playwright');
+const {launchOptions,startServer}=require('./browserHarness.cjs');
+(async()=>{let b;const s=await startServer();try{
+ b=await chromium.launch({...launchOptions,args:[...launchOptions.args,'--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const p=await b.newPage({...devices['Pixel 7'],viewport:{width:844,height:390}}),errors=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+ await p.goto(s.url);await p.locator('[data-menu-action=new]').tap();await p.locator('input').fill('RiverhavenQA');await p.locator('.menu-content>button.primary').tap();
+ await p.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.world?.chunkWorld&&document.querySelector('#world-loading')?.hidden,undefined,{timeout:55000});
+ await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.world.load({region:'forest',x:8962,y:12800});});
+ await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.world.content.riverhavenCitadel&&s.world.chunkWorld.chunks.size>=10;},undefined,{timeout:55000});
+ await p.waitForFunction(()=>{const w=Auralis.game.scene.getScene('world').world;return [...w.chunkWorld.chunks.values()].flatMap(c=>c.npcRecords).filter(r=>r.npc.citadelResident&&r.actor?.sprite).length>=9;},undefined,{timeout:35000});
+ await p.screenshot({path:path.join(output,'gate.png')});
+ const touch=await p.context().newCDPSession(p);
+ const walk=async (sign,x,timeout=4200)=>{
+  const joy=await p.locator('#joy').boundingBox(),ox=joy.x+joy.width/2,oy=joy.y+joy.height/2,r=joy.width*.44;
+  const send=(type,touchPoints=[])=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await send('touchStart',[{x:ox,y:oy,id:1}]);await send('touchMove',[{x:ox+sign*r,y:oy+sign*r*.5,id:1}]);
+  try{await p.waitForFunction(([x,a])=>{const s=Auralis.game.scene.getScene('world');return a<0?s.hero.x<=x:s.hero.x>=x;},[x,sign],{timeout});}finally{await send('touchEnd');}
+ };
+ await walk(-1,8632,9000);await p.screenshot({path:path.join(output,'market.png')});
+ await walk(-1,8060,18000);await p.screenshot({path:path.join(output,'terrace.png')});
+ const metrics=await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),c=s.world.content,h=s.hero,w=s.world;
+ return {hero:[h.x,h.y],elevation:s.project(h.x,h.y).y-(h.x+h.y)*Math.SQRT1_2/2,npcs:c.npcs.filter(n=>n.townId==='riverhaven').map(n=>[n.id,w.isWalkable(n.x,n.y)]),blocked:[w.isWalkable(8260,13315),w.isWalkable(8850,12930)],stairs:w.isWalkable(8140,12800),calendars:s.world.chunkWorld.chunks.size};});
+ console.log(JSON.stringify({metrics,errors}));assert.deepEqual(errors,[]);assert.ok(metrics.elevation<-35);assert.ok(metrics.npcs.every(([,w])=>w));assert.deepEqual(metrics.blocked,[false,false]);assert.equal(metrics.stairs,true);
+ await p.locator('#minimap').tap();
+ await p.locator('[data-map-kind="citadel-bridge"]').waitFor({state:'attached'});
+ assert.equal(await p.locator('[data-map-kind="citadel-bridge"]').count(),1);
+}finally{await b?.close();await s.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

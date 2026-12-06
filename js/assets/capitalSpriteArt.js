@@ -12,9 +12,10 @@ export const CAPITAL_SPRITE_ART=Object.freeze(Object.fromEntries(Object.keys(CAP
  names.map(variant=>[capitalSpriteKey(region,variant),{type:'image',url:'./assets/world/capitals/'+region+'-'+variant+'.webp'}]))));
 export function capitalSpriteVariant(region,prop){
  if(!Object.hasOwn(CAPITAL_SPRITE_REGIONS,region))return null;
+ if(prop.style?.startsWith('citadel-'))return null;
  if(prop.kind==='capitalWall')return 'fence';
  if(prop.kind!=='capitalHouse')return null;
  if(prop.id?.endsWith('-capital-castle'))return 'castle';
- const building=prop.id?.match(/-capital-building-(\d+)$/);
+ const building=prop.id?.match(/-capital-(?:building|house)-(\d+)$/);
  return building?(Number(building[1])%2?'house-b':'house-a'):null;
 }

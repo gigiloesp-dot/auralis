@@ -19,7 +19,7 @@ const line=(g,ps,w,c,a=1)=>g.lineStyle(w,c,a).strokePoints(ps,false);
 const dot=(g,p,w,h,c,a=1)=>g.fillStyle(c,a).fillEllipse(p.x,p.y,w,h);
 
 export function paintReferenceBridge(scene,content,b){
- const t=BRIDGE_DESIGNS[content.id],wood=t.concept===1,snow=t.concept===3,old=t.concept===5,sand=t.concept===7;
+ const t=BRIDGE_DESIGNS[b.capitalBridge?'ancient':content.id],wood=t.concept===1,snow=t.concept===3,old=t.concept===5,sand=t.concept===7;
  const deck=scene.add.graphics().setName(b.id+'-deck').setDepth(-98900),objects=[deck],L=b.halfLength,D=b.halfDeck;
  const H=u=>bridgeDeckHeight(b,u);
  const ground=(u,v,z=0)=>{const q=bridgePoint(b,u,v),p=project(q.x,q.y,content.height);p.y-=terrainSurfaceHeight(content,q.x,q.y)+z;return p;};

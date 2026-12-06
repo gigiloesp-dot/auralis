@@ -13,7 +13,7 @@ for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital keeps
  const c=getRegionContent(id),before=structuredClone(c.npcs),old=c.npcs.filter(n=>n.townId===spec.townId);
  const namedRoutes=structuredClone(settlementNpcPatrols(c));
  const life=capitalTownLife(c),clear=npcWalkableChecker(c);
- assert.equal(life.residents.length,Math.round(formerAmbient[id]/3));
+ assert.equal(life.residents.length,id==='forest'?5:Math.round(formerAmbient[id]/3));
  assert.deepEqual(c.npcs,before);
  assert.equal(c.npcs.length,namedCounts[id]);
  assert.deepEqual(settlementNpcPatrols(c),namedRoutes);
@@ -22,10 +22,15 @@ for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital keeps
  assert.equal([...life.chunks.values()].flat().length,life.residents.length);
  for(const n of life.residents){
   const route=life.routes.get(n.id);
-  assert.ok(n.ambient&&NPC_ART[n.appearanceId]&&npcWalkRig(n.appearanceId));
+  assert.ok(n.ambient&&NPC_ART[n.appearanceId]&&(!route.speed||npcWalkRig(n.appearanceId)));
   assert.ok(clear(n)&&!c.npcs.some(q=>q.id===n.id));
   assert.ok(route.points.slice(1).every((p,i)=>npcLineClear(route.points[i],p,clear)));
   if(route.speed)assert.ok(Array.from({length:6},(_,i)=>npcPatrolPose(n,route,i*3000)).some(p=>Math.hypot(n.x-p.x,n.y-p.y)>20));
+ }
+ if(id==='forest'){
+  assert.ok(old.every(n=>namedRoutes.get(n.id).kind==='stand'));
+  assert.equal(life.castleLoop,false);
+  return;
  }
  const chat=life.residents.filter(n=>life.routes.get(n.id).kind==='chat');
  assert.equal(chat.length,2);

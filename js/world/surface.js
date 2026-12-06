@@ -1,3 +1,4 @@
+import {CITADEL,citadelElevation,citadelFor,citadelOwned} from './riverhavenCitadel.js';
 import {project,unproject} from './projection.js';
 import {bridgeHeight,unprojectBridgeSurface} from './regionalBridges.js';
 export const SAND_HILLS=Object.freeze([
@@ -16,9 +17,18 @@ export function terrainSurfaceHeight(content,x,y){
  let h=0;for(const hill of SAND_HILLS){const r=((x-hill.x)/hill.rx)**2+((y-hill.y)/hill.ry)**2;if(r<1)h+=hill.height*(1-r)**3;}return h;
 }
 export const surfaceHeight=terrainSurfaceHeight;
-export const walkingSurfaceHeight=(c,x,y)=>terrainSurfaceHeight(c,x,y)+bridgeHeight(c,x,y);
+export const walkingSurfaceHeight=(c,x,y)=>terrainSurfaceHeight(c,x,y)+bridgeHeight(c,x,y)+citadelElevation(c,x,y);
 export function projectSurface(x,y,content){const p=project(x,y,content.height);p.y-=walkingSurfaceHeight(content,x,y);return p;}
-export function unprojectSurface(x,y,content){let p=unproject(x,y,content.height);const bridge=unprojectBridgeSurface(content,p);if(bridge)return bridge;for(let i=0;i<12;i++)p=unproject(x,y+terrainSurfaceHeight(content,p.x,p.y),content.height);return p;}
+export function unprojectSurface(x,y,content){let p=unproject(x,y,content.height);const bridge=unprojectBridgeSurface(content,p);if(bridge)return bridge;
+ const citadel=citadelFor(content);
+ if(citadel&&citadelOwned(citadel,p,90)){
+  // Raise the pick ray along the shared iso diagonal. Prefer the visible
+  // upper surface when ground and terrace project to the same pixel.
+  let nearest=p,best=Infinity;
+  for(let h=CITADEL.levelHeight;h>=0;h--){const at=unproject(x,y+h,content.height),diff=Math.abs(citadelElevation(content,at.x,at.y)-h);if(diff<best){nearest=at;best=diff;if(diff<.12)break;}}
+  if(best<1.6)return nearest;
+ }
+ for(let i=0;i<12;i++)p=unproject(x,y+terrainSurfaceHeight(content,p.x,p.y),content.height);return p;}
 // Camera forward depth: elevation moves a point towards the viewing camera;
 // planar physics/range/saved XY remain untouched by this visual height field.
 export const surfaceDepth=(content,x,y)=>x+y+walkingSurfaceHeight(content,x,y)*Math.SQRT1_2;

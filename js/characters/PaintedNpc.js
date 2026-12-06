@@ -1,14 +1,14 @@
-import {NPC_ART} from '../assets/npcArt.js';
+import {npcArtEntry} from '../assets/npcArt.js';
 import {createNpcGait,drawNpcWalk,inspectNpcFeet,npcGaitPose,npcWalkRig,NPC_GAIT_FRAMES} from './npcGait.js';
 
 export class PaintedNpc{
- static create(scene,root,npc,fallback){return NPC_ART[npc.appearanceId||npc.id]&&scene.actorTextures?new PaintedNpc(scene,root,npc,fallback):null;}
+ static create(scene,root,npc,fallback){return npcArtEntry(npc)&&scene.actorTextures?new PaintedNpc(scene,root,npc,fallback):null;}
  constructor(scene,root,npc,fallback){
-  this.scene=scene;this.root=root;this.npc=npc;this.appearanceId=npc.appearanceId||npc.id;this.entry=NPC_ART[this.appearanceId];this.lease=scene.actorTextures.acquire(this.entry);this.closed=false;this.time=0;this.gait=createNpcGait();
+  this.scene=scene;this.root=root;this.npc=npc;this.appearanceId=npc.appearanceId||npc.id;this.entry=npcArtEntry(npc);this.lease=scene.actorTextures.acquire(this.entry);this.closed=false;this.time=0;this.gait=createNpcGait();
   this.ready=this.lease.ready.then(ok=>{if(!ok||this.closed||!root.scene)return false;this.sprite=scene.add.image(0,0,this.entry.key,this.appearanceId+'/s').setOrigin(.5,this.entry.originY).setScale(this.entry.scale);root.addAt(this.sprite,1);for(const part of fallback)part.destroy();return true;});
  }
  walkFrame(pose){
-  const rig=npcWalkRig(this.appearanceId),textures=this.scene.textures;
+  const calibrated=npcWalkRig(this.appearanceId),rig=calibrated&&this.entry.rigScale?[Math.max(7,Math.round(calibrated[0]*this.entry.rigScale)),calibrated[1]]:calibrated,textures=this.scene.textures;
   if(!rig||this.gaitDisabled||!textures?.createCanvas||!this.sprite.setTexture||typeof document==='undefined')return false;
   const sourceFrame=textures.getFrame(this.entry.key,this.appearanceId+'/'+pose.dir);
   if(!sourceFrame)return false;

@@ -12,7 +12,7 @@ for(const [id,town,x,y] of current)test(id+' world map distinguishes the real ca
  const c=getRegionContent(id),home=c.receivers.find(p=>p.home),places=mapPlaces(c),caps=places.filter(p=>p.capital);
  assert.equal(caps.length,1);
  assert.deepEqual([caps[0].id,caps[0].x,caps[0].y,caps[0].mapKind],[town,x,y,'town']);
- assert.deepEqual([home.x,home.y],[x,y]);
+ assert.deepEqual([home.x,home.y],Object.values(c.towns.find(t=>t.id===town).spawn));
  assert.ok(places.some(p=>p.id===home.id&&p.arrivalOnly));
  assert.equal(places.filter(p=>p.mapKind==='town').length,getRegionTowns(id).length);
  assert.equal(c.towns.some(p=>p.capital),false,'does not mutate region data');

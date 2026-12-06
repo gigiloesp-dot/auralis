@@ -1,3 +1,4 @@
+import {citadelBlocks,citadelFor,citadelOwned} from './riverhavenCitadel.js';
 import {consolidateNorthBridgeRoads} from './northBridgeApproaches.js';
 import {protectGroundContact} from './trimmedGroundContact.js';
 import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFootprints.js';
@@ -23,12 +24,13 @@ export function regionRoads(content){
 // Access trails weave through existing decoration; reserving their corridor
 // would remove trees and change later decoration choices in the same chunk.
 const decorationRoadCache=new WeakMap();
-const decorationRoads=content=>{const roads=regionRoads(content),cached=decorationRoadCache.get(roads);if(cached)return cached;const original=roadSegmentCache.get(content).original.filter(r=>!r.accessTrail);decorationRoadCache.set(roads,original);return original;};
+const decorationRoads=content=>{const roads=regionRoads(content),cached=decorationRoadCache.get(roads);if(cached)return cached;const original=roadSegmentCache.get(content).original.filter(r=>!r.accessTrail||content.relocatedCapital==='riverhaven'&&r.id==='aur205-forest-spot-034');decorationRoadCache.set(roads,original);return original;};
 
 export function roadsForChunk(content,chunk){return regionRoads(content).filter(r=>{const pad=r.width;return Math.max(r.from.x,r.to.x)+pad>=chunk.x&&Math.min(r.from.x,r.to.x)-pad<=chunk.x+chunk.width&&Math.max(r.from.y,r.to.y)+pad>=chunk.y&&Math.min(r.from.y,r.to.y)-pad<=chunk.y+chunk.height;});}
 export const riverX=(content,y)=>(content.river?.baseX??content.width*.58)+Math.sin(y/(content.river?.wavelength||850))*(content.river?.amplitude??48);
 export function riverBlocked(content,x,y,radius=12){
  if(content.dungeon||content.arena)return false;
+ if(citadelBlocks(content,x,y,radius))return true;
  const oasis=oasisBridge(content);
  if(!oasis&&content.river===false)return false;
  const half=channelHalfWidth(content,y),distance=Math.abs(x-channelX(content,y));
@@ -254,10 +256,10 @@ export function describeChunk(content,cx,cy){
   // Apply after legacy placement, so clearing only the new stone lots cannot
   // change neighboring anchors or consume random rolls.
   for(let i=decorations.length-1;i>=0;i--){
-   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i])))continue;
+   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i]))&&!(citadelFor(content)&&citadelOwned(citadelFor(content),decorations[i],19)))continue;
    decorations.splice(i,1);obstacles.splice(i,1);
   }
-  for(const prop of content.capitalProps||[])if(owned(prop.decoration,cx,cy)){decorations.push(prop.decoration);obstacles.push(prop.obstacle);}
+  for(const prop of content.capitalProps||[])if(owned(prop.decoration,cx,cy)){decorations.push(prop.decoration);if(prop.obstacle.r)obstacles.push(prop.obstacle);}
  }
  for(const obstacle of content.obstacles||[])if(obstacle.r&&owned(obstacle,cx,cy))obstacles.push({...obstacle});
  return {key:`${cx},${cy}`,cx,cy,x,y,width,height,decorations,obstacles,npcs:(content.npcs||[]).filter(p=>owned(p,cx,cy)),portals:(content.portals||[]).filter(p=>owned(p,cx,cy)),bridges:bridgeLayout(content).filter(p=>owned(p,cx,cy))};

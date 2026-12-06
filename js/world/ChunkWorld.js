@@ -1,3 +1,4 @@
+import {paintCitadelWater,paintCitadelFloors} from './render/RiverhavenArt.js';
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {capitalTownLife} from './capitalTownLife.js';
 import {ROAD_ART_KEY,ROAD_STYLES,roadDisplayWidth} from './render/RoadAppearance.js';
@@ -217,6 +218,7 @@ export class ChunkWorld{
     }
     if(!approved)paintRoadSurface(g,c,data,roads.map(r=>({...r,width:roadDisplayWidth(r)})));
     paintRegionalWater(g,c,data);
+    paintCitadelWater(g,c,data);
    }
    paintRelief(g,c,data);
    if(textured){
@@ -227,12 +229,12 @@ export class ChunkWorld{
    }else bakeTexture(g,sourceKey,data.width,data.height);
   }
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=projectTerrain(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
-  const objects=[ground],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[],propTextures=[];
+  const propTextures=[],objects=[ground,...paintCitadelFloors(s,c,data,key,propTextures)],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[];
   for(const d of data.decorations){
-   const depth=d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
+   const depth=d.style==='citadel-open-gate'?surfaceDepth(c,d.x+60,d.y):d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
    if(d.kind.startsWith('capital')&&d.groundFootprint){
     const architecture=paintCapitalArchitecture(s,c,d,depth,`capital-art-${key}-${propTextures.length}`);
-    if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);occluders.push(prop);this.cityRuins.add(prop);}
+    if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'){occluders.push(prop);this.cityRuins.add(prop);}}
     continue;
    }
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind)||worldMaterialFrame(s.textures,d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}

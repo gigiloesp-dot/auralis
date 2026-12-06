@@ -35,7 +35,7 @@ const floorNames={
  quick:()=>({ru:'Быстрый выход',en:'Quick exit',es:'Salida rápida'})
 };
 export function mapPlaces(content,hero){
- const result=[],append=(kind,list)=>{for(const p of list||[]){const point=p.spawn&&kind==='town'?{...p,x:p.spawn.x,y:p.spawn.y}:p;if(Number.isFinite(point.x)&&Number.isFinite(point.y)){const target=kind==='portal'&&TASK10_LAYOUT[point.toRegion],names=isTeleportService(point)?TELEPORT_SERVICE_NAMES:point.names||(target?{ru:`В ${target.names.ru}`,en:`To ${target.names.en}`,es:`A ${target.names.es}`}:undefined);result.push({...point,...(names?{names}:{}),mapKind:kind});}}};
+ const result=[],append=(kind,list)=>{for(const p of list||[]){const point=p.spawn&&kind==='town'&&!p.capital?{...p,x:p.spawn.x,y:p.spawn.y}:p;if(Number.isFinite(point.x)&&Number.isFinite(point.y)){const target=kind==='portal'&&TASK10_LAYOUT[point.toRegion],names=isTeleportService(point)?TELEPORT_SERVICE_NAMES:point.names||(target?{ru:`В ${target.names.ru}`,en:`To ${target.names.en}`,es:`A ${target.names.es}`}:undefined);result.push({...point,...(names?{names}:{}),mapKind:kind});}}};
  append('town',(content.towns||[]).map(t=>!content.dungeon&&t.id===content.capital?.townId?{...t,capital:true}:t));append('landmark',content.landmarks);append('portal',activeGroundPassages(content));const catacombs=!content.dungeon?CATACOMB_ENTRANCES.filter(p=>p.region===content.id):[];
  const catIds=new Set(catacombs.map(p=>p.id));
  append('dungeon',content.dungeons?.filter(p=>!catIds.has(p.id)));append('catacomb',catacombs);

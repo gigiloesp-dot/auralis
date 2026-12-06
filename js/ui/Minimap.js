@@ -1,3 +1,4 @@
+import {citadelMapGeometry} from '../world/riverhavenCitadel.js';
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {text} from '../i18n/messages.js';
 import {regionRoads} from '../world/chunkGeometry.js';
@@ -34,6 +35,10 @@ export class Minimap{
   }}
   else{const water=channelOutline(content,Math.max(0,h.y-1500),Math.min(content.height,h.y+1500),32,8);if(water.length){c.fillStyle='#4b8cad';fillPolygon(c,water,xy);}}
   c.lineCap='round';c.lineJoin='round';for(const road of regionRoads(content)){const a=xy(road.from),b=xy(road.to);if(Math.max(a.x,b.x)<0||Math.min(a.x,b.x)>120||Math.max(a.y,b.y)<0||Math.min(a.y,b.y)>120)continue;c.strokeStyle=road.accessTrail?'#d5bb86':road.secondary?'#e4c898':'#ffe1a0';c.globalAlpha=road.accessTrail?.65:.9;c.lineWidth=Math.max(1,roadDisplayWidth(road)/15);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.globalAlpha=1;
+  if(content.riverhavenCitadel&&Math.hypot(h.x-content.riverhavenCitadel.x,h.y-content.riverhavenCitadel.y)<2100){
+   const citadel=citadelMapGeometry(content);
+   for(const [part,fill] of [['moat','#4b8cad'],['island','#9d9378'],['bridge','#d9c596']]){c.fillStyle=fill;fillPolygon(c,citadel[part],xy);}
+  }
   if(content.id!=='desert')for(const b of bridgeLayout(content)){
    const at=xy(b);if(Math.hypot(at.x-60,at.y-60)>64)continue;
    c.save();c.translate(at.x,at.y);c.rotate(minimapBearing(b.ux,b.uy,aspect));c.strokeStyle='#ffdf9f';c.lineWidth=1;c.beginPath();c.moveTo(-4,-2);c.lineTo(4,-2);c.moveTo(-4,2);c.lineTo(4,2);c.moveTo(-3,-3);c.lineTo(-3,3);c.moveTo(3,-3);c.lineTo(3,3);c.stroke();c.restore();

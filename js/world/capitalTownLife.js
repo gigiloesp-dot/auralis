@@ -37,7 +37,27 @@ function castleLap(center,phase,clear){
  }
  return null;
 }
+function buildCitadel(content){
+ const city=content.riverhavenCitadel,walkable=npcWalkableChecker(content),local=([x,y])=>({x:city.x+x,y:city.y+y});
+ const residents=[],routes=new Map(),chunks=new Map();
+ for(const [role,id,raw] of [
+  ['guard','torvin',[[442,-62]]],['guard','orion',[[442,63]]],
+  ['pace','tera',[[95,-234],[69,-151],[95,-234]]],
+  ['pace','sella',[[113,271],[185,267],[113,271]]],
+  ['pace','elia',[[-200,-65],[-215,-127],[-200,-65]]]
+ ]){
+  const points=raw.map(local);
+  if(!points.every(walkable)||!points.slice(1).every((p,i)=>npcLineClear(points[i],p,walkable)))continue;
+  const npc={...points[0],id:'riverhaven-citadel-local-'+residents.length,appearanceId:id,region:'forest',townId:'riverhaven',roles:['resident'],role:'resident',ambient:true,citadelResident:true};
+  residents.push(npc);routes.set(npc.id,{kind:role==='pace'?'pace':'stand',points,phase:residents.length/3,speed:role==='pace'?17:0});
+  const k=Math.floor(npc.x/CHUNK_SIZE)+','+Math.floor(npc.y/CHUNK_SIZE);
+  if(!chunks.has(k))chunks.set(k,[]);chunks.get(k).push(npc);
+ }
+ const walkers=[...routes.values()].filter(r=>r.speed).length;
+ return {residents,routes,chunks,walkers,moving:walkers,total:residents.length+(content.npcs||[]).filter(n=>n.townId==='riverhaven').length,castleLoop:false};
+}
 function build(content){
+ if(content.riverhavenCitadel)return buildCitadel(content);
  const city=content.capital,spec=CAPITAL_LOCATIONS[content.id],phase=phases[content.id];
  if(!city||!spec||content.dungeon||content.arena)return empty;
  const keep=content.capitalProps?.find(p=>p.decoration.id===city.townId+'-capital-castle')?.decoration;

@@ -1,0 +1,117 @@
+import {project} from '../projection.js';
+import {CITADEL as A,citadelFor} from '../riverhavenCitadel.js';
+import {paintReferenceBridge} from './ReferenceBridgeArt.js';
+
+const stone=[0xa69e82,0x948e76,0xb5ab90,0xa19a80,0x898772,0xaaa18a,0xbcb096];
+const cold=[0x747767,0x878576,0x9c947d,0x686e60,0xa49b80];
+const mix=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+const hash=(x,y,n=0)=>((Math.imul(x+73871,2654435761)^Math.imul(y+62169,1597334677)^Math.imul(n+31,2246822519))>>>0)/4294967296;
+const fill=(g,p,col,k=1)=>g.fillStyle(col,k).fillPoints(p,true);
+const line=(g,p,w,col,k=1)=>g.lineStyle(w,col,k).strokePoints(p,false);
+const lift=(p,z)=>({x:p.x,y:p.y-z});
+const localPoint=(c,ctx,x,y,h=0)=>lift(project(c.x+x,c.y+y,ctx.height),h);
+const terraceDepth=-99050;
+
+export function paintCitadelWater(g,content,chunk){
+ const c=citadelFor(content);if(!c||Math.abs(c.x-chunk.x-chunk.width/2)>A.outerX+chunk.width/2+24||Math.abs(c.y-chunk.y-chunk.height/2)>A.outerY+chunk.height/2+24)return;
+ const at=(u,v)=>({x:c.x+u-chunk.x,y:c.y+v-chunk.y});
+ const polygon=(rx,ry)=>[[-rx,-ry*.84],[-rx*.84,-ry],[rx*.84,-ry],[rx,-ry*.84],[rx,ry*.84],[rx*.84,ry],[-rx*.84,ry],[-rx,ry*.84]].map(([u,v])=>at(u,v));
+ fill(g,polygon(A.outerX+12,A.outerY+12),0x526755,.76);
+ fill(g,polygon(A.outerX,A.outerY),0x326963);
+ fill(g,polygon(A.outerX-7,A.outerY-7),0x45827a);
+ fill(g,polygon(A.outerX-18,A.outerY-17),0x2d6466);
+ fill(g,polygon(A.outerX-34,A.outerY-33),0x254e59);
+ // The inner shore is edged in dark layered stone, like a low foundation.
+ g.fillStyle(0x415b4c).fillRect(c.x+A.left-13-chunk.x,c.y+A.top-13-chunk.y,A.right-A.left+26,A.bottom-A.top+26);
+ g.fillStyle(0x7d7b62).fillRect(c.x+A.left-chunk.x,c.y+A.top-chunk.y,A.right-A.left,A.bottom-A.top);
+ const l=Math.max(-A.outerX,chunk.x-c.x-32),r=Math.min(A.outerX,chunk.x+chunk.width-c.x+32),t=Math.max(-A.outerY,chunk.y-c.y-24),b=Math.min(A.outerY,chunk.y+chunk.height-c.y+24);
+ const water=(u,v)=>Math.abs(u)<A.outerX-6&&Math.abs(v)<A.outerY-7&&Math.abs(u)/A.outerX+Math.abs(v)/A.outerY<1.78&&(u<A.left-17||u>A.right+17||v<A.top-17||v>A.bottom+17);
+ for(let j=Math.floor(t/12);j<=Math.floor(b/12);j++)for(let i=Math.floor(l/30);i<=Math.floor(r/30);i++){
+  const u=i*30+hash(i,j)*18,v=j*12+hash(i,j,7)*11,w=5+hash(i,j,2)*19;
+  if(!water(u-w,v)||!water(u+w,v))continue;
+  const col=(i+j)%3===0?0xc0ebe1:(i+j)%2?0x73c1b5:0x183f4e;
+  line(g,[at(u-w,v+.9),at(u-w*.37,v-1),at(u+w*.61,v+.9),at(u+w,v)],1.5,col,.20+hash(j,i,3)*.33);
+  if((i+j)%7===0)line(g,[at(u-w*.43,v+3),at(u+w*.48,v+3.1)],.85,0xf2fbe1,.53);
+ }
+}
+export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
+ const c=citadelFor(content);
+ if(!c||!scene.add?.graphics)return [];
+ const left=Math.max(A.left,chunk.x-c.x),right=Math.min(A.right,chunk.x+chunk.width-c.x),
+       top=Math.max(A.top,chunk.y-c.y),bottom=Math.min(A.bottom,chunk.y+chunk.height-c.y);
+ const objects=[];
+ const p=(u,v,z=0)=>localPoint(c,content,u,v,z),quad=(u,v,u2,v2,h)=>[p(u,v,h),p(u2,v,h),p(u2,v2,h),p(u,v2,h)];
+ if(left<right&&top<bottom){
+  const bake=key&&scene.make?.graphics&&scene.textures?.exists&&scene.add?.image;
+  const g=bake?scene.make.graphics({add:false}):scene.add.graphics();
+  const corners=[...quad(left,top,right,bottom,0),...quad(left,top,right,bottom,A.levelHeight)],
+   ox=Math.floor(Math.min(...corners.map(p=>p.x)))-2,oy=Math.floor(Math.min(...corners.map(p=>p.y)))-2;
+  const base=(u,v,u2,v2,h)=>quad(u,v,u2,v2,h).map(p=>bake?{x:p.x-ox,y:p.y-oy}:p);
+
+  const tiles=(lx,rx,ty,by,z,upper)=>{
+   if(lx>=rx||ty>=by)return;
+   fill(g,base(lx,ty,rx,by,z),upper?0x77705a:0x77725d);
+   for(let j=Math.floor(ty/23);j*23<by;j++)for(let i=Math.floor((lx-(j&1)*15)/30);i*30+(j&1)*15<rx;i++){
+    const u=i*30+(j&1)*15,v=j*23,la=Math.max(lx,u+.55),ra=Math.min(rx,u+29.45),ta=Math.max(ty,v+.53),ba=Math.min(by,v+22.45);
+    if(la>=ra||ta>=ba)continue;
+    const q=base(la,ta,ra,ba,z),k=hash(i,j,3);
+    const col=Math.abs(v)<53?stone[(i+j+700)%stone.length]:upper?stone[Math.floor(k*stone.length)]:cold[Math.floor(k*cold.length)];
+    fill(g,q,col);line(g,[q[3],q[0],q[1]],.65,0xe3d3ab,.34);
+    for(let n=0;n<3;n++){const q0=mix(mix(q[0],q[1],hash(n,j,i)),mix(q[2],q[3],hash(j,n,i)),.29+.48*hash(i,n,j));g.fillStyle(n%2?0xcfc2a1:0x575544,.23).fillEllipse(q0.x,q0.y,2+3*hash(n,i,j),1.2);}
+    if(k>.75)line(g,[mix(q[2],q[1],.17),mix(q[2],q[0],.37)],.7,0x514b3c,.43);
+    if(k<.16){const o=mix(q[3],q[2],.54);g.fillStyle(0x789354,.37).fillEllipse(o.x,o.y-1,10,3);}
+   }
+  };
+  tiles(left,Math.min(right,A.upperEdge),top,bottom,A.levelHeight,true);
+  const a=Math.max(A.upperEdge,left),d=Math.min(right,A.stairFoot);
+  tiles(a,d,top,Math.min(bottom,-A.stairHalf),0,false);
+  tiles(a,d,Math.max(top,A.stairHalf),bottom,0,false);
+  tiles(Math.max(left,A.stairFoot),right,top,bottom,0,false);
+  if(bake){
+   const texture=key+'-riverhaven-floor';
+   g.generateTexture(texture,Math.ceil(Math.max(...corners.map(p=>p.x)))-ox+2,Math.ceil(Math.max(...corners.map(p=>p.y)))-oy+2);
+   g.destroy();textureKeys.push(texture);
+   objects.push(scene.add.image(ox,oy,texture).setOrigin(0).setName('riverhaven-floor-'+chunk.key).setDepth(terraceDepth));
+  }else{g.setDepth(terraceDepth);objects.push(g);}
+  // Course-by-course stone on either side of the central staircase.
+  if(A.upperEdge>=left&&A.upperEdge<right)for(const [v0,v1] of [[top,Math.min(bottom,-A.stairHalf)],[Math.max(top,A.stairHalf),bottom]])if(v1>v0){
+   const wall=scene.add.graphics().setName('riverhaven-retaining-'+chunk.key+'-'+v0).setDepth(terraceDepth+2);objects.push(wall);
+   fill(wall,[p(A.upperEdge,v0,0),p(A.upperEdge,v1,0),p(A.upperEdge,v1,A.levelHeight),p(A.upperEdge,v0,A.levelHeight)],0x515649);
+   for(let row=0;row<5;row++)for(let j=Math.floor((v0-(row%2)*12)/26);j*26+(row%2)*12<v1;j++){
+    const v=j*26+(row%2)*12,lo=Math.max(v+.55,v0),hi=Math.min(v+25.25,v1);if(hi<=lo)continue;
+    const z=row*A.levelHeight/5,zh=(row+1)*A.levelHeight/5-.65;
+    const q=[p(A.upperEdge,lo,z),p(A.upperEdge,hi,z),p(A.upperEdge,hi,zh),p(A.upperEdge,lo,zh)];
+    fill(wall,q,cold[Math.floor(hash(j,row,8)*cold.length)]);line(wall,[q[2],q[3]],.9,0xc0b796,.48);
+   }
+   line(wall,[p(A.upperEdge,v0,A.levelHeight+1),p(A.upperEdge,v1,A.levelHeight+1)],3,0xd7c8a4,.94);
+  }
+  const lo=Math.max(top,-A.stairHalf),hi=Math.min(bottom,A.stairHalf);
+  if(a<d&&lo<hi){
+   const n=14,step=(A.stairFoot-A.upperEdge)/n,h=A.levelHeight/n;
+   const stairs=scene.add.graphics().setName('riverhaven-stairs-'+chunk.key).setDepth(terraceDepth+3);objects.push(stairs);
+   // Rear steps first. Each tread has a vertical riser and a lit cap.
+   for(let i=0;i<n;i++){
+    const x=A.upperEdge+i*step,xx=x+step,u=Math.max(a,x),v=Math.min(d,xx),z=A.levelHeight-i*h;
+    if(v<=u)continue;
+    for(let j=Math.floor(lo/26);j*26<hi;j++){
+     const y=Math.max(lo,j*26+.45),yy=Math.min(hi,(j+1)*26-.45);if(y>=yy)continue;
+     fill(stairs,quad(u,y,v,yy,z),stone[(i+2*j+700)%stone.length]);
+     if(xx<=d+.001)fill(stairs,[p(xx,y,z-h),p(xx,yy,z-h),p(xx,yy,z),p(xx,y,z)],cold[(j+i+700)%cold.length]);
+    }
+    if(xx<=d+.001)line(stairs,[p(xx,lo,z),p(xx,hi,z)],1.35,0xe2d2a7,.87);
+   }
+   for(const edge of [-A.stairHalf,A.stairHalf])if(edge>=top&&edge<bottom){
+    const zz=u=>A.levelHeight*(A.stairFoot-u)/(A.stairFoot-A.upperEdge);
+    const g=scene.add.graphics().setName('riverhaven-stair-edge-'+edge+'-'+chunk.key).setDepth(c.x+(a+d)/2+c.y+edge);objects.push(g);
+    const z1=zz(a),z2=zz(d);
+    fill(g,[p(a,edge,z1),p(d,edge,z2),p(d,edge,z2+13),p(a,edge,z1+13)],0x837a5e);
+    line(g,[p(a,edge,z1+13),p(d,edge,z2+13)],3,0xd3c098);
+   }
+  }
+ }
+ const bx=c.x+(A.right+A.outerX+32)/2,by=c.y;
+ if(bx>=chunk.x&&bx<chunk.x+chunk.width&&by>=chunk.y&&by<chunk.y+chunk.height){
+  objects.push(...paintReferenceBridge(scene,content,{id:'riverhaven-only-bridge',x:bx,y:by,ux:1,uy:0,halfLength:(A.outerX+32-A.right)/2,halfDeck:A.gate,bend:0,peak:9,capitalBridge:true}));
+ }
+ return objects;
+}

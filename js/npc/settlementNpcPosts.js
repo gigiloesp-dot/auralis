@@ -36,7 +36,7 @@ const OFFSETS=Object.freeze({
 });
 export function withSettlementNpcPost(npc,town){
  const pair=Object.hasOwn(OFFSETS,npc.id)?OFFSETS[npc.id]:null;
- if(!town||!pair)return npc;
+ if(!town||!pair||npc.citadelResident)return npc;
  const capital=CAPITAL_LOCATIONS[npc.region],center=capital?.townId===npc.townId?capital.center:town;
  return Object.freeze({...npc,x:center.x+pair[0],y:center.y+pair[1]});
 }

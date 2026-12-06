@@ -1,4 +1,4 @@
-import {CAPITAL_LOCATIONS} from './capitalLocations.js';
+import {CAPITAL_LOCATIONS,capitalLanding} from './capitalLocations.js';
 const names=(ru,latin)=>({ru,en:latin,es:latin});
 const town=(id,region,x,y,names)=>Object.freeze({id,region,x,y,name:names.ru,names:Object.freeze(names),spawn:Object.freeze({x,y}),safeRadius:120});
 export const TOWNS=Object.freeze({
@@ -27,7 +27,7 @@ export function withTownDisplayNames(town){
 }
 export const getRegionTowns=region=>Object.values(TOWNS).filter(town=>town.region===region);
 export function nearestTown(hero){
- const c=CAPITAL_LOCATIONS[hero.region],available=getRegionTowns(hero.region).map(t=>t.id===c?.townId?{...t,...c.center,spawn:c.center}:t);const towns=available.length?available:[TOWNS.forestVillage];
+ const c=CAPITAL_LOCATIONS[hero.region],available=getRegionTowns(hero.region).map(t=>t.id===c?.townId?{...t,...c.center,spawn:capitalLanding(c)}:t);const towns=available.length?available:[TOWNS.forestVillage];
  return towns.reduce((nearest,town)=>Math.hypot(hero.x-town.x,hero.y-town.y)<Math.hypot(hero.x-nearest.x,hero.y-nearest.y)?town:nearest);
 }
 // Explicit anchors remain available to scripted encounters; ordinary deaths choose

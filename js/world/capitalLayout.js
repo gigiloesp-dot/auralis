@@ -1,3 +1,4 @@
+import {buildRiverhavenCitadel} from './riverhavenCitadel.js';
 import {blocksPoint,lineClear} from '../combat/geometry.js';
 import {CHUNK_SIZE,describeChunk,regionRoads,riverBlocked,capitalNaturalKey} from './chunkGeometry.js';
 import {surfaceDepth} from './surface.js';
@@ -28,6 +29,7 @@ function makeProp(content,town,kind,label,x,y,w,h,height,style){
 export function addCapital(content,dungeons=[]){
  const town=content.towns.find(t=>t.id===CAPITAL_TOWN_IDS[content.id]);
  if(!town)return content;
+ if(content.id==='forest')return buildRiverhavenCitadel(content,town);
  const routes=regionRoads(content),around=a=>Math.hypot(a.x-town.x,a.y-town.y)<HALF*2;
  const nearbyRoutes=routes.filter(r=>Math.max(r.from.x,r.to.x)>=town.x-HALF-200&&Math.min(r.from.x,r.to.x)<=town.x+HALF+200&&Math.max(r.from.y,r.to.y)>=town.y-HALF-200&&Math.min(r.from.y,r.to.y)<=town.y+HALF+200);
  // Dungeon approaches are intentionally off-road and not drawn as new
