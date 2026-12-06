@@ -79,11 +79,11 @@ export function buildRiverhavenCitadel(content,town){
  for(const y of [-116,116])add('gate-tower-'+y,'capitalTower',a.right,y,87,74,159,'citadel-tower');
  add('gate','capitalGate',a.right,0,49,164,181,'citadel-open-gate',false);
  add('castle','capitalHouse',-390,0,178,188,126,'citadel-keep');
- for(const [i,[x,y]] of [[352,-313],[130,-325],[308,318],[85,322],[-326,-293],[-317,289],[325,195]].entries())
+ for(const [i,[x,y]] of [[352,-313],[130,-325],[308,318],[85,322],[-326,-293],[-317,289],[345,243]].entries())
   add('house-'+i,'capitalHouse',x,y,104,75,51,'cottage-'+i%3);
- for(const [i,x,y] of [[0,330,-132],[1,236,-153],[2,370,145],[3,-200,253],[4,133,227],[5,-204,-231]])
+ for(const [i,x,y] of [[0,334,-151],[1,216,-153],[2,435,165],[3,-210,257],[4,156,246],[5,-204,-231]])
   add('stall-'+i,'capitalStall',x,y,61,44,41,'citadel-stall-'+i);
- add('fountain','capitalFountain',266,120,89,85,35,'citadel-fountain');
+ add('fountain','capitalFountain',251,64,88,84,35,'citadel-fountain');
  add('portal-marker','capitalWaystone',-288,157,49,46,74,'citadel-waystone');
  // Small objects are off travel lines and give the lanes a distinct rhythm.
  for(const [i,x,y] of [[0,435,225],[1,440,-244],[2,-258,-135],[3,-262,257],[4,62,148],[5,30,-195],[6,235,288],[7,-435,146]])

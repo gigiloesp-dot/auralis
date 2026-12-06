@@ -170,6 +170,36 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
    }
   }
  }
+ // A continuous structural base conceals the gap between the lifted
+ // upper paving and the unraised moat. It is not affected by actor overlap.
+ const lip=(axis,fixed,l,r,z)=>{
+  if(l>=r)return;
+  const e=axis==='x'?(t,z)=>p(t,fixed,z):(t,z)=>p(fixed,t,z);
+  const a=e(l,z+5),b=e(r,z+5),c=e(r,-9),d=e(l,-9);
+  const toe=scene.add.graphics().setName('velaron-solid-ward-base-'+axis+'-'+fixed+'-'+l).setDepth(terraceDepth-1);
+  objects.push(toe);
+  fill(toe,[a,b,c,d],0x746953);
+  for(let z0=-8;z0<z+4;z0+=9){
+   for(let j=Math.floor((l-(z0%2)*8)/24);j*24+(z0%2)*8<r;j++){
+    const u=Math.max(l,j*24+(z0%2)*8+.58),v=Math.min(r,(j+1)*24+(z0%2)*8-.53);
+    if(v<=u)continue;
+    const h=Math.min(z+4,z0+8.45),q=[e(u,z0),e(v,z0),e(v,h),e(u,h)];
+    fill(toe,q,cold[Math.floor(hash(j,z0,fixed)*cold.length)]);
+    line(toe,[q[2],q[3]],.7,0xd5c4a0,.49);
+   }
+  }
+  line(toe,[a,b],1.9,0xc0ad89,.94);
+ };
+ const u0=chunk.x-c.x,u1=u0+chunk.width,v0=chunk.y-c.y,v1=v0+chunk.height;
+ for(const v of [A.top,A.bottom])if(v>=v0&&v<v1){
+  lip('x',v,Math.max(A.left,u0),Math.min(A.upperEdge,u1),A.levelHeight);
+  lip('x',v,Math.max(A.upperEdge,u0),Math.min(A.right,u1),0);
+ }
+ if(A.left>=u0&&A.left<u1)lip('y',A.left,Math.max(A.top,v0),Math.min(A.bottom,v1),A.levelHeight);
+ if(A.right>=u0&&A.right<u1){
+  lip('y',A.right,Math.max(A.top,v0),Math.min(-A.gate,v1),0);
+  lip('y',A.right,Math.max(A.gate,v0),Math.min(A.bottom,v1),0);
+ }
  const bx=c.x+(A.right+A.outerX+32)/2,by=c.y;
  if(bx>=chunk.x&&bx<chunk.x+chunk.width&&by>=chunk.y&&by<chunk.y+chunk.height){
   objects.push(...paintReferenceBridge(scene,content,{id:'riverhaven-only-bridge',x:bx,y:by,ux:1,uy:0,halfLength:(A.outerX+32-A.right)/2,halfDeck:A.gate,bend:0,peak:9,capitalBridge:true}));

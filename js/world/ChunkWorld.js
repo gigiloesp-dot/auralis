@@ -15,6 +15,7 @@ import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
 import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
 import {paintCapitalArchitecture} from './render/CapitalArchitecture.js';
+import {paintVelaronPlinth} from './render/VelaronSpriteArt.js';
 import {velaronSpriteKey} from '../assets/capitalSpriteArt.js';
 import {DUNGEON_VOID,bakeDungeonInterior,dungeonInteriorStyle} from './render/DungeonInteriorArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
@@ -144,6 +145,13 @@ export class ChunkWorld{
   const feet=project(hero.x,hero.y,this.content),actorDepth=surfaceDepth(this.content,hero.x,hero.y)+2;
   this.updateCanopies(hero,feet,actorDepth,dt);
   for(const ruin of this.cityRuins){
+   if(ruin.decoration.style==='citadel-wall'){
+    // Preserve opaque stone instead of showing the water through the whole
+    // wall segment. Only the frame-local overlap moves behind the hero.
+    const next=propCoversHero(ruin,feet,actorDepth)?actorDepth-.2:ruin.depth;
+    if(ruin.image.depth!==next)ruin.image.setDepth(next);
+    continue;
+   }
    if(propCoversHero(ruin,feet,actorDepth)){
     if(!this.transparentCityRuins.has(ruin)||ruin.image.alpha!==.24)ruin.image.setAlpha(.24);
     this.transparentCityRuins.add(ruin);
@@ -238,7 +246,7 @@ export class ChunkWorld{
    if(d.kind.startsWith('capital')&&d.groundFootprint){
     if(d.id.startsWith('riverhaven-capital-gate-tower-')&&s.textures.exists(velaronSpriteKey('gatehouse')))continue;
     const architecture=paintCapitalArchitecture(s,c,d,depth,`capital-art-${key}-${propTextures.length}`);
-    if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse'){occluders.push(prop);this.cityRuins.add(prop);}}
+    if(architecture){const prop={decoration:d,depth,...architecture},plinth=paintVelaronPlinth(s,c,d,depth);if(plinth)objects.push(plinth);objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse'){occluders.push(prop);this.cityRuins.add(prop);}}
     continue;
    }
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind)||worldMaterialFrame(s.textures,d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}

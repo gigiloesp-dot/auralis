@@ -78,3 +78,14 @@ test('scenic framing is local to the approach and upper courtyard and leaves oth
  assert.equal(citadelCameraWeight(c,x+1100,y),0);
  assert.equal(citadelCameraWeight(getRegionContent('north'),x+655,y),0);
 });
+
+test('the relocated fountain is central and walkable on all sides without obstructing the gate-to-stair lane',()=>{
+ const fountain=c.capitalProps.find(p=>p.decoration.style==='citadel-fountain').decoration;
+ assert.ok(Math.abs(fountain.x-(x+(A.right+A.stairFoot)/2))<35);
+ assert.ok(Math.abs(fountain.y-y)<75);
+ for(let i=0;i<32;i++){
+  const t=i*Math.PI/16;
+  assert.ok(worldWalkable(c,fountain.x+Math.cos(t)*86,fountain.y+Math.sin(t)*86,14));
+ }
+ for(let u=A.stairFoot;u<A.right;u+=10)assert.ok(worldWalkable(c,x+u,y,15));
+});
