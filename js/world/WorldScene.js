@@ -104,7 +104,7 @@ export class WorldScene extends Phaser.Scene{
  panelsOpen(){return PANEL_NAMES.some(name=>this[name]?.opened);}
  closePanels(except){this.cameraPinch?.reset();for(const name of PANEL_NAMES)if(this[name]!==except)this[name]?.close();this.controls?.reset();}
  onGameResize(size){this.resizeViewport(size.width,size.height);}
- resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;camera.setSize(width,height);if(this.cameraPinch)this.cameraPinch.resize(width,height);else camera.setZoom(baseWorldZoom(width,height));}
+ resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;const size=this.game.renderMetrics||{width,height,scaleX:1};camera.setSize(width,height);if(this.cameraPinch)this.cameraPinch.resize(size.width,size.height,size.scaleX);else camera.setZoom(baseWorldZoom(size.width,size.height)*size.scaleX);}
  update(now,delta){
   const h=this.hero;if(!h||this.closed)return;if(this.loadingTicket&&worldLoadingActive(this.loadingTicket)){this.controls.reset();return;}this.expireNotice();if(window.Auralis?.pauseInterface?.active){this.controls.reset();this.input.enabled=false;this.scene.pause();return;}const dt=Math.min(delta,40)/1000;
   if(now-this.lastSave>=GAME_CONFIG.autosaveMs){this.lastSave=now;this.save();}

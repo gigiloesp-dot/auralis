@@ -5,6 +5,7 @@ import { Save } from './systems/save.js';
 import { GAME_CONFIG } from './config/gameConfig.js';
 import { WorldScene } from './world/WorldScene.js';
 import {afterLoadingPaint,beginWorldLoading,hideWorldLoading,loadingRegion,worldLoadingActive} from './ui/WorldLoading.js';
+import {renderMetrics} from './config/renderQuality.js';
 const fail=(message)=>{hideWorldLoading();const e=document.getElementById('error');e.hidden=false;e.textContent=text('startupError',localStorage.getItem('auralis_language')||'ru')+message;};
 window.addEventListener('error',e=>fail(e.message));
 window.addEventListener('unhandledrejection',e=>fail(String(e.reason)));
@@ -13,13 +14,20 @@ const syncOrientation=()=>{const portrait=window.innerHeight>window.innerWidth;r
 window.addEventListener('resize',syncOrientation);window.addEventListener('orientationchange',syncOrientation);syncOrientation();
 if(!window.Phaser){fail(text('engineMissing',localStorage.getItem('auralis_language')||'ru'));}
 else {
-  const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',backgroundColor:'#25452c',scale:{mode:Phaser.Scale.RESIZE,width:window.innerWidth,height:window.innerHeight,autoCenter:Phaser.Scale.CENTER_BOTH},render:{pixelArt:false,antialias:GAME_CONFIG.performance.renderAntialias},scene:[]});
-  // The world owns its camera while active. Mobile focus/orientation can
-  // resize the canvas while the world is stopped and its camera is gone.
+  const screenMetrics=()=>renderMetrics(document.documentElement.clientWidth||window.innerWidth,document.documentElement.clientHeight||window.innerHeight,window.devicePixelRatio,navigator.deviceMemory);
+  const initial=screenMetrics();
+  const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',backgroundColor:'#25452c',scale:{mode:Phaser.Scale.NONE,width:initial.backingWidth,height:initial.backingHeight},render:{pixelArt:false,antialias:GAME_CONFIG.performance.renderAntialias},scene:[]});
+  game.renderMetrics=initial;
+  // CSS size remains the viewport. Phaser derives its input conversion
+  // from that CSS rectangle and the actual canvas backing dimensions.
   const fit=()=>{
     if(!game.isBooted||!game.scale)return;
-    const width=document.documentElement.clientWidth||window.innerWidth,height=document.documentElement.clientHeight||window.innerHeight;
-    if(width>0&&height>0)game.scale.resize(width,height);
+    const next=screenMetrics(),before=game.renderMetrics;
+    if(next.width<=0||next.height<=0)return;
+    game.renderMetrics=next;
+    if(next.backingWidth!==before.backingWidth||next.backingHeight!==before.backingHeight)game.scale.resize(next.backingWidth,next.backingHeight);
+    else if(next.width!==before.width||next.height!==before.height){game.scale.refresh();game.scene.getScene('world')?.resizeViewport(next.backingWidth,next.backingHeight);}
+    else game.scale.updateBounds();
   };
   game.events.once(Phaser.Core.Events.READY,()=>{fit();});
   window.addEventListener('resize',()=>requestAnimationFrame(fit));

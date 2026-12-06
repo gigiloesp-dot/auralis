@@ -6,6 +6,7 @@ import {createCharacter} from '../js/characters/Character.js';
 import {GENERATED_ITEMS} from '../js/equipment/catalog.js';
 import {CRAFTING_MATERIALS,CRAFT_COMPONENTS} from '../js/equipment/craftingMaterials.js';
 import {itemDefinition,itemName} from '../js/equipment/items.js';
+import {STACK_LIMIT} from '../js/equipment/stacking.js';
 import {allowedGearRarities} from '../js/equipment/rarity.js';
 import {rollCraftingMaterialDrop,CRAFT_DROP_RATES} from '../js/loot/craftingDrops.js';
 import {groundDropDefinition} from '../js/loot/groundConsumables.js';
@@ -16,7 +17,9 @@ import {itemIcon} from '../js/ui/itemIcons.js';
 
 const shop=category=>({region:'forest',role:'merchant',shopCategories:[category]});
 const recipe=(category,id)=>craftingRecipes(shop(category)).find(r=>r.id===id);
-const materials=r=>r.ingredients.map(row=>({id:row.id,rarity:'common',quantity:row.quantity}));
+const materials=(r,extra=0)=>r.ingredients.flatMap(row=>Array.from({length:Math.ceil((row.quantity+extra)/STACK_LIMIT)},(_,i)=>({
+ id:row.id,rarity:'common',quantity:Math.min(STACK_LIMIT,row.quantity+extra-i*STACK_LIMIT)
+})));
 const store=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
 const success=()=>true;
 
@@ -25,7 +28,7 @@ test('all canonical tiers have exclusive vendor categories and real non-legendar
  for(const category of shops)for(const r of craftingRecipes(shop(category))){
   assert.equal(r.category,category);assert.ok(r.classes.every(c=>Object.hasOwn(CLASSES,c)));
   assert.ok(!all.has(r.id));all.set(r.id,r);assert.ok(Object.isFrozen(r.ingredients));
-  for(const entry of r.ingredients){assert.ok(Object.hasOwn(CRAFTING_MATERIALS,entry.id));assert.ok(entry.quantity>0&&entry.quantity<=100);}
+  for(const entry of r.ingredients){assert.ok(Object.hasOwn(CRAFTING_MATERIALS,entry.id));assert.ok(entry.quantity>0&&entry.quantity%(CRAFTING_MATERIALS[entry.id].component==='seal'?2:7)===0);}
   const d=itemDefinition(r.item);assert.ok(d);
   if(d.slot){
    assert.ok(allowedGearRarities(d).includes(r.item.rarity));
@@ -42,7 +45,7 @@ test('all canonical tiers have exclusive vendor categories and real non-legendar
  for(const id of ['ring_5:epic','amulet_0:epic','weaponRefinementScroll:common','armorRefinementScroll:common'])assert.ok(recipe('consumables',id));
  assert.ok(recipe('weapon','weapon_archer_11:common').gold<recipe('weapon','weapon_archer_11:uncommon').gold);
  assert.ok(recipe('weapon','weapon_archer_11:uncommon').gold<recipe('weapon','weapon_archer_11:epic').gold);
- assert.equal(recipe('weapon','weapon_archer_11:epic').ingredients.find(x=>x.id==='duneSeal')?.quantity,2);
+ assert.equal(recipe('weapon','weapon_archer_11:epic').ingredients.find(x=>x.id==='duneSeal')?.quantity,4);
 });
 test('all new resources have identical bag/ground definitions, art and truthful source names in all locales',()=>{
  for(const [id,d]of Object.entries(CRAFTING_MATERIALS)){
@@ -104,7 +107,7 @@ test('failed save, full backpacks, insufficient funds, fake IDs, invalid shops a
  assert.equal(craftItem({...h,region:'north'},npc,r.id,success).reason,'invalid');
  assert.equal(craftItem(h,npc,r.item.id+':legendary',success).reason,'invalid');
  assert.equal(craftItem({...h,gold:0},npc,r.id,success).reason,'funds');
- const clutter=createCharacter({gold:r.gold,inventory:[...materials(r).map(x=>({...x,quantity:x.quantity+1})),...Array.from({length:58},()=>({id:'copperRing'}))]});
+ const clutter=createCharacter({gold:r.gold,inventory:[...materials(r,1),...Array.from({length:58},()=>({id:'copperRing'}))]});
  const before=JSON.stringify(clutter);assert.equal(craftItem(clutter,npc,r.id,success).reason,'full');assert.equal(JSON.stringify(clutter),before);
  clutter.bagExtraRows=1;
  assert.equal(craftItem(clutter,npc,r.id,()=>{assert.equal(craftItem(clutter,npc,r.id,success).reason,'invalid');return true;}).ok,true);
@@ -114,4 +117,26 @@ test('a refinement scroll crafts into an existing stack and does not change refi
  const npc=shop('consumables'),r=recipe('consumables','armorRefinementScroll:common');
  const h=createCharacter({gold:r.gold,inventory:[...materials(r),{...r.item,quantity:99}]});
  assert.equal(craftItem(h,npc,r.id,success).ok,true);assert.deepEqual(h.inventory,[{...r.item,quantity:100}]);
+});
+
+test('ordinary ingredients scale ×7 and boss seals ×2; large quotes use legal stacks',()=>{
+ const npc=shop('weapon'),start=recipe('weapon','weapon_archer_0:common');
+ assert.deepEqual(start.ingredients,[{id:'groveFiber',quantity:49},{id:'groveOre',quantity:21}]);
+ assert.equal(start.gold,45);
+ assert.deepEqual(recipe('consumables','weaponRefinementScroll:common').ingredients,[
+  {id:'groveFiber',quantity:112},{id:'groveOre',quantity:70}
+ ]);
+ assert.equal(recipe('consumables','weaponRefinementScroll:common').gold,7300);
+ const max=recipe('weapon','weapon_archer_11:epic');
+ assert.deepEqual(max.ingredients,[{id:'duneFiber',quantity:273},{id:'duneOre',quantity:126},{id:'duneSeal',quantity:4}]);
+ const inventory=materials(max),h=createCharacter({gold:max.gold,inventory});
+ assert.ok(inventory.length>max.ingredients.length&&inventory.every(row=>row.quantity<=STACK_LIMIT));
+ const quote=craftPreview(h,npc,max.id);
+ assert.equal(quote.ok,true);
+ h.inventory.findLast(row=>row.id==='duneFiber').quantity--;
+ assert.equal(craftItem(h,npc,max.id,()=>{throw Error('short materials must not save');}).reason,'materials');
+ assert.equal(h.gold,max.gold);
+ h.inventory.findLast(row=>row.id==='duneFiber').quantity++;
+ assert.equal(craftItem(h,npc,max.id,success).ok,true);
+ assert.deepEqual(h.inventory,[max.item]);
 });

@@ -31,7 +31,7 @@ export class GatheringSystem{
   const marker={root,sprite,node,centerY:(128-feet)*scale};this.markers.set(node.id,marker);this.hitArea(marker);root.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();this.tryGather(node.id);});return marker;
  }
  footline(id){return this.entry.footlines[id]||220;}
- hitArea(marker){const zoom=this.scene.cameras.main.zoom||1,size=Math.max(50,44/zoom),root=marker.root;root.setSize(size,size);if(root.input?.hitArea?.setTo)root.input.hitArea.setTo(root.displayOriginX,root.displayOriginY+marker.centerY,size/2);else root.setInteractive(new Phaser.Geom.Circle(root.displayOriginX,root.displayOriginY+marker.centerY,size/2),Phaser.Geom.Circle.Contains);}
+ hitArea(marker){const zoom=(this.scene.cameras.main.zoom||1)/(this.scene.game?.renderMetrics?.scaleX||1),size=Math.max(50,44/zoom),root=marker.root;root.setSize(size,size);if(root.input?.hitArea?.setTo)root.input.hitArea.setTo(root.displayOriginX,root.displayOriginY+marker.centerY,size/2);else root.setInteractive(new Phaser.Geom.Circle(root.displayOriginX,root.displayOriginY+marker.centerY,size/2),Phaser.Geom.Circle.Contains);}
  update(force=false){
   if(this.closed)return;const blocked=this.blocked();for(const marker of this.markers.values()){marker.root.setVisible(!blocked);if(marker.root.input)marker.root.input.enabled=!blocked;}if(blocked)return;
   const tick=performance.now();if(!force&&tick<this.nextUpdate)return;this.nextUpdate=tick+120;const now=Date.now();const s=this.scene,c=this.world.content,view=s.cameras.main.worldView;

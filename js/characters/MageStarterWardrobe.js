@@ -67,10 +67,10 @@ export class MageStarterWardrobe {
    if(b.isTinted)node.setTint(b.tintTopLeft);else if(rear)node.setTint(0xd9cbd0);else node.clearTint();
   }
  }
- update(direction='s',anchors){
+ update(direction='s',anchors,nativeIdle=null){
   let robe=0;
   this.drawn.clear();
-  const b=this.body,idx=mageWardrobeIndex(b.texture.key,b.frame.name);
+  const b=this.body,idx=nativeIdle?mageWardrobeIndex(nativeIdle.key,nativeIdle.frame):mageWardrobeIndex(b.texture.key,b.frame.name);
   const ready=idx!==null&&register(this.scene.textures);
   for(const [i,slot]of order.entries()){
    let layer=this.views[slot];
@@ -93,8 +93,10 @@ export class MageStarterWardrobe {
     delete layer.pipelineData.mageWardrobe;
     layer.resetPipeline();
    }
-   layer.setPosition(b.x,b.y).setOrigin(b.originX,b.originY)
-    .setScale(b.scaleX*b.frame.realWidth/WIDTH,b.scaleY*b.frame.realHeight/HEIGHT)
+   // Garment masks remain registered to the 262px gait canvas, even when
+   // the original 256px body is used at rest. This preserves ground origin.
+   layer.setPosition(b.x,b.y).setOrigin(b.originX,nativeIdle?.baseline??b.originY)
+    .setScale(b.scaleX*b.frame.realWidth/WIDTH,b.scaleY*(nativeIdle?262:b.frame.realHeight)/HEIGHT)
     .setRotation(b.rotation).setFlipX(b.flipX).setAlpha(b.alpha).setVisible(true);
    if(b.isTinted)layer.setTint(b.tintTopLeft);
    else if(tier&&!this.tierPipe)layer.setTint(MAGE_FALLBACK_TONES[tier-1]);

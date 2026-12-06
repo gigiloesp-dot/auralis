@@ -8,6 +8,7 @@ import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurface
 import {paintRoadSurface} from './render/RoadSurface.js';
 import {bridgeCoordinates,bridgeLayout,paintRegionalWater} from './regionalBridges.js';
 import {isForestCrossingCanopy} from './approvedCrossings.js';
+import {ensureWorldMaterialProps,worldMaterialFrame} from './render/WorldMaterialProps.js';
 import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
 import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
@@ -49,6 +50,7 @@ export class ChunkWorld{
  }
  makeArt(){
   const scene=this.scene;this.paintedArt=scene.textures.exists(ENVIRONMENT_ART.key);const atlasKey='world-art-atlas-2',kinds=['oak','pine','cypress','rock','ruin','ruin1','ruin2','house','cliff','ice'];
+  if(ensureWorldMaterialProps(scene.textures))for(let i=kinds.length-1;i>=0;i--)if(worldMaterialFrame(scene.textures,kinds[i]))kinds.splice(i,1);
   if(scene.textures.exists(atlasKey)){this.artTexture=atlasKey;return;}
   for(const kind of kinds){
    const key='world-art-'+kind;if(scene.textures.exists(key))continue;const g=scene.make.graphics({add:false});
@@ -233,7 +235,7 @@ export class ChunkWorld{
     if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);occluders.push(prop);this.cityRuins.add(prop);}
     continue;
    }
-   const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
+   const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind)||worldMaterialFrame(s.textures,d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(worldLabel(s,p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'16px',color:'#f9edc9'}).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of [...data.npcs,...(capitalTownLife(c).chunks.get(cx+','+cy)||[])]){

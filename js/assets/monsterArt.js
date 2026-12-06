@@ -227,4 +227,16 @@ const produced={
  ]
 };
 export const MONSTER_ART=Object.freeze(Object.fromEntries(Object.entries(produced).map(([id,[scale,height,feet]])=>[id,{key:'actor-monster-'+id,url:'assets/actors/monsters/'+id+'.png',atlasURL:'assets/actors/monsters/'+id+'.json',scale,annotationHeight:height*scale+8,baselines:Object.fromEntries(['idle','run-a','run-b','attack'].map((bank,i)=>[bank,feet[i]]))}])));
-export function monsterArt(type,kind,descriptor={}){const artId=descriptor.farmCatacomb&&descriptor.artSourceId||descriptor.id;return kind?.boss?TASK10_OUTDOOR_BOSS_ART[artId]||TASK10_DUNGEON_BOSS_ART[artId]||BOSS_ART[artId]||null:task10MonsterArt(descriptor.speciesId||descriptor.plannedSpeciesId||kind?.speciesId)||(type==='forestWolf'?ACTOR_ART.forestWolf:MONSTER_ART[type]||null);}
+// Upgrade sheets preserve each original anatomy with all eight directions
+// and are already packaged locally (legacy base sheets may need the CDN).
+const ARENA_PAINTED_SPECIES=Object.freeze({
+ forestRaider:'forest-species-009',bear:'forest-species-010',frostGolem:'north-species-001',ancientSentinel:'ancient-species-004'
+});
+export function monsterArt(type,kind,descriptor={}){
+ const artId=descriptor.farmCatacomb&&descriptor.artSourceId||descriptor.id;
+ const baseArt=type==='forestWolf'?ACTOR_ART.forestWolf:MONSTER_ART[type]||null;
+ // Arena aliases are generated per level, not individually painted boss IDs.
+ // They retain their combat type and boss scaling but share its painted anatomy.
+ if(kind?.boss)return TASK10_OUTDOOR_BOSS_ART[artId]||TASK10_DUNGEON_BOSS_ART[artId]||BOSS_ART[artId]||(descriptor.bossType==='arena'?(task10MonsterArt(ARENA_PAINTED_SPECIES[type])||baseArt):null);
+ return task10MonsterArt(descriptor.speciesId||descriptor.plannedSpeciesId||kind?.speciesId)||baseArt;
+}

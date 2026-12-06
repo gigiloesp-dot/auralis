@@ -33,7 +33,8 @@ export class QuestTracker{
    }}
   this.arrow.hidden=blocked||!nav;if(!nav)return;
   const c=s.regionContent,hero=projectSurface(s.hero.x,s.hero.y,c),target=projectSurface(nav.waypoint.x,nav.waypoint.y,c),camera=s.cameras.main,view=camera.worldView,zoom=camera.zoom||1,entry=s.rig?.painted?.entry,sprite=s.rig?.painted?.sprite,top=(entry?.annotationHeight||sprite?.displayHeight*sprite?.originY||84)*zoom;
-  const x=(hero.x-view.x)*zoom+(camera.x||0),y=(hero.y-view.y)*zoom+(camera.y||0)-top-18;this.arrow.style.left=x+'px';this.arrow.style.top=y+'px';
+  const raster=s.game.renderMetrics||{scaleX:1,scaleY:1};
+  const x=((hero.x-view.x)*zoom+(camera.x||0))/raster.scaleX,y=((hero.y-view.y)*zoom+(camera.y||0)-top)/raster.scaleY-18;this.arrow.style.left=x+'px';this.arrow.style.top=y+'px';
   const distance=Math.hypot(s.hero.x-nav.waypoint.x,s.hero.y-nav.waypoint.y),arrived=isQuestObjectiveReached(nav.waypoint,nav.objective,distance);
   // This is a compass, not turn-by-turn steering. Keep pointing towards
   // the current quest waypoint even when a wall or river is in the way.

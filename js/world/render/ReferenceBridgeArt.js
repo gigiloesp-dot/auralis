@@ -114,7 +114,17 @@ export function paintReferenceBridge(scene,content,b){
     const v2=Math.min(D-2,v+len);
     line(deck,[p(x,v),p(x+.45,v2-2),p(x+.2,v2)],.63,j%3===0?t.shade:t.light,.45);
    }
-   for(const v of [-D+4,D-4])dot(deck,p(uu-2,v),1.8,1.3,0x382a22,.9);
+   // Worn iron nails sit into, rather than float above, the plank.
+   for(const v of [-D+4,D-4]){
+    const nail=p(uu-2,v);
+    dot(deck,nail,2.4,1.8,0x563323,.85);dot(deck,nail,1.4,1.05,0x4c4942);
+    dot(deck,{x:nail.x-.42,y:nail.y-.35},.85,.56,0xc3b292,.78);
+   }
+   if(i%4===1){
+    const knotV=(random(i,17)-.5)*D*1.25,knotted=p(u+du*.55,knotV);
+    dot(deck,knotted,2.65,4.2,t.shade,.54);
+    line(deck,[p(u+du*.38,knotV-5),p(u+du*.69,knotV-2),p(u+du*.67,knotV+3),p(u+du*.40,knotV+7)],.68,t.light,.63);
+   }
   }else{
    const across=sand?18:old?10:13;
    for(let j=-1;j<Math.ceil(2*D/across);j++){
@@ -125,6 +135,11 @@ export function paintReferenceBridge(scene,content,b){
     fill(deck,a,c);line(deck,[a[3],a[0],a[1]],.83,t.light,.61);
     const v=lo+(hi-lo)*.62,y=u+du*(.38+random(i+1,j)*.3);
     line(deck,[p(y,v-1),p(y-.6,v+1),p(y+.7,Math.min(hi,v+2.6))],.62,t.shade,.31);
+    if((i+j)%3===0){
+     const chipped=p(u+du*.8,lo+(hi-lo)*.76);
+     dot(deck,chipped,1.55,1.04,t.shade,.47);
+     dot(deck,{x:chipped.x-.32,y:chipped.y-.5},1.04,.64,t.light,.48);
+    }
     if(old&&random(i,j+9)>.75)line(deck,[p(u+.58,lo),p(u+du*.58,lo+.9),p(u+du*.68,Math.min(lo+4,hi))],1.7,t.detail,.84);
    }
    if(snow)for(const v of [-D+2,D-2]){

@@ -64,13 +64,14 @@ const matrix=[
    assert.ok(await create.isDisabled(),'without materials there must be no craft');
    const seal=region==='desert'?'duneSeal':'frostSeal';
    const requirement=panel.locator('[data-craft-material="'+seal+'"]');
-   assert.match(await requirement.innerText(),region==='desert'?/0\s*\/\s*3/:/0\s*\/\s*2/);
+   assert.match(await requirement.innerText(),region==='desert'?/0\s*\/\s*6/:/0\s*\/\s*4/);
    await requirement.tap();assert.ok(await panel.locator('.npc-craft-source p').count()>0);
    const original=await p.evaluate(async ({recipeId,craft})=>{
     const s=Auralis.game.scene.getScene('world'),h=s.hero,{craftPreview}=await import('/js/systems/crafting.js');
+    const {STACK_LIMIT}=await import('/js/equipment/stacking.js');
     const preview=craftPreview(h,s.npcPanel.npc,recipeId);
     if(craft){
-     h.inventory=preview.ingredients.map(i=>({id:i.id,quantity:i.quantity}));
+     h.inventory=preview.ingredients.flatMap(i=>Array.from({length:Math.ceil(i.quantity/STACK_LIMIT)},(_,j)=>({id:i.id,quantity:Math.min(STACK_LIMIT,i.quantity-j*STACK_LIMIT)})));
      h.gold=preview.gold;
      s.npcPanel.render();
     }

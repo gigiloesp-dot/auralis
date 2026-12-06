@@ -82,7 +82,14 @@ export class NpcPanel{
   const t=this.t,npc=this.npc,vip=isVipMerchant(npc),isShop=Boolean(npcShopCategory(npc)),merchant=vip||isShop,travel=isNpcTeleporter(npc),copy=craftingText(this.language);
   const hasQuests=!travel&&questsForNpc(this.scene.hero,npc.id).length>0;
   if(merchant&&this.tab==='quest'&&!hasQuests)this.tab='services';
-  this.root.className='npc-panel'+(travel?' npc-travel-only':vip&&this.tab==='shop'?' npc-vip-shop':'')+(this.tab==='services'?' npc-services':this.tab==='craft'?' npc-craft-panel':'');
+  const hasLore=Boolean(npc.dialogue?.[this.language]?.trim());
+  const canStore=!travel&&roles(npc).includes('storage');
+  const simple=!travel&&!merchant&&!hasQuests&&!hasLore;
+  if(!travel&&!merchant){
+   if(this.tab==='quest'&&!hasQuests)this.tab=hasLore?'info':'resident';
+   if(this.tab==='info'&&!hasLore)this.tab=hasQuests?'quest':'resident';
+  }
+  this.root.className='npc-panel'+(travel?' npc-travel-only':vip&&this.tab==='shop'?' npc-vip-shop':'')+(this.tab==='services'||simple?' npc-services':this.tab==='craft'?' npc-craft-panel':'');
   this.root.replaceChildren();this.root.setAttribute('aria-label',this.name(npc));
   const heading=element('div','','npc-heading');heading.append(element('h2',this.name(npc)));
   if(merchant&&this.tab!=='services'){
@@ -96,16 +103,20 @@ export class NpcPanel{
   if(merchant&&this.tab==='quest'){this.renderQuests(message);return;}
   const tabs=element('div','','npc-tabs'),tradeTabs=TRADE_TABS[this.language]||TRADE_TABS.ru;
   const available=travel?[['travel',t.travel]]:isShop?[['shop',tradeTabs.goods],['sell',t.sell]]:[
-   ...(!npc.appearanceId||roles(npc).includes('questGiver')||hasQuests?[['quest',this.text.questsTab]]:[]),
-   ['info',t.info],
+   ...(hasQuests?[['quest',this.text.questsTab]]:[]),
+   ...(hasLore?[['info',t.info]]:[]),
   ];
   for(const [id,label]of available){
    const button=this.action(label,()=>{this.tab=id;this.renderFromTop();});button.dataset.npcTab=id;
    if(isShop&&id==='quest')button.dataset.npcQuests='';
    button.setAttribute('aria-pressed',String(this.tab===id));tabs.append(button);
   }
-  this.root.append(tabs);
-  if(!travel&&roles(npc).includes('storage'))this.root.append(this.action(t.storage,()=>{this.close();this.scene.storagePanel?.show(npc);}));
+  if(available.length>1||travel||isShop)this.root.append(tabs);
+  if(canStore){
+   const actions=element('div','','npc-services-actions'),storage=this.action(t.storage,()=>{this.close();this.scene.storagePanel?.show(npc);});
+   storage.dataset.npcStorage='';actions.append(storage);this.root.append(actions);
+  }
+  if(simple)return;
   if(isNpcTeleporter(npc))this.tab='travel';
   if(this.tab==='shop')this.renderShop(message);else if(this.tab==='sell')this.renderSell(message);else if(this.tab==='travel')this.renderTravel(message);else if(this.tab==='info')this.renderInfo();else this.renderQuests(message);
  }
@@ -127,7 +138,7 @@ export class NpcPanel{
  }
  renderQuests(message=''){
   const h=this.scene.hero,t=this.t,npc=this.npc,quests=questsForNpc(h,npc.id),extra=TASK10_QUEST_TEXT[this.language]||TASK10_QUEST_TEXT.ru;
-  if(!quests.length){this.root.append(element('p',t.empty));this.renderInfo();return;}
+  if(!quests.length){this.root.append(element('p',t.empty));return;}
   for(const quest of quests){
    const p=questProgress(h,quest.id),card=element('article','','npc-quest');card.dataset.questId=quest.id;
    card.append(element('h3',questTitle(quest,this.language)),element('p',questDescription(quest,this.language)),element('p',`${t.level}: ${quest.level||1} · ${p.progress}/${p.required}`));
@@ -141,12 +152,8 @@ export class NpcPanel{
   if(message)this.root.append(element('p',message,'npc-status'));
  }
  renderInfo(){
-  const content=this.scene.regionContent,t=this.t,npc=this.npc,region=REGIONS[npc.region];
-  this.root.append(element('p',`${t.region}: ${region?.names?.[this.language]||npc.region} · X ${npc.x} / Y ${npc.y}`));
-  this.root.append(element('p',npc.roleNames?.[this.language]||roles(npc).map(role=>t[role==='storage'?'storageRole':role]||role).join(' · ')));
-  if(npc.dialogue?.[this.language])this.root.append(element('p',npc.dialogue[this.language],'npc-dialogue'));
-  if(content?.towns?.length){this.root.append(element('h3',t.roads));for(const town of content.towns)this.root.append(element('p',`${town.names?.[this.language]||town.name}: X ${town.x??town.spawn.x} / Y ${town.y??town.spawn.y}`));}
-  if(content?.portals?.length){this.root.append(element('h3',t.portals));for(const portal of content.portals)this.root.append(element('p',`${REGIONS[portal.toRegion]?.names?.[this.language]||portal.toRegion}: X ${portal.x} / Y ${portal.y}`));}
+  const dialogue=this.npc.dialogue?.[this.language];
+  if(dialogue)this.root.append(element('p',dialogue,'npc-dialogue'));
  }
  renderTravel(message=''){
   const npc=this.npc,t=this.t,h=this.scene.hero,body=element('div','','npc-travel-body'),dialogue=npc.dialogue?.[this.language];if(dialogue){const intro=element('p',dialogue.split(/(?<=[.!?])\s+/)[0],'npc-dialogue');intro.title=dialogue;body.append(intro);}body.append(element('p',t.arrivalOnly,'npc-travel-hint'));

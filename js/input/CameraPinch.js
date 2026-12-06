@@ -21,9 +21,9 @@ export class CameraPinch{
  on(target,type,handler,options){target.addEventListener(type,handler,options);this.cleanup.push(()=>target.removeEventListener(type,handler,options));}
  reset(){this.gesture=null;}
  destroy(){this.reset();for(const remove of this.cleanup.splice(0))remove();}
- resize(width,height){
+ resize(width,height,backingScale=1){
   this.reset();
-  this.base=baseWorldZoom(width,height);
+  this.base=baseWorldZoom(width,height)*backingScale;
   this.camera.setZoom(this.base*this.scale);
  }
  getPair(event){

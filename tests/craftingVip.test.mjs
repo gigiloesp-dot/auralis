@@ -4,6 +4,7 @@ import {createCharacter} from '../js/characters/Character.js';
 import {GENERATED_ITEMS} from '../js/equipment/catalog.js';
 import {CRAFTING_MATERIALS} from '../js/equipment/craftingMaterials.js';
 import {itemDefinition} from '../js/equipment/items.js';
+import {STACK_LIMIT} from '../js/equipment/stacking.js';
 import {allowedGearRarities,LEGENDARY_AFFIXES} from '../js/equipment/rarity.js';
 import {VIP_MERCHANTS} from '../js/npc/settlementVipMerchants.js';
 import {craftingRecipes,craftPreview,craftItem} from '../js/systems/crafting.js';
@@ -12,7 +13,9 @@ import {Save} from '../js/systems/save.js';
 
 const standard=category=>({region:'forest',role:'merchant',shopCategories:[category]});
 const accepts=()=>true;
-const stock=(r,additional=0)=>r.ingredients.map(row=>({id:row.id,rarity:'common',quantity:row.quantity+additional}));
+const stock=(r,additional=0)=>r.ingredients.flatMap(row=>Array.from({length:Math.ceil((row.quantity+additional)/STACK_LIMIT)},(_,i)=>({
+ id:row.id,rarity:'common',quantity:Math.min(STACK_LIMIT,row.quantity+additional-i*STACK_LIMIT)
+})));
 const hero=(npc,r,more={})=>createCharacter({classId:'mage',level:1,region:npc.region,gold:r.gold,inventory:stock(r),...more});
 
 test('each registered VIP crafts all existing eligible legendary weapons, shields and armor and nothing else',()=>{
@@ -41,6 +44,7 @@ test('each registered VIP crafts all existing eligible legendary weapons, shield
 
 test('VIP quotes never roll a legendary effect; crafting rolls each one once and saves it permanently',()=>{
  const vip=VIP_MERCHANTS[0],recipe=craftingRecipes(vip).find(r=>r.item.id==='weapon_archer_11');
+ assert.deepEqual(recipe.ingredients,[{id:'duneFiber',quantity:385},{id:'duneOre',quantity:203},{id:'duneSeal',quantity:6}]);
  const previous=globalThis.localStorage,map=new Map();
  globalThis.localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
  try{
@@ -58,7 +62,7 @@ test('VIP quotes never roll a legendary effect; crafting rolls each one once and
  }finally{if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;}
 });
 
-test('wrong vendors, full bags and failed saves cannot grant or charge for a legendary',()=>{
+test('wrong vendors and failed saves cannot grant or charge for a legendary',()=>{
  const vip=VIP_MERCHANTS[0],r=craftingRecipes(vip).find(r=>r.item.id==='shield_11');
  const h=hero(vip,r),inv=h.inventory,state=JSON.stringify(h),before=[];let calls=0;
  const draw=()=>{calls++;return .99;};
@@ -66,15 +70,24 @@ test('wrong vendors, full bags and failed saves cannot grant or charge for a leg
   assert.equal(craftPreview(h,wrong,r.id).reason,'invalid');
   assert.equal(craftItem(h,wrong,r.id,accepts,draw).reason,'invalid');
  }
- const standardId='weapon_archer_0:common',testFull=hero(vip,r,{inventory:[...stock(r,1),...Array.from({length:57},()=>({id:'copperRing'}))]});
+ const standardId='weapon_archer_0:common';
  assert.equal(craftItem(h,vip,standardId,accepts,draw).reason,'invalid');
  assert.equal(craftItem({...h,gold:0},vip,r.id,accepts,draw).reason,'funds');
  assert.equal(craftItem({...h,inventory:[]},vip,r.id,accepts,draw).reason,'materials');
- assert.equal(craftItem(testFull,vip,r.id,accepts,draw).reason,'full');
  assert.equal(calls,0);
  const saved=craftItem(h,vip,r.id,()=>{before.push(h.inventory[0]);return false;},draw);
  assert.equal(saved.reason,'storage');assert.equal(before[0].affix,'vampirism2');
  assert.equal(h.inventory,inv);assert.equal(JSON.stringify(h),state);
  const after=craftItem(h,vip,r.id,accepts,()=>0);
  assert.equal(after.item.affix,'critical10');assert.equal(h.inventory.length,1);
+});
+
+test('legendary crafting can free capacity by consuming stacks in a full bag',()=>{
+ const vip=VIP_MERCHANTS[0],r=craftingRecipes(vip).find(r=>r.item.id==='shield_11');
+ const stacks=stock(r,1),h=hero(vip,r,{inventory:[...stacks,...Array.from({length:60-stacks.length},()=>({id:'copperRing'}))]});
+ assert.equal(h.inventory.length,60);
+ assert.equal(craftItem(h,vip,r.id,accepts,()=>0).ok,true);
+ assert.ok(h.inventory.length<60);
+ assert.equal(h.inventory.at(-1).id,r.item.id);
+ for(const need of r.ingredients)assert.equal(h.inventory.find(item=>item.id===need.id)?.quantity,1);
 });

@@ -55,8 +55,9 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
    assert.ok(await panel.locator('.npc-craft-source p').count()>0);
    const preview=await p.evaluate(async id=>{
     const s=Auralis.game.scene.getScene('world'),{craftPreview}=await import('/js/systems/crafting.js');
+    const {STACK_LIMIT}=await import('/js/equipment/stacking.js');
     const preview=craftPreview(s.hero,s.npcPanel.npc,id);
-    s.hero.inventory=preview.recipe.ingredients.map(i=>({id:i.id,quantity:i.quantity}));
+    s.hero.inventory=preview.recipe.ingredients.flatMap(i=>Array.from({length:Math.ceil(i.quantity/STACK_LIMIT)},(_,j)=>({id:i.id,quantity:Math.min(STACK_LIMIT,i.quantity-j*STACK_LIMIT)})));
     s.hero.gold=preview.gold;
     s.npcPanel.render();
     return {item:preview.recipe.item,oldEquipment:structuredClone(s.hero.equipment)};

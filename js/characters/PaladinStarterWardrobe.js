@@ -64,9 +64,9 @@ export class PaladinStarterWardrobe{
    if(b.isTinted)layer.setTint(b.tintTopLeft);else if(rear)layer.setTint(0xd0c8bf);else layer.clearTint();
   }
  }
- update(direction='s',anchors){
+ update(direction='s',anchors,nativeIdle=null){
   this.drawn.clear();
-  const b=this.body,pose=paladinLinenFrame(b.texture.key,b.frame.name);
+  const b=this.body,pose=nativeIdle?paladinLinenFrame(nativeIdle.key,nativeIdle.frame):paladinLinenFrame(b.texture.key,b.frame.name);
   const atlas=pose&&this.scene.textures.exists(PALADIN_LINEN_KEY)?this.scene.textures.get(PALADIN_LINEN_KEY):null;
   const order=Object.keys(PALADIN_LINEN_PIECES);
   const ready=this.scene.textures.exists(PALADIN_TIER_KEY);let chestTier=0;
@@ -92,7 +92,10 @@ export class PaladinStarterWardrobe{
     delete layer.pipelineData.paladinWardrobe;
     layer.resetPipeline();
    }
-   layer.setPosition(b.x,b.y).setOrigin(b.originX,b.originY).setScale(b.scaleX,b.scaleY)
+   // Native idle is twice the production mask density. Keep that mask on
+   // the exact gait registration while retaining the original face pixels.
+   const ratio=nativeIdle?2:1;
+   layer.setPosition(b.x,b.y).setOrigin(b.originX,nativeIdle?.baseline??b.originY).setScale(b.scaleX*ratio,b.scaleY*ratio)
     .setRotation(b.rotation).setFlipX(b.flipX).setAlpha(b.alpha).setVisible(true);
    if(b.isTinted)layer.setTint(b.tintTopLeft);
    else if(tier&&!this.tierPipe)layer.setTint(PALADIN_TIER_TONES[tier-1]);

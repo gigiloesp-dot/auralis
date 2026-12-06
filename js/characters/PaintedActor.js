@@ -28,6 +28,7 @@ import {archerGaitTexture,archerGaitPace,advanceArcherGait,archerGaitPose} from 
 import {APPROVED_ARCHER_RUN_KEY,approvedArcherDirection,advanceApprovedArcherRun,approvedArcherRunPose} from './animations/approvedArcherRun.js';
 import {actorPose} from '../assets/actorArt.js';
 import {CharacterEquipmentLayers} from './CharacterEquipmentLayers.js';
+import {applyPaintedActorDetail} from './ActorDetailPipeline.js';
 import {advanceArcherStride,archerStrideStep,ArcherStrideAtlas} from './animations/archerStride.js';
 // Legacy actors retain four painted banks and transformed hurt/death. New
 // species may provide actual hurt/death frames; neither path changes hero gear.
@@ -43,6 +44,7 @@ export class PaintedActor{
     this.contactShadow=scene.add.graphics();root.add(this.contactShadow);
    }
    root.add(this.sprite);
+   if(hero&&entry.baseBody)applyPaintedActorDetail(scene,this.sprite);
    if(this.stride||entry.refreshArcher)this.wardrobe=new ArcherStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.refreshCannoneer)this.wardrobe=new CannoneerStarterWardrobe(scene,root,this.sprite,hero);
    else if(entry.refreshMage)this.wardrobe=new MageStarterWardrobe(scene,root,this.sprite,hero);
@@ -201,12 +203,15 @@ export class PaintedActor{
   const combo=state==='attack'&&this.scene.textures.exists(MAGE_COMBO_KEY)?mageComboPose(direction,pose,this.entry.scale):null;
   const skill=state==='special'&&this.scene.textures.exists(MAGE_SKILL_KEY)?mageSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
   const drawn=skill||combo;this.mageCombo=combo;this.mageSkill=skill;
-  const key=drawn?.key??(gaitReady?a.key:this.entry.key);
-  const frame=drawn?.frame??(gaitReady?a.frame:'idle/'+direction);
+  // The eight idle gait frames are exact half-resolution copies of this
+  // already-loaded baseline; keep their sockets but skip that resample.
+  const nativeIdle=state==='idle'&&gaitReady&&this.scene.textures.get(this.entry.key).has('idle/'+direction);
+  const key=drawn?.key??(gaitReady&&!nativeIdle?a.key:this.entry.key);
+  const frame=drawn?.frame??(gaitReady&&!nativeIdle?a.frame:'idle/'+direction);
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  sprite.setOrigin(.5,drawn?.baseline??(gaitReady?a.baseline:a.nativeBaseline));
+  sprite.setOrigin(.5,drawn?.baseline??(gaitReady&&!nativeIdle?a.baseline:a.nativeBaseline));
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0;
-  const scale=this.entry.scale*(drawn?.pixelScale??((drawn||gaitReady)?2:1));
+  const scale=this.entry.scale*(drawn?.pixelScale??(gaitReady&&!nativeIdle?2:1));
   sprite.setScale(scale,this.entry.scale*(drawn?.pixelScaleY??scale/this.entry.scale)*(1+breath));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
@@ -215,7 +220,7 @@ export class PaintedActor{
   if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=drawn?.bank??a.bank;this.directionAngle=angle;this.mageGaitPace=pace;
   const registeredAnchors=drawn?.anchors??a.anchors;
-  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots:this.wardrobe?.update(direction,registeredAnchors),aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(this.poseBank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots:this.wardrobe?.update(direction,registeredAnchors,nativeIdle?a:null),aimAngle:angle,mageStaffAngle:drawn?.staffAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
   if(skill){
    if(!this.mageSkillEffects){this.mageSkillEffects=this.scene.add.graphics();this.root.add(this.mageSkillEffects);}
    this.mageSkillEffects.clear().setVisible(true);
@@ -231,7 +236,8 @@ export class PaintedActor{
   const skill=state==='special'&&pose.skillId?paladinSkillPose(direction,pose.skillId,pose.progress,this.entry.scale):null;
   const active=skill&&this.scene.textures.exists(skill.key)?skill:null;
   const a=active||paladinGaitPose(direction,gaitReady?state:'idle',this.paladinPhase??0,pace,pose,this.entry.scale);
-  const sprite=this.sprite,painted=!!active||gaitReady,key=painted?a.key:this.entry.key,frame=painted?a.frame:'idle/'+direction;
+  const sprite=this.sprite,nativeIdle=state==='idle'&&gaitReady&&this.scene.textures.get(this.entry.key).has('idle/'+direction);
+  const painted=!!active||gaitReady&&!nativeIdle,key=painted?a.key:this.entry.key,frame=painted?a.frame:'idle/'+direction;
   if(sprite.texture.key!==key)sprite.setTexture(key,frame);else if(sprite.frame.name!==frame)sprite.setFrame(frame);
   sprite.setOrigin(.5,painted?a.baseline:a.nativeBaseline);
   const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,s=this.entry.scale*(painted?2:1);
@@ -242,7 +248,7 @@ export class PaintedActor{
   sprite.alpha=1-fall*.35;
   if(state==='hurt')sprite.setTint(0xffb3a3);else if(state==='special'&&!active)sprite.setTint(0xffedb5);else sprite.clearTint();
   this.currentFrame=frame;this.poseBank=a.bank;this.directionAngle=angle;this.paladinGaitPace=pace;this.paladinSkillFrame=active?.frame??null;
-  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,fittedSlots:this.wardrobe?.update(direction,a.anchors),registeredAnchors:a.anchors,aimAngle:angle,paladinBladeAngle:a.bladeAngle,paladinShieldAngle:a.shieldAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,fittedSlots:this.wardrobe?.update(direction,a.anchors,nativeIdle?a:null),registeredAnchors:a.anchors,aimAngle:angle,paladinBladeAngle:a.bladeAngle,paladinShieldAngle:a.shieldAngle},{rotation:sprite.rotation,y:0,scaleY:1+breath});
  }
  updateRefreshedSwordsman(p,state,angle,dt,pose){
   const hasAtlas=this.scene.textures.exists(SWORDSMAN_TEXTURE);

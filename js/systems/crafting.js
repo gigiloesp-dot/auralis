@@ -19,7 +19,12 @@ const armorSlots=new Set(['boots','chest','gloves','pants']);
 const categoryFor=slot=>slot==='weapon'||slot==='shield'?'weapon':armorSlots.has(slot)?'armor':isJewelry(slot)||slot==='scroll'?'consumables':null;
 const regionFor=level=>level<25?'forest':level<35?'north':level<=42?'ancient':'desert';
 const orderOf={common:0,uncommon:1,epic:2,legendary:3};
-const ingredient=(id,quantity)=>Object.freeze({id,quantity});
+// The catalogue prices recipe inputs, not inventory stacks: a requirement may
+// span several stacks. Drop rates, stack limits and gold fees stay unchanged.
+const materialRequirementMultiplier=Object.freeze({ore:7,fiber:7,seal:2});
+const ingredient=(id,quantity)=>Object.freeze({
+ id,quantity:quantity*materialRequirementMultiplier[CRAFTING_MATERIALS[id].component]
+});
 function makeRecipe(id,rarity,{level,slot,allowedClasses},ingredients,gold){
  return Object.freeze({id:id+':'+rarity,item:Object.freeze({id,rarity,quantity:1}),slot,level,
   classes:allowedClasses?Object.freeze([...allowedClasses]):classes,category:categoryFor(slot),ingredients:Object.freeze(ingredients),gold});
