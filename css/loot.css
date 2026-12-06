@@ -38,13 +38,15 @@
 }
 @media(max-height:320px) and (orientation:landscape){
  #loot-panel{--loot-bottom:max(85px,calc(env(safe-area-inset-bottom) + 77px))}
+ /* The selected item is first. On short screens long descriptions can
+    scroll, but must not push the row's icon or 44px Take target down. */
+ #loot-panel .loot-row{align-items:start}
 }
 @media(max-height:300px) and (orientation:landscape){
  #loot-panel{--loot-top:max(58px,calc(env(safe-area-inset-top) + 54px))}
 }
 @media(max-height:265px) and (orientation:landscape){
  #loot-panel{--loot-top:max(38px,calc(env(safe-area-inset-top) + 32px))}
- #loot-panel .loot-row{align-items:start}
 }
 @media(max-width:620px) and (orientation:landscape){
  #loot-panel header{gap:4px}

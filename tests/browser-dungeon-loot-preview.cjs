@@ -55,7 +55,7 @@ const {assertTouchTarget}=require('./touchGeometry.cjs');
    assert.equal(await first.locator('.loot-copy strong').textContent(),fixture.name);
    assert.equal(await first.locator('svg[data-item-kind]').count(),1);
    assert.ok(fixture.classes.length);
-   const texts={ru:{classes:'Класс:',rarity:'Эпический'},en:{classes:'Class:',rarity:'Epic'},es:{classes:'Clase:',rarity:'Épico'}}[language];
+   const texts={ru:{classes:'Класс:',rarity:'Мощный'},en:{classes:'Class:',rarity:'Mighty'},es:{classes:'Clase:',rarity:'Poderoso'}}[language];
    assert.ok((await first.innerText()).includes(texts.classes));
    assert.ok((await first.innerText()).includes(texts.rarity));
    assert.match(await first.innerText(),/×1/);
@@ -66,6 +66,8 @@ const {assertTouchTarget}=require('./touchGeometry.cjs');
     return {name:withinRow('strong'),art:withinRow('.item-art-wrap'),button:withinRow('button'),viewport:r.top>=0&&r.left>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5,scrolls:list.scrollHeight>list.clientHeight,intersections:[...document.querySelectorAll('#joy,#attack,#skills .skill,#potions,#minimap')].filter(n=>{const c=n.getBoundingClientRect();return c.width&&c.height&&r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top;}).map(n=>n.id||n.className)};
    });
    assert.deepEqual({...geo,scrolls:undefined},{name:true,art:true,button:true,viewport:true,scrolls:undefined,intersections:[]},language);
+   assert.equal(await panel.locator('.loot-items').evaluate(list=>list.scrollTop),0,'icon and Take are visible without an initial scroll');
+   if(height===276)assert.ok(await first.locator('.loot-gear-stats').evaluate(el=>el.clientHeight>parseFloat(getComputedStyle(el).lineHeight)*1.25),'the English short-view fixture has wrapped weapon stats');
    if(height<=320){
     assert.equal(geo.scrolls,true,'short view keeps the other row scrollable');
     const list=panel.locator('.loot-items'),b=await list.boundingBox();
