@@ -58,9 +58,18 @@ export function drawMonster(scene,body,type,boss=false){
   body.setScale?.(1.45);
  }
 }
-export function animateMonsterParts(monster,now,walking,profile){
- const parts=monster.body.motionParts;if(!parts)return;const gait=now*(profile.locomotion==='heavy'?.006:profile.locomotion==='crawler'?.022:.015)+monster.phase;
- for(const [i,leg]of parts.legs.entries()){if(leg.restRotation!==undefined)leg.rotation=leg.restRotation+(walking?Math.sin(gait+i*1.7)*.24:0);else{leg.y=leg.restY+(walking?Math.max(0,Math.sin(gait+i*Math.PI))*-6:0);leg.x=leg.restX+(walking?Math.cos(gait+i*Math.PI)*3:0);}}
- for(const [i,wing]of parts.wings.entries())wing.rotation=(i?1:-1)*Math.sin(now*.021)*.3;
- for(const [i,tail]of parts.tail.entries())tail.y=tail.restY+Math.sin(gait*.7+i*.9)*(profile.locomotion==='serpent'?5:2);
+export function animateMonsterParts(monster,now,walking,profile,pose){
+ const parts=monster.body.motionParts;if(!parts)return;
+ const animation=monster.animation,gait=animation.phase,a=pose.limb,state=animation.state;
+ const dying=state==='death',active=state==='windup'||state==='attack'||state==='hurt';
+ for(let i=0;i<parts.legs.length;i++){
+  const leg=parts.legs[i];
+  if(leg.restRotation!==undefined)leg.rotation=leg.restRotation+(walking?Math.sin(gait+i*1.7)*.24:active||dying?a*.42*(i%2?-1:1):0);
+  else{
+   leg.y=leg.restY+(walking?Math.max(0,Math.sin(gait+i*Math.PI))*-6:dying?a*3:active?a*2:0);
+   leg.x=leg.restX+(walking?Math.cos(gait+i*Math.PI)*3:dying?a*(i%2?3:-3):0);
+  }
+ }
+ for(let i=0;i<parts.wings.length;i++)parts.wings[i].rotation=(i?1:-1)*(dying?a*.9:active?a*.66:Math.sin(now*.021)*.3);
+ for(let i=0;i<parts.tail.length;i++)parts.tail[i].y=parts.tail[i].restY+(dying?a*(i+1)*.7:Math.sin(gait*.7+now*.002+i*.9)*(profile.locomotion==='serpent'?5:2)+a*2);
 }

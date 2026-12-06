@@ -32,6 +32,7 @@ import {equipmentStats} from '../equipment/items.js';
 import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,monsterKind,encounterHpFactor,applyEncounterBalance} from './monsters.js';
 import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
+import {createMonsterAnimation,markMonsterAnimationAttack,resetMonsterAnimation,monsterDeathDuration,paintMonsterAnimation} from './monsterAnimation.js';
 import {calculateDamage,equipmentLifeSteal} from '../combat/combat.js';
 import {isOrdinaryPveEnemy,ordinaryEnemyAttack,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
 import {pveLevelMiss,pveScaledHit,pveReturningIsProtected,pveMitigatedDamage} from '../combat/pveLevelBalance.js';
@@ -95,6 +96,7 @@ export class MonsterSystem{
   const pendingOrdinaryRespawn=!this.content?.dungeon&&!kind.boss&&saved?.deadUntil>0;
   const alive=!(saved?.visitKilled||saved?.deadUntil>Date.now()||pendingOrdinaryRespawn);
   const m={...d,key,kind,nameLabel,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,kind.hp,Date.now(),kind.hp/encounterHpFactor(kind.boss,kind.level)):0,maxHp:kind.hp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
+  m.animation=createMonsterAnimation(m,d,movementProfile(kind));
   const clock=this.scene.playNow||0,wallNow=Date.now();
   m.visitKilled=saved?.visitKilled===true;
   m.aggroUntil=clock+Math.max(0,(saved?.aggroUntil||0)-wallNow);
@@ -196,6 +198,7 @@ export class MonsterSystem{
  }
  finishBossAttack(m,now){
   const center=m.windup;this.cancelWindup(m);
+  markMonsterAnimationAttack(m,now,center.effect,Math.atan2(center.y-m.y,center.x-m.x));
   if(center.effect==='charge'){this.move(m,center.x,center.y,Math.min(270,distance(m,center)));if(distance(this.hero,m)<65)this.hurtHero(m.attack*1.7,now,false,m);}
   else if(center.effect==='volley'){
    const aim=Math.atan2(center.y-m.y,center.x-m.x);
@@ -212,8 +215,14 @@ export class MonsterSystem{
     // Scene clocks can pause, reset or already be advanced on reconstruction.
     const due=!m.visitKilled&&Date.now()>=m.respawnAt;
     const spawn=due?this.respawnPoint(m,now):null;
-    if(!spawn){m.painted?.update('death',projectAngle(m.facing||0),dt);const fraction=Math.max(0,Math.min(1,((m.dyingUntil||0)-now)/350));m.body.alpha=fraction;m.body.rotation=m.paintedActive?0:(1-fraction)*1.1;if(!fraction){m.body.setVisible(false);m.shadow.setVisible(false);}continue;}
-    m.body.alpha=1;m.body.rotation=0;m.dyingUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.archerMark=null;m.assassinSeal=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
+    if(!spawn){
+     if(m.dyingUntil>now){
+      const pose=paintMonsterAnimation(m,now,this.view(m.x,m.y),this.depth(m.x,m.y));
+      animateMonsterParts(m,now,false,m.animation.profile,pose);
+     }else if(m.body.visible){m.body.setVisible(false);m.shadow.setVisible(false);}
+     continue;
+    }
+    resetMonsterAnimation(m);m.dyingUntil=0;m.hurtUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.archerMark=null;m.assassinSeal=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
    }
    if(this.hero.hp>0&&m.poison&&now>=m.poison.next){
     const poison=m.poison;
@@ -229,7 +238,10 @@ export class MonsterSystem{
    let {x:tx,y:ty,speed}=intent;const engaged=intent.engaged;
    if(engaged){this.lastCombat=now;m.lastEngagedAt=now;if(!intent.aur203Tactic&&visible&&profile.preferredDistance){if(dist<profile.preferredDistance*.65){tx=m.x+(m.x-this.hero.x);ty=m.y+(m.y-this.hero.y);speed*=.65;}else if(dist<profile.preferredDistance){tx=m.x;ty=m.y;}}}
    const controlled=now<(m.rootUntil||0)||now<(m.stunUntil||0);if(controlled){cancelMonsterAbility(m);m.abilityBlockedUntil=Math.max(m.rootUntil||0,m.stunUntil||0)+250;}
-   const ability=this.tickAbility(m,now,dt,engaged&&visible&&!intent.aur203Tactic&&(m.kind.encounter==='stoneGiant'||!controlled));if(ability.busy)speed=0;if(ability.fired)m.lastHit=now;
+   const aimBefore=m.specialState?.target||m.giantEncounter?.attack?.aim,ax=m.x,ay=m.y;
+   const ability=this.tickAbility(m,now,dt,engaged&&visible&&!intent.aur203Tactic&&(m.kind.encounter==='stoneGiant'||!controlled));
+   if(ability.busy)speed=0;
+   if(ability.fired){m.lastHit=now;markMonsterAnimationAttack(m,now,ability.fired,aimBefore?Math.atan2(aimBefore.y-ay,aimBefore.x-ax):null);}
    if(now<(m.rootUntil||0)||now<(m.stunUntil||0))speed=0;else if(now<(m.slowUntil||0))speed*=.45;speed=cannoneerEnemySpeed(this,m,speed,now);
    if(m.windup){if(m.returning||this.safe()||this.hero.hp<=0)this.cancelWindup(m);else if(now>=m.windup.at)this.finishBossAttack(m,now);speed=0;}
    const interval=m.hp/m.maxHp<.5?4200:6000;
@@ -245,11 +257,19 @@ export class MonsterSystem{
     const d=distance(m,other),clearance=profile.collisionRadius+movementProfile(other.kind).collisionRadius+3;
     if(d<clearance){const sign=String(m.id)<String(other.id)?1:-1,dx=d?(m.x-other.x)/d:sign,dy=d?(m.y-other.y)/d:0;this.move(m,m.x+dx*4,m.y+dy*4,Math.min(3,clearance-d));}
    }
-   const walking=distance(previous,m)>.01;if(profile.faceTarget&&engaged&&visible&&!walking)m.facing=Math.atan2(this.hero.y-m.y,this.hero.x-m.x);animateMonsterParts(m,now,walking,profile);const state=m.hurtUntil>now?'hurt':m.specialState||m.giantEncounter?.attack||intent.aur203Tactic?.startsWith('guard')?'special':now-m.lastHit<240?'attack':walking?'run':'idle';m.painted?.update(state,projectAngle(m.facing||0),dt,{progress:intent.aur203Tactic?.startsWith('guard')?.6:m.specialState?(now-m.specialState.releaseAt+profile.windup)/profile.windup:(now-m.lastHit)/240});m.body.alpha=m.hurtUntil>now?.6:1;if(m.kind.encounter==='stoneGiant'&&this.depth(m.x,m.y)>this.depth(this.hero.x,this.hero.y)){const h=this.view(this.hero.x,this.hero.y);if(m.body.getBounds?.().contains(h.x,h.y-25))m.body.alpha=Math.min(m.body.alpha,.72);}m.body.rotation=m.hurtUntil>now?Math.sin(now*.05)*.09:now-m.lastHit<240?Math.sin((now-m.lastHit)/240*Math.PI)*.12:0;m.body.scaleX=(m.paintedActive?1:Math.cos(m.facing||0)<0?-1:1)*(m.kind.visualScale||(m.kind.boss?1.45:1));m.body.scaleY=(m.kind.visualScale||(m.kind.boss?1.45:1))*(walking?1+Math.sin(now*.012)*.035:1);
+   const travel=distance(previous,m),walking=travel>.01;
+   if(profile.faceTarget&&engaged&&visible&&!walking)m.facing=Math.atan2(this.hero.y-m.y,this.hero.x-m.x);
    if(recoverLivingMonster(m,now,dt,engaged))this.persistHealth(m,now);
-   if(!intent.aur203Tactic&&!ability.busy&&!m.windup&&!controlled&&!m.returning&&!this.safe()&&dist<42&&now-m.lastHit>1500&&this.hero.hp>0&&this.sight(m,this.hero)){m.lastHit=now;this.hurtHero(m.attack,now,m.kind.magic,m);}
-   const point=this.view(m.x,m.y),depth=this.depth(m.x,m.y);
-   const elevation=profile.elevation||0,bob=Math.sin(now*(profile.locomotion==='winged'?.016:.007)+m.phase)*(elevation?4:1.5);m.body.setPosition(point.x,point.y-elevation+bob).setDepth(depth);m.shadow.scaleX=elevation?.72:1;m.shadow.alpha=elevation?.24:.35;m.shadow.setPosition(point.x,point.y+5).setDepth(depth-1);
+   if(!intent.aur203Tactic&&!ability.busy&&!m.windup&&!controlled&&!m.returning&&!this.safe()&&dist<42&&now-m.lastHit>1500&&this.hero.hp>0&&this.sight(m,this.hero)){
+    m.lastHit=now;markMonsterAnimationAttack(m,now,profile.locomotion==='quadruped'?'bite':profile.locomotion==='winged'?'dive':profile.locomotion==='heavy'?'stomp':'cleave',Math.atan2(this.hero.y-m.y,this.hero.x-m.x));this.hurtHero(m.attack,now,m.kind.magic,m);
+   }
+   const point=this.view(m.x,m.y),depth=this.depth(m.x,m.y),elevation=profile.elevation||0;
+   const pose=paintMonsterAnimation(m,now,point,depth,travel,intent.aur203Tactic);
+   animateMonsterParts(m,now,m.animation.state==='run',profile,pose);
+   if(m.kind.encounter==='stoneGiant'&&depth>this.depth(this.hero.x,this.hero.y)){
+    const h=this.view(this.hero.x,this.hero.y);
+    if(m.body.getBounds?.().contains(h.x,h.y-25))m.body.alpha=Math.min(m.body.alpha,.72);
+   }
    m.hpBar.setPosition(point.x,point.y-elevation-(m.annotationHeight??(m.kind.boss?(m.kind.visualScale||1.45)*93:48))).setDepth(depth+1).setScale((m.kind.boss?2.5:1)*m.hp/m.maxHp,1);m.nameLabel.setPosition(point.x,point.y-elevation-(m.annotationHeight?m.annotationHeight+17:m.kind.boss?(m.kind.visualScale||1.45)*110:76)).setDepth(depth+2);this.syncAnnotations(m);
   }
   for(const p of [...this.projectiles]){
@@ -290,7 +310,7 @@ export class MonsterSystem{
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
    const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
-   m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+350;
+   m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+monsterDeathDuration(m);
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);grantXp(this.hero,m.kind.xp);recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;

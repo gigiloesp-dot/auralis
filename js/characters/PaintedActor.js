@@ -119,6 +119,40 @@ export class PaintedActor{
   if(this.layers)this.layers.update(p.frame,p.direction,state,{...pose,fittedSlots,aimAngle:angle,archerGait:gait?{pace:gaitPace,phase:this.gaitPhase,originX:this.sprite.x}:null,skillGesture:skillDrawn?.gesture,runAnchors:attackDrawn||skillDrawn||elfAttack?null:runAnchors,attackAnchors:attackDrawn||skillDrawn||elfAttack?runAnchors:null,daggerAngles:elfAttack?.daggerAngles},{rotation:this.sprite.rotation,y:this.sprite.y,scaleY:1+breath});
   else if(this.gear)this.drawEquipment(p.direction,state);
  }
+ // A one-frame anatomical stagger where a compatible authored gait pose
+ // is already resident on the same atlas page. It uses the normal wardrobe
+ // registration, then the death rig holds that pose. Never request art here.
+ finishDeathBrace(angle){
+  const sprite=this.sprite;if(!sprite||this.destroyed)return false;
+  const {direction}=actorPose('idle',angle,0),entry=this.entry,scale=entry.scale;
+  let slot,phase,art;
+  const sample={joystickMagnitude:.42,travelDistance:0};
+  if(entry.refreshArcher){
+   slot='refreshPhase';phase=.22;art=archerRefreshPose(direction,'run',sample,phase);
+  }else if(entry.elfBody){
+   slot='elfPhase';phase=.69;art=assassinGaitPose(direction,'walk',phase);
+  }else if(entry.refreshMage){
+   slot='magePhase';phase=.16;art=mageGaitPose(direction,'walk',phase,scale);
+  }else if(entry.refreshPaladin){
+   slot='paladinPhase';phase=.23;art=paladinGaitPose(direction,'run',phase,'walk',sample,scale);
+  }else if(entry.refreshWarrior){
+   slot='swordsmanPhase';phase=.31;
+   const sword=usesGreatswordVisual(this.hero)&&this.scene.textures.exists(SWORDSMAN_GREATSWORD_TEXTURE)?swordsmanGreatswordPose(direction,'run','walk',phase,sample,scale):null;
+   art=sword||swordsmanPose(direction,'idle','walk',phase,scale);
+   const tier=swordsmanTier(this.hero.equipment?.weapon,'weapon');
+   if(tier&&sword&&this.scene.textures.exists(SWORDSMAN_TIER_KEY))art=swordsmanTierBodyFrame('clean',sword.frame)??art;
+  }else if(entry.refreshCannoneer&&this.wardrobe?.gpuPipeline){
+   // The CPU cannoneer fitter builds sheets. A lethal hit is never a reason
+   // to bake another sheet on that path.
+   slot='cannoneerPhase';phase=.63;const weapon=itemDefinition(this.hero?.equipment?.weapon);
+   art=cannoneerGaitPose(direction,'walk',phase,scale,weapon?.slot==='weapon'&&weapon.kind==='cannon');
+  }
+  if(!art||sprite.texture.key!==art.key||!sprite.texture.has?.(art.frame)||sprite.texture.get(art.frame).source!==sprite.frame.source)return false;
+  if(String(art.frame)===String(sprite.frame.name))return false;
+  const prior=this[slot];this[slot]=phase;
+  try{this.update('run',angle,0,sample);}finally{this[slot]=prior;}
+  return true;
+ }
  updateRefreshedCannoneer(p,state,angle,dt,pose){
   const direction=p.direction,sprite=this.sprite,gaitReady=this.scene.textures.exists(CANNONEER_GAIT_KEY);
   const pace=state==='run'&&gaitReady?cannoneerGaitPace(pose.joystickMagnitude??0):null;

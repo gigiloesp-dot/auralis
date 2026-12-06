@@ -1,8 +1,9 @@
+import {townDisplayName} from '../world/towns.js';
 import {DESERT_DUNGEONS,createDesertDungeonContent} from './desertDungeons.js';
 import {overworldDungeonEntrance} from './overworldEntrances.js';
 const titles=[
  ['Корни под старой мельницей','Roots beneath the old mill','Raíces bajo el molino'],['Паутина каменного колодца','The stone well web','La telaraña del pozo'],['Гробница дубового короля','Tomb of the oak king','Tumba del rey del roble'],
- ['Тоннели морозного брода','Frostford tunnels','Túneles del vado helado'],['Рудник синего льда','Blue ice mine','Mina de hielo azul'],['Крепость белой бури','White storm fortress','Fortaleza de la tormenta'],['Предел северного дозора','The northern watch','La guardia del norte'],
+ ['Тоннели '+townDisplayName('frostford','ru','genitive'),townDisplayName('frostford','en')+' Tunnels','Túneles de '+townDisplayName('frostford','es')],['Рудник синего льда','Blue ice mine','Mina de hielo azul'],['Крепость белой бури','White storm fortress','Fortaleza de la tormenta'],['Предел северного дозора','The northern watch','La guardia del norte'],
  ['Забытый архив','The forgotten archive','El archivo olvidado'],['Храм расколотой луны','Temple of the shattered moon','Templo de la luna rota'],['Катакомбы вечного света','Catacombs of eternal light','Catacumbas de la luz eterna'],['Залы безмолвного суда','Halls of silent judgment','Salas del juicio silencioso'],['Сердце Ауралиса','Heart of Auralis','Corazón de Auralis']
 ];
 // Historical entrance coordinates are retained for immutable layouts and encounter generation.

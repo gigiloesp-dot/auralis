@@ -15,7 +15,7 @@ const towns=Object.values(TOWNS),shop=town=>NPCS.find(n=>n.townId===town.id&&mer
 const item=(town,quantity=1)=>({id:returnScrollId(town.id),rarity:'common',quantity});
 test('all eight towns have merchants selling only their own scroll for70; local names and icons are consistent',()=>{
  assert.equal(RETURN_SCROLL_PRICE,70);assert.equal(RETURN_SCROLL_STACK,50);
- const ru=['Лесную деревню','Речную гавань','Дубовую стражу','Морозный брод','Высокий перевал','Лагерь рассвета','Древнее святилище','Караванный оазис'];
+ const ru=['Ривенор','Веларон','Тальмерон','Брасток','Норвас','Эльдорас','Астелор','Сарвель'];
  for(const [i,town] of towns.entries()){
   const n=shop(town),p=item(town);
   assert.ok(n,town.id);

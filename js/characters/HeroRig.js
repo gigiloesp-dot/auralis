@@ -8,12 +8,17 @@ import { swingPose } from '../combat/attackTiming.js';
 import {basicAttackMotion} from '../combat/attackChoreography.js';
 import {paintBasicAttack} from './BasicAttackEffects.js';
 import { gaitPose } from './animations/gait.js';
+import {heroDeathPose} from './animations/heroDeath.js';
 // Procedural jointed 2.5D hero. All limbs rotate at anatomical pivots.
 const lerpAngle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export class HeroRig{
  constructor(scene,root){
   this.scene=scene;this.hero=scene.hero;this.classId=scene.hero?.classId||'warrior';this.root=root;this.t=0;this.blend=0;this.attackPhase=0;this.wasAttacking=false;this.direction=0;
   this.scene=scene;this.elapsed=0;this.deathElapsed=0;this.animationState='idle';
+  // The world root stays planted for the camera, collision and touch. Every
+  // visual layer, even rear weapons/warrior underlays, belongs to one pose.
+  this.poseRoot=scene.add.container(0,0);root.add(this.poseRoot);root=this.poseRoot;
+  this.deathPose={};this.deathFacing=null;this.deathBraceAttempted=false;this.lastVisualAngle=undefined;
   this.spriteAnimator=SpriteAnimator.create(scene,root,this.classId);if(this.spriteAnimator)return;
   const part=(parent,x,y)=>{const c=scene.add.container(x,y);parent.add(c);return c;};
   const bone=(parent,x,y,w,h,color)=>{const pivot=part(parent,x,y);pivot.add(scene.add.rectangle(0,h/2,w,h,color).setOrigin(.5,.5));pivot.add(scene.add.circle(0,0,w*.54,color));return pivot;};
@@ -73,16 +78,19 @@ export class HeroRig{
   this.amulet=scene.add.ellipse(0,-7,7,10,0xe3c172).setVisible(false);this.torso.add(this.amulet);
   this.weaponAccent=scene.add.circle(0,-3,4,0xb4c8ce).setVisible(false);this.sword.add(this.weaponAccent);
   this.gearSignature='';
-  const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){for(const child of fallback)child.destroy();this.paintedActive=true;}});}
+  const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
  }
  update(dt,axis,attacking,angle,travelDistance){
   this.elapsed+=Math.max(0,dt);const now=Number.isFinite(this.scene.playNow)?this.scene.playNow:this.elapsed*1000;
-  const dead=this.hero?.hp<=0,hurt=!dead&&(this.hero?.hurtUntil||0)>now;
+  if(this.hero?.hp<=0)return this.updateDeath(this.deathElapsed+Math.max(0,dt)*1000,angle);
+  if(this.deathFacing!==null)this.resetDeathVisual();
+  this.lastVisualAngle=angle;
+  const hurt=(this.hero?.hurtUntil||0)>now;
   const moving=['archer','assassin','warrior','paladin','mage','cannoneer'].includes(this.classId)&&Number.isFinite(travelDistance)?travelDistance>.001:Math.hypot(axis.x,axis.y)>.08;
-  this.animationState=dead?'death':hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
+  this.animationState=hurt?'hurt':attacking?.active?(attacking.special?'special':'attack'):moving?'run':'idle';
   const basic=this.animationState==='attack'?basicAttackMotion(this.classId,attacking.index,attacking.progress,attacking.impactAt):null;
   this.basicAttackMove=basic?.move.id||null;
-  if(this.paintedActive){this.root.rotation=0;this.root.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance,joystickMagnitude:Math.hypot(axis.x,axis.y)});this.renderBasic(basic,angle);return;}
+  if(this.paintedActive){this.poseRoot.rotation=0;this.poseRoot.alpha=1;this.painted.update(this.animationState,angle,dt,{...attacking,basic,travelDistance,joystickMagnitude:Math.hypot(axis.x,axis.y)});this.renderBasic(basic,angle);return;}
   if(this.spriteAnimator){this.spriteAnimator.update(this.animationState,angle,hurt,attacking?.cycleId??attacking?.index);this.renderBasic(basic,angle);return;}
   this.updateEquipment();
   const m=Math.min(1,Math.hypot(axis.x,axis.y));
@@ -136,7 +144,7 @@ export class HeroRig{
   // Front, back and three-quarter views with smooth orientation blending.
   const dy=Math.sin(this.direction),dx=Math.cos(this.direction);
   const back=Math.max(0,-dy),side=Math.abs(dx);
-  this.root.scaleX=1; // Never mirror the rig: the sword stays in the right hand.
+  this.poseRoot.scaleX=1; // Never mirror the rig: the sword stays in the right hand.
   // Narrow silhouette in profile without mirroring the weapon hand.
   this.torso.scaleX=1-.34*side;
   this.neck.scaleX=1-.28*side;
@@ -163,11 +171,52 @@ export class HeroRig{
   this.hips.scaleX=1-.04*side;
   this.neck.rotation+=dx*.035;
   if(!attacking?.active&&this.shield)this.shield.y=12;
-  // Hurt and death keep the entire joint hierarchy connected instead of moving
-  // disconnected limbs. The world delays respawn until this pose is visible.
-  if(dead){this.deathElapsed+=Math.max(0,dt);const progress=Math.min(1,this.deathElapsed/.55);this.root.rotation=progress*1.2;this.root.alpha=1-progress*.35;this.leftArm.rotation=-.8;this.rightArm.rotation=.8;this.leftThigh.rotation=.25;this.rightThigh.rotation=-.15;}
-  else{this.deathElapsed=0;this.root.rotation=hurt?Math.sin(now*.055)*.08:0;this.root.alpha=hurt ? .72+.28*Math.abs(Math.sin(now*.07)):1;if(hurt)this.torso.rotation+=.12;}
+  this.poseRoot.rotation=hurt?Math.sin(now*.055)*.08:0;
+  this.poseRoot.alpha=hurt?.72+.28*Math.abs(Math.sin(now*.07)):1;
+  if(hurt)this.torso.rotation+=.12;
   this.renderBasic(basic,angle);
+ }
+ updateDeath(elapsedMs,angle){
+  this.animationState='death';this.basicAttackMove=null;this.deathElapsed=elapsedMs;
+  if(this.deathFacing===null){
+   this.deathFacing=this.lastVisualAngle??angle??0;
+   // A texture lease can still be on its way when a lethal hit lands. If it
+   // is already loaded, the last frame is the best exact body+gear snapshot.
+   // In the rare case of death before the first live frame, register once.
+   if(this.paintedActive&&this.lastVisualAngle===undefined)this.painted.update('idle',this.deathFacing,0);
+   else if(!this.paintedActive&&!this.spriteAnimator&&this.lastVisualAngle===undefined)this.updateEquipment();
+   this.spriteAnimator?.sprite?.anims?.pause?.();
+   if(!this.paintedActive&&!this.spriteAnimator)this.deathFallbackPose={
+    hips:this.hips.y,leftShin:this.leftShin.rotation,rightShin:this.rightShin.rotation,
+    leftThigh:this.leftThigh.rotation,rightThigh:this.rightThigh.rotation,
+    leftArm:this.leftArm.rotation,rightArm:this.rightArm.rotation,
+   };
+   this.painted?.mageSkillEffects?.clear().setVisible(false);
+   this.painted?.cannoneerSkillEffects?.clear().setVisible(false);
+   this.painted?.contactShadow?.setVisible(false);
+   this.renderBasic(null,this.deathFacing);
+  }
+  const p=heroDeathPose(this.classId,this.deathFacing,elapsedMs,this.deathPose);
+  if(!this.deathBraceAttempted&&p.elapsed>=130){
+   this.deathBraceAttempted=true;
+   if(p.elapsed<390&&this.paintedActive)this.painted.finishDeathBrace?.(this.deathFacing);
+  }
+  const visual=this.poseRoot;visual.x=p.x;visual.y=p.y;visual.rotation=p.rotation;visual.scaleY=p.scaleY;visual.alpha=p.alpha;
+  if(!this.paintedActive&&!this.spriteAnimator){
+   // Jointed low-memory fallback: knees fold and the arms brace, retaining
+   // their anatomy and equipped parts under the same world pose.
+   const collapse=Math.min(1,Math.abs(p.rotation)/1.5);
+   const from=this.deathFallbackPose,fold=(key,to)=>from[key]+(to-from[key])*collapse;
+   this.hips.y=fold('hips',-11);this.leftShin.rotation=fold('leftShin',.66);this.rightShin.rotation=fold('rightShin',.89);
+   this.leftThigh.rotation=fold('leftThigh',-.25);this.rightThigh.rotation=fold('rightThigh',-.43);
+   this.leftArm.rotation=fold('leftArm',.58);this.rightArm.rotation=fold('rightArm',-.4);
+  }
+  return p;
+ }
+ resetDeathVisual(){
+  this.deathFacing=null;this.deathElapsed=0;this.deathBraceAttempted=false;this.deathFallbackPose=undefined;this.spriteAnimator?.sprite?.anims?.resume?.();
+  const visual=this.poseRoot;visual.x=0;visual.y=0;visual.rotation=0;visual.scaleY=1;visual.alpha=1;
+  this.painted?.contactShadow?.setVisible(true);
  }
  renderBasic(motion,angle){
   if(!motion||motion.pulse<.04||this.painted?.swordsmanGreatsword?.move!=null){if(this.basicEffects?.visible)this.basicEffects.clear().setVisible(false);return;}

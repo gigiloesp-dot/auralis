@@ -1,15 +1,30 @@
 import {CAPITAL_LOCATIONS} from './capitalLocations.js';
+const names=(ru,latin)=>({ru,en:latin,es:latin});
 const town=(id,region,x,y,names)=>Object.freeze({id,region,x,y,name:names.ru,names:Object.freeze(names),spawn:Object.freeze({x,y}),safeRadius:120});
 export const TOWNS=Object.freeze({
- forestVillage:town('forestVillage','forest',1030,1140,{ru:'Лесная деревня',en:'Forest village',es:'Aldea del bosque'}),
- riverhaven:town('riverhaven','forest',5250,5200,{ru:'Речная гавань',en:'Riverhaven',es:'Puerto del río'}),
- oakwatch:town('oakwatch','forest',9700,9500,{ru:'Дубовая стража',en:'Oakwatch',es:'Guardia del roble'}),
- frostford:town('frostford','north',1500,1800,{ru:'Морозный брод',en:'Frostford',es:'Vado helado'}),
- highpass:town('highpass','north',10300,10600,{ru:'Высокий перевал',en:'Highpass',es:'Paso alto'}),
- dawncamp:town('dawncamp','ancient',1600,1800,{ru:'Лагерь рассвета',en:'Dawn camp',es:'Campamento del alba'}),
- elderSanctum:town('elderSanctum','ancient',11700,11400,{ru:'Древнее святилище',en:'Elder sanctum',es:'Santuario ancestral'}),
- caravanOasis:town('caravanOasis','desert',1600,1800,{ru:'Караванный оазис',en:'Caravan oasis',es:'Oasis de caravanas'})
+ forestVillage:town('forestVillage','forest',1030,1140,names('Ривенор','Rivenor')),
+ riverhaven:town('riverhaven','forest',5250,5200,names('Веларон','Velaron')),
+ oakwatch:town('oakwatch','forest',9700,9500,names('Тальмерон','Talmeron')),
+ frostford:town('frostford','north',1500,1800,names('Брасток','Brastok')),
+ highpass:town('highpass','north',10300,10600,names('Норвас','Norvas')),
+ dawncamp:town('dawncamp','ancient',1600,1800,names('Эльдорас','Eldoras')),
+ elderSanctum:town('elderSanctum','ancient',11700,11400,names('Астелор','Astelor')),
+ caravanOasis:town('caravanOasis','desert',1600,1800,names('Сарвель','Sarvel'))
 });
+// Save and route keys remain the historic IDs. Only localized display text changes.
+export function townDisplayName(id,language='ru',russianCase='nominative'){
+ const town=TOWNS[id];if(!town)return '';
+ const name=town.names[language]||town.name;
+ if(language!=='ru'||russianCase==='nominative')return name;
+ const soft=id==='caravanOasis',root=soft?name.slice(0,-1):name;
+ if(russianCase==='genitive')return root+(soft?'я':'а');
+ if(russianCase==='prepositional')return root+'е';
+ return name;
+}
+export function withTownDisplayNames(town){
+ const canonical=TOWNS[town.id];
+ return canonical?{...town,names:canonical.names,name:canonical.name}:town;
+}
 export const getRegionTowns=region=>Object.values(TOWNS).filter(town=>town.region===region);
 export function nearestTown(hero){
  const c=CAPITAL_LOCATIONS[hero.region],available=getRegionTowns(hero.region).map(t=>t.id===c?.townId?{...t,...c.center,spawn:c.center}:t);const towns=available.length?available:[TOWNS.forestVillage];

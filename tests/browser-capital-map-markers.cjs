@@ -2,10 +2,10 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {startServer,launchOptions}=require('./browserHarness.cjs');
 const cities=[
- ['forest','riverhaven',8260,12800,['Речная гавань','Riverhaven','Puerto del río']],
- ['north','frostford',14580,17000,['Морозный брод','Frostford','Vado helado']],
- ['ancient','dawncamp',7870,13300,['Лагерь рассвета','Dawn camp','Campamento del alba']],
- ['desert','caravanOasis',1780,9700,['Караванный оазис','Caravan oasis','Oasis de caravanas']]
+ ['forest','riverhaven',8260,12800,['Веларон','Velaron','Velaron']],
+ ['north','frostford',14580,17000,['Брасток','Brastok','Brastok']],
+ ['ancient','dawncamp',7870,13300,['Эльдорас','Eldoras','Eldoras']],
+ ['desert','caravanOasis',1780,9700,['Сарвель','Sarvel','Sarvel']]
 ];
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();

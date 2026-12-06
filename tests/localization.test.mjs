@@ -90,7 +90,7 @@ test('legacy descriptions show real localized targets without exposing IDs or mu
  const {monsterKind}=await import('../js/monsters/monsters.js');
  const {TOWNS}=await import('../js/world/towns.js');
  const contract=questDefinition('forest_contract_3'),before=structuredClone(contract);
- const words={ru:['вернись к персонажу «Орен»','Победи 6','Лесная деревня'],en:['return to Oren','Defeat 6','Forest village'],es:['vuelve con Oren','Derrota a 6','Aldea del bosque']};
+ const words={ru:['вернись к персонажу «Орен»','Победи 6','Ривенор'],en:['return to Oren','Defeat 6','Rivenor'],es:['vuelve con Oren','Derrota a 6','Rivenor']};
  const kind=monsterKind({type:contract.target,speciesId:contract.targetSpeciesId,level:contract.level});
  for(const lang of Object.keys(words)){
   const contractText=questDescription(contract,lang);

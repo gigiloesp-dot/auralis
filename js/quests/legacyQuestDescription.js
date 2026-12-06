@@ -1,8 +1,9 @@
+import {dungeonDefinition,dungeonName} from '../dungeons/dungeonData.js';
 import {NPCS} from '../npc/npcData.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {questTurnInNpcId} from './questReturnNpc.js';
 import {monsterKind} from '../monsters/monsters.js';
-import {TOWNS} from '../world/towns.js';
+import {TOWNS,townDisplayName} from '../world/towns.js';
 
 const byNpc=new Map(NPCS.map(npc=>[npc.id,npc]));
 const localized=(entry,lang)=>entry?.names?.[lang]||'';
@@ -27,9 +28,9 @@ const serviceCopy={
   `Find the Fallen Observatory in the ancestral forest and return to ${n} with a report.`,
   `Encuentra el Observatorio caído en el bosque ancestral y vuelve con un informe para ${n}.`),
  'task10-pelt-delivery':(n,l)=>say(l,
-  `Принеси две волчьи шкуры в ${n} в Речной гавани. Их можно добыть у лесных волков; шкуры будут изъяты при сдаче.`,
-  `Bring two wolf pelts to ${n} in Riverhaven. Forest wolves drop them; the pelts are consumed on delivery.`,
-  `Lleva dos pieles de lobo a ${n} en Puerto del Río. Las sueltan los lobos del bosque; se consumen al entregarlas.`),
+  `Принеси две волчьи шкуры персонажу ${n} в ${townDisplayName('riverhaven',l,'prepositional')}. Их можно добыть у лесных волков; шкуры будут изъяты при сдаче.`,
+  `Bring two wolf pelts to ${n} in ${townDisplayName('riverhaven',l)}. Forest wolves drop them; the pelts are consumed on delivery.`,
+  `Lleva dos pieles de lobo a ${n} en ${townDisplayName('riverhaven',l)}. Las sueltan los lobos del bosque; se consumen al entregarlas.`),
  'task10-moonflower-supplies':(n,l)=>say(l,
   `Собери три лесных лунных цветка у лесной дороги и принеси их NPC ${n}. Не нужно срывать всё растение: свежие цветы появятся позже.`,
   `Gather three woodland moonflowers by the forest road and bring them to ${n}. Leave their roots intact so fresh blossoms can grow later.`,
@@ -39,12 +40,13 @@ const serviceCopy={
   `Gather three bundles of frost herb beside the snowy road and return to ${n}. Keep heavy boots away from their silver roots.`,
   `Recoge tres manojos de hierba de escarcha junto al camino nevado y vuelve con ${n}. Protege sus raíces plateadas de las botas pesadas.`),
  'task10-star-bloom-supplies':(n,l)=>say(l,
-  `Найди и собери три древних звездоцвета у старой дороги. Отнеси образцы пыльцы NPC ${n} в Лагере рассвета.`,
-  `Find and gather three ancient star blooms by the old road. Bring the pollen samples to ${n} at Dawn Camp.`,
-  `Busca y recoge tres flores estelares antiguas junto al viejo camino. Lleva las muestras de polen a ${n} en el Campamento del alba.`),
+  `Найди и собери три древних звездоцвета у старой дороги. Отнеси образцы пыльцы NPC ${n} в ${townDisplayName('dawncamp',l,'prepositional')}.`,
+  `Find and gather three ancient star blooms by the old road. Bring the pollen samples to ${n} in ${townDisplayName('dawncamp',l)}.`,
+  `Busca y recoge tres flores estelares antiguas junto al viejo camino. Lleva las muestras de polen a ${n} en ${townDisplayName('dawncamp',l)}.`),
 };
 const messenger=/^(?:forest|north|ancient)_dispatch_\d+$/;
 export function serviceQuestTitle(q,lang){
+ if(q.id==='dungeon4_clearance'){const name=dungeonName(dungeonDefinition(q.target),lang);return say(lang,'Зачистка: '+name,'Clearance: '+name,'Limpieza: '+name);}
  if(!messenger.test(q.id))return null;
  const npc=byNpc.get(q.target),label=npcDisplayName(npc,lang);
  if(!npc||!label||label===localized(npc,lang))return null;
@@ -56,6 +58,10 @@ export function serviceQuestTitle(q,lang){
 // data. This only formats their existing names, locations and counts for UI.
 export function legacyQuestDescription(q,lang){
  if(!q||!['ru','en','es'].includes(lang))return null;
+ if(q.id==='dungeon4_clearance'){
+  const name=dungeonName(dungeonDefinition(q.target),lang);
+  return say(lang,`Пройди «${name}» на любой сложности: победи всех боссов и вернись за наградой.`,`Clear ${name} on any difficulty: defeat all bosses and return for your reward.`,`Completa ${name} en cualquier dificultad: derrota a todos los jefes y vuelve por tu recompensa.`);
+ }
  const formatter=Object.hasOwn(serviceCopy,q.id)?serviceCopy[q.id]:null;
  if(formatter){
   const recipient=named(questTurnInNpcId(q),lang);

@@ -1,4 +1,3 @@
-import {actorPose} from '../js/assets/actorArt.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
@@ -28,8 +27,8 @@ test('retreat receives actual ground/flight occupancy and radius-aware obstacle 
  m.aur203Tactics.retreat=null;m.aur203Tactics.nextRetreatAt=0;f.scene.world.isFlightWalkable=()=>false;assert.equal(f.system.tacticalIntent(m,7000,intent),intent);f.system.destroy();
 });
 test('real guard shows a distinct warning before mitigation, suppresses attacks and exposes the special pose',()=>{
- const f=setup(),m=f.source,poses=[],banks=[];m.painted={update:(state,angle,dt,pose)=>{poses.push(state);banks.push(actorPose(state,angle,0,pose.progress).bank);},destroy(){}};m.paintedActive=true;m.lastAbilityAt=0;m.lastHit=0;
- const guard=beginGuard(f,10000),marker=guard.marker;assert.equal(marker.type,'circle');assert.equal(marker.args[3],0x76cbe4);assert.equal(marker.destroyCount,0);assert.equal(m.specialState,null);assert.equal(m.lastAbilityAt,0);assert.equal(poses.at(-1),'special');assert.equal(banks.at(-1),'attack','Guard must select a visible existing attack bank even long after the last hit');
+ const f=setup(),m=f.source;const sprite={frame:{name:'idle/s'},setFrame(name){this.frame.name=name;},setOrigin(){},setTint(){},clearTint(){}};m.painted={sprite,entry:{poseBanks:['hurt','death']},destroy(){}};m.paintedActive=true;m.lastAbilityAt=0;m.lastHit=0;
+ const guard=beginGuard(f,10000),marker=guard.marker;assert.equal(marker.type,'circle');assert.equal(marker.args[3],0x76cbe4);assert.equal(marker.destroyCount,0);assert.equal(m.specialState,null);assert.equal(m.lastAbilityAt,0);assert.equal(m.animation.state,'windup');assert.equal(m.painted.poseBank,'attack','Guard must select a visible existing attack bank even long after the last hit');
  f.system.hit(m,100,10849);assert.equal(m.hp,900,'Windup provides no protection');f.system.update(10850,0);assert.equal(marker.destroyCount,1);f.system.hit(m,100,10850);assert.equal(m.hp,845,'Active guard modifies the actual hit once');
  f.system.hit(m,100,12650);assert.equal(m.hp,745,'Guard expiry cannot grant permanent mitigation');f.system.update(12650,0);assert.equal(m.aur203Tactics.guard,null);assert.equal(marker.destroyCount,1);f.system.destroy();
 });

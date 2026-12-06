@@ -117,7 +117,7 @@ export class WorldScene extends Phaser.Scene{
   const basicPose=swing=>({...swing,index:this.basicPoseIndex,cycleId:this.attackCycle.startedAt});
   const aimAt=m=>m?Math.atan2(m.y-h.y,m.x-h.x):this.facing;
   let swing=this.attackCycle.state(this.playNow);
-  if(!stunned&&swing.impact){
+  if(h.hp>0&&!stunned&&swing.impact){
    const target=this.monsters.basicAttackTarget(this.playNow);
    if(target){
     this.attackFacing=aimAt(target);if(h.classId==='paladin')this.basicPoseIndex=this.monsters.combo;
@@ -134,14 +134,18 @@ export class WorldScene extends Phaser.Scene{
    this.basicPoseIndex=h.classId==='paladin'&&target?this.monsters.combo:swing.index;
   }
   const pose=isCasting?{active:true,special:true,cycleId:cast.startedAt,progress:(this.playNow-cast.startedAt)/(cast.until-cast.startedAt),index:cast.index,skillId:cast.skillId}:basicPose(swing);
-  this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:isCasting?(cast.facing??this.facing):this.facing),travelDistance);this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
+  if(h.hp>0)this.rig.update(dt,this.axis,pose,projectAngle(!isCasting&&swing.active?this.attackFacing:isCasting?(cast.facing??this.facing):this.facing),travelDistance);
+  this.monsters.update(this.playNow,dt);this.updateTargetPanel(true);
   if(updateQuestProgress(this))this.save();
-  if(h.hp<=0){cancelMonsterStun(h);this.clearTarget();
-   h.deathStartedAt??=this.playNow;this.controls.reset();this.rig.update(dt,{x:0,y:0},{active:false},projectAngle(this.facing));this.refreshHud();
-   if(this.playNow-h.deathStartedAt>=650){
+  if(h.hp<=0){
+   if(h.deathStartedAt===undefined){cancelMonsterStun(h);this.clearTarget();this.controls.reset();h.deathStartedAt=this.playNow;this.refreshHud();}
+   const fall=this.rig.updateDeath(this.playNow-h.deathStartedAt,projectAngle(this.facing));
+   this.shadow.setPosition(p.x+fall.x+Math.sin(fall.rotation)*20,p.y+7+Math.max(0,fall.y)*.45)
+    .setScale(1+.82*Math.abs(Math.sin(fall.rotation)),1-.34*Math.abs(Math.sin(fall.rotation))).setAlpha(.4*fall.alpha);
+   if(fall.elapsed>=fall.duration){
     this.withWorldLoading(loadingRegion(h),()=>{delete h.deathStartedAt;this.world.respawn();this.attackCycle=new AttackCycle();this.save();});
    }
-  }
+  }else if(this.shadow.scaleX!==1||this.shadow.alpha!==.4)this.shadow.setScale(1).setAlpha(.4);
   if(now-this.lastHud>100){this.lastHud=now;this.refreshHud();this.battleHud.update();this.minimap.update();}
  }
  updateTargetPanel(inPlay=false){

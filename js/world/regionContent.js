@@ -16,7 +16,7 @@ import {curveRegionRoads} from './roadPaths.js';
 // Stable encounter descriptors are consumed by the existing spatial stream.
 import {REGIONS} from './worldData.js';
 import {MONSTER_TYPES} from '../monsters/monsters.js';
-import {getRegionTowns} from './towns.js';
+import {getRegionTowns,withTownDisplayNames} from './towns.js';
 import {getRegionNpcs,PRE_RELOCATION_NPCS} from '../npc/npcData.js';
 import {TASK10_DESERT_OASIS_SAFE_RADIUS} from '../npc/task10NpcData.js';
 import {regionTravelReceivers,PRE_RELOCATION_RECEIVERS} from './npcTravelData.js';
@@ -114,7 +114,7 @@ export function getRelease21RegionContent(id='forest'){
 }
 
 const activeCache=new Map();
-export function getTask10RegionContent(id='forest'){if(!Object.hasOwn(REGIONS,id))throw new RangeError('Unknown region: '+id);if(!activeCache.has(id)){const c=TASK10_LAYOUT[id];activeCache.set(id,{...c,palette:REGIONS[id].palette,bosses:id==='desert'?[...c.bosses,...DESERT_BOSSES]:c.bosses,npcs:PRE_RELOCATION_NPCS.filter(n=>n.region===id),receivers:PRE_RELOCATION_RECEIVERS.filter(r=>r.region===id),towns:c.towns.map(t=>t.id==='caravanOasis'?{...t,safeRadius:TASK10_DESERT_OASIS_SAFE_RADIUS}:t),camps:c.camps.map(camp=>({...camp,speciesId:camp.plannedSpeciesId,temporaryBestiary:!uniqueSpeciesArt(camp.plannedSpeciesId),spawns:camp.spawns.map(s=>({...s,speciesId:s.plannedSpeciesId}))}))});}return activeCache.get(id);}
+export function getTask10RegionContent(id='forest'){if(!Object.hasOwn(REGIONS,id))throw new RangeError('Unknown region: '+id);if(!activeCache.has(id)){const c=TASK10_LAYOUT[id];activeCache.set(id,{...c,palette:REGIONS[id].palette,bosses:id==='desert'?[...c.bosses,...DESERT_BOSSES]:c.bosses,npcs:PRE_RELOCATION_NPCS.filter(n=>n.region===id),receivers:PRE_RELOCATION_RECEIVERS.filter(r=>r.region===id),towns:c.towns.map(t=>t.id==='caravanOasis'?{...t,safeRadius:TASK10_DESERT_OASIS_SAFE_RADIUS}:t).map(withTownDisplayNames),camps:c.camps.map(camp=>({...camp,speciesId:camp.plannedSpeciesId,temporaryBestiary:!uniqueSpeciesArt(camp.plannedSpeciesId),spawns:camp.spawns.map(s=>({...s,speciesId:s.plannedSpeciesId}))}))});}return activeCache.get(id);}
 
 // Preserve the complete Task10 prefix. Only fully registered art/type/material
 // records can activate an additive camp; unfinished84 candidates stay offline.
