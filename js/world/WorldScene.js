@@ -119,7 +119,7 @@ export class WorldScene extends Phaser.Scene{
   const travelDistance=Math.hypot(h.x-oldX,h.y-oldY);this.heroMovedThisFrame=travelDistance>.001;
   const p=this.project(h.x,h.y);this.body.setPosition(p.x,p.y).setDepth(this.depthAt(h.x,h.y)+2);this.shadow.setPosition(p.x,p.y+7).setDepth(this.depthAt(h.x,h.y)-1);
   const view=citadelCameraWeight(this.world.content,h.x,h.y);
-  this.cameras.main.setFollowOffset(38*view,79*view);
+  this.cameras.main.setFollowOffset(43*view,99*view);
   const stunned=isMonsterStunned(h,this.playNow);if(stunned)this.attackCycle.impactDone=true;
   const cast=h.castAnimation,isCasting=cast?.until>this.playNow;
   const basicPose=swing=>({...swing,index:this.basicPoseIndex,cycleId:this.attackCycle.startedAt});

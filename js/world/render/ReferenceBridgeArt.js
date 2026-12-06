@@ -34,10 +34,11 @@ export function paintReferenceBridge(scene,content,b){
  const archSpan=L*(wood?.73:snow?.76:old?.82:.81),bay=archSpan*2/t.arches;
  const archAt=u=>{
   const q=(u+archSpan)/bay;
-  if(q<0||q>=t.arches)return -7;
+  if(q<0||q>=t.arches)return b.capitalBridge?-26:-7;
   const span=q-Math.floor(q),edge=wood?.065:old?.09:.075,k=(span-edge)/(1-2*edge);
   const a=k>0&&k<1?Math.sqrt(Math.max(0,1-(2*k-1)**2)):0;
   // Spring at the waterline, with a silhouetted masonry ring below the deck.
+  if(b.capitalBridge)return Math.min(H(u)-8,-26+a*(H(u)+20));
   return Math.min(H(u)-(wood?5:7),-7+a*(wood?H(u)+1:snow?25:old?30:44));
  };
  // Occluded parts paint first; shade the water without blocking its collision.
@@ -53,7 +54,7 @@ export function paintReferenceBridge(scene,content,b){
    fill(deck,[p(a,v,-2),p(z,v,-2),face(z,vz),face(a,va)],inner);
    if(!wood){
     for(let k=0;k<8;k++){
-     const y=k*(sand?8:6)-4,bands=sand?7:5,aLo=Math.max(y,va+2),zLo=Math.max(y,vz+2),aHi=Math.min(y+bands,H(a)-2),zHi=Math.min(y+bands,H(z)-2);
+     const y=k*(sand?8:6)-(b.capitalBridge?27:4),bands=sand?7:5,aLo=Math.max(y,va+2),zLo=Math.max(y,vz+2),aHi=Math.min(y+bands,H(a)-2),zHi=Math.min(y+bands,H(z)-2);
      if(aHi-aLo<1||zHi-zLo<1)continue;
      const c=mix(t.wall,random(i,k)>.5?t.cap:t.mortar,.12+random(k,i)*.34);
      fill(deck,[face(a+.16,aLo),face(z-.13,zLo),face(z-.13,zHi),face(a+.16,aHi)],c);
@@ -78,6 +79,9 @@ export function paintReferenceBridge(scene,content,b){
   const u=k*L,w=wood?17:old?13:sand?23:15,extra=wood?7:old?10:7;
   for(const s of [-sideNear,sideNear]){
    const v=s>0?D-3:-D-extra;
+   if(b.capitalBridge)for(let y=-26;y<0;y+=6){
+    box(deck,ground,u-w*.63,v,w+4,extra+3,y,6,t.wall,mix(t.wall,t.mortar,.17),t.mortar);
+   }
    box(deck,ground,u-w*.62,v,w+5,extra+3,-2,6,t.wall,t.mortar,t.mortar);
    const blocks=Math.max(2,Math.floor((H(u)+4)/6));
    for(let j=0;j<blocks;j++){

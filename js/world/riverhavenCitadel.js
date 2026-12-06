@@ -29,7 +29,7 @@ export function citadelCameraWeight(content,x,y){
  const c=citadelFor(content);if(!c)return 0;
  const u=x-c.x,v=y-c.y;
  const ease=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
- const gate=ease((u-300)/178)*ease((976-u)/150)*ease((245-Math.abs(v))/125);
+ const gate=ease((u-300)/178)*ease((1054-u)/170)*ease((245-Math.abs(v))/125);
  const upper=.68*ease((-120-u)/170)*ease((310-Math.abs(v))/185);
  return Math.max(gate,upper);
 }

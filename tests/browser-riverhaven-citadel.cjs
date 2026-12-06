@@ -13,6 +13,15 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
  await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');s.world.load({region:'forest',x:8962,y:12800});});
  await p.waitForFunction(()=>{const s=Auralis.game.scene.getScene('world');return s.world.content.riverhavenCitadel&&s.world.chunkWorld.chunks.size>=10;},undefined,{timeout:55000});
  await p.waitForFunction(()=>{const w=Auralis.game.scene.getScene('world').world;return [...w.chunkWorld.chunks.values()].flatMap(c=>c.npcRecords).filter(r=>r.npc.citadelResident&&r.actor?.sprite).length>=9;},undefined,{timeout:35000});
+ const art=await p.evaluate(()=>{const w=Auralis.game.scene.getScene('world').world;
+  const images=[...w.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('velaronAsset'));
+  const gate=images.find(o=>o.getData('velaronAsset')==='gatehouse'),bitmap=gate?.frame.source.image;
+  const c=bitmap?.getContext('2d');
+  // Open arch, not an earlier procedural gate or a painted-on background.
+  const a=c?.getImageData(bitmap.width*.50,bitmap.height*.62,1,1).data[3];
+  return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a};
+ });
+ assert.deepEqual(art.kinds,['gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);
  await p.screenshot({path:path.join(output,'gate.png')});
  const touch=await p.context().newCDPSession(p);
  const walk=async (sign,x,timeout=4200)=>{

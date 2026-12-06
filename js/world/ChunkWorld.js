@@ -15,6 +15,7 @@ import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
 import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
 import {paintCapitalArchitecture} from './render/CapitalArchitecture.js';
+import {velaronSpriteKey} from '../assets/capitalSpriteArt.js';
 import {DUNGEON_VOID,bakeDungeonInterior,dungeonInteriorStyle} from './render/DungeonInteriorArt.js';
 import {npcDisplayName} from '../npc/npcNames.js';
 import {npcPatrolPose,settlementNpcPatrols} from './settlementNpcPatrols.js';
@@ -235,8 +236,9 @@ export class ChunkWorld{
   for(const d of data.decorations){
    const depth=d.style==='citadel-open-gate'?surfaceDepth(c,d.x+60,d.y):d.style==='citadel-keep'?surfaceDepth(c,d.x+98,d.y):d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
    if(d.kind.startsWith('capital')&&d.groundFootprint){
+    if(d.id.startsWith('riverhaven-capital-gate-tower-')&&s.textures.exists(velaronSpriteKey('gatehouse')))continue;
     const architecture=paintCapitalArchitecture(s,c,d,depth,`capital-art-${key}-${propTextures.length}`);
-    if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'){occluders.push(prop);this.cityRuins.add(prop);}}
+    if(architecture){const prop={decoration:d,depth,...architecture};objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse'){occluders.push(prop);this.cityRuins.add(prop);}}
     continue;
    }
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind)||worldMaterialFrame(s.textures,d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}

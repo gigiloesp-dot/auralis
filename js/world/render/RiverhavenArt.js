@@ -2,8 +2,8 @@ import {project} from '../projection.js';
 import {CITADEL as A,citadelFor} from '../riverhavenCitadel.js';
 import {paintReferenceBridge} from './ReferenceBridgeArt.js';
 
-const stone=[0xa69e82,0x948e76,0xb5ab90,0xa19a80,0x898772,0xaaa18a,0xbcb096];
-const cold=[0x747767,0x878576,0x9c947d,0x686e60,0xa49b80];
+const stone=[0xafa181,0xa6997d,0xb5a889,0xb1a389,0x9e947d,0xae9e83,0xbbae90];
+const cold=[0x8e8875,0xa19781,0xa29883,0x938a76,0xa79d85];
 const mix=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
 const hash=(x,y,n=0)=>((Math.imul(x+73871,2654435761)^Math.imul(y+62169,1597334677)^Math.imul(n+31,2246822519))>>>0)/4294967296;
 const fill=(g,p,col,k=1)=>g.fillStyle(col,k).fillPoints(p,true);
@@ -24,6 +24,29 @@ export function paintCitadelWater(g,content,chunk){
  // The inner shore is edged in dark layered stone, like a low foundation.
  g.fillStyle(0x415b4c).fillRect(c.x+A.left-13-chunk.x,c.y+A.top-13-chunk.y,A.right-A.left+26,A.bottom-A.top+26);
  g.fillStyle(0x7d7b62).fillRect(c.x+A.left-chunk.x,c.y+A.top-chunk.y,A.right-A.left,A.bottom-A.top);
+ // Eroded rock toes and vegetation under the masonry. These are part of
+ // the baked water bed and do not extend walkable land.
+ for(const side of ['east','west','south','north'])for(let n=0;n<27;n++){
+  const eastwest=side==='east'||side==='west',sign=side==='east'||side==='south'?1:-1;
+  const edge=eastwest?A.right:A.bottom,spread=eastwest?A.bottom:A.right;
+  const run=-spread+30+n*(spread*2-60)/26+(hash(n,sign,2)-.5)*15;
+  if(side==='east'&&Math.abs(run)<A.gate+21)continue;
+  const out=edge+12+hash(n,sign,3)*22,u=eastwest?sign*out:run,v=eastwest?run:sign*out;
+  const scale=7+hash(n,sign,4)*10,r=at(u,v);
+  if(r.x<-24||r.y<-24||r.x>chunk.width+24||r.y>chunk.height+24)continue;
+  g.fillStyle(0x1d3d3b,.38).fillEllipse(r.x+1,r.y+4,scale*2.85,scale*1.35);
+  const a=pts([[-.95,.18],[-.65,-.62],[.25,-.87],[.77,-.53],[1.05,.17],[.53,.61],[-.68,.58]]);
+  function pts(q){return q.map(([x,y])=>({x:r.x+x*scale,y:r.y+y*scale}));}
+  fill(g,a,0x676851,.94);
+  fill(g,[a[0],a[1],a[2],a[3],...pts([[.26,-.04],[-.44,.09]])],0xa7a17f,.91);
+  line(g,[a[0],a[1],a[2]],1,0xc3b794,.73);
+  line(g,pts([[.25,-.62],[.22,-.21],[.42,.19]]),.93,0x575a48,.85);
+  if(hash(n,sign,23)>.35)for(let j=0;j<7;j++){
+   const k=pts([[(hash(n,j,5)-.5),-.38+(hash(j,n,7)-.5)*.49]])[0];
+   g.fillStyle([0x4a6138,0x78914d,0x829447][j%3],.93).fillEllipse(k.x,k.y,4.7,3.8);
+  }
+  line(g,pts([[-.92,.65],[-.46,.75],[.48,.76],[.91,.54]]),1,0xa5d4c2,.52);
+ }
  const l=Math.max(-A.outerX,chunk.x-c.x-32),r=Math.min(A.outerX,chunk.x+chunk.width-c.x+32),t=Math.max(-A.outerY,chunk.y-c.y-24),b=Math.min(A.outerY,chunk.y+chunk.height-c.y+24);
  const water=(u,v)=>Math.abs(u)<A.outerX-6&&Math.abs(v)<A.outerY-7&&Math.abs(u)/A.outerX+Math.abs(v)/A.outerY<1.78&&(u<A.left-17||u>A.right+17||v<A.top-17||v>A.bottom+17);
  for(let j=Math.floor(t/12);j<=Math.floor(b/12);j++)for(let i=Math.floor(l/30);i<=Math.floor(r/30);i++){
@@ -50,13 +73,16 @@ export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
 
   const tiles=(lx,rx,ty,by,z,upper)=>{
    if(lx>=rx||ty>=by)return;
-   fill(g,base(lx,ty,rx,by,z),upper?0x77705a:0x77725d);
+   fill(g,base(lx,ty,rx,by,z),upper?0x827561:0x817563);
    for(let j=Math.floor(ty/23);j*23<by;j++)for(let i=Math.floor((lx-(j&1)*15)/30);i*30+(j&1)*15<rx;i++){
     const u=i*30+(j&1)*15,v=j*23,la=Math.max(lx,u+.55),ra=Math.min(rx,u+29.45),ta=Math.max(ty,v+.53),ba=Math.min(by,v+22.45);
     if(la>=ra||ta>=ba)continue;
     const q=base(la,ta,ra,ba,z),k=hash(i,j,3);
     const col=Math.abs(v)<53?stone[(i+j+700)%stone.length]:upper?stone[Math.floor(k*stone.length)]:cold[Math.floor(k*cold.length)];
-    fill(g,q,col);line(g,[q[3],q[0],q[1]],.65,0xe3d3ab,.34);
+    const ch=(u,v,n)=>mix(u,v,.055+.12*hash(i+n,j,9));
+    const edges=q.flatMap((p,k)=>[ch(p,q[(k+3)%4],k),ch(p,q[(k+1)%4],k+5)]);
+    fill(g,edges,col);
+    line(g,[edges[6],edges[7],edges[0],edges[1],edges[2]],.68,0xe3d3ab,.36);
     for(let n=0;n<3;n++){const q0=mix(mix(q[0],q[1],hash(n,j,i)),mix(q[2],q[3],hash(j,n,i)),.29+.48*hash(i,n,j));g.fillStyle(n%2?0xcfc2a1:0x575544,.23).fillEllipse(q0.x,q0.y,2+3*hash(n,i,j),1.2);}
     if(k>.75)line(g,[mix(q[2],q[1],.17),mix(q[2],q[0],.37)],.7,0x514b3c,.43);
     if(k<.16){const o=mix(q[3],q[2],.54);g.fillStyle(0x789354,.37).fillEllipse(o.x,o.y-1,10,3);}

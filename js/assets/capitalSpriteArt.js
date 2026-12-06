@@ -19,3 +19,9 @@ export function capitalSpriteVariant(region,prop){
  const building=prop.id?.match(/-capital-(?:building|house)-(\d+)$/);
  return building?(Number(building[1])%2?'house-b':'house-a'):null;
 }
+
+// Bespoke illustrated pieces based on the approved Velaron city sheet.
+export const velaronSpriteKey=variant=>'velaron-painted-'+variant;
+export const VELARON_SPRITE_ART=Object.freeze(Object.fromEntries(['gatehouse','hall','ward','market','tower'].map(variant=>[
+ velaronSpriteKey(variant),{type:'image',url:'./assets/world/capitals/velaron-'+variant+'.webp'}
+])));

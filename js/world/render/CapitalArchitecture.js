@@ -2,6 +2,7 @@
 // footprint collides; painted overhangs and turrets fade above the player.
 import {projectSurface,walkingSurfaceHeight} from '../surface.js';
 import {project} from '../projection.js';
+import {paintVelaronSprite} from './VelaronSpriteArt.js';
 import {paintCapitalSprite} from './CapitalSpriteArt.js';
 
 const palettes={
@@ -48,6 +49,7 @@ export function capitalArchitectureShapes(content,d){
 
 export function paintCapitalArchitecture(scene,content,d,depth,textureKey){
  const shape=capitalArchitectureShapes(content,d);if(!shape)return null;
+ const velaron=paintVelaronSprite(scene,content,d,depth,shape.footprint);if(velaron)return velaron;
  const approved=paintCapitalSprite(scene,content,d,depth,shape.footprint);if(approved)return approved;
  const {h,footprint,visible,top,hull,bounds}=shape,s=d.style?.startsWith('citadel-')?citadelPalette:palettes[content.id]||palettes.forest;
  const textures=scene.textures,bake=!!(textureKey&&textures&&scene.make?.graphics&&scene.add?.image);

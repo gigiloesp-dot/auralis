@@ -75,6 +75,6 @@ test('scenic framing is local to the approach and upper courtyard and leaves oth
  assert.equal(citadelCameraWeight(c,x+655,y),1);
  assert.ok(citadelCameraWeight(c,x-300,y)>.6);
  assert.equal(citadelCameraWeight(c,x+655,y+300),0);
- assert.equal(citadelCameraWeight(c,x+1000,y),0);
+ assert.equal(citadelCameraWeight(c,x+1100,y),0);
  assert.equal(citadelCameraWeight(getRegionContent('north'),x+655,y),0);
 });
