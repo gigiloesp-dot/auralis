@@ -46,15 +46,32 @@ export function visibleChunkCoordinates(content,area,radius=LOAD_DISTANCE){const
 function randomFor(region,cx,cy){let seed=2166136261;for(const char of `${region}:${cx}:${cy}`)seed=Math.imul(seed^char.charCodeAt(0),16777619);return ()=>{seed+=0x6D2B79F5;let t=seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
 export const capitalNaturalKey=d=>d.kind+':'+d.x+':'+d.y;
 const owned=(p,cx,cy)=>Math.floor(p.x/CHUNK_SIZE)===cx&&Math.floor(p.y/CHUNK_SIZE)===cy;
-function reserved(content,p,clearance=0){
+const DECORATION_CLEARANCE=20, LANDMARK_CLEARANCE=25;
+function chunkReservations(content,x,y,width,height){
+ // Decorations only test points inside this chunk. Discard distant
+ // reservations once before generation, retaining the exact distance test.
+ const right=x+width,bottom=y+height;
+ const nearby=(p,r)=>p.x+r>=x&&p.x-r<=right&&p.y+r>=y&&p.y-r<=bottom;
+ const roads=decorationRoads(content).filter(({from,to,width})=>{
+  const r=width/2+45+LANDMARK_CLEARANCE;
+  return Math.max(from.x,to.x)+r>=x&&Math.min(from.x,to.x)-r<=right&&Math.max(from.y,to.y)+r>=y&&Math.min(from.y,to.y)-r<=bottom;
+ });
+ const camps=[],spawns=[];
+ for(const camp of content.camps||[]){
+  if(nearby(camp,145+LANDMARK_CLEARANCE))camps.push(camp);
+  for(const spawn of camp.spawns||[])if(nearby(spawn,68+LANDMARK_CLEARANCE))spawns.push(spawn);
+ }
+ return {roads,camps,spawns};
+}
+function reserved(content,p,clearance,reservations){
  if(p.x<65||p.y<65||p.x>content.width-65||p.y>content.height-65)return true;
- if(decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+45+clearance))return true;
+ if(reservations.roads.some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+45+clearance))return true;
  if((content.towns||[]).some(t=>Math.hypot(p.x-(t.x??t.spawn.x),p.y-(t.y??t.spawn.y))<(t.footprintRadius||235)+clearance))return true;
  if((content.npcLayoutAnchors||content.npcs||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<80+clearance))return true;
  if((content.dungeons||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<160+clearance))return true;
  if((content.portals||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<120+clearance))return true;
- if((content.camps||[]).some(c=>Math.hypot(p.x-c.x,p.y-c.y)<145+clearance||(c.spawns||[]).some(s=>Math.hypot(p.x-s.x,p.y-s.y)<68+clearance)))return true;
- if((content.bosses||[]).some(b=>Math.hypot(p.x-b.x,p.y-b.y)<190+clearance))return true;
+ if(reservations.camps.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<145+clearance)||reservations.spawns.some(s=>Math.hypot(s.x-p.x,s.y-p.y)<68+clearance))return true;
+ if((content.bosses||[]).some(b=>Math.hypot(b.x-p.x,b.y-p.y)<190+clearance))return true;
  if(content.river!==false&&Math.abs(p.x-riverX(content,p.y))<80+clearance)return true;
  return false;
 }
@@ -150,12 +167,13 @@ export function bridgeDescriptors(content){
 }
 export function describeChunk(content,cx,cy){
  const x=cx*CHUNK_SIZE,y=cy*CHUNK_SIZE,width=Math.max(0,Math.min(CHUNK_SIZE,content.width-x)),height=Math.max(0,Math.min(CHUNK_SIZE,content.height-y)),random=randomFor(content.id||content.region||'forest',cx,cy),decorations=[],obstacles=[],legacyDecorations=[],cityPlots=[];
- let nearby;const placement=()=>nearby??=buildingPlacementContext(content,cx,cy);
+ let nearby,reservations;const placement=()=>nearby??=buildingPlacementContext(content,cx,cy);
+ const reservedPlot=(p,clearance)=>reserved(content,p,clearance,reservations??=chunkReservations(content,x,y,width,height));
  if(!content.dungeon){
   const count=content.id==='forest'?20:content.id==='north'?13:11;
   for(let i=0;i<count;i++){
    const p={x:x+random()*width,y:y+random()*height},scale=.75+random()*.45,roll=random();
-   if(reserved(content,p,20))continue;
+   if(reservedPlot(p,DECORATION_CLEARANCE))continue;
    const kind=biomeDecoration(content,p.x,p.y,roll);if(!kind)continue;
    const r=(kind==='rock'?19:kind==='ruinHouse'?52:kind==='cliff'||kind==='tower'||kind==='ruinTower'?32:kind==='ice'?20:kind==='wall'||kind.startsWith('ruin')?30:22)*scale;
    if(legacyDecorations.some(d=>Math.hypot(d.x-p.x,d.y-p.y)<d.r+r+16))continue;
@@ -229,7 +247,7 @@ export function describeChunk(content,cx,cy){
  }
  for(const landmark of content.landmarks||[]){
   const layout=[[-100,-35],[0,-90],[100,-10],[-40,80]];
-  layout.forEach(([dx,dy],i)=>{const p={x:landmark.x+dx,y:landmark.y+dy};if(!owned(p,cx,cy)||reserved(content,p,25))return;const decoration={...p,kind:content.id==='desert'?(i===1?'tower':'wall'):['ruin','ruin1','ruin2'][i%3],scale:1,r:30};decorations.push(decoration);obstacles.push(safeBuildingObstacle(content,decoration,{...p,r:30,kind:'ruin',flightBlocked:true},placement()));});
+  layout.forEach(([dx,dy],i)=>{const p={x:landmark.x+dx,y:landmark.y+dy};if(!owned(p,cx,cy)||reservedPlot(p,LANDMARK_CLEARANCE))return;const decoration={...p,kind:content.id==='desert'?(i===1?'tower':'wall'):['ruin','ruin1','ruin2'][i%3],scale:1,r:30};decorations.push(decoration);obstacles.push(safeBuildingObstacle(content,decoration,{...p,r:30,kind:'ruin',flightBlocked:true},placement()));});
  }
  const capital=content.capital;
  if(capital&&Math.abs(x+width/2-capital.x)<=width/2+capital.halfSize+225&&Math.abs(y+height/2-capital.y)<=height/2+capital.halfSize+225){
