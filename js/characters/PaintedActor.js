@@ -293,11 +293,15 @@ export class PaintedActor{
   const pace=state==='run'?archerGaitPace(pose.joystickMagnitude??0):null;
   if(pace)this.refreshPhase=advanceArcherRefreshGait(this.refreshPhase??0,direction,pace,pose.travelDistance??0,angle);
   const a=archerRefreshPose(direction,state,pose,this.refreshPhase??0),sprite=this.sprite;
-  if(sprite.texture.key!==a.key)sprite.setTexture(a.key,a.frame);
-  else if(sprite.frame.name!==a.frame)sprite.setFrame(a.frame);
+  // Archer static() exported both exact 192×256 and downsampled 96×128
+  // copies of these same poses. Keep the existing fitted/clothing sockets.
+  const nativeFrame='idle/'+direction,nativeIdle=state==='idle'&&this.scene.textures.get(this.entry.key).has(nativeFrame);
+  const key=nativeIdle?this.entry.key:a.key,frame=nativeIdle?nativeFrame:a.frame;
+  if(sprite.texture.key!==key)sprite.setTexture(key,frame);
+  else if(sprite.frame.name!==frame)sprite.setFrame(frame);
   sprite.setOrigin(.5,a.baseline);
-  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0;
-  sprite.setScale(this.entry.scale*a.pixelScale,this.entry.scale*a.pixelScale*(1+breath));
+  const breath=state==='idle'?Math.sin(this.elapsed*3)*.008:0,scale=this.entry.scale*(nativeIdle?1:a.pixelScale);
+  sprite.setScale(scale,scale*(1+breath));
   if(state==='death')this.deathTime+=Math.max(0,dt);else this.deathTime=0;
   const fall=Math.min(1,this.deathTime/.5);
   sprite.rotation=state==='death'?fall*1.2:state==='hurt'?Math.sin(this.elapsed*55)*.07:0;
@@ -305,7 +309,7 @@ export class PaintedActor{
   if(state==='hurt')sprite.setTint(0xffb3a3);else sprite.clearTint();
   this.currentFrame=a.frame;this.poseBank=a.bank;this.directionAngle=angle;
   this.archerGaitPace=pace;this.approvedRunFrame=pace?a.frame:null;this.strideFrame=null;
-  const fittedSlots=this.wardrobe.update(direction,state,a.anchors);
+  const fittedSlots=this.wardrobe.update(direction,state,a.anchors,nativeIdle?a:null);
   const registeredAnchors=Object.fromEntries(Object.entries(a.anchors).map(([k,q])=>[k,{x:q.x*this.entry.scale,y:q.y*this.entry.scale}]));
   this.layers?.update(a.bank+'/'+direction,direction,state,{...pose,registeredAnchors,fittedSlots,aimAngle:angle,
    archerGait:pace?{pace,phase:this.refreshPhase}:null,skillGesture:a.gesture},{rotation:sprite.rotation,y:0,scaleY:1+breath});

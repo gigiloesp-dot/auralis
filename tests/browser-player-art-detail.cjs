@@ -26,6 +26,28 @@ const classes=(process.env.AURALIS_ART_CLASSES||'warrior,archer,assassin,mage,pa
     if(sc.monsters.monsters.some(m=>m.painted?.sprite?.pipeline?.name===ACTOR_DETAIL_PIPELINE))throw Error('Unexpected monster pipeline override');
     sc.hero.equipment={weapon:{id:'weapon_'+id+'_11',rarity:'legendary'},...Object.fromEntries(['chest','pants','gloves','boots'].map(s=>[s,{id:s+'_11',rarity:'legendary'}]))};
     if(id==='paladin')sc.hero.equipment.shield={id:'shield_11',rarity:'legendary'};
+    if(id==='archer'){
+     const actor=sc.rig.painted,base=sc.textures.get(actor.entry.key),has=base.has;
+     // Compare against the actual former half-density pose at the same
+     // facing, including collar transforms and the ready bow's grip.
+     const sample=()=>{
+      const b=actor.sprite,w=actor.wardrobe.views.chest,bow=actor.layers.starterBowArt;
+      if(!w?.visible||!bow?.visible)throw Error('Missing fitted chest or bow');
+      return {native:[b.frame.realWidth,b.frame.realHeight],
+       transform:[w.x,w.y,w.scaleX,w.scaleY,w.originY,bow.x,bow.y,bow.rotation,bow.scaleX,bow.scaleY],
+       anchors:actor.layers.anchors};
+     };
+     for(let facing=0;facing<8;facing++){
+      const direction=facing*Math.PI/4;
+      actor.update('idle',direction,0,{});const native=sample();
+      let previous;
+      try{base.has=key=>String(key).startsWith('idle/')?false:has.call(base,key);actor.update('idle',direction,0,{});previous=sample();}
+      finally{base.has=has;}
+      if(native.native.join()!=='192,256'||previous.native.join()!=='96,128')throw Error('Archer native idle source not active');
+      if(native.transform.some((v,i)=>Math.abs(v-previous.transform[i])>.0001))throw Error('Archer idle clothing or bow shifted '+facing);
+      if(JSON.stringify(native.anchors)!==JSON.stringify(previous.anchors))throw Error('Archer idle registration changed '+facing);
+     }
+    }
     if(['mage','paladin'].includes(id)){
      const actor=sc.rig.painted;
      for(let facing=0;facing<8;facing++){
