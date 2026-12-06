@@ -10,6 +10,7 @@ const path=require('node:path');
   browser=await chromium.launch(launchOptions);const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));await page.goto(process.env.AURALIS_URL||host.url);await page.getByRole('button',{name:'Продолжить',exact:true}).click();await page.getByRole('button',{name:'Создать персонажа',exact:true}).first().click();await page.locator('input').fill('AndroidCombat');await page.getByRole('button',{name:'Начать приключение',exact:true}).click();
   await page.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.targetPanel&&Auralis.game.scene.getScene('world').interactions);
+  await page.waitForFunction(()=>document.querySelector('#world-loading')?.hidden);
   const panel=page.locator('#target-panel');
   const prepare=async()=>page.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world'),h=s.hero;s.closePanels();s.world.load({region:'forest',x:1330,y:1240});h.hp=h.maxHp=100000;h.mp=h.maxMp=1000;h.learnedSkills.warrior_0=1;h.skillSlots=['warrior_0',null,null,null];s.refreshSkillSlots();
