@@ -48,7 +48,7 @@ function reserved(content,p,clearance=0){
  if(p.x<65||p.y<65||p.x>content.width-65||p.y>content.height-65)return true;
  if(decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+45+clearance))return true;
  if((content.towns||[]).some(t=>Math.hypot(p.x-(t.x??t.spawn.x),p.y-(t.y??t.spawn.y))<(t.footprintRadius||235)+clearance))return true;
- if((content.npcs||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<80+clearance))return true;
+ if((content.npcLayoutAnchors||content.npcs||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<80+clearance))return true;
  if((content.dungeons||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<160+clearance))return true;
  if((content.portals||[]).some(n=>Math.hypot(p.x-n.x,p.y-n.y)<120+clearance))return true;
  if((content.camps||[]).some(c=>Math.hypot(p.x-c.x,p.y-c.y)<145+clearance||(c.spawns||[]).some(s=>Math.hypot(p.x-s.x,p.y-s.y)<68+clearance)))return true;
@@ -77,7 +77,7 @@ function buildingPlacementContext(content,cx,cy){
  const roads=regionRoads(content);let cached=placementCache.get(content);
  if(!cached||cached.roads!==roads){
   const onward=(content.accessApproaches||[]).flatMap(a=>(a.onward||[]).slice(1).map((to,i)=>({from:a.onward[i],to,width:36})));
-  cached={roads,lanes:[...roads,...onward,...campApproachRoads(content,roads)],points:[...((content.camps||[]).map(c=>({x:c.x,y:c.y}))),content.spawn,...(content.towns||[]).map(t=>t.spawn||t),...(content.npcs||[]),...(content.dungeons||[]),...(content.portals||[]),...(content.receivers||[]),...(content.bosses||[]),...(content.camps||[]).flatMap(c=>c.spawns||[])].filter(Boolean)};
+  cached={roads,lanes:[...roads,...onward,...campApproachRoads(content,roads)],points:[...((content.camps||[]).map(c=>({x:c.x,y:c.y}))),content.spawn,...(content.towns||[]).map(t=>t.spawn||t),...(content.npcLayoutAnchors||content.npcs||[]),...(content.dungeons||[]),...(content.portals||[]),...(content.receivers||[]),...(content.bosses||[]),...(content.camps||[]).flatMap(c=>c.spawns||[])].filter(Boolean)};
   placementCache.set(content,cached);
  }
  const minX=(cx-1)*CHUNK_SIZE,minY=(cy-1)*CHUNK_SIZE,maxX=(cx+2)*CHUNK_SIZE,maxY=(cy+2)*CHUNK_SIZE;
@@ -215,7 +215,7 @@ export function describeChunk(content,cx,cy){
    if(content.relocatedCapital&&town.id===content.relocatedCapital)continue;
    const center=town.spawn||town,positions=town.id==='forestVillage'?[{x:865,y:885},{x:990,y:885},{x:865,y:1010}]:[[-170,-150],[150,-170],[-170,150],[155,145]].map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
    for(const p of positions){if(!owned(p,cx,cy)||p.x<70||p.y<100||p.x>content.width-70||p.y>content.height-70)continue;
-    if((content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;
+    if((content.npcLayoutAnchors||content.npcs||[]).some(n=>Math.hypot(n.x-p.x,n.y-(p.y-14))<100)||(content.portals||[]).some(n=>Math.hypot(n.x-p.x,n.y-p.y)<150)||decorationRoads(content).some(r=>distanceToSegment(p,r.from,r.to)<r.width/2+68))continue;
     const decoration={...p,kind:'house',scale:1,r:55};decorations.push(decoration);obstacles.push(safeBuildingObstacle(content,decoration,{x:p.x,y:p.y-14,r:55,kind:'house',flightBlocked:true},placement()));
    }
   }

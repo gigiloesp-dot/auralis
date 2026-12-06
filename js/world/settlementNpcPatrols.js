@@ -11,14 +11,19 @@ const fixedIds=new Set(['mira','aldric','forest-daily','north-daily','ancient-da
 const circuits=new Set(['elia','bram','ysra','nyx']);
 export const npcPatrolLocked=npc=>npc.fixedSettlementShop===true||fixedIds.has(npc.id)||(npc.roles||[npc.role]).some(r=>r==='teleporter'||r==='storage');
 function inside(town,p,margin=4){return distance(town.spawn||town,p)<town.safeRadius-margin;}
-const cache=new WeakMap();
+const cache=new WeakMap(),layoutCache=new WeakMap();
+export function settlementNpcLayoutContent(content){
+ if(!content.npcLayoutAnchors)return content;
+ if(!layoutCache.has(content))layoutCache.set(content,{...content,npcs:content.npcLayoutAnchors,npcLayoutAnchors:undefined});
+ return layoutCache.get(content);
+}
 
 // Absolute positions remain presentation-only: collision and quest/save
 // generation continue to use original authored NPC anchors.
-export function npcWalkableChecker(c){
+export function npcWalkableChecker(c,radius=9){
  const chunks=new Map(),sample=(cx,cy)=>{const k=cx+','+cy;if(!chunks.has(k))chunks.set(k,describeChunk(c,cx,cy).obstacles);return chunks.get(k);};
  return p=>{
-  const radius=9,reach=c.id==='forest'?400:130;
+  const reach=c.id==='forest'?400:130;
   if(p.x<radius||p.y<radius||p.x>c.width-radius||p.y>c.height-radius||riverBlocked(c,p.x,p.y,radius))return false;
   for(let cy=Math.max(0,Math.floor((p.y-reach)/CHUNK_SIZE));cy<=Math.min(Math.floor((c.height-1)/CHUNK_SIZE),Math.floor((p.y+reach)/CHUNK_SIZE));cy++)
    for(let cx=Math.max(0,Math.floor((p.x-reach)/CHUNK_SIZE));cx<=Math.min(Math.floor((c.width-1)/CHUNK_SIZE),Math.floor((p.x+reach)/CHUNK_SIZE));cx++)
@@ -113,7 +118,14 @@ function buildPlan(c){
  return result;
 }
 export function settlementNpcPatrols(content){
- if(!cache.has(content))cache.set(content,buildPlan(content));
+ if(!cache.has(content)){
+  const plan=buildPlan(content),layout=settlementNpcLayoutContent(content);
+  if(layout!==content){
+   const original=settlementNpcPatrols(layout);
+   for(const n of content.npcs)if(n.roles?.length===1&&n.roles[0]==='resident'&&original.has(n.id))plan.set(n.id,original.get(n.id));
+  }
+  cache.set(content,plan);
+ }
  return cache.get(content);
 }
 export function npcPatrolPose(npc,plan,now){

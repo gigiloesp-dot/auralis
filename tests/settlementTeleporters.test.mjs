@@ -1,7 +1,7 @@
 import {relocatedCapitalResident} from '../js/world/capitalLocations.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NPCS,RELEASE29_NPCS} from '../js/npc/npcData.js';
+import {NPCS,NPC_LAYOUT_ANCHORS,RELEASE29_NPCS} from '../js/npc/npcData.js';
 import {SETTLEMENT_TELEPORTERS} from '../js/npc/settlementTeleporters.js';
 import {npcDisplayName,TELEPORT_SERVICE_NAMES,isTeleportService} from '../js/npc/npcNames.js';
 import {NPC_ART} from '../js/assets/npcArt.js';
@@ -21,7 +21,7 @@ const heroAt=n=>createCharacter({name:'TownTravel',classId:'warrior',level:56,re
 
 test('each of the eight real settlements has one additive or preserved pure teleporter, with no new receivers or links',()=>{
  assert.equal(RELEASE29_NPCS.length,40);assert.equal(NPCS.length,55);assert.equal(SETTLEMENT_TELEPORTERS.length,4);assert.equal(senders.length,8);assert.equal(new Set(NPCS.map(n=>n.id)).size,55);
- assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident),'all original NPC records retain identity; only capitals moved');
+ assert.deepEqual(NPC_LAYOUT_ANCHORS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident),'historic layout anchors remain stable');
  assert.equal(NPC_TRAVEL_RECEIVERS.length,12);assert.deepEqual(NPC_TRAVEL_LINKS,{forest:['north','desert'],north:['forest','ancient'],ancient:['north','desert'],desert:['ancient','forest']});
  for(const town of Object.values(TOWNS)){const residents=senders.filter(n=>n.townId===town.id);assert.equal(residents.length,1,town.id);assert.equal(residents[0].region,town.region);assert.deepEqual(residents[0].roles,['teleporter']);assert.ok(!residents[0].shopCategories);assert.ok(!QUESTS.some(q=>q.npcId===residents[0].id));}
  for(const id of ['forest-teleporter','north-teleporter','ancient-teleporter','desert-teleporter'])assert.ok(senders.some(n=>n.id===id),'preserve '+id);

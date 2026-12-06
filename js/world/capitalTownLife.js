@@ -1,6 +1,6 @@
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {CAPITAL_LOCATIONS} from './capitalLocations.js';
-import {npcWalkableChecker,npcLineClear,settlementNpcPatrols} from './settlementNpcPatrols.js';
+import {npcWalkableChecker,npcLineClear,settlementNpcPatrols,settlementNpcLayoutContent} from './settlementNpcPatrols.js';
 import {CHUNK_SIZE} from './chunkGeometry.js';
 
 // Ambient actors are presentation-only. They never reserve map geometry,
@@ -103,6 +103,9 @@ function build(content){
 export function capitalTownLife(content){
  const key=content.capitalProps;
  if(!key)return empty;
- if(!cache.has(key))cache.set(key,build(content));
+ if(!cache.has(key)){
+  // Service relocation must not change the crowd budget or regenerate its routes.
+  cache.set(key,build(settlementNpcLayoutContent(content)));
+ }
  return cache.get(key);
 }

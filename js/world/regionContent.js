@@ -18,7 +18,7 @@ import {curveRegionRoads} from './roadPaths.js';
 import {REGIONS} from './worldData.js';
 import {MONSTER_TYPES} from '../monsters/monsters.js';
 import {getRegionTowns,withTownDisplayNames} from './towns.js';
-import {getRegionNpcs,PRE_RELOCATION_NPCS} from '../npc/npcData.js';
+import {getRegionNpcs,NPC_LAYOUT_ANCHORS,PRE_RELOCATION_NPCS} from '../npc/npcData.js';
 import {TASK10_DESERT_OASIS_SAFE_RADIUS} from '../npc/task10NpcData.js';
 import {regionTravelReceivers,PRE_RELOCATION_RECEIVERS} from './npcTravelData.js';
 import {RELEASE21_DUNGEONS as DUNGEONS,DUNGEONS as LIVE_DUNGEONS} from '../dungeons/dungeonData.js';
@@ -129,10 +129,10 @@ export function getRegionContent(id='forest'){
   const dungeonApproachIds=new Set((access?.paths||[]).filter(p=>p.goalKind==='dungeon').map(p=>p.goalId));
   // Monster paths are unchanged. The former roadside dungeon stubs should
   // no longer announce entrances or terminate at empty clearings.
-  const npcs=getRegionNpcs(id);
-  const capital=addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},npcs.filter(npc=>!isVipMerchant(npc)),regionTravelReceivers(id)),LIVE_DUNGEONS);
-  // Fit the capital using its original residents: these shops do not move walls, roads or spawns.
-  expandedActiveCache.set(id,{...capital,npcs});
+  const npcs=getRegionNpcs(id),npcLayoutAnchors=NPC_LAYOUT_ANCHORS.filter(npc=>npc.region===id);
+  const capital=addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},npcLayoutAnchors.filter(npc=>!isVipMerchant(npc)),regionTravelReceivers(id)),LIVE_DUNGEONS);
+  // Keep the original reserved lots and geometry; only the service posts move.
+  expandedActiveCache.set(id,{...capital,npcs,npcLayoutAnchors,outdoorCampReinforcements:true});
  }
  return expandedActiveCache.get(id);
 }

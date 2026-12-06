@@ -9,7 +9,9 @@
 #equipment-panel .equipment-heading button,#equipment-panel .equipment-choice-close{min-width:44px;width:44px;min-height:44px;height:44px;padding:2px;flex:none}
 #equipment-panel .equipment-character-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(190px,.8fr);gap:12px;min-height:0;flex:1;overflow:hidden}
 #equipment-panel .equipment-figure{position:relative;min-width:0;min-height:0}
-#equipment-panel .equipment-avatar{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(260px,80%);height:calc(100% - 48px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 4px #0008);pointer-events:none}
+#equipment-panel .equipment-avatar-frame{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(260px,80%);height:calc(100% - 48px);pointer-events:none}
+#equipment-panel .equipment-avatar,#equipment-panel .equipment-refinement-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#equipment-panel .equipment-avatar{object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 4px #0008)}
 #equipment-panel .equipment-preview-status{position:absolute;inset:30% 25% auto;text-align:center;font-size:11px;color:#d7bd8a}
 #equipment-panel .equipment-cell{position:absolute;display:flex;align-items:center;gap:4px;box-sizing:border-box;width:90px;height:44px;min-width:44px;min-height:44px;padding:3px;overflow:hidden;box-shadow:inset 0 0 0 1px #1b1009}
 #equipment-panel .equipment-cell small{font-size:10px;line-height:1.15;min-width:0;overflow-wrap:anywhere;text-align:left}

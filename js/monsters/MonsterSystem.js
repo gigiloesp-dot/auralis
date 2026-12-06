@@ -161,8 +161,8 @@ export class MonsterSystem{
  respawnPoint(m,now){
   const home={x:m.homeX,y:m.homeY};if(m.kind.boss)return home;
   if(now<(m.nextRespawnCheck||0))return null;m.nextRespawnCheck=now+500;
-  const radius=movementProfile(m.kind).collisionRadius,camp={x:m.campX??m.homeX,y:m.campY??m.homeY},campRadius=m.campRadius||110;
-  const free=p=>distance(p,this.hero)>=radius+44&&distance(p,camp)<=campRadius&&this.canOccupy(m,p.x,p.y,radius)&&this.monsters.every(other=>other===m||!other.alive||distance(other,p)>=radius+movementProfile(other.kind).collisionRadius+4);
+  const radius=movementProfile(m.kind).collisionRadius,camp={x:m.campX??m.homeX,y:m.campY??m.homeY},campRadius=m.outdoorReinforcement?patrolCampRadius(m):m.campRadius||110;
+  const free=p=>distance(p,this.hero)>=radius+44&&distance(p,camp)<=campRadius&&this.canOccupy(m,p.x,p.y,radius)&&(!m.outdoorReinforcement||p===home||patrolPointAllowed(this.content,m,p.x,p.y,radius,p))&&this.monsters.every(other=>other===m||!other.alive||distance(other,p)>=radius+movementProfile(other.kind).collisionRadius+4);
   if(free(home))return home;
   for(const spread of [32,56,80,104])for(let i=0;i<12;i++){const angle=i*Math.PI/6+(m.phase||0),p={x:home.x+Math.cos(angle)*spread,y:home.y+Math.sin(angle)*spread};if(free(p))return p;}
   return null;

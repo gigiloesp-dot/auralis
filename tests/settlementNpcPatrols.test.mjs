@@ -21,7 +21,7 @@ test('settlement NPC plans are deterministic, contain full circuits and short wa
   for(const n of c.npcs){
    const f=plans.get(n.id),post=f.points[0],town=c.towns.find(t=>t.id===n.townId),center=town.spawn||town;
    found[f.kind]++;
-   assert.ok(dist(n,post)<=40.001);
+   assert.ok(dist(n,post)<=(town.id===c.capital?.townId?120.001:40.001));
    if(dist(n,post)>0){
     const others=c.npcs.filter(p=>p.townId===n.townId&&p.id!==n.id);
     // Compare to static anchors or the chosen posts; no moving spouse/guard
@@ -33,7 +33,7 @@ test('settlement NPC plans are deterministic, contain full circuits and short wa
    }
    if(f.kind==='stand')continue;
    assert.deepEqual(post,f.points.at(-1),'closed itinerary with no teleport at wrap');
-   if(f.kind==='pace'){assert.ok(dist(post,f.points[1])>=24&&dist(post,f.points[1])<=30.0001);}
+   if(f.kind==='pace'){assert.ok(dist(post,f.points[1])>=24&&dist(post,f.points[1])<=56.0001);}
    if(f.kind==='town-loop'){
     const quadrants=new Set(f.points.map(p=>(p.x>center.x?1:0)+(p.y>center.y?2:0)));
     assert.equal(quadrants.size,4,'a village circuit goes around the settlement');

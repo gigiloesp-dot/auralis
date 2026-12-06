@@ -2,7 +2,7 @@ import {withTownDisplayNames} from '../js/world/towns.js';
 import {relocatedCapitalResident} from '../js/world/capitalLocations.js';
 import {originalTask10Camps,assertActiveExpansion} from './worldExpansionScope.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {NPCS,RELEASE29_NPCS,LEGACY_NPCS,getRegionNpcs} from '../js/npc/npcData.js';
+import {NPCS,NPC_LAYOUT_ANCHORS,RELEASE29_NPCS,LEGACY_NPCS,getRegionNpcs} from '../js/npc/npcData.js';
 import {TASK10_NPCS,TASK10_DESERT_OASIS_SAFE_RADIUS} from '../js/npc/task10NpcData.js';
 import {getRegionContent,getRelease21RegionContent,getTask10RegionContent} from '../js/world/regionContent.js';
 import {TASK10_LAYOUT} from '../js/world/task10Layout.js';
@@ -15,9 +15,9 @@ import {itemDefinition} from '../js/equipment/items.js';import {PaintedNpc} from
 import {NPC_ART} from '../js/assets/npcArt.js';import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {Save} from '../js/systems/save.js';
 const regions=['forest','north','ancient','desert'],distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-test('all55 NPCs preserve the forty release29 identities while moving just the capital residents',()=>{
- assert.equal(NPCS.length,55);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPCS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident));assert.equal(LEGACY_NPCS.length,21);assert.equal(new Set(NPCS.map(n=>n.id)).size,55);
- for(const [i,id]of regions.entries()){const c=getRegionContent(id),b=TASK10_LAYOUT[id];assertActiveExpansion(c);const original=originalTask10Camps(c);assert.equal(c.npcs.length,[21,14,12,8][i]);assert.deepEqual(c.npcs.filter(n=>!n.additiveSettlementService&&!n.fixedSettlementShop),RELEASE29_NPCS.filter(n=>n.region===id).map(relocatedCapitalResident));assert.deepEqual(getRegionNpcs(id),c.npcs);assert.deepEqual(getTask10RegionContent(id).roads,b.roads);assert.equal(original.length,[80,76,45,56][i]);assert.equal(original.reduce((sum,c)=>sum+c.spawns.length,0),[880,836,495,616][i]);assert.deepEqual(c.portals,b.portals);assert.deepEqual(getTask10RegionContent(id).settlementHouses,b.settlementHouses);
+test('all55 NPCs preserve the forty release29 identities and their original layout anchors',()=>{
+ assert.equal(NPCS.length,55);assert.equal(RELEASE29_NPCS.length,40);assert.deepEqual(NPC_LAYOUT_ANCHORS.slice(0,40),RELEASE29_NPCS.map(relocatedCapitalResident));assert.equal(LEGACY_NPCS.length,21);assert.equal(new Set(NPCS.map(n=>n.id)).size,55);
+ for(const [i,id]of regions.entries()){const c=getRegionContent(id),b=TASK10_LAYOUT[id];assertActiveExpansion(c);const original=originalTask10Camps(c);assert.equal(c.npcs.length,[21,14,12,8][i]);assert.deepEqual(c.npcLayoutAnchors.filter(n=>!n.additiveSettlementService&&!n.fixedSettlementShop),RELEASE29_NPCS.filter(n=>n.region===id).map(relocatedCapitalResident));assert.deepEqual(getRegionNpcs(id),c.npcs);assert.deepEqual(getTask10RegionContent(id).roads,b.roads);assert.equal(original.length,[80,76,45,56][i]);assert.equal(original.reduce((sum,c)=>sum+c.spawns.length,0),[880,836,495,616][i]);assert.deepEqual(c.portals,b.portals);assert.deepEqual(getTask10RegionContent(id).settlementHouses,b.settlementHouses);
   for(const n of LEGACY_NPCS.filter(n=>n.region===id)){const {shopCategories,additionalGearTiers,...identity}=n;assert.deepEqual(identity,getRelease21RegionContent(id).npcs.find(p=>p.id===n.id));}
   for(const t of getTask10RegionContent(id).towns){const old=b.towns.find(p=>p.id===t.id);assert.deepEqual({...t,safeRadius:old.safeRadius},withTownDisplayNames(old));assert.equal(t.safeRadius,t.id==='caravanOasis'?TASK10_DESERT_OASIS_SAFE_RADIUS:old.safeRadius);}
   for(const t of c.towns.filter(t=>t.id!==c.relocatedCapital))assert.deepEqual(t,withTownDisplayNames(b.towns.find(p=>p.id===t.id)));

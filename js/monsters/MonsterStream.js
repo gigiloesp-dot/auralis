@@ -1,3 +1,4 @@
+import {OUTDOOR_CAMP_REINFORCEMENT_OFFSETS} from './outdoorCampReinforcementOffsets.js';
 import {project,unproject} from '../world/projection.js';
 import {leashRadius,MONSTER_LEASH_RADIUS} from './monsterBehavior.js';
 const CELL=512;
@@ -6,11 +7,22 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // keeps its existing, independent chunk policy. Hysteresis avoids edge churn.
 export const MONSTER_STREAM_POLICY=Object.freeze({loadRadius:350,unloadRadius:500,loadPadding:96,unloadPadding:192});
 const extents=m=>(m.bossType||m.kind?.boss)?{half:160,tall:320}:{half:72,tall:160};
+function outdoorCampSpawns(content,camp){
+ if(!content.outdoorCampReinforcements)return camp.spawns;
+ const offsets=OUTDOOR_CAMP_REINFORCEMENT_OFFSETS[camp.id];
+ if(!offsets)return camp.spawns;
+ const {type,level,speciesId,plannedSpeciesId}=camp.spawns[0],reinforcements=[];
+ for(let i=0;i<offsets.length;i+=2){
+  reinforcements.push({id:camp.id+'-outdoor-reinforcement-'+i/2,type,level,speciesId,plannedSpeciesId,outdoorReinforcement:true,x:camp.x+offsets[i],y:camp.y+offsets[i+1]});
+ }
+ return [...camp.spawns,...reinforcements];
+}
 export class MonsterStream{
  constructor(content,hero,create,remove,options={}){
   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
   this.project=options.project||((x,y)=>project(x,y,content.height||0));
-  this.descriptors=[...content.camps.flatMap(c=>c.spawns.map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(!content.dungeon&&!content.arena?{expandedPatrol:true}:{})}))),...(content.bosses||[])];
+  const outdoor=!content.dungeon&&!content.arena;
+  this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(outdoor?{expandedPatrol:true}:{})}))),...(content.bosses||[])];
   this.created=0;this.removed=0;
   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
  }

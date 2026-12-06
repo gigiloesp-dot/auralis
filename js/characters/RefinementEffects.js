@@ -17,7 +17,7 @@ const RIM_BOTTOM=[-13,1.9,-9,3.7,-3,4.5,4,4.2,10,3.2,14,1.1];
 const BOLT=[-16,.7,-11,-3.9,-6,-1.2,-2,-4.9,3,-1.2,8,-3.5,12,-.8,16,-2.1];
 const BOLT_BRANCH=[-10,1.1,-7,3.4,-3,2,2,4.4,6,2.4,9,3.5,13,1.4];
 const RIM_BOLT=[-15,-.7,-12,-3.1,-8,-3.4,-5,-5.3,-1,-3.8,3,-5.2,6,-3.5,10,-4,14,-1.3];
-function draw(g,{rank,color,accent,kind},shape){
+export function drawRefinementArt(g,{rank,color,accent,kind},shape){
  g.clear();
  const rim=shape==='rim',bow=shape==='bow';
  const along=points=>bow?points.map((n,i)=>i%2?n+3*Math.max(0,1-(points[i-1]/16)**2):n):points;
@@ -74,6 +74,18 @@ function draw(g,{rank,color,accent,kind},shape){
   g.fillStyle(accent,.93).fillCircle(5,-5.4,.85).fillCircle(-7,-5,.9);
  }
 }
+// Shared phase math. Preview samples it once for native compositor animation;
+ // the world reuses one scratch object per visible equipped part.
+export function refinementMotion(rank,kind,profile,side,key,t,out){
+ t+=key==='offHand'?1:key==='chest'?2:0;
+ const wave=Math.sin(t*(rank>=10?23:9)),velocity=1+.09*wave;
+ const pulse=rank>=10?.96+.04*wave:rank<7?.87+.10*wave:.91+.08*wave;
+ const vortex=kind==='vortex',orbit=vortex?1+.3*wave:velocity;
+ const flip=profile!=='bow'&&kind==='lightning'&&Math.floor(t*13)%2===1?-1:1;
+ out.angle=vortex?wave*.065:0;out.sx=velocity;out.sy=orbit*flip*side;
+ out.alpha=pulse*(key==='chest'?.80:1);
+ return out;
+}
 export class RefinementEffects{
  constructor(scene){this.scene=scene;this.nodes={};}
  hide(key){this.nodes[key]?.node.setVisible(false);}
@@ -86,7 +98,7 @@ export class RefinementEffects{
    const node=this.scene.add.graphics?.();
    if(!node?.strokeEllipse||!node.setScale){node?.destroy?.();return;}
    node.setName?.('refinement-'+key);
-   view=this.nodes[key]={node,rank:0};
+   view=this.nodes[key]={node,rank:0,motion:{}};
   }
   const {node}=view;
   if(node.parentContainer!==parent){
@@ -94,18 +106,12 @@ export class RefinementEffects{
    else parent.add(node);
   }
   const profile=shape==='bow-positive'||shape==='bow-negative'?'bow':key==='shield'||key==='chest'?'rim':'spine';
-  if(view.rank!==visual.rank||view.profile!==profile){draw(node,visual,profile);view.rank=visual.rank;view.profile=profile;}
-  const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),t=elapsed+(key==='offHand'?1:key==='chest'?2:0);
-  const wave=Math.sin(t*(visual.rank>=10?23:9));
-  const small=visual.rank<7,velocity=1+.09*wave;
-  const pulse=visual.rank>=10?.96+.04*wave:small?.87+.10*wave:.91+.08*wave;
-  const vortex=visual.kind==='vortex',orbit=vortex?1+.3*wave:velocity;
-  const side=shape==='bow-negative'?-1:1;
-  const flip=profile!=='bow'&&visual.kind==='lightning'&&Math.floor(t*13)%2===1?-1:1;
-  node.setVisible(true).setPosition((x0+x1)/2,(y0+y1)/2)
-   .setRotation(Math.atan2(dy,dx)+(vortex?wave*.065:0))
-   .setScale(Math.max(8,len)/31*velocity,Math.max(3,thickness)/8.5*orbit*flip*side)
-   .setAlpha(pulse*(key==='chest'?.80:1));
+  if(view.rank!==visual.rank||view.profile!==profile){drawRefinementArt(node,visual,profile);view.rank=visual.rank;view.profile=profile;view.visual=visual;}
+  const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),side=shape==='bow-negative'?-1:1;
+  const phase=refinementMotion(visual.rank,visual.kind,profile,side,key,elapsed,view.motion);
+  const x=(x0+x1)/2,y=(y0+y1)/2,angle=Math.atan2(dy,dx),sx=Math.max(8,len)/31,sy=Math.max(3,thickness)/8.5;
+  view.angle=angle;view.sx=sx;view.sy=sy;view.side=side;
+  node.setVisible(true).setPosition(x,y).setRotation(angle+phase.angle).setScale(sx*phase.sx,sy*phase.sy).setAlpha(phase.alpha);
  }
  destroy(){for(const key of Object.keys(this.nodes))this.nodes[key].node.destroy();this.nodes={};}
 }

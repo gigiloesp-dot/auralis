@@ -27,7 +27,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.equal(nearestTown({region:id,...spec.center}).id,townId);
  assert.deepEqual(nearestTown({region:id,...spec.center}).spawn,spec.center);
  assert.ok(worldWalkable(c,spec.old.x,spec.old.y,18),'old road remains walkable');
- assert.deepEqual(c.npcs,original.npcs.map(n=>n.townId!==townId?n:{
+ assert.deepEqual(c.npcLayoutAnchors.filter(n=>n.role!=='vipMerchant'),original.npcs.map(n=>n.townId!==townId?n:{
   ...n,x:n.x+spec.center.x-spec.old.x,y:n.y+spec.center.y-spec.old.y
  }));
  assert.ok(c.npcs.filter(n=>n.townId===townId).every(n=>worldWalkable(c,n.x,n.y,12)));
