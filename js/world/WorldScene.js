@@ -59,6 +59,7 @@ import {HeroRig} from '../characters/HeroRig.js';
 import {createCharacter} from '../characters/Character.js';
 import {updateHud} from '../ui/hud.js';
 import {TouchControls} from '../input/TouchControls.js';
+import {CameraPinch,baseWorldZoom} from '../input/CameraPinch.js';
 import {queueAssets} from '../assets/AssetLoader.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {text} from '../i18n/messages.js';
@@ -69,7 +70,6 @@ import {projectAngle} from './projection.js';
 import {dungeonContentForHero} from '../dungeons/dungeonSystem.js';
 import {isCatacombVisit,restoredCatacombContent} from '../dungeons/catacombSystem.js';
 import {updateQuestProgress} from '../quests/quests.js';
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PANEL_NAMES=['equipmentPanel','inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','dungeonPanel'];
 export class WorldScene extends Phaser.Scene{
  constructor(){super('world');}
@@ -86,21 +86,21 @@ export class WorldScene extends Phaser.Scene{
   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
   SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||{x:1030,y:1140});
   this.cameras.main.setBackgroundColor('#263b39');this.shadow=this.add.ellipse(0,0,32,13,0x071d13,.4);this.body=this.add.container(0,0);this.rig=new HeroRig(this,this.body);
-  this.targetState=new TargetState();this.controls=new TouchControls();this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
+  this.targetState=new TargetState();this.controls=new TouchControls();this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.cameraPinch=new CameraPinch(this.game.canvas,this.cameras.main,{enabled:()=>!this.closed&&this.hero.hp>0&&!document.hidden&&window.innerWidth>=window.innerHeight&&!window.Auralis?.pauseInterface?.active&&!this.panelsOpen()&&!worldLoadingActive()});this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
   this.equipmentPanel=new EquipmentPanel(this);this.inventoryPanel=new InventoryPanel(this);this.characterPanel=new CharacterPanel(this);this.skillsPanel=new SkillsPanel(this);this.npcPanel=new NpcPanel(this);this.storagePanel=new StoragePanel(this);this.dungeonPanel=new DungeonPanel(this);this.mapPanel=new MapPanel(this);this.questTracker=new QuestTracker(this);
   this.canRestoreCharacter=data=>{const c=(data.region==='arena'?generateArenaContent(data):(isCatacombVisit(data.dungeonSession)?restoredCatacombContent(data):dungeonContentForHero(data)))||REGIONS[data.region];return !!c&&data.x>=0&&data.y>=0&&data.x<=c.width&&data.y<=c.height;};this.savePanel=new SavePanel(this);this.battleHud=new BattleHud(this);this.effectsHud=new EffectsHud(this);this.minimap=new Minimap(this);this.targetPanel=new TargetPanel(this);this.interactions=new InteractionController(this);this.interactions.update();
-  this.onSelectPointer=pointer=>{if(worldLoadingActive()||this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
+  this.onSelectPointer=pointer=>{if(this.cameraPinch.active||worldLoadingActive()||this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
   this.onPageHide=()=>this.save();this.onVisibilityChange=()=>{if(document.hidden){this.controls.reset();this.save();}};window.addEventListener('pagehide',this.onPageHide);document.addEventListener('visibilitychange',this.onVisibilityChange);
-  this.events.once('shutdown',()=>{if(this.loadingTicket)hideWorldLoading(this.loadingTicket);this.loadingTicket=null;cancelMonsterStun(this.hero);this.save();this.closed=true;this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>{
+  this.events.once('shutdown',()=>{if(this.loadingTicket)hideWorldLoading(this.loadingTicket);this.loadingTicket=null;cancelMonsterStun(this.hero);this.save();this.closed=true;this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.cameraPinch.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>{
    window.Auralis?.pauseInterface?.onSceneReady(this);
    const ticket=this.loadingTicket;
    this.prepareWorldReveal(ticket).catch(error=>{this.clearWorldLoading(ticket);throw error;});
   });
  }
  panelsOpen(){return PANEL_NAMES.some(name=>this[name]?.opened);}
- closePanels(except){for(const name of PANEL_NAMES)if(this[name]!==except)this[name]?.close();this.controls?.reset();}
+ closePanels(except){this.cameraPinch?.reset();for(const name of PANEL_NAMES)if(this[name]!==except)this[name]?.close();this.controls?.reset();}
  onGameResize(size){this.resizeViewport(size.width,size.height);}
- resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;camera.setSize(width,height);camera.setZoom(clamp(Math.min(width/840,height/460),.7,1.3));}
+ resizeViewport(width,height){const camera=this.cameras?.main;if(!camera||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;camera.setSize(width,height);if(this.cameraPinch)this.cameraPinch.resize(width,height);else camera.setZoom(baseWorldZoom(width,height));}
  update(now,delta){
   const h=this.hero;if(!h||this.closed)return;if(this.loadingTicket&&worldLoadingActive(this.loadingTicket)){this.controls.reset();return;}this.expireNotice();if(window.Auralis?.pauseInterface?.active){this.controls.reset();this.input.enabled=false;this.scene.pause();return;}const dt=Math.min(delta,40)/1000;
   if(now-this.lastSave>=GAME_CONFIG.autosaveMs){this.lastSave=now;this.save();}
@@ -183,7 +183,7 @@ export class WorldScene extends Phaser.Scene{
   // Rebuild only locale-cached UI. Actors, timers, world and hero are retained.
   for(const [name,Type]of [['npcPanel',NpcPanel],['storagePanel',StoragePanel],['savePanel',SavePanel],['dungeonPanel',DungeonPanel],['mapPanel',MapPanel]]){this[name]?.destroy();this[name]=new Type(this);}
   this.minimap?.destroy();this.minimap=new Minimap(this);this.targetPanel?.destroy();this.targetPanel=new TargetPanel(this);
-  for(const m of this.monsters.monsters){const name=m.kind.names?.[language]||m.kind.name||m.name||m.type;m.nameLabel.setText(name+' · '+m.kind.level);}
+  for(const m of this.monsters.monsters){const name=m.kind.names?.[language]||m.kind.name||m.name||m.type;m.nameLabel?.setText(name+' · '+m.kind.level);}
   for(const [resource,button]of Object.entries(this.battleHud.buttons))button.setAttribute('aria-label',text(resource+'Potion',language));
   this.battleHud.update();this.refreshHud();
  }
@@ -230,7 +230,7 @@ export class WorldScene extends Phaser.Scene{
  async withWorldLoading(region,transition){
   if(worldLoadingActive())return {ok:false,reason:'busy'};
   const ticket=beginWorldLoading(Object.hasOwn(REGIONS,region)?region:loadingRegion(this.hero),this.language,'land');
-  this.loadingTicket=ticket;this.controls?.reset();
+  this.loadingTicket=ticket;this.cameraPinch?.reset();this.controls?.reset();
   await afterLoadingPaint();
   if(this.closed||!worldLoadingActive(ticket))return {ok:false,reason:'transition'};
   setWorldLoadProgress(ticket,'land',36);

@@ -29,7 +29,7 @@ const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
    const panel=p.locator('#equipment-panel'),avatar=panel.locator('.equipment-avatar'),frame=panel.locator('.equipment-avatar-frame'),glow=frame.locator('svg.equipment-refinement-overlay');
    const ready=()=>p.waitForFunction(()=>{
     const img=document.querySelector('#equipment-panel .equipment-avatar');
-    return img?.dataset.previewStatus==='ready'&&img.complete&&img.naturalWidth===320;
+    return img?.dataset.previewStatus==='ready'&&img.complete&&img.naturalWidth===640&&img.naturalHeight===520;
    });
    await ready();
    const expected=['weapon',...(id==='mage'?[]:['chest']),...(['warrior','paladin'].includes(id)?['shield']:[]),...(id==='assassin'?['offHand']:[])].sort();

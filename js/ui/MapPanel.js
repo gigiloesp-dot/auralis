@@ -2,7 +2,7 @@ import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
 import {regionRoads} from '../world/chunkGeometry.js';
 import {roadDisplayWidth} from '../world/render/RoadCurves.js';
-import {mapPlaces,mapName,mapAreaLabels} from '../world/mapPresentation.js';
+import {mapPlaces,mapName,mapAreaLabels,mapPlayerBearing} from '../world/mapPresentation.js';
 import {RegionMapArt,mapPoint} from './RegionMapArt.js';
 const labels={ru:{title:'Карта региона',open:'Карта',close:'Закрыть',town:'Поселение',portal:'Переход',arrival:'Прибытие',hidden:'Место охоты не отмечается на карте'},en:{title:'Region map',open:'Map',close:'Close',town:'Settlement',portal:'Passage',arrival:'Arrival',hidden:'Hunting locations are not marked on the map'},es:{title:'Mapa de la región',open:'Mapa',close:'Cerrar',town:'Poblado',portal:'Paso',arrival:'Llegada',hidden:'Las zonas de caza no se marcan en el mapa'}};
 const ns='http://www.w3.org/2000/svg';
@@ -113,7 +113,7 @@ export class MapPanel{
    if(!chosen){label.remove();continue;}occupied.push(chosen);label.setAttribute('x',chosen.x+w/2);label.setAttribute('y',chosen.y+font+1);if(Math.hypot(chosen.x+w/2-at.x,chosen.y+font-at.y)>22){const line=create('line',{x1:at.x,y1:at.y,x2:chosen.x+w/2,y2:chosen.y+font,stroke:'#fff2ba','stroke-width':.7,opacity:.5},null);svg.insertBefore(line,label);}
   }
  }
- updatePlayer(){const s=this.scene,h=s.hero;if(!this.player)return;const angle=Number.isFinite(s.facing)?s.facing:-Math.PI/2;this.player.setAttribute('transform',`translate(${h.x} ${h.y}) scale(${1/this.scales.sx} ${1/this.scales.sy}) rotate(${angle*180/Math.PI})`);this.player.dataset.worldX=h.x;this.player.dataset.worldY=h.y;this.coordinates.textContent=`X ${Math.round(h.x)} / Y ${Math.round(h.y)}`;}
+ updatePlayer(){const s=this.scene,h=s.hero;if(!this.player)return;const angle=mapPlayerBearing(s.facing);this.player.setAttribute('transform',`translate(${h.x} ${h.y}) scale(${1/this.scales.sx} ${1/this.scales.sy}) rotate(${angle*180/Math.PI})`);this.player.dataset.worldX=h.x;this.player.dataset.worldY=h.y;this.coordinates.textContent=`X ${Math.round(h.x)} / Y ${Math.round(h.y)}`;}
  close(){this.opened=false;this.root.hidden=true;this.art?.release();}
  destroy(){this.art?.destroy();this.scene.events.off('update',this.onUpdate);this.root.remove();this.button.remove();document.removeEventListener('keydown',this.escape);}
 }

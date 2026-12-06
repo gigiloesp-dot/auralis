@@ -31,6 +31,13 @@ const CHUNK_PREFETCH=500, CHUNK_VISIBLE_GUARD=120, CHUNK_KEEP=700;
 const TREE_CANOPIES=new Set(['oak','pine','cypress','palm','charredTree','snowPine']);
 const CANOPY_CELL=160,canopyCell=(x,y)=>Math.floor(x/CANOPY_CELL)+':'+Math.floor(y/CANOPY_CELL);
 const named=(o,lang)=>o.names?.[lang]||o.names?.ru||o.name||o.id;
+// Keep streamed labels crisp without raising the resolution of the entire
+// world canvas. Phaser bakes each of these texts only when it is created.
+const worldLabel=(scene,x,y,label,style={})=>scene.add.text(x,y,label,{
+ fontFamily:'system-ui, Arial, sans-serif',fontSize:'14px',fontStyle:'bold',
+ color:'#fff2d6',stroke:'#18221e',strokeThickness:3,resolution:2, ...style
+}).setOrigin(.5);
+
 export class ChunkWorld{
  constructor(scene,content){this.scene=scene;this.content=content;this.chunks=new Map();this.serial=0;this.lastArea='';this.bridgeCanopies=new Set();this.bridgeCanopyProps=new Set();this.canopyCells=new Map();this.activeCanopies=new Set();this.canopyFrame=0;this.cityRuins=new Set();this.transparentCityRuins=new Set();this.forestCrossing=content.id==='forest'?bridgeLayout(content).find(b=>Math.hypot(b.x-6917,b.y-9750)<2):null;this.makeArt();
   const camera=scene.cameras?.main;
@@ -228,12 +235,12 @@ export class ChunkWorld{
    }
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
-  for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(s.add.text(p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'15px',color:'#e1e5bd',stroke:'#24392d',strokeThickness:3}).setOrigin(.5).setDepth(surfaceDepth(c,z.x,z.y)));}
+  for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(worldLabel(s,p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'16px',color:'#f9edc9'}).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of [...data.npcs,...(capitalTownLife(c).chunks.get(cx+','+cy)||[])]){
    const pose=this.npcPose(npc),p=project(pose.x,pose.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,pose.x,pose.y));
    const vip=isVipMerchant(npc);
    const torso=s.add.ellipse(0,-24,23,34,vip?0x8e527c:npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);
-   const nameLabel=npc.ambient?null:s.add.text(0,-94,npcDisplayName(npc,s.language),{fontSize:vip?'12px':'11px',fontStyle:vip?'bold':'normal',color:vip?'#ffcd68':'#ffe4ac',stroke:'#152b22',strokeThickness:3}).setOrigin(.5);
+   const nameLabel=npc.ambient?null:worldLabel(s,0,-94,npcDisplayName(npc,s.language),{fontSize:vip?'14px':'13px',color:vip?'#ffda82':'#fff0c8'});
    if(nameLabel)nameLabel.npcLabelId=npc.id;
    b.add([s.add.ellipse(0,3,30,12,0x0d211a,.3),torso,head,...(nameLabel?[nameLabel]:[])]);
    const painted=PaintedNpc.create(s,b,npc,[torso,head]);if(painted)npcActors.push(painted);
@@ -254,7 +261,7 @@ export class ChunkWorld{
     b.setData('catacombPortal',marker.id);
     if(art)b.add(art);
     const labels=Object.fromEntries(['ru','en','es'].map(lang=>[lang,marker.toFloor?(direction==='up'?'↑ ':'↓ ')+floorNames[lang]+' '+marker.toFloor:named(marker,lang)]));
-    const label=s.add.text(0,-110,labels[s.language]||labels.ru,{fontSize:'13px',color:'#cae8eb',stroke:'#18232d',strokeThickness:3}).setOrigin(.5);
+    const label=worldLabel(s,0,-110,labels[s.language]||labels.ru,{color:'#e2fbff',stroke:'#18232d'});
     label.catacombPortalNames=labels;b.add(label);
     objects.push(b);continue;
    }
@@ -262,13 +269,13 @@ export class ChunkWorld{
    const cave=!c.dungeon&&(arenaEntrance||c.dungeons?.includes(marker))?paintDungeonEntrance(s,c.id):null;
    if(cave){b.setData(arenaEntrance?'arenaEntrance':'dungeonEntrance',marker.id);b.add(cave);}
    else b.add([s.add.ellipse(0,0,55,25,0x85cfca,.45),s.add.rectangle(0,-33,40,65,0x394d62).setStrokeStyle(3,0xd5c485),s.add.ellipse(0,-33,26,49,0x51a5bb,.7)]);
-   b.add(s.add.text(0,cave?(c.id==='north'?-141:-127):-90,named(marker,s.language),{fontSize:'13px',color:'#b6f1ee',stroke:'#17232e',strokeThickness:3}).setOrigin(.5));objects.push(b);
+   b.add(worldLabel(s,0,cave?(c.id==='north'?-141:-127):-90,named(marker,s.language),{color:'#e2fbff',stroke:'#17232e'}));objects.push(b);
   }
   for(const receiver of (c.receivers||[]).filter(r=>Math.floor(r.x/512)===cx&&Math.floor(r.y/512)===cy)){
    const p=project(receiver.x,receiver.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,receiver.x,receiver.y)-2),biome=arrivalAppearance(c,receiver);
    b.setData('arrivalReceiver',receiver.id);b.setData('arrivalOnly',true);b.setData('receiverBiome',biome.biome);
    // No input listener, collider or overlap trigger: this is a landing marker.
-   b.add([s.add.ellipse(0,1,52,22,biome.glow,.13),s.add.ellipse(0,1,36,14,biome.glow,.28),s.add.image(0,-2,biome.texture,biome.frame).setOrigin(biome.originX,biome.originY).setScale(biome.scale).setTint(biome.tint),s.add.text(0,-31,'↧',{fontSize:'20px',color:biome.ink,stroke:'#263022',strokeThickness:3}).setOrigin(.5),s.add.text(0,19,named(receiver,s.language),{fontSize:'10px',color:biome.ink,stroke:'#263022',strokeThickness:3}).setOrigin(.5)]);objects.push(b);
+   b.add([s.add.ellipse(0,1,52,22,biome.glow,.13),s.add.ellipse(0,1,36,14,biome.glow,.28),s.add.image(0,-2,biome.texture,biome.frame).setOrigin(biome.originX,biome.originY).setScale(biome.scale).setTint(biome.tint),worldLabel(s,0,-31,'↧',{fontSize:'20px',color:biome.ink}),worldLabel(s,0,19,named(receiver,s.language),{fontSize:'12px',color:biome.ink})]);objects.push(b);
   }
   this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators,npcRecords,propTextures});this.obstacleCache=null;
  }

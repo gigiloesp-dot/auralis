@@ -4,7 +4,7 @@ import {regionRoads} from '../world/chunkGeometry.js';
 import {roadDisplayWidth} from '../world/render/RoadCurves.js';
 import {climateAt} from '../world/climate.js';
 import {project} from '../world/projection.js';
-import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters} from '../world/mapPresentation.js';
+import {mapPlaces,mapName,currentMapArea,nearbyMapMonsters,mapPlayerBearing} from '../world/mapPresentation.js';
 // Keep the game camera's directions, but undo its vertical compression to
 // preserve a circular world radius. The minimap follows the player; it does
 // not rotate with the player's heading.
@@ -20,10 +20,10 @@ function fillPolygon(ctx,points,projectPoint){
 }
 const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',catacomb:'#abffe5','catacomb-floor':'#f4df9f',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
 export class Minimap{
- constructor(scene){this.scene=scene;this.canvas=document.createElement('canvas');this.canvas.id='minimap';this.canvas.width=120;this.canvas.height=120;this.canvas.setAttribute('aria-label',text('minimap',scene.language));this.canvas.onclick=()=>scene.mapPanel.show();this.canvas.style.pointerEvents='auto';document.body.append(this.canvas);this.context=this.canvas.getContext('2d');}
+ constructor(scene){this.scene=scene;this.canvas=document.createElement('canvas');this.canvas.id='minimap';this.canvas.width=240;this.canvas.height=240;this.canvas.setAttribute('aria-label',text('minimap',scene.language));this.canvas.onclick=()=>scene.mapPanel.show();this.canvas.style.pointerEvents='auto';document.body.append(this.canvas);this.context=this.canvas.getContext('2d');}
  update(){
   const c=this.context,s=this.scene,h=s.hero,content=s.regionContent;if(!c)return;
-  c.clearRect(0,0,120,120);c.save();c.beginPath();c.arc(60,60,59,0,Math.PI*2);c.clip();
+  c.clearRect(0,0,240,240);c.save();c.scale(2,2);c.beginPath();c.arc(60,60,59,0,Math.PI*2);c.clip();
   const ground=climateAt(content,h.x,h.y)?.color||content.palette?.ground||0x10291e;c.fillStyle='#'+ground.toString(16).padStart(6,'0');c.fillRect(0,0,120,120);
   const xy=p=>minimapPoint(p,h);
   if(content.dungeon){c.fillStyle='#74705a';for(const {x,y,width,height} of content.walkableRects||[]){
@@ -48,11 +48,13 @@ export class Minimap{
   this.canvas.dataset.monsterIds=JSON.stringify(enemies.map(m=>m.id));this.canvas.dataset.placeIds=JSON.stringify(places.map(p=>p.id));
   // Label the nearest visible settlement separately from the current area.
   const town=places.filter(p=>p.mapKind==='town'&&Math.hypot(p.x-h.x,p.y-h.y)<700).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
-  if(town){const at=xy(town),name=mapName(town,s.language),label=name.length>18?name.slice(0,17)+'…':name,y=at.y<=65?42:80;c.save();c.font='9px system-ui';c.textAlign='center';c.lineWidth=2.5;c.strokeStyle='#21180fe8';c.fillStyle='#fff0c9';c.strokeText(label,60,y,100);c.fillText(label,60,y,100);c.restore();this.canvas.dataset.town=name;}else delete this.canvas.dataset.town;
+  if(town){const at=xy(town),name=mapName(town,s.language),label=name.length>18?name.slice(0,17)+'…':name,y=at.y<=65?42:80;c.save();c.font='700 9px system-ui';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#21180fe8';c.fillStyle='#fff0c9';c.strokeText(label,60,y,100);c.fillText(label,60,y,100);c.restore();this.canvas.dataset.town=name;}else delete this.canvas.dataset.town;
   const area=currentMapArea(content,h,s.language);this.canvas.dataset.area=area;this.canvas.setAttribute('aria-label',text('minimap',s.language)+' · '+area);
-  c.save();c.font='9px system-ui';c.textAlign='center';c.textBaseline='bottom';c.lineWidth=2.5;c.strokeStyle='#21180fe8';c.fillStyle='#fff0c9';const short=area.length>25?area.slice(0,24)+'…':area;c.strokeText(short,60,97,86);c.fillText(short,60,97,86);c.restore();
-  // Use the same basis as positions so a leftward step points left.
-  const angle=Number.isFinite(s.facing)?minimapBearing(Math.cos(s.facing),Math.sin(s.facing)):-Math.PI/2;c.save();c.translate(60,60);c.rotate(angle);c.shadowColor='#062b35';c.shadowBlur=3;c.fillStyle='#34edeb';c.strokeStyle='#072e3c';c.lineWidth=1.7;c.beginPath();c.moveTo(9,0);c.lineTo(-6,-5.5);c.lineTo(-3,0);c.lineTo(-6,5.5);c.closePath();c.fill();c.stroke();c.restore();c.restore();
+  c.save();c.font='700 9px system-ui';c.textAlign='center';c.textBaseline='bottom';c.lineWidth=2;c.strokeStyle='#21180fe8';c.fillStyle='#fff0c9';const short=area.length>25?area.slice(0,24)+'…':area;c.strokeText(short,60,97,86);c.fillText(short,60,97,86);c.restore();
+  // The rectangular CSS viewport stretches the otherwise square canvas;
+  // compensate for that stretch on the screen-facing player symbol only.
+  const angle=mapPlayerBearing(s.facing),{clientWidth:w,clientHeight:hgt}=this.canvas;
+  c.save();c.translate(60,60);if(w>0&&hgt>0)c.scale(1,w/hgt);c.rotate(angle);c.shadowColor='#062b35';c.shadowBlur=3;c.fillStyle='#34edeb';c.strokeStyle='#072e3c';c.lineWidth=1.7;c.beginPath();c.moveTo(9,0);c.lineTo(-6,-5.5);c.lineTo(-3,0);c.lineTo(-6,5.5);c.closePath();c.fill();c.stroke();c.restore();c.restore();
  }
  destroy(){this.canvas.remove();}
 }

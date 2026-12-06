@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Minimap,minimapBearing,minimapPoint} from '../js/ui/Minimap.js';
+import {MapPanel} from '../js/ui/MapPanel.js';
+import {mapPlayerBearing} from '../js/world/mapPresentation.js';
 import {screenDirection} from '../js/world/projection.js';
 import {bridgeLayout,channelOutline} from '../js/world/regionalBridges.js';
 
@@ -25,15 +27,15 @@ test('all eight joystick directions share minimap orientation and keep equal wor
  }
 });
 
-function recordDraw(scene){
+function recordDraw(scene,clientWidth=120,clientHeight=90){
  let path=[];
- const draw={fills:[],strokes:[],rotations:[],clips:[]};
+ const draw={fills:[],strokes:[],rotations:[],scales:[],clips:[]};
  const context={clearRect(){},save(){},restore(){},clip(){draw.clips.push(path);},fillRect(){},
   beginPath(){path=[];},closePath(){},arc(x,y,r){path.push({x,y,r});},
   moveTo(x,y){path.push({x,y});},lineTo(x,y){path.push({x,y});},
   fill(){draw.fills.push({style:this.fillStyle,path});},stroke(){draw.strokes.push({style:this.strokeStyle,path});},
-  translate(){},rotate(a){draw.rotations.push(a);},strokeText(){},fillText(){}};
- const canvas={dataset:{},setAttribute(){}};
+  translate(){},scale(x,y){draw.scales.push({x,y});},rotate(a){draw.rotations.push(a);},strokeText(){},fillText(){}};
+ const canvas={dataset:{},clientWidth,clientHeight,setAttribute(){}};
  Minimap.prototype.update.call({scene,canvas,context});
  return {canvas,...draw};
 }
@@ -72,4 +74,28 @@ test('inside dungeons, projected floor corners follow both corridors and centere
  assert.equal(floor.length,4);
  floor.forEach((p,i)=>samePoint(p,minimapPoint(corners[i],origin)));
  close(draw.rotations.at(-1),-Math.PI/2);
+});
+
+
+test('both player arrows point in exactly the eight rendered directions, without changing map coordinates',()=>{
+ const regionContent={id:'fixture',width:20000,height:20000,river:false,roads:[]};
+ for(const [width,height,minimapWidth,minimapHeight] of [[844,390,120,90],[740,320,96,72],[915,412,100,100]]){
+  for(const [x,y] of vectors){
+   const axis=screenDirection(x,y),facing=Math.atan2(axis.y,axis.x),scene={hero:origin,regionContent,facing,language:'ru'};
+   const draw=recordDraw(scene,minimapWidth,minimapHeight);
+   const miniAngle=draw.rotations.at(-1),compensation=draw.scales.at(-1);
+   const miniVisible=[Math.cos(miniAngle)*minimapWidth*compensation.x,Math.sin(miniAngle)*minimapHeight*compensation.y];
+   const attrs={},player={dataset:{},setAttribute(k,v){attrs[k]=v;}},coordinates={textContent:''};
+   MapPanel.prototype.updatePlayer.call({scene,player,coordinates,scales:{sx:width/regionContent.width,sy:height/regionContent.height}});
+   assert.match(attrs.transform,new RegExp('^translate\\('+origin.x+' '+origin.y+'\\) scale\\('));
+   assert.deepEqual(player.dataset,{worldX:origin.x,worldY:origin.y});
+   assert.equal(coordinates.textContent,'X 1200 / Y 1500');
+   const fullAngle=Number(/rotate\(([^)]+)\)/.exec(attrs.transform)[1])*Math.PI/180;
+   close(Math.cos(fullAngle),Math.cos(miniAngle));
+   close(Math.sin(fullAngle),Math.sin(miniAngle));
+   onBearing(...miniVisible,Math.atan2(y,x));
+   assert.ok(x*miniVisible[0]+y*miniVisible[1]>0);
+  }
+ }
+ assert.equal(mapPlayerBearing(undefined),-Math.PI/2);
 });

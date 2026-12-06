@@ -26,6 +26,7 @@ import {recoverLivingMonster,restoredLivingHp,MONSTER_RECOVERY_DELAY} from './he
 import {placeTrap,tickClassEffects,guardBlock,guardResponse,clearClassEffects} from '../combat/classEffects.js';
 import {derivedAttributes} from '../systems/attributes.js';
 import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
+import {rollCraftingMaterialDrop} from '../loot/craftingDrops.js';
 import {rollEncounterLoot} from './encounterLoot.js';
 import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
 import {rollFarmCatacombPotions} from './loot.js';
@@ -76,7 +77,7 @@ export class MonsterSystem{
   if(m.hp>=m.maxHp&&!moved&&!threat&&!m.returning){delete this.hero.worldState.monsters[m.key];return;}
   this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed};
  }
- syncAnnotations(m){const visible=this.canSee(m)&&m.hp<m.maxHp; m.hpBar.setVisible(visible);m.nameLabel.setVisible(visible);}
+ syncAnnotations(m){const visible=this.canSee(m)&&m.hp<m.maxHp; m.hpBar.setVisible(visible);m.nameLabel?.setVisible(visible);}
  get obstacles(){return this.scene.obstacles||[];}
  get diagnostics(){return this.stream?.diagnostics||{totalDescriptors:spawnPoints.length,loadedMonsters:this.monsters.length};}
  stateKey(d){return `${this.content?.id||'legacy'}:${d.id}`;}
@@ -92,7 +93,9 @@ export class MonsterSystem{
   const shadow=this.scene.add.ellipse(point.x,point.y+5,38,13,0x0b1d12,.35).setDepth(depth-1),body=this.scene.add.container(point.x,point.y).setDepth(depth);
   drawMonster(this.scene,body,type,kind.boss);
   const hpBar=this.scene.add.rectangle(point.x,point.y-48,36,5,0xc94c42).setDepth(depth+1),name=kind.names?.[this.scene.language||'ru']||kind.name;
-  const nameLabel=this.scene.add.text(point.x,point.y-(kind.boss?(kind.visualScale||1.45)*110:76),name+' · '+kind.level,{fontFamily:'Arial',fontSize:kind.boss?'13px':'10px',color:kind.boss?'#ffd47b':'#e5d9ba',stroke:'#15251a',strokeThickness:3}).setOrigin(.5).setDepth(depth+2);
+  // The target HUD owns ordinary enemy names. Only major encounters
+  // keep an overhead title; no ordinary name canvas is allocated.
+  const nameLabel=kind.boss?this.scene.add.text(point.x,point.y-(kind.visualScale||1.45)*110,name+' · '+kind.level,{fontFamily:'system-ui, Arial',fontSize:'14px',fontStyle:'bold',color:'#ffe2a4',stroke:'#18221e',strokeThickness:3,resolution:2}).setOrigin(.5).setDepth(depth+2):null;
   // An elapsed ordinary death still needs a safe respawn position. Keep it
   // hidden until update() checks the hero, neighbours and current obstacles.
   const pendingOrdinaryRespawn=(!this.content?.dungeon||kind.farmCatacomb)&&!kind.boss&&saved?.deadUntil>0;
@@ -272,7 +275,7 @@ export class MonsterSystem{
     const h=this.view(this.hero.x,this.hero.y);
     if(m.body.getBounds?.().contains(h.x,h.y-25))m.body.alpha=Math.min(m.body.alpha,.72);
    }
-   m.hpBar.setPosition(point.x,point.y-elevation-(m.annotationHeight??(m.kind.boss?(m.kind.visualScale||1.45)*93:48))).setDepth(depth+1).setScale((m.kind.boss?2.5:1)*m.hp/m.maxHp,1);m.nameLabel.setPosition(point.x,point.y-elevation-(m.annotationHeight?m.annotationHeight+17:m.kind.boss?(m.kind.visualScale||1.45)*110:76)).setDepth(depth+2);this.syncAnnotations(m);
+   m.hpBar.setPosition(point.x,point.y-elevation-(m.annotationHeight??(m.kind.boss?(m.kind.visualScale||1.45)*93:48))).setDepth(depth+1).setScale((m.kind.boss?2.5:1)*m.hp/m.maxHp,1);m.nameLabel?.setPosition(point.x,point.y-elevation-(m.annotationHeight?m.annotationHeight+17:(m.kind.visualScale||1.45)*110)).setDepth(depth+2);this.syncAnnotations(m);
   }
   for(const p of [...this.projectiles]){
    if(!p.target.alive||!this.monsters.includes(p.target)||this.hero.hp<=0){this.removeProjectile(p);continue;}
@@ -316,7 +319,7 @@ export class MonsterSystem{
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);grantXp(this.hero,m.kind.xp);recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
   }
   return true;
  }

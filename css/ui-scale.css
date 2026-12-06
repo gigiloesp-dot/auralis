@@ -1,6 +1,6 @@
 /* Task5 size contract. Combat HUD, joystick, attack and four live skill buttons
    intentionally have no selectors here. These tokens size interface windows. */
-:root{--ui-text:12px;--ui-small:11px;--ui-heading:16px;--ui-space:6px;--ui-pad:8px;--ui-action-h:34px;--ui-action-w:90px;--ui-touch:44px;--ui-menu-w:clamp(260px,38vw,320px);--ui-menu-h:38px;--ui-menu-text:14px;--ui-menu-gap:7px;--ui-pause-cell:54px;--ui-item-cell:42px;--ui-row:34px;--ui-view-height:100vh;--ui-menu-art:url('../assets/ui/medieval-menu-compact.webp')}
+:root{--ui-text:13px;--ui-small:12px;--ui-heading:16px;--ui-space:6px;--ui-pad:8px;--ui-action-h:34px;--ui-action-w:90px;--ui-touch:44px;--ui-menu-w:clamp(260px,38vw,320px);--ui-menu-h:38px;--ui-menu-text:14px;--ui-menu-gap:7px;--ui-pause-cell:54px;--ui-item-cell:42px;--ui-row:34px;--ui-view-height:100vh;--ui-menu-art:url('../assets/ui/medieval-menu-compact.webp')}
 @supports(height:100dvh){:root{--ui-view-height:100dvh}}
 /* Full scene in front, subdued scene at the sides: no stretching or foreground crop. */
 #menu[data-page=home]{background-color:#170f0a;background-image:var(--ui-menu-art),linear-gradient(90deg,#170f0acb,#170f0a99,#170f0acb),var(--ui-menu-art);background-position:center,center,center;background-size:contain,cover,cover;background-repeat:no-repeat;align-items:start;padding:clamp(4px,2dvh,18px) max(6px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left));overflow:hidden}

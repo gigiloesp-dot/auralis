@@ -54,3 +54,10 @@
 #equipment-panel .equipment-candidate .item-summary-copy{display:flex;flex-direction:column;min-width:0}
 #equipment-panel .equipment-candidate .item-summary-copy>*{font-size:11px;white-space:normal;overflow-wrap:anywhere}
 @media(max-height:350px){#equipment-panel{padding:5px 8px;gap:3px}#equipment-panel .equipment-summary{padding:5px 7px}#equipment-panel .equipment-summary h3{font-size:12px;margin-bottom:3px}#equipment-panel .stat-line{font-size:10.5px;min-height:17px;padding:1px 0}#equipment-panel .equipment-notice{font-size:9px}}
+
+/* A portrait retains facial detail independently of the small gear sprite. */
+#equipment-panel .equipment-face-portrait{position:absolute;inset:0 auto auto 0;width:clamp(44px,17dvh,64px);aspect-ratio:1;border:1px solid #c5a56a;border-radius:8px;box-sizing:border-box;background:#2c241b no-repeat;box-shadow:0 2px 9px #0006;pointer-events:none}
+#equipment-panel .equipment-cell small{font-size:11px;color:#fff0ce}
+#equipment-panel .stat-line{font-size:12px}
+#equipment-panel .equipment-summary{overflow-y:auto;overscroll-behavior:contain}
+@media(max-height:340px){#equipment-panel .stat-line{font-size:11px}#equipment-panel .equipment-face-portrait{width:44px}}

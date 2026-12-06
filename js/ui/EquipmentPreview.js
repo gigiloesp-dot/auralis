@@ -2,7 +2,14 @@ import {PaintedActor} from '../characters/PaintedActor.js';
 import {ACTOR_ART} from '../assets/actorArt.js';
 import {createEquipmentPreviewOverlay,equipmentPreviewEffectGeometry,withPreviewBodyOnly} from './EquipmentPreviewEffects.js';
 
-const snapshot=texture=>new Promise(resolve=>texture.snapshotArea(0,40,320,260,resolve));
+const PREVIEW_RESOLUTION=2;
+const snapshot=texture=>new Promise(resolve=>texture.snapshotArea(0,40*PREVIEW_RESOLUTION,320*PREVIEW_RESOLUTION,260*PREVIEW_RESOLUTION,resolve));
+const drawPreview=(texture,root,baseline)=>{
+ const sx=root.scaleX,sy=root.scaleY;
+ root.setScale(sx*PREVIEW_RESOLUTION,sy*PREVIEW_RESOLUTION);
+ try{texture.draw(root,160*PREVIEW_RESOLUTION,baseline*PREVIEW_RESOLUTION);}
+ finally{root.setScale(sx,sy);}
+};
 
 // Render the same painted body and equipment layer implementation as the world,
 // in a transparent, display-list-independent texture. No second art catalogue.
@@ -23,12 +30,12 @@ export class EquipmentPreview{
    if(reference)await Promise.all(Object.values(reference.records).map(r=>r.lease.ready));
    if(!live())return false;
    const actor=record.actor;actor.update('idle',Math.PI/2,0,{});root.setScale(hero.classId==='mage'?2.43:2.65);
-   const texture=record.texture=scene.add.renderTexture(0,0,320,320);texture.removeFromDisplayList();texture.clear();// Two taller rigs extended beyond the preview crop, even barefoot.
+   const texture=record.texture=scene.add.renderTexture(0,0,320*PREVIEW_RESOLUTION,320*PREVIEW_RESOLUTION);texture.removeFromDisplayList();texture.clear();// Two taller rigs extended beyond the preview crop, even barefoot.
    const baseline=({archer:270,warrior:274,cannoneer:272,mage:280})[hero.classId]??286;
    const host=this.image.parentElement?.classList.contains('equipment-avatar-frame')?this.image.parentElement:null;
    const geometry=host?equipmentPreviewEffectGeometry(actor,root):[];
    if(geometry.length)for(const view of Object.values(actor.layers.refinementEffects.nodes))view.node.setVisible(false);
-   texture.draw(root,160,baseline);
+   drawPreview(texture,root,baseline);
    const image=await snapshot(texture);
    if(!live())return false;
    let overlay=null;
@@ -36,7 +43,7 @@ export class EquipmentPreview{
     let mask=null;
     if(geometry.some(view=>view.back)){
      texture.clear();
-     withPreviewBodyOnly(root,actor.sprite,()=>texture.draw(root,160,baseline));
+     withPreviewBodyOnly(root,actor.sprite,()=>drawPreview(texture,root,baseline));
      mask=(await snapshot(texture)).src;
      if(!live())return false;
     }

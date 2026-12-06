@@ -47,3 +47,58 @@
 .npc-panel .npc-purchased{border-color:#b1e49a;background:#426d35!important;color:#efffe7;box-shadow:0 0 0 2px #90df8180}
 .npc-trade-feedback{position:fixed;z-index:2;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0!important;padding:4px 14px;border:1px solid #a3d487;border-radius:8px;background:#284424;color:#ecffe4;font-weight:700;pointer-events:none}
 .npc-refinement-badge{display:inline-block;padding:0 4px;border:1px solid #b3894f;border-radius:4px;background:#4f361e;color:#ffe2a0;font-size:.92em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:baseline}
+
+/* A compact merchant doorway, plus a two-pane workshop on landscape screens. */
+.npc-panel.npc-services{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(310px,calc(100vw - 24px));
+ box-sizing:border-box;max-height:calc(var(--ui-view-height,100dvh) - 16px);padding:6px 12px 12px;
+}
+.npc-panel.npc-services .npc-selector{font-size:12px;gap:6px;margin:2px 0 7px}
+.npc-panel.npc-services .npc-selector select{min-height:38px}
+.npc-panel.npc-services .npc-heading h2{flex:1}
+.npc-services-actions{display:grid;grid-template-columns:1fr;gap:5px}
+.npc-panel.npc-services .npc-services-actions button{width:100%;min-height:44px;font-size:14px}
+.npc-panel.npc-services .npc-services-hint{margin:.45rem 0 0;text-align:center;color:#e0cba3;font-size:13px}
+.npc-panel [data-npc-back]{margin-inline-start:auto}
+.npc-panel.npc-craft-panel{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;
+ box-sizing:border-box;width:min(760px,calc(100vw - 18px));height:min(505px,calc(var(--ui-view-height,100dvh) - 16px));
+ min-height:0;padding:4px 10px 8px;overflow:hidden;font-size:14px;
+}
+.npc-panel.npc-craft-panel .npc-heading{flex:none;gap:6px;padding:0 2px}
+.npc-panel.npc-craft-panel .npc-heading h2{font-size:clamp(14px,2.1vw,18px);line-height:1.2}
+.npc-craft{display:flex;flex:1;flex-direction:column;min-height:0;gap:4px}
+.npc-craft-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.npc-craft-heading h3{margin:0;color:#ffe4ae}
+.npc-craft-gold{color:#f5d894;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.npc-craft-filters{display:grid;grid-template-columns:1fr 1.15fr .6fr 1.06fr;gap:5px}
+.npc-craft-filter{display:grid;min-width:0;gap:2px;color:#e1cba5;font-size:13px}
+.npc-panel.npc-craft-panel .npc-craft-filter select{width:100%;min-height:38px;padding:3px 4px;border:1px solid #aa8758;border-radius:6px;font-size:14px;touch-action:manipulation}
+.npc-craft-content{display:grid;grid-template-columns:minmax(0, .87fr) minmax(0,1.13fr);flex:1;min-height:0;gap:6px}
+.npc-craft-catalog,.npc-craft-detail{min-width:0;overflow:auto;overscroll-behavior:contain;border:1px solid #9a7a4e7a;border-radius:7px;background:#1f170f75;padding:5px;touch-action:pan-y}
+.npc-panel.npc-craft-panel .npc-craft-catalog>button{display:flex;width:100%;min-height:44px;margin:0 0 4px;padding:4px;text-align:start}
+.npc-panel.npc-craft-panel .npc-craft-catalog .item-summary{width:100%;gap:5px;min-width:0}
+.npc-craft .item-art-wrap{width:34px;height:34px;flex-shrink:0}
+.npc-craft .item-summary-meta{font-size:12px;line-height:1.24}
+.npc-panel.npc-craft-panel .npc-craft-title{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0 1px}
+.npc-craft-title small{color:#e2c99a;font-size:11px;text-align:end}
+.npc-panel.npc-craft-panel [data-craft-material]{display:grid;grid-template-columns:32px minmax(0,1fr) max-content;align-items:center;gap:5px;min-width:100%;min-height:40px;padding:3px 5px;text-align:start;margin:0 0 3px}
+.npc-panel.npc-craft-panel [data-craft-material] .item-art-wrap{width:30px;height:30px}
+.npc-panel.npc-craft-panel [data-craft-material]:after,.npc-panel.npc-craft-panel [data-craft-recipe]:after{content:none}
+.npc-craft-missing{color:#ffb09c;font-variant-numeric:tabular-nums}
+.npc-craft-enough{color:#c3efad;font-variant-numeric:tabular-nums}
+.npc-craft-source{padding:5px 7px;margin:0 0 4px;border-radius:6px;background:#332619;color:#fff4d8}
+.npc-panel.npc-craft-panel .npc-craft-source p{font-size:13px;margin:3px 0}
+.npc-craft-source small{display:block;color:#ead19c;font-size:12px}
+.npc-panel.npc-craft-panel .npc-craft-fee{color:#f8da9c;font-weight:700}
+.npc-panel.npc-craft-panel [data-craft-create]{min-height:44px}
+.npc-panel.npc-craft-panel .npc-craft-feedback:not(:empty){font-size:13px;color:#f8dfac}
+@media(max-width:440px){
+ .npc-craft-content{grid-template-columns:1fr;overflow:auto;grid-template-rows:minmax(85px,35%) auto}
+ .npc-craft-detail{overflow:visible}
+ .npc-panel.npc-craft-panel .npc-craft-filter select{font-size:12px}
+}
+.npc-craft-list{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px}
+.npc-craft-paging{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;line-height:1;color:#e0cba3}
+.npc-panel.npc-craft-panel .npc-craft-paging button{min-height:34px;min-width:44px;padding:0 6px;font-size:19px}
+.npc-panel.npc-craft-panel .npc-craft-paging button:after{content:none}

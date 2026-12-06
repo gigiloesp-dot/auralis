@@ -3,6 +3,11 @@ import {TASK10_LAYOUT} from './task10Layout.js';
 import {biomeZones} from './biomes.js';
 import {climateAt} from './climate.js';
 import {CATACOMB_ENTRANCES,catacombFloorActions} from '../dungeons/catacombSystem.js';
+import {projectAngle} from './projection.js';
+// The avatar arrow is a screen-space indicator, not a compass heading.
+// Both maps use the same facing as the rendered player, despite having
+// different projections for geography and landmark coordinates.
+export const mapPlayerBearing=facing=>Number.isFinite(facing)?projectAngle(facing):-Math.PI/2;
 // The minimap covers a900-unit radius, but only350 units disclose enemies.
 // This is a world-distance rule independent of screen size and streaming margin.
 export const MINIMAP_MONSTER_RADIUS=350;

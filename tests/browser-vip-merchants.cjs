@@ -33,6 +33,8 @@ const matrix=[['forest','ru','VIP-магазин','Защита и удача д
      &&s.children.list.some(root=>Array.isArray(root.list)&&root.list.some(x=>x.npcLabelId===id&&x.text===title&&x.visible));
    },{id:state.expected,title});
    await p.locator('.npc-interact').tap();
+   assert.ok(await p.locator('[data-npc-service=craft]').isDisabled());
+   await p.locator('[data-npc-service=shop]').tap();
    assert.equal(await p.locator('.npc-panel h2').textContent(),title);
    assert.equal(await p.locator('.npc-vip-hint').textContent(),hint);
    assert.equal(await p.locator('.npc-vip-card').count(),3);
@@ -52,7 +54,7 @@ const matrix=[['forest','ru','VIP-магазин','Защита и удача д
    assert.equal(await p.locator('[data-npc-buy-quantity]').count(),0);
    assert.equal(await buy.evaluate(n=>n.classList.contains('npc-purchased')),true);
    await p.locator('.npc-panel [role=status]').waitFor({state:'visible'});
-   await p.locator('.npc-heading button').tap();
+   await p.locator('[data-npc-close]').tap();
    assert.equal(await p.locator('.npc-panel').isVisible(),false);
    const after=await p.evaluate(async ()=>{
     const {Save}=await import('/js/systems/save.js');

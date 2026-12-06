@@ -122,7 +122,7 @@ const expectedFrames=banks.flatMap(bank=>directions.map(direction=>bank+'/'+dire
    const death=await page.evaluate(id=>{
     const s=Auralis.game.scene.getScene('world'),m=s.monsters.monsters.find(m=>m.id===id),a=m.painted;
     s.monsters.hit(m,m.maxHp+1,s.playNow);s.monsters.update(s.playNow+100,.1);
-    return {alive:m.alive,frame:a.sprite.frame.name,rotation:a.sprite.rotation,alpha:a.sprite.alpha,bodyAlpha:m.body.alpha,annotations:m.hpBar.visible||m.nameLabel.visible,key:a.sprite.texture.key};
+    return {alive:m.alive,frame:a.sprite.frame.name,rotation:a.sprite.rotation,alpha:a.sprite.alpha,bodyAlpha:m.body.alpha,annotations:m.hpBar.visible||!!m.nameLabel?.visible,key:a.sprite.texture.key};
    },test.id);
    assert.equal(death.alive,false);assert.match(death.frame,/^idle\//);assert.ok(death.rotation>0&&death.alpha<1&&death.bodyAlpha>0&&death.bodyAlpha<1);assert.equal(death.annotations,false);assert.equal(death.key,test.entry.key);
 

@@ -4,6 +4,7 @@ import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
 import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
+import {CRAFTING_MATERIALS} from './craftingMaterials.js';
 import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
@@ -24,6 +25,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  wolfPelt:{name:'Волчья шкура',slot:null,level:1},
  ...ENDGAME_MATERIALS,
  ...QUEST_MATERIALS,
+ ...CRAFTING_MATERIALS,
  ...MONSTER_MATERIALS,
  ...RETURN_SCROLL_ITEMS,
  ...REFINEMENT_SCROLL_ITEMS,

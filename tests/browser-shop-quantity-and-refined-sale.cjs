@@ -23,6 +23,7 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
     return {gold:h.gold,potions:h.potions,inventory:h.inventory};
    });
    await openNpc(page,'mira');
+   await page.locator('[data-npc-service=shop]').tap();
    const buy=page.locator('[data-npc-consumable-buy=hpPotion]'),confirm=page.locator('[data-npc-trade-confirm]');
    const cancel=page.locator('[data-npc-trade-cancel]'),qty=page.locator('[data-npc-buy-quantity]');
    await buy.tap();

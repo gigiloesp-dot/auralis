@@ -30,9 +30,10 @@ const shapes={
 export const RARITY_COLORS=Object.freeze({common:'#b2b7bc',uncommon:'#62c07b',rare:'#6fa9e2',epic:'#bb83df',legendary:'#e6bc64'});
 const vipIconURL=def=>typeof def?.iconURL==='string'&&/^assets\/icons\/vip\/(?:weapon-ward|armor-ward|lucky-stone|weapon-scroll|armor-scroll)\.svg$/.test(def.iconURL)?def.iconURL:null;
 const materialIconURL=def=>def?.monsterMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/monster-materials\/[a-z0-9-]+\.png$/.test(def.iconURL)?def.iconURL:null;
+const craftingIconURL=def=>def?.craftingMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/crafting\/(?:forest|north|ancient|desert)-(?:ore|fiber|seal)\.svg$/.test(def.iconURL)?def.iconURL:null;
 export function itemIconKind(item,def){
  if(def?.returnTownId)return 'returnScroll';
- if((materialIconURL(def)||vipIconURL(def))&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
+ if((materialIconURL(def)||vipIconURL(def)||craftingIconURL(def))&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
  if(['hpPotion','mpPotion'].includes(item?.id))return item.id;
  if(def?.slot==='weapon'){
   if((def.kind==='sword'||def.kind==='sword_shield')&&def.allowedClasses?.length===1&&def.allowedClasses[0]==='paladin')return 'paladinSword';
@@ -42,7 +43,7 @@ export function itemIconKind(item,def){
 }
 export function itemIcon(item,def){
  const kind=itemIconKind(item,def);
- const materialURL=vipIconURL(def)||materialIconURL(def),shape=materialURL?'<image href="'+materialURL+'" x="4" y="4" width="40" height="40"/>':shapes[kind]||shapes.wolfFang;
+ const materialURL=vipIconURL(def)||materialIconURL(def)||craftingIconURL(def),shape=materialURL?'<image href="'+materialURL+'" x="4" y="4" width="40" height="40"/>':shapes[kind]||shapes.wolfFang;
  const level=Math.max(1,Number(def?.level)||1);
  const tier=level>=35?4:level>=22?3:level>=10?2:level>=4?1:0;
  const colors=['#96734c','#a5a8ad','#9aa9c8','#bca35c','#dfc780'];
