@@ -1,7 +1,8 @@
 import {STORAGE_KEY} from './storageKeys.js';
 export {STORAGE_KEY} from './storageKeys.js';
 import {Save} from './save.js';
-import {itemDefinition,isRetiredHeadgear,normalizeEquipmentItem,INVENTORY_CAPACITY} from '../equipment/items.js';
+import {itemDefinition,isRetiredHeadgear,normalizeEquipmentItem} from '../equipment/items.js';
+import {inventoryCapacity} from '../equipment/bagExpansion.js';
 import {insertStack} from '../equipment/stacking.js';
 export const STORAGE_CAPACITY=100;
 let transactionSequence=0;
@@ -17,7 +18,7 @@ export const SharedStorage={
   if(!hero||!Array.isArray(hero.inventory)||!Number.isInteger(index)||!['deposit','withdraw'].includes(direction)||!Number.isInteger(slot)||slot<1||slot>3)return {ok:false,reason:'invalid'};
   const items=this.load();if(!items)return {ok:false,reason:'storage'};
   let state;try{state=read();}catch{return {ok:false,reason:'storage'};}if(state.pending)return {ok:false,reason:'storage'};
-  const inventory=copy(hero.inventory),source=direction==='deposit'?inventory:items,target=direction==='deposit'?items:inventory,capacity=direction==='deposit'?STORAGE_CAPACITY:INVENTORY_CAPACITY,item=source[index];
+  const inventory=copy(hero.inventory),source=direction==='deposit'?inventory:items,target=direction==='deposit'?items:inventory,capacity=direction==='deposit'?STORAGE_CAPACITY:inventoryCapacity(hero),item=source[index];
   if(!validItem(item)||!itemDefinition(item)||isRetiredHeadgear(item))return {ok:false,reason:'invalid'};
   const definition=itemDefinition(item);if(definition.slot&&item.quantity!==undefined&&item.quantity!==1)return {ok:false,reason:'invalid'};
   const result=insertStack(target,definition.slot?normalizeEquipmentItem(item):item,definition,capacity);if(result.remainder)return {ok:false,reason:'full'};

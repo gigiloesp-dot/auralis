@@ -3,6 +3,7 @@ import {xpCurveState,XP_CURVE_VERSION} from './xpCurve.js';
 import {skillPointState} from './progressionPolicy.js';
 import {normalizePersistentProgress} from './progressState.js';
 import {STORAGE_KEY} from './storageKeys.js';
+import {bagExtraRows} from '../equipment/bagExpansion.js';
 import {isRetiredHeadgear,retireEquippedHeadgear} from '../equipment/items.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 const PREFIX='auralis_save_v2_slot_',LEGACY='auralis_save_v1',MIGRATED='auralis_save_v1_migrated';
@@ -34,7 +35,7 @@ export const Save={
  return {...normalizePersistentProgress(d),version:3,updatedAt:num(d.updatedAt,Date.now()),name:typeof d.name==='string'?d.name.slice(0,16):'',region:typeof d.region==='string'?d.region:'forest',classId:typeof d.classId==='string'?d.classId:'warrior',
  ...migrateCapitalPosition(d),level:Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),...xpCurveState(d,Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(num(d.level,1)))),{fromSave:true}),
  hp:Math.max(0,num(d.hp,100)),mp:Math.max(0,num(d.mp,100)),gold:count(d.gold,0),storageTransaction:typeof d.storageTransaction==='string'?d.storageTransaction.slice(0,128):null,potions:{hp:count(d.potions?.hp,3),mp:count(d.potions?.mp,3)},
- ...retireEquippedHeadgear(d.equipment,d.inventory,d.retiredHeadgear),quests:obj(d.quests)?d.quests:{},
+ ...retireEquippedHeadgear(d.equipment,d.inventory,d.retiredHeadgear),bagExtraRows:bagExtraRows(d),quests:obj(d.quests)?d.quests:{},
  stats:obj(d.stats)?d.stats:{},attributePoints:Math.max(0,num(d.attributePoints,Math.max(0,(num(d.level,1)-1)*3))),...skillPointState(d),skills:Array.isArray(d.skills)?d.skills:[],learnedSkills:obj(d.learnedSkills)?d.learnedSkills:{},skillSlots:Array.isArray(d.skillSlots)?d.skillSlots.slice(0,4):[null,null,null,null]};},
  load(s=this.activeSlot){try{let raw=localStorage.getItem(this.key(s));if(!raw&&s===1&&!localStorage.getItem(MIGRATED)){const old=localStorage.getItem(LEGACY);if(old){const migrated=this.normalize(JSON.parse(old));if(migrated){if(!this.backupUpgrade(s,old)||!this.backupLayout(s,old)||!this.backupXp(s,old)||!this.backupHeadgear(s,old))return migrated;if(this.write(migrated,s)){localStorage.setItem(MIGRATED,'1');raw=localStorage.getItem(this.key(s));}else return migrated;}}}if(!raw)return null;try{this.backup(s);}catch{}const data=JSON.parse(raw);this.backupUpgrade(s,raw);this.backupLayout(s,raw);this.backupXp(s,raw);this.backupHeadgear(s,raw);return [2,3].includes(data.version)?this.normalize(data):null;}catch{return null;}},
  write(data,s=this.activeSlot){try{const d=this.normalize(data);if(!d)return false;const old=localStorage.getItem(this.key(s))??(s===1&&!localStorage.getItem(MIGRATED)?localStorage.getItem(LEGACY):null);if(!this.backupUpgrade(s,old)||!this.backupLayout(s,old)||!this.backupXp(s,old)||!this.backupHeadgear(s,old))return false;this.backup(s);d.updatedAt=Date.now();localStorage.setItem(this.key(s),JSON.stringify(d));return true;}catch{return false;}},

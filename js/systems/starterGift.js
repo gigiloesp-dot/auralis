@@ -1,5 +1,6 @@
 import {equipmentForLevel} from '../equipment/catalog.js';
-import {INVENTORY_CAPACITY,itemDefinition} from '../equipment/items.js';
+import {itemDefinition} from '../equipment/items.js';
+import {inventoryCapacity} from '../equipment/bagExpansion.js';
 import {POTION_LIMIT} from './trading.js';
 
 export const STARTER_GIFT_LEVELS=Object.freeze([1,5,10,15,20]);
@@ -32,7 +33,7 @@ export function claimStarterGift(hero,expectedStage,persist){
  if(!reward||reward.stage!==expectedStage||typeof persist!=='function'||!Array.isArray(hero.inventory)||
    !reward.items.every(item=>itemDefinition(item)?.slot))return {ok:false,reason:'invalid'};
  if(hero.level<reward.level)return {ok:false,reason:'level'};
- if(hero.inventory.length+reward.items.length>INVENTORY_CAPACITY&&reward.items.length)return {ok:false,reason:'bag'};
+ if(hero.inventory.length+reward.items.length>inventoryCapacity(hero)&&reward.items.length)return {ok:false,reason:'bag'};
  const potionCounts={hp:safeAmount(hero.potions?.hp),mp:safeAmount(hero.potions?.mp)};
  if(reward.potions&&[potionCounts.hp,potionCounts.mp].some(count=>count+reward.potions>POTION_LIMIT))return {ok:false,reason:'potions'};
  const before={inventory:hero.inventory,potions:hero.potions,gold:hero.gold,starterGiftClaimed:hero.starterGiftClaimed};

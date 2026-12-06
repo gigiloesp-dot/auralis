@@ -9,7 +9,8 @@ import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
 import {affixFor, gearPowerMultiplier, isJewelry, LEGENDARY_AFFIXES, normalizedRarity, normalizeItemRarity} from './rarity.js';
-export const INVENTORY_CAPACITY=60;
+import {inventoryCapacity} from './bagExpansion.js';
+export {INVENTORY_CAPACITY} from './bagExpansion.js';
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  paladinStarterShield:{name:'Щит послушницы',names:{en:'Novice shield',es:'Escudo de novicia'},slot:'shield',defense:2,level:1,allowedClasses:['paladin']},
  rustySword:{name:'Ржавый меч',slot:'weapon',attack:7,level:1,allowedClasses:['warrior','paladin']},
@@ -49,8 +50,8 @@ export function itemName(item,language='ru'){
 }
 export const equipmentRarity=item=>normalizedRarity(item?.rarity,itemDefinition(item));
 export const normalizeEquipmentItem=(item,options)=>normalizeRefinement(normalizeItemRarity(item,itemDefinition(item),options),itemDefinition(item));
-export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
-export function normalizeInventory(items){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,INVENTORY_CAPACITY);}
+export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),inventoryCapacity(hero)).remainder===0;}
+export function normalizeInventory(items,hero){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,inventoryCapacity(hero));}
 export {itemCount};
 export function equipItem(hero,index){
  if(!Number.isInteger(index)||index<0||index>=hero.inventory.length)return {ok:false,reason:'invalid'};
@@ -65,7 +66,7 @@ export function equipItem(hero,index){
 }
 export function unequipItem(hero,slot){
  if(!EQUIPMENT_SLOTS.includes(slot)||!hero.equipment[slot])return false;
- if(hero.inventory.length>=INVENTORY_CAPACITY)return false;
+ if(hero.inventory.length>=inventoryCapacity(hero))return false;
  hero.inventory.push(hero.equipment[slot]);delete hero.equipment[slot];return true;
 }
 const DEFENSE_PROFILE=Object.freeze({paladin:1.12,warrior:1.07,assassin:1.02,archer:.98,mage:.93,cannoneer:.88});

@@ -125,7 +125,7 @@ export function updateQuestProgress(scene){
 }
 export function claimQuest(hero,id='forestWolves',npcId){
  const q=questDefinition(id);if(!q||questProgress(hero,id).state!=='completed'||npcId&&questTurnInNpcId(q)!==npcId)return {ok:false,reason:'state'};
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ const preview={bagExtraRows:hero.bagExtraRows,inventory:(hero.inventory||[]).map(item=>({...item}))};
  if(q.type==='deliver'||q.type==='collect'){
   let left=q.type==='collect'?required(q):q.quantity||1;if(hasItems(hero,q.itemId)<left)return {ok:false,reason:'items'};
   for(let i=preview.inventory.length-1;i>=0&&left;i--){const item=preview.inventory[i];if(item.id!==q.itemId)continue;const count=itemCount(item),used=Math.min(count,left);left-=used;if(used===count)preview.inventory.splice(i,1);else item.quantity=count-used;}

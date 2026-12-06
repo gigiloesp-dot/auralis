@@ -167,3 +167,28 @@
 #menu[data-page=home] h1{width:min(646px,95vw);height:min(clamp(40.8px,calc((var(--ui-view-height) - 248px)*1.7),255px),calc(var(--ui-view-height) - 243px));margin:0 0 4px}
 #menu[data-page=home] .medieval-menu-button{padding:1px 10px}
 #menu[data-page=home] .medieval-menu-button:after{inset:-9.333333px 0}
+
+/* Backpack leaves: one fixed ten-slot row on every display; footer never scrolls. */
+#inventory-panel .bag-row-grid{--bag-slot:min(var(--ui-item-cell),calc((100cqw - 38px)/10));grid-template-columns:repeat(10,minmax(0,var(--bag-slot)));grid-auto-rows:var(--bag-slot);width:max-content;max-width:100%;margin-inline:auto}
+#inventory-panel .inventory-page{container-type:inline-size}
+#inventory-panel .bag-row-grid .inventory-cell{width:100%;height:100%;min-width:0;min-height:0}
+#inventory-panel .bag-row-grid .inventory-cell .item-art-wrap{width:min(36px,100%);height:auto}
+#inventory-panel .bag-locked-row{grid-column:1/-1;min-width:0;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:start;gap:8px;color:#ffe4a8;border-color:#ab8349;background:linear-gradient(100deg,#392819,#594024 50%,#382819)!important}
+#inventory-panel .bag-locked-row:disabled{opacity:.66;color:#ded0b8;background:repeating-linear-gradient(130deg,#30251d 0 7px,#292119 7px 14px)!important}
+#inventory-panel .bag-locked-row strong{text-align:end}
+#inventory-panel .bag-lock{display:block;width:10px;height:7px;position:relative;background:currentColor;border-radius:2px;margin-top:4px}
+#inventory-panel .bag-lock:before{content:'';position:absolute;inset:-5px 2px 6px;border:1px solid currentColor;border-bottom:0;border-radius:5px 5px 0 0}
+#inventory-panel .bag-pagination{display:flex;flex:none;align-items:center;justify-content:center;gap:12px;padding:3px 8px max(3px,env(safe-area-inset-bottom));border-top:1px solid #987343;background:linear-gradient(#372516,#20170f);box-shadow:0 -4px 14px #0005}
+#inventory-panel .bag-page-label{min-width:132px;text-align:center;display:grid;line-height:1.15;color:#f5dc9c}
+#inventory-panel .bag-page-label small{color:#cdbb94}
+#inventory-panel .bag-page-arrow{min-width:44px;min-height:40px;padding:0 10px;font-size:23px;line-height:1;color:#f5dc9c}
+#inventory-panel .bag-page-arrow:disabled{opacity:.35}
+#inventory-panel .bag-pagination button:after,#inventory-panel .bag-locked-row:after{content:none}
+#inventory-panel .inventory-message:not(:empty){bottom:55px;left:8px;max-width:calc(100% - 16px);pointer-events:none}
+#inventory-panel .bag-buy-overlay{position:absolute;inset:0;z-index:42;display:grid;place-items:center;background:#090604bd;padding:8px}
+#inventory-panel .bag-buy-dialog{box-sizing:border-box;width:min(330px,100%);max-height:100%;overflow:auto;text-align:center;padding:11px 15px;border:1px solid #d5b77b;border-radius:10px;background:linear-gradient(#3d2c20,#261c15);box-shadow:0 12px 35px #0009}
+#inventory-panel .bag-buy-dialog h3,#inventory-panel .bag-buy-dialog p{margin:4px 0}
+#inventory-panel .bag-buy-dialog strong{color:#f3ce79}
+#inventory-panel .bag-buy-status{color:#ffd0a0}
+#inventory-panel .bag-buy-status:empty{display:none}
+#inventory-panel .bag-buy-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:10px}

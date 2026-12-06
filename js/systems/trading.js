@@ -3,14 +3,15 @@ import {isVipMerchant,VIP_MERCHANTS} from '../npc/settlementVipMerchants.js';
 import {npcShopCategory} from '../npc/shopCategories.js';
 import {RETURN_SCROLL_PRICE,returnScrollId} from '../equipment/returnScrollItems.js';
 import {TOWNS} from '../world/towns.js';
-import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,INVENTORY_CAPACITY,normalizeEquipmentItem,addItem} from '../equipment/items.js';
+import {equipmentRarity,itemDefinition,itemCount,ITEM_DEFS,normalizeEquipmentItem,addItem} from '../equipment/items.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
 import {allowedGearRarities, LEGENDARY_ITEM_MIN_LEVEL} from '../equipment/rarity.js';
+import {BAG_MAX_CAPACITY} from '../equipment/bagExpansion.js';
 import {STACK_LIMIT} from '../equipment/stacking.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 export const POTION_PRICE=10;
 export const POTION_LIMIT=99;
-export const CONSUMABLE_ORDER_LIMIT=INVENTORY_CAPACITY*STACK_LIMIT;
+export const CONSUMABLE_ORDER_LIMIT=BAG_MAX_CAPACITY*STACK_LIMIT;
 const validQuantity=quantity=>Number.isSafeInteger(quantity)&&quantity>0&&quantity<=CONSUMABLE_ORDER_LIMIT;
 export const merchantSellsPotions=npc=>npcShopCategory(npc)==='consumables';
 const funds=hero=>Number.isSafeInteger(hero.gold)&&hero.gold>=0?hero.gold:0;
@@ -34,7 +35,7 @@ function buyConsumableStack(hero,offer,amount){
  if(!Number.isSafeInteger(price)||funds(hero)<price)return {ok:false,reason:'funds'};
  // addItem handles one stack-sized batch; simulate every batch on one clone
  // before changing either the hero inventory or gold.
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ const preview={bagExtraRows:hero.bagExtraRows,inventory:(hero.inventory||[]).map(item=>({...item}))};
  for(let pending=amount;pending>0;pending-=STACK_LIMIT){
   if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:Math.min(pending,STACK_LIMIT)}))return {ok:false,reason:'full'};
  }
@@ -74,7 +75,7 @@ export function buyVipItem(hero,npc,offerId){
  if(!offer)return {ok:false,reason:'invalid'};
  if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
  // A failed ten-pack must not partially top off another stack.
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ const preview={bagExtraRows:hero.bagExtraRows,inventory:(hero.inventory||[]).map(item=>({...item}))};
  if(!addItem(preview,{id:offer.id,rarity:offer.rarity,quantity:offer.quantity}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;
  return {ok:true,id:offer.id,quantity:offer.quantity,price:offer.price};
@@ -131,7 +132,7 @@ export function buyEquipment(hero,npc,offerId){
  if(!offer)return {ok:false,reason:'invalid'};
  if((hero.level||1)<offer.minLevel)return {ok:false,reason:'level'};
  if(funds(hero)<offer.price)return {ok:false,reason:'funds'};
- const preview={inventory:(hero.inventory||[]).map(item=>({...item}))};
+ const preview={bagExtraRows:hero.bagExtraRows,inventory:(hero.inventory||[]).map(item=>({...item}))};
  if(!addItem(preview,{id:offer.id,rarity:offer.rarity,...(offer.affix?{affix:offer.affix}:{})}))return {ok:false,reason:'full'};
  hero.inventory=preview.inventory;hero.gold=funds(hero)-offer.price;return {ok:true,price:offer.price};
 }

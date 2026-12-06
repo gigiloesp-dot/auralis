@@ -27,7 +27,7 @@ export function testLevelPatch(hero){
 export function testGearPatch(hero,id,rarity,rng=Math.random){
  const item={id,rarity},def=itemDefinition(item);
  if(!eligible(hero,def)||!allowedGearRarities(def).includes(rarity))return {error:'invalid'};
- const fork={inventory:[...hero.inventory]};
+ const fork={bagExtraRows:hero.bagExtraRows,inventory:[...hero.inventory]};
  // Give every newly granted legendary its own roll, just like boss loot.
  if(!addItem(fork,normalizeEquipmentItem(item,{rng})))return {error:'full'};
  return {patch:{inventory:fork.inventory}};

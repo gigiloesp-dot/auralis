@@ -1,5 +1,6 @@
 import {insertStack} from '../equipment/stacking.js';
-import {addItem,itemDefinition,normalizeEquipmentItem,INVENTORY_CAPACITY} from '../equipment/items.js';
+import {addItem,itemDefinition,normalizeEquipmentItem} from '../equipment/items.js';
+import {inventoryCapacity} from '../equipment/bagExpansion.js';
 import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
 export const LOOT_PICKUP_RADIUS=180;
 export const GROUND_LOOT_LIFETIME_MS=60000;
@@ -94,7 +95,7 @@ export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIU
  const consumable=groundConsumableDefinition(drop.item);
  if(consumable){
   // A full bag also blocks resource-pouch pickup; the reward stays on ground.
-  if(!Array.isArray(hero.inventory)||hero.inventory.length>=INVENTORY_CAPACITY)return {ok:false,reason:'full'};
+  if(!Array.isArray(hero.inventory)||hero.inventory.length>=inventoryCapacity(hero))return {ok:false,reason:'full'};
   const originalPotions=hero.potions,resource=consumable.resource,current=hero.potions?.[resource];
   const count=Number.isFinite(current)?Math.max(0,Math.floor(current)):0,room=Math.max(0,GROUND_POTION_LIMIT-count),total=drop.item.quantity||1;
   if(!room||(!allowPartial&&total>room))return {ok:false,reason:'potionCapacity'};
@@ -110,7 +111,7 @@ export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIU
  }
  const original=hero.inventory,working={...hero,inventory:original.map(i=>({...i}))};
  let quantity=drop.item.quantity||1,remainder=0;
- if(allowPartial){const inserted=insertStack(working.inventory,{...drop.item},itemDefinition(drop.item),INVENTORY_CAPACITY);if(!inserted.added)return {ok:false,reason:'full'};quantity=inserted.added;remainder=inserted.remainder;}
+ if(allowPartial){const inserted=insertStack(working.inventory,{...drop.item},itemDefinition(drop.item),inventoryCapacity(hero));if(!inserted.added)return {ok:false,reason:'full'};quantity=inserted.added;remainder=inserted.remainder;}
  else if(!addItem(working,drop.item))return {ok:false,reason:'full'};
  transactions.add(hero);
  try{

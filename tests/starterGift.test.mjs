@@ -12,7 +12,7 @@ const ok=()=>true;
 
 test('all six classes receive existing level-one gear and 5 of each potion, without auto-equipping',()=>{
  for(const classId of Object.keys(CLASSES)){
-  const oldGear={amulet:item('amulet_0')};
+  const oldGear={amulet:{...item('amulet_0'),rarity:'epic'}};
   const h=createCharacter({classId,equipment:oldGear,potions:{hp:0,mp:2}});
   const r=claimStarterGift(h,0,ok);
   assert.equal(r.ok,true);

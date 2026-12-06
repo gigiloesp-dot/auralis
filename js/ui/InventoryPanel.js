@@ -6,7 +6,9 @@ import {itemArt,itemSaleText} from './itemPresentation.js';
 import {gearRows,gearRangeValue,itemUiRarity,itemRarityLabel} from './gearLabels.js';
 import {RARITY_COLORS} from './itemIcons.js';
 import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
-import {INVENTORY_CAPACITY,itemName,itemDefinition,itemCount} from '../equipment/items.js';
+import {itemName,itemDefinition,itemCount} from '../equipment/items.js';
+import {INVENTORY_CAPACITY,BAG_ROW_SLOTS,BAG_EXTRA_ROWS,bagExtraRows,inventoryCapacity,bagRowPrice,buyBagRow} from '../equipment/bagExpansion.js';
+import {bagExpansionText} from './bagExpansionText.js';
 import {TOWNS} from '../world/towns.js';
 import {nextStarterGift,claimStarterGift} from '../systems/starterGift.js';
 import {starterGiftIcon,starterGiftText} from './starterGiftPresentation.js';
@@ -18,6 +20,7 @@ const RETURN_SCROLL_TEXT={
  es:{type:'Consumible',destination:'Destino',success:'Regreso: ',rules:'De un solo uso. Funciona en el mundo abierto fuera de combate.',use:'Usar',combat:'No puedes usar un pergamino de regreso en combate.',blocked:'No puedes regresar a este poblado ahora.',invalid:'No puedes usar este pergamino aquí.',instance:'Sal primero de la mazmorra o de la arena.'}
 };
 const GOLD_LABEL={ru:'Золото',en:'Gold',es:'Oro'};
+const PAID_ROWS_PER_PAGE=5,BAG_PAGES=1+Math.ceil(BAG_EXTRA_ROWS/PAID_ROWS_PER_PAGE);
 const SORT_MODES=['type','rarity','level'];
 const rarityRank={common:0,uncommon:1,rare:2,epic:3,legendary:4};
 // Return the same item objects in a stable order; sorting never merges stacks.
@@ -35,17 +38,17 @@ const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclic
 export class InventoryPanel{
  constructor(scene,{root=null,bindButton=true}={}){
   this.scene=scene;this.root=root||document.getElementById('inventory-panel');this.button=bindButton?document.getElementById('inventory-btn'):null;
-  this.opened=false;this.page='bag';this.selected=null;this.anchor=null;this.refinement=new RefinementPanel(this);
+  this.opened=false;this.page='bag';this.bagPage=0;this.selected=null;this.anchor=null;this.refinement=new RefinementPanel(this);
   this.onButton=()=>this.toggle();this.button?.addEventListener('click',this.onButton);
-  this.onEscape=e=>{if(e.key==='Escape'&&this.opened){if(this.refinement.active)this.refinement.leave();else if(this.selected||this.root.querySelector('.equipment-choice-popup'))this.closeDetail();else if(this.refinement.armed){this.refinement.cancel();this.render();}else this.close();}};
+  this.onEscape=e=>{if(e.key==='Escape'&&this.opened){if(this.closeBagPurchase())return;else if(this.refinement.active)this.refinement.leave();else if(this.selected||this.root.querySelector('.equipment-choice-popup'))this.closeDetail();else if(this.refinement.armed){this.refinement.cancel();this.render();}else this.close();}};
   this.onResize=()=>this.positionDetail();
   document.addEventListener('keydown',this.onEscape);window.addEventListener('resize',this.onResize);
  }
  get language(){return uiLanguage(this.scene);}
  t(key){return uiText(key,this.language);}
  toggle(){this.opened?this.close():this.show();}
- show(){this.scene.closePanels?.(this);this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.travelPanel?.close();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.npcPanel?.close();this.scene.controls?.reset?.();this.scene.skillsPanel?.close();this.scene.characterPanel?.close();this.opened=true;this.root.hidden=false;this.page='bag';this.selected=null;this.render();}
- close(){this.refinement.cancel();this.opened=false;this.selected=null;this.anchor=null;this.root.hidden=true;}
+ show(){this.scene.closePanels?.(this);this.scene.mapPanel?.close();this.scene.dungeonPanel?.close();this.scene.travelPanel?.close();this.scene.savePanel?.close();this.scene.storagePanel?.close();this.scene.npcPanel?.close();this.scene.controls?.reset?.();this.scene.skillsPanel?.close();this.scene.characterPanel?.close();this.opened=true;this.root.hidden=false;this.page='bag';this.bagPage=0;this.selected=null;this.render();}
+ close(){this.closeBagPurchase(false);this.refinement.cancel();this.opened=false;this.selected=null;this.anchor=null;this.root.hidden=true;}
  closeDetail(){this.selected=null;this.anchor=null;this.root.querySelector('.item-detail')?.remove();this.root.querySelector('.equipment-choice-popup')?.remove();}
  sort(mode){
   const h=this.scene.hero,before=h.inventory;h.inventory=sortedInventory(before,mode,this.language);let saved=false;
@@ -120,7 +123,7 @@ export class InventoryPanel{
    if(this.scene.hero!==h){this.closeDetail();return;}
    const result=claimStarterGift(h,reward.stage,()=>this.scene.save());
    if(!result.ok){
-    status.textContent=result.reason==='bag'?t.bag+' '+Math.max(1,h.inventory.length+reward.items.length-INVENTORY_CAPACITY):
+    status.textContent=result.reason==='bag'?t.bag+' '+Math.max(1,h.inventory.length+reward.items.length-inventoryCapacity(h)):
      result.reason==='potions'?t.potions+' '+reward.potions:result.reason==='level'?t.locked+' '+reward.level:t[result.reason]||t.invalid;
     this.positionDetail();return;
    }
@@ -150,7 +153,7 @@ export class InventoryPanel{
  notice(message){const e=this.root.querySelector('.inventory-message');if(e)e.textContent=message;}
  render(){
   const h=this.scene.hero,r=this.root;r.replaceChildren();
-  const header=el('header',undefined,'inventory-heading');this.goldBadge=el('span',undefined,'inventory-gold');this.displayedGold=null;this.refreshGold();header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+INVENTORY_CAPACITY+this.t(' ячеек')),this.goldBadge,btn('✕',()=>this.close()));r.append(header);
+  const header=el('header',undefined,'inventory-heading');this.goldBadge=el('span',undefined,'inventory-gold');this.displayedGold=null;this.refreshGold();header.append(el('strong',this.t('Рюкзак · ')+h.inventory.length+' / '+inventoryCapacity(h)+this.t(' ячеек')),this.goldBadge,btn('✕',()=>this.close()));r.append(header);
   const refinementStrip=this.refinement.strip();if(refinementStrip)r.append(refinementStrip);
   const content=el('main',undefined,'inventory-page');r.append(content);
   const supplies=el('div',undefined,'inventory-potions');for(const resource of ['hp','mp']){const count=h.potions?.[resource]||0;if(!count)continue;const name=potionName(resource,this.language),description=potionDescription(resource,this.language),tile=el('span',undefined,'inventory-potion');tile.dataset.resource=resource;tile.title=name+' · '+description;tile.setAttribute('role','img');tile.setAttribute('aria-label',name+' ×'+count+' · '+description);tile.append(potionImage(resource),el('b','×'+count));supplies.append(tile);}if(supplies.childElementCount)content.append(supplies);
@@ -163,10 +166,69 @@ export class InventoryPanel{
    if(h.level<gift.level){button.style.opacity='.76';button.title=t.locked+' '+gift.level;}
    const section=el('div',undefined,'inventory-potions');section.append(button);content.append(section);
   }
-  const grid=el('div',undefined,'inventory-grid');content.append(grid);
-  for(let i=0;i<INVENTORY_CAPACITY;i++){const item=h.inventory[i];const b=btn('',()=>{if(item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));if(item){b.append(itemArt(item,undefined,this.scene.hero.classId));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';this.refinement.decorate(b,item);}else b.append(el('span',undefined,'empty-cell'));grid.append(b);}
-  r.append(el('p',undefined,'inventory-message'));
+  this.renderBagRows(content,h);
+  const t=bagExpansionText(this.language),footer=el('nav',undefined,'bag-pagination');footer.setAttribute('aria-label',t.page);
+  const prev=btn('‹',()=>this.turnBagPage(-1),'bag-page-arrow'),next=btn('›',()=>this.turnBagPage(1),'bag-page-arrow');
+  prev.setAttribute('aria-label',t.prev);next.setAttribute('aria-label',t.next);prev.dataset.bagTurn='previous';next.dataset.bagTurn='next';
+  prev.disabled=this.bagPage===0;next.disabled=this.bagPage===BAG_PAGES-1;
+  const position=el('div',undefined,'bag-page-label');position.append(el('strong',this.bagPage?t.extra:t.first),el('small',t.page+' '+(this.bagPage+1)+' / '+BAG_PAGES));position.setAttribute('aria-live','polite');
+  footer.append(prev,position,next);r.append(footer);
+  const message=el('p',undefined,'inventory-message');message.setAttribute('role','status');r.append(message);
   this.refinement.render();
+ }
+ turnBagPage(offset){
+  const next=this.bagPage+offset;if(next<0||next>=BAG_PAGES||this.root.querySelector('.bag-buy-overlay'))return;
+  this.closeDetail();this.bagPage=next;this.render();
+  const same=this.root.querySelector(offset>0?'[data-bag-turn=next]':'[data-bag-turn=previous]');
+  (same?.disabled?this.root.querySelector('[data-bag-turn]:enabled'):same)?.focus();
+ }
+ renderBagRows(content,h){
+  const grid=el('div',undefined,'inventory-grid bag-row-grid');content.append(grid);
+  const addCells=(start,count)=>{for(let i=start;i<start+count;i++){
+   const item=h.inventory[i],b=btn('',()=>{if(item&&h.inventory[i]===item)this.select('bag',i,b);},'inventory-cell'+(item?' occupied':''));
+   b.dataset.bagSlot=String(i);b.setAttribute('aria-label',item?itemName(item,this.language):this.t('Пустая ячейка ')+(i+1));
+   if(item){b.append(itemArt(item,undefined,h.classId));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';this.refinement.decorate(b,item);}
+   else b.append(el('span',undefined,'empty-cell'));grid.append(b);
+  }};
+  if(this.bagPage===0){addCells(0,INVENTORY_CAPACITY);return;}
+  const t=bagExpansionText(this.language),unlocked=bagExtraRows(h),start=1+(this.bagPage-1)*PAID_ROWS_PER_PAGE;
+  for(let row=start;row<start+PAID_ROWS_PER_PAGE&&row<=BAG_EXTRA_ROWS;row++){
+   if(row<=unlocked){addCells(INVENTORY_CAPACITY+(row-1)*BAG_ROW_SLOTS,BAG_ROW_SLOTS);continue;}
+   const b=btn('',()=>this.confirmBagRow(row),'bag-locked-row');
+   b.dataset.bagRow=String(row);b.disabled=row!==unlocked+1;
+   if(b.disabled)b.title=t.order;
+   const lock=el('span',undefined,'bag-lock');lock.setAttribute('aria-hidden','true');
+   b.append(lock,el('span',t.row+' '+row+' · '+t.slots),el('strong',(b.disabled?'':t.buy+' · ')+bagRowPrice(row).toLocaleString(this.language)+' '+t.gold));
+   grid.append(b);
+  }
+ }
+ closeBagPurchase(restoreFocus=true){
+  const overlay=this.root.querySelector('.bag-buy-overlay');if(!overlay)return false;
+  overlay.remove();
+  for(const element of this.root.children)element.inert=false;
+  if(restoreFocus)this.root.querySelector('[data-bag-row]:enabled')?.focus();return true;
+ }
+ confirmBagRow(row){
+  this.closeDetail();this.closeBagPurchase(false);
+  const h=this.scene.hero,t=bagExpansionText(this.language),price=bagRowPrice(row);
+  if(row!==bagExtraRows(h)+1||price===null)return;
+  const overlay=el('div',undefined,'bag-buy-overlay'),dialog=el('section',undefined,'bag-buy-dialog');
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t.question);
+  const status=el('p','','bag-buy-status');status.setAttribute('role','alert');
+  const actions=el('div',undefined,'bag-buy-actions'),cancel=btn(t.cancel,()=>this.closeBagPurchase()),buy=btn(t.buy,()=>{
+   if(this.scene.hero!==h){this.closeBagPurchase();return;}
+   const result=buyBagRow(h,row,()=>this.scene.save());
+   if(!result.ok){status.textContent=t[result.reason]||t.order;return;}
+   const before=this.root.querySelector('.inventory-page').scrollTop;
+   this.render();const page=this.root.querySelector('.inventory-page');page.scrollTop=before;
+   const next=this.root.querySelector('[data-bag-row]:enabled');if(next)next.focus({preventScroll:true});else this.root.querySelector('[data-bag-turn]:enabled')?.focus();
+   this.notice(bagExtraRows(h)===BAG_EXTRA_ROWS?t.complete:t.success);
+  },'active');
+  buy.dataset.bagConfirm=String(row);cancel.dataset.bagCancel='';
+  actions.append(cancel,buy);dialog.append(el('h3',t.question),el('p',t.row+' '+row+' · '+t.slots),el('strong',price.toLocaleString(this.language)+' '+t.gold),status,actions);
+  overlay.append(dialog);for(const element of this.root.children)element.inert=true;this.root.append(overlay);cancel.focus();
+  overlay.onkeydown=e=>{if(e.key!=='Tab')return;e.preventDefault();(document.activeElement===cancel?buy:cancel).focus();};
+  overlay.onclick=e=>{if(e.target===overlay)this.closeBagPurchase();};
  }
  destroy(){this.button?.removeEventListener('click',this.onButton);document.removeEventListener('keydown',this.onEscape);window.removeEventListener('resize',this.onResize);this.close();}
 }
