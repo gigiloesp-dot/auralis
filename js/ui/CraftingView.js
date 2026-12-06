@@ -80,7 +80,12 @@ export class CraftingView{
   if(vip)for(const [kind,label]of [['weapon',t.vipWeapons],['armor',t.armor]]){
    const rows=recipes.filter(r=>r.category===kind);if(rows.length)branch(list,0,kind,label,rows,classes);
   }
-  else classes(list,recipes,0);
+  else if(category==='consumables'){
+   for(const [slot,label] of [['amulet',t.necklaces],['ring',t.rings],['scroll',t.enchantingScrolls]]){
+    const rows=recipes.filter(recipe=>recipe.slot===slot);
+    if(rows.length)branch(list,0,slot,label,rows,levels);
+   }
+  }else classes(list,recipes,0);
   if(!recipes.length)list.append(node('p',t.empty));
   list.scrollTop=this.listTop;list.onscroll=()=>{this.listTop=list.scrollTop;};
   const recipe=recipes.find(r=>r.id===this.selected);

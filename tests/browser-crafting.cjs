@@ -89,7 +89,15 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
    assert.deepEqual(geom,{inside:true,fit:true});
    await open('armor');await service('craft').tap();assert.equal(await panel.locator('[data-craft-workshop]').getAttribute('data-craft-workshop'),'armor');
    await branch('paladin').tap();assert.equal(await branch('shield').count(),0);assert.ok(await branch('chest').count());
-   await open('consumables');await service('craft').tap();await branch('scroll').tap();assert.ok(await branch('1').count());await branch('archer').tap();for(const kind of ['ring','amulet'])assert.equal(await branch(kind).count(),1);
+   await open('consumables');await service('craft').tap();
+   assert.deepEqual(await panel.locator('[data-craft-key]').evaluateAll(nodes=>nodes.map(el=>el.dataset.craftKey)),['amulet','ring','scroll']);
+   for(const kind of ['amulet','ring']){
+    await branch(kind).tap();
+    assert.equal(await branch('56').count(),1);await branch('56').scrollIntoViewIfNeeded();await branch('56').tap();
+    assert.equal(await panel.locator('[data-craft-recipe^="'+kind+'_"]').count(),1);
+   }
+   await branch('scroll').tap();await branch('1').tap();
+   assert.equal(await panel.locator('[data-craft-recipe]').count(),2);
    await open('vip');assert.ok(await service('craft').isEnabled());await service('shop').tap();assert.ok(await panel.locator('[data-vip-item]').count());
    assert.deepEqual(errors,[]);await context.close();
    console.log('PASS '+lang+' '+width+'×'+height+': chooser, recipes, sources, cross-class craft, rollback, durable success, shops and VIP');

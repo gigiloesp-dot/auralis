@@ -28,7 +28,7 @@ test('all canonical tiers have exclusive vendor categories and real non-legendar
  for(const category of shops)for(const r of craftingRecipes(shop(category))){
   assert.equal(r.category,category);assert.ok(r.classes.every(c=>Object.hasOwn(CLASSES,c)));
   assert.ok(!all.has(r.id));all.set(r.id,r);assert.ok(Object.isFrozen(r.ingredients));
-  for(const entry of r.ingredients){assert.ok(Object.hasOwn(CRAFTING_MATERIALS,entry.id));assert.ok(entry.quantity>0&&entry.quantity%(CRAFTING_MATERIALS[entry.id].component==='seal'?2:7)===0);}
+  for(const entry of r.ingredients){assert.ok(Object.hasOwn(CRAFTING_MATERIALS,entry.id));assert.ok(entry.quantity>0&&(r.slot==='scroll'||entry.quantity%(CRAFTING_MATERIALS[entry.id].component==='seal'?2:7)===0));}
   const d=itemDefinition(r.item);assert.ok(d);
   if(d.slot){
    assert.ok(allowedGearRarities(d).includes(r.item.rarity));
@@ -113,6 +113,12 @@ test('failed save, full backpacks, insufficient funds, fake IDs, invalid shops a
  assert.equal(craftItem(clutter,npc,r.id,()=>{assert.equal(craftItem(clutter,npc,r.id,success).reason,'invalid');return true;}).ok,true);
  assert.equal(clutter.inventory.length,61);
 });
+test('consumable workshop retains both original scroll recipes and every jewelry tier',()=>{
+ const stock=craftingRecipes(shop('consumables'));
+ assert.deepEqual([...new Set(stock.filter(r=>r.slot==='amulet').map(r=>r.level))].sort((a,b)=>a-b),[1,5,9,14,21,28,32,37,42,48,52,56]);
+ assert.deepEqual(stock.filter(r=>r.slot==='ring').map(r=>r.level),stock.filter(r=>r.slot==='amulet').map(r=>r.level));
+ assert.deepEqual(stock.filter(r=>r.slot==='scroll').sort((a,b)=>a.gold-b.gold).map(r=>[r.gold,...r.ingredients.map(row=>row.quantity)]),[[4300,10,6],[7300,16,10]]);
+});
 test('a refinement scroll crafts into an existing stack and does not change refinement rank',()=>{
  const npc=shop('consumables'),r=recipe('consumables','armorRefinementScroll:common');
  const h=createCharacter({gold:r.gold,inventory:[...materials(r),{...r.item,quantity:99}]});
@@ -124,7 +130,7 @@ test('ordinary ingredients scale ×7 and boss seals ×2; large quotes use legal 
  assert.deepEqual(start.ingredients,[{id:'groveFiber',quantity:49},{id:'groveOre',quantity:21}]);
  assert.equal(start.gold,45);
  assert.deepEqual(recipe('consumables','weaponRefinementScroll:common').ingredients,[
-  {id:'groveFiber',quantity:112},{id:'groveOre',quantity:70}
+  {id:'groveFiber',quantity:16},{id:'groveOre',quantity:10}
  ]);
  assert.equal(recipe('consumables','weaponRefinementScroll:common').gold,7300);
  const max=recipe('weapon','weapon_archer_11:epic');

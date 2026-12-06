@@ -22,8 +22,8 @@ const orderOf={common:0,uncommon:1,epic:2,legendary:3};
 // The catalogue prices recipe inputs, not inventory stacks: a requirement may
 // span several stacks. Drop rates, stack limits and gold fees stay unchanged.
 const materialRequirementMultiplier=Object.freeze({ore:7,fiber:7,seal:2});
-const ingredient=(id,quantity)=>Object.freeze({
- id,quantity:quantity*materialRequirementMultiplier[CRAFTING_MATERIALS[id].component]
+const ingredient=(id,quantity,{scale=true}={})=>Object.freeze({
+ id,quantity:quantity*(scale?materialRequirementMultiplier[CRAFTING_MATERIALS[id].component]:1)
 });
 function makeRecipe(id,rarity,{level,slot,allowedClasses},ingredients,gold){
  return Object.freeze({id:id+':'+rarity,item:Object.freeze({id,rarity,quantity:1}),slot,level,
@@ -48,8 +48,8 @@ function equipmentRecipe(id,def,rarity){
 const catalogue=Object.freeze([
  ...Object.entries({...GENERATED_ITEMS,paladinStarterShield:ITEM_DEFS.paladinStarterShield}).flatMap(([id,def])=>
   categoryFor(def.slot)?allowedGearRarities(def).map(r=>equipmentRecipe(id,def,r)):[]),
- makeRecipe(REFINEMENT_SCROLL_IDS.weapon,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,16),ingredient(CRAFT_COMPONENTS.forest.ore,10)],7300),
- makeRecipe(REFINEMENT_SCROLL_IDS.armor,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,10),ingredient(CRAFT_COMPONENTS.forest.ore,6)],4300)
+ makeRecipe(REFINEMENT_SCROLL_IDS.weapon,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,16,{scale:false}),ingredient(CRAFT_COMPONENTS.forest.ore,10,{scale:false})],7300),
+ makeRecipe(REFINEMENT_SCROLL_IDS.armor,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,10,{scale:false}),ingredient(CRAFT_COMPONENTS.forest.ore,6,{scale:false})],4300)
 ].sort((a,b)=>a.level-b.level||a.slot.localeCompare(b.slot)||a.item.id.localeCompare(b.item.id)||orderOf[a.item.rarity]-orderOf[b.item.rarity]));
 const recipesById=new Map(catalogue.map(r=>[r.id,r]));
 const noRecipes=Object.freeze([]);
