@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {RefinementEffects,placeLocal,refinementMotion} from '../js/characters/RefinementEffects.js';
+import {weaponRefinementFrame,WEAPON_REFINEMENT_DURATION,WEAPON_REFINEMENT_FRAMES} from '../js/characters/WeaponRefinementArt.js';
 import {refinementVisual} from '../js/equipment/refinementVisuals.js';
 const color=refinement=>refinementVisual({id:'rustySword',refinement});
 function makeLayer(){
@@ -53,7 +54,7 @@ test('shield is edge-lit, while turning the bowed profile mirrors the same cache
  const initial=w.scaleY,moves=w.draws;
  effects.place('weapon',visual,layer,null,0,0,30,0,8,2,'bow-negative');
  assert.equal(w.scaleY,-initial);assert.equal(w.draws,moves);
- effects.place('shield',visual,layer,null,0,0,30,0,8,2);
+ effects.place('shield',refinementVisual({id:'shield_11',refinement:12}),layer,null,0,0,30,0,8,2);
  const shield=effects.nodes.shield.node;
  assert.notDeepEqual(w.commands,shield.commands);
  assert.ok(shield.commands.some(([cmd,x,y])=>cmd==='moveTo'&&x===-15&&y===-1));
@@ -61,7 +62,7 @@ test('shield is edge-lit, while turning the bowed profile mirrors the same cache
 });
 
 test('low white glow has contrast plus a luminous core; lightning adds brighter rays without altering palette',()=>{
- const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer(),low=color(1),high=color(10);
+ const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer(),low=color(1),high=color(11);
  effects.place('weapon',low,layer,null,0,0,30,0,8,1.4);
  const node=effects.nodes.weapon.node;
  assert.ok(node.alpha>=.77);
@@ -77,7 +78,7 @@ test('low white glow has contrast plus a luminous core; lightning adds brighter 
 test('chest glow is softer in the shared world/preview motion without changing shield or weapon opacity',()=>{
  const scene=mockScene(),effects=new RefinementEffects(scene),layer=makeLayer();
  for(const rank of [1,8,9,13]){
-  const visual=color(rank);
+  const visual=refinementVisual({id:'shield_11',refinement:rank});
   const oldPhase=2.27,c=refinementMotion(rank,visual.kind,'rim',1,'chest',oldPhase-2,{}),s=refinementMotion(rank,visual.kind,'rim',1,'shield',oldPhase,{}),w=refinementMotion(rank,visual.kind,'spine',1,'weapon',oldPhase,{});
   assert.equal(w.alpha,s.alpha);
   assert.ok(c.alpha>=.5&&c.alpha<=.67);
@@ -90,4 +91,14 @@ test('chest glow is softer in the shared world/preview motion without changing s
  const plusThirteen=refinementMotion(13,'lightning','rim',1,'shield',0,{});
  assert.equal(plusOne.alpha,.87);
  assert.equal(plusThirteen.alpha,.96);
+});
+
+test('atlas progression wraps smoothly and the opposite dagger does not run in sync',()=>{
+ const pick=t=>weaponRefinementFrame(t,'weapon');
+ const length=WEAPON_REFINEMENT_DURATION;
+ assert.equal(pick(0),0);
+ assert.equal(pick(length),0);
+ assert.equal(pick(length-1e-6),WEAPON_REFINEMENT_FRAMES-1);
+ assert.equal(new Set(Array.from({length:64},(_,i)=>pick(i*length/64))).size,WEAPON_REFINEMENT_FRAMES);
+ assert.notEqual(pick(0),weaponRefinementFrame(0,'offHand'));
 });

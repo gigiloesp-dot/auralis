@@ -38,9 +38,9 @@ function isBefore(node,body,root){
 export function equipmentPreviewEffectGeometry(actor,root){
  const effects=actor.layers?.refinementEffects?.nodes;
  return Object.entries(effects||{}).filter(([,view])=>view.node.visible&&view.node.parentContainer).map(([key,view])=>{
-  const {node,visual,profile,angle,sx,sy,side}=view,p=node.parentContainer.getWorldTransformMatrix();
+  const {node,visual,profile,angle,sx,sy,side,atlas}=view,p=node.parentContainer.getWorldTransformMatrix();
   return {key,visual,profile,angle,sx,sy,side,x:node.x,y:node.y,
-   back:isBefore(node,actor.sprite,root),matrix:[p.a,p.b,p.c,p.d,p.tx,p.ty],parentAlpha:node.parentContainer.alpha};
+   atlas,back:isBefore(node,actor.sprite,root),matrix:[p.a,p.b,p.c,p.d,p.tx,p.ty],parentAlpha:node.parentContainer.alpha};
  });
 }
 // Keep the actual body alone (same transforms) for the occlusion mask of
@@ -96,15 +96,37 @@ function addTwinkle(profile,motion,staticMotion,drawn){
  animation(drawn,'transform',phases.map(p=>safeNum(sx*p.sx)+' '+safeNum(sy*(isLightning&&profile!=='bow'?Math.abs(p.sy):p.sy))),duration,'linear','scale');
  animation(drawn,'opacity',phases.map(p=>safeNum(p.alpha)),duration);
 }
-export function createEquipmentPreviewOverlay(geometry,baseline,maskUrl,{reduceMotion=false,cropTop=40}={}){
+function addWeaponMotion(parent,motion,staticMotion,side){
+ const {atlas,sx,sy,key}=motion;
+ const group=el('g',{transform:'scale('+safeNum(sx)+' '+safeNum(sy*motion.side)+')'},parent);
+ const offset=key==='offHand'?3:0;
+ const box=i=>[i*atlas.px,side*atlas.py,atlas.px,atlas.py].join(' ');
+ // The atlas image is clipped by the small nested viewport. SMIL changes
+ // the region of a single still image; the character canvas never redraws.
+ const clip=el('svg',{x:-atlas.w/2,y:-atlas.h/2,width:atlas.w,height:atlas.h,
+  viewBox:box(staticMotion?4:offset),overflow:'hidden','aria-hidden':'true'},group);
+ el('image',{href:atlas.dataURL(),width:atlas.px*atlas.frames,height:atlas.py*2},clip);
+ if(!staticMotion)animation(clip,'viewBox',Array.from({length:atlas.frames},
+  (_,i)=>box((i+offset)%atlas.frames)),atlas.duration,'discrete');
+}
+export function createEquipmentPreviewOverlay(geometry,baseline,maskUrl,{reduceMotion=false,cropTop=40,weaponMaskUrl=null}={}){
  if(!geometry.length)return null;
  const layer=el('svg',{class:'equipment-refinement-overlay',viewBox:'0 0 320 260',preserveAspectRatio:'xMidYMax meet','aria-hidden':'true'});
  const mask=maskUrl?occlusionMask(layer,maskUrl):null;
+ const weaponMask=weaponMaskUrl&&geometry.some(v=>v.atlas)?occlusionMask(layer,weaponMaskUrl):null;
  for(const motion of geometry){
   const {visual,key,profile,x,y,angle,matrix,parentAlpha,back}=motion;
-  const wrapper=el('g',{'data-refinement-slot':key,'data-refinement-rank':visual.rank,...(back&&mask?{mask}:{})},layer);
   const m=matrix.slice();m[4]+=160;m[5]+=baseline-cropTop;
-  const anchored=el('g',{transform:'matrix('+m.map(safeNum).join(' ')+') translate('+x+' '+y+') rotate('+safeNum(angle*degrees)+')',opacity:parentAlpha},wrapper);
+  const transform='matrix('+m.map(safeNum).join(' ')+') translate('+x+' '+y+') rotate('+safeNum(angle*degrees)+')';
+  if(motion.atlas){
+   const behind=el('g',weaponMask?{mask:weaponMask}:{},layer);
+   addWeaponMotion(el('g',{transform,opacity:parentAlpha},behind),motion,reduceMotion,0);
+   const front=el('g',{'data-refinement-slot':key,'data-refinement-rank':visual.rank,...(back&&mask?{mask}:{})},layer);
+   addWeaponMotion(el('g',{transform,opacity:parentAlpha},front),motion,reduceMotion,1);
+   continue;
+  }
+  const wrapper=el('g',{'data-refinement-slot':key,'data-refinement-rank':visual.rank,...(back&&mask?{mask}:{})},layer);
+  const anchored=el('g',{transform,opacity:parentAlpha},wrapper);
   const animated=el('g',{},anchored),drawn=el('g',{},animated);
   drawRefinementArt(svgPen(drawn),visual,profile);
   addTwinkle(profile,motion,reduceMotion,drawn);

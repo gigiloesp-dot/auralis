@@ -41,7 +41,7 @@ export class EquipmentPreview{
    const baseline=({archer:270,warrior:274,cannoneer:272,mage:280})[hero.classId]??286;
    const host=this.image.parentElement?.classList.contains('equipment-avatar-frame')?this.image.parentElement:null;
    const geometry=host?equipmentPreviewEffectGeometry(actor,root):[];
-   if(geometry.length)for(const view of Object.values(actor.layers.refinementEffects.nodes))view.node.setVisible(false);
+   if(geometry.length)for(const view of Object.values(actor.layers.refinementEffects.nodes)){view.node.setVisible(false);view.rear?.setVisible(false);}
    drawPreview(texture,root,baseline);
    const image=await snapshot(texture);
    if(!live())return false;
@@ -58,7 +58,7 @@ export class EquipmentPreview{
     // Phaser snapshots an offscreen WebGL framebuffer from its bottom edge,
     // whereas the canvas renderer crops from its top. Match that PNG origin.
     const cropTop=scene.game?.renderer?.gl?320-40-260:40;
-    overlay=createEquipmentPreviewOverlay(geometry,baseline,mask,{reduceMotion,cropTop});
+    overlay=createEquipmentPreviewOverlay(geometry,baseline,mask,{reduceMotion,cropTop,weaponMaskUrl:image.src});
    }
    this.image.src=image.src;
    if(overlay){host.append(overlay);this.overlay=overlay;}

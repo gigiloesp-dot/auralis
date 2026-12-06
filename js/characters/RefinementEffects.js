@@ -1,3 +1,5 @@
+import {weaponRefinementAtlas,weaponRefinementFrame} from './WeaponRefinementArt.js';
+
 // One fixed-size vector buffer per visible equipment attachment. Only rebuild a
 // buffer when a rank changes; every animation frame is transform/alpha only.
 function stroke(g,width,color,alpha,...points){
@@ -88,11 +90,59 @@ export function refinementMotion(rank,kind,profile,side,key,t,out){
  return out;
 }
 export class RefinementEffects{
- constructor(scene){this.scene=scene;this.nodes={};}
- hide(key){this.nodes[key]?.node.setVisible(false);}
+ constructor(scene){
+  this.scene=scene;this.nodes={};
+  this.motionQuery=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+ }
+ hide(key){const v=this.nodes[key];v?.node.setVisible(false);v?.rear?.setVisible(false);}
+ placeWeapon(key,visual,parent,neighbor,x,y,angle,sx,sy,side,elapsed,profile){
+  let view=this.nodes[key],atlas=view?.rank===visual.rank&&view.profile===profile?view.atlas:
+   weaponRefinementAtlas(this.scene,visual,profile);
+  if(!atlas||!this.scene.add.image)return false;
+  const frame=this.motionQuery?.matches?4:weaponRefinementFrame(elapsed,key);
+  if(!view||!view.rear){
+   if(view)view.node.destroy();
+   const rear=this.scene.add.image(0,0,atlas.key,'0-'+frame),node=this.scene.add.image(0,0,atlas.key,'1-'+frame);
+   rear.setName?.('refinement-'+key+'-rear');node.setName?.('refinement-'+key);
+   view=this.nodes[key]={rear,node,frame,rank:0};
+  }
+  const {node,rear}=view;
+  if(view.atlas!==atlas){
+   if(view.atlas)view.atlas.users--;
+   atlas.users++;view.atlas=atlas;
+   node.setTexture(atlas.key,'1-'+frame);rear.setTexture(atlas.key,'0-'+frame);
+   view.frame=frame;
+  }else if(view.frame!==frame){
+   node.setFrame('1-'+frame);rear.setFrame('0-'+frame);view.frame=frame;
+  }
+  const anchor=neighbor?.parentContainer===parent?neighbor:null;
+  if(node.parentContainer!==parent||view.neighbor!==anchor){
+   node.parentContainer?.remove(node,false);rear.parentContainer?.remove(rear,false);
+   if(anchor&&parent.addAt){parent.addAt(rear,parent.getIndex(anchor));parent.addAt(node,parent.getIndex(anchor)+1);}
+   else{parent.add(rear);parent.add(node);}
+   view.neighbor=anchor;
+  }else if(anchor){
+   // Several equipment providers bring their sprite forward each pose.
+   // Preserve the rear → blade → front ordering without rebuilding art.
+   if(parent.getIndex(node)<parent.getIndex(anchor))parent.moveAbove?.(node,anchor);
+   if(parent.getIndex(rear)>parent.getIndex(anchor))parent.moveBelow?.(rear,anchor);
+  }
+  Object.assign(view,{rank:visual.rank,profile,angle,sx,sy,side,visual});
+  rear.setVisible(true).setPosition(x,y).setRotation(angle).setScale(sx,sy*side);
+  node.setVisible(true).setPosition(x,y).setRotation(angle).setScale(sx,sy*side);
+  return true;
+ }
  place(key,visual,parent,neighbor,x0,y0,x1,y1,thickness,elapsed,shape){
   if(!visual||!parent?.add||!Number.isFinite(x0+y0+x1+y1+thickness)){
    this.hide(key);return;
+  }
+  const profile=shape==='bow-positive'||shape==='bow-negative'?'bow':key==='shield'||key==='chest'?'rim':'spine';
+  const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),side=shape==='bow-negative'?-1:1;
+  const x=(x0+x1)/2,y=(y0+y1)/2,angle=Math.atan2(dy,dx),sx=Math.max(8,len)/31,sy=Math.max(3,thickness)/8.5;
+  if((visual.kind==='orbit-ribbon'||visual.kind==='branch-lightning')&&profile!=='rim'){
+   if(this.placeWeapon(key,visual,parent,neighbor,x,y,angle,sx,sy,side,elapsed,profile))return;
+   // Minimal vector fallback for non-DOM preview/test clients.
+   visual={...visual,kind:visual.rank<=8?'aura':visual.rank<=10?'vortex':'lightning'};
   }
   let view=this.nodes[key];
   if(!view){
@@ -106,15 +156,12 @@ export class RefinementEffects{
    if(neighbor?.parentContainer===parent&&parent.addAt)parent.addAt(node,parent.getIndex(neighbor)+1);
    else parent.add(node);
   }
-  const profile=shape==='bow-positive'||shape==='bow-negative'?'bow':key==='shield'||key==='chest'?'rim':'spine';
   if(view.rank!==visual.rank||view.profile!==profile){drawRefinementArt(node,visual,profile);view.rank=visual.rank;view.profile=profile;view.visual=visual;}
-  const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),side=shape==='bow-negative'?-1:1;
   const phase=refinementMotion(visual.rank,visual.kind,profile,side,key,elapsed,view.motion);
-  const x=(x0+x1)/2,y=(y0+y1)/2,angle=Math.atan2(dy,dx),sx=Math.max(8,len)/31,sy=Math.max(3,thickness)/8.5;
   view.angle=angle;view.sx=sx;view.sy=sy;view.side=side;
   node.setVisible(true).setPosition(x,y).setRotation(angle+phase.angle).setScale(sx*phase.sx,sy*phase.sy).setAlpha(phase.alpha);
  }
- destroy(){for(const key of Object.keys(this.nodes))this.nodes[key].node.destroy();this.nodes={};}
+ destroy(){for(const {node,rear,atlas} of Object.values(this.nodes)){node.destroy();rear?.destroy();if(atlas)atlas.users--;}this.nodes={};}
 }
 // Existing equipment draw nodes use local coordinates in already-scaled world
 // pixels. Retain their pose rotation/anchor and their front/back container.

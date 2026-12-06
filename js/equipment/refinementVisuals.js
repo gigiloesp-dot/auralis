@@ -20,10 +20,16 @@ const rankEffects = [
 ].map((effect,rank)=>effect&&Object.freeze({
  rank,color:effect[0],accent:effect[1],kind:effect[2]
 }));
+const weaponRanks=rankEffects.map((effect,rank)=>{
+ if(!effect)return null;
+ return Object.freeze({...effect,kind:rank<=10?'orbit-ribbon':'branch-lightning',
+  ...(rank===13?{color:0xff312e,accent:0xffc7ba}:{})});
+});
 export function refinementVisual(item){
  const rank=refinementRank(item);
  if(!rank)return null;
  const slot=itemDefinition(item)?.slot;
- if(slot==='weapon'||slot==='shield'||(slot==='chest'&&equipmentRarity(item)==='legendary'))return rankEffects[rank];
+ if(slot==='weapon')return weaponRanks[rank];
+ if(slot==='shield'||(slot==='chest'&&equipmentRarity(item)==='legendary'))return rankEffects[rank];
  return null;
 }

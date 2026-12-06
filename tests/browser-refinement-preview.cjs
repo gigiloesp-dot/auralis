@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {launchOptions,startServer}=require('./browserHarness.cjs');
 const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
-const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
+const classes=process.env.AURALIS_CLASSES?.split(',')||['warrior','archer','assassin','mage','paladin','cannoneer'];
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch({...launchOptions,args:[...launchOptions.args,'--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -35,6 +35,8 @@ const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
    const expected=['weapon',...(id==='mage'?[]:['chest']),...(['warrior','paladin'].includes(id)?['shield']:[]),...(id==='assassin'?['offHand']:[])].sort();
    assert.deepEqual((await glow.locator('[data-refinement-slot]').evaluateAll(nodes=>nodes.map(n=>n.dataset.refinementSlot))).sort(),expected);
    assert.equal(await panel.locator('.equipment-cell svg.equipment-refinement-overlay').count(),0);
+   assert.equal(await glow.locator('[data-refinement-slot=weapon] svg image').count(),1);
+   assert.equal(await glow.locator('[data-refinement-slot=weapon] animate[attributeName=viewBox]').count(),1);
    assert.ok(await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');return s.equipmentPanel.preview.resources===null;}),'no held render target between frames');
    const css=await frame.evaluate(n=>{const img=n.querySelector('img'),svg=n.querySelector('svg');return [img.offsetWidth,img.offsetHeight,svg.clientWidth,svg.clientHeight];});
    assert.deepEqual(css.slice(0,2),css.slice(2));

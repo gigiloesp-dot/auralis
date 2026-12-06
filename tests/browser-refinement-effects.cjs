@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const {launchOptions,startServer}=require('./browserHarness.cjs');
-const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
+const classes=process.env.AURALIS_CLASSES?.split(',')||['warrior','archer','assassin','mage','paladin','cannoneer'];
 (async()=>{
  const host=process.env.AURALIS_URL?null:await startServer();
  const browser=await chromium.launch({...launchOptions,args:[...launchOptions.args,'--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -27,7 +27,14 @@ const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
     let samples=0;const centres=new Set(),styles=new Set();
     function checkReady(rank){
      check(torch()?.visible&&nodes().weapon.rank===rank,'weapon effect absent or wrong rank '+rank);
-     check(torch().commandBuffer.length>0&&parent(torch(),r.root),'glow unparented or empty');
+     const v=nodes().weapon;
+     check(v.atlas&&v.rear.visible&&parent(torch(),r.root)&&parent(v.rear,r.root),'weapon atlas unparented or empty');
+     check(v.rear.parentContainer===torch().parentContainer&&v.rear.parentContainer.getIndex(v.rear)<torch().parentContainer.getIndex(torch()),'rear light misplaced');
+     check(v.atlas.frames===16,'unexpected frame count');
+     if(v.neighbor){
+      const layer=v.node.parentContainer;
+      check(layer.getIndex(v.rear)<layer.getIndex(v.neighbor)&&layer.getIndex(v.neighbor)<layer.getIndex(v.node),'not straddling actual weapon layer');
+     }
      check(get('chest')?.visible&&nodes().chest.rank===8,'legendary armor effect absent');
      check(!get('boots'),'unsupported boots emitted glow');
      if(id==='assassin')check(get('offHand')?.visible,'missing second dagger');
@@ -38,11 +45,10 @@ const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
       chest:{id:'chest_11',rarity:'legendary',refinement:8},boots:{id:'boots_11',rarity:'legendary',refinement:13}};
      if(id==='paladin')h.equipment.shield={id:tier?'shield_11':'paladinStarterShield',rarity:tier?'legendary':'common',refinement:10};
      pose('idle',0,0);checkReady(13);
-     const fx=torch(),beforeLen=fx.commandBuffer.length;
-     let clearCount=0;const saved=fx.clear;fx.clear=function(...args){clearCount++;return saved.apply(this,args);};
+     const fx=torch(),beforeTexture=fx.texture,rear=nodes().weapon.rear;
      for(let d=0;d<8;d++)for(const [state,m,j] of [['idle',0,0],['run',.45,0],['run',1,0],['attack',0,0],['attack',0,1],['attack',0,2],['hurt',0,0]]){
       pose(state,d,m,j);checkReady(13);
-      check(torch()===fx&&fx.commandBuffer.length===beforeLen,'recreated/repainted at runtime');
+      check(torch()===fx&&fx.texture===beforeTexture&&nodes().weapon.rear===rear,'recreated/repainted at runtime');
       check([fx.x,fx.y,fx.rotation,fx.scaleX,fx.scaleY].every(Number.isFinite),'non-finite transform');
       const p=fx.getWorldTransformMatrix().transformPoint(0,0,{});
       const b=r.root.getWorldTransformMatrix().transformPoint(0,0,{});
@@ -50,15 +56,17 @@ const classes=['warrior','archer','assassin','mage','paladin','cannoneer'];
       centres.add([Math.round(p.x-b.x),Math.round(p.y-b.y)].join(','));
       samples++;
      }
-     check(clearCount===0,'graphic rebuilt during direction or pose change');
-     fx.clear=saved;
+
     }
     if(id==='warrior')check(r.tierSword?.blade,'greatsword fitted art missing');
     for(let rank=1;rank<=13;rank++){
      h.equipment.weapon.refinement=rank;pose('idle',rank%8,0);checkReady(rank);
-     styles.add(JSON.stringify(torch().commandBuffer));
+     styles.add(torch().texture.key);
     }
     check(centres.size>=8&&styles.size===13,'motion and palettes are not distinct');
+    const beforeFrame=nodes().weapon.frame,stableAtlas=nodes().weapon.atlas;
+    for(let i=0;i<18;i++)pose('idle',0,0);
+    check(beforeFrame!==nodes().weapon.frame&&stableAtlas===nodes().weapon.atlas,'frame selection did not animate a shared atlas');
     h.equipment.chest.rarity='epic';delete h.equipment.weapon;delete h.equipment.shield;
     pose('run',0,1);
     check(!torch().visible&&!get('chest').visible&&!get('shield')?.visible&&!get('offHand')?.visible,'ghost glow after removal');
