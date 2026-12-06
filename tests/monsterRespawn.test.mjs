@@ -2,17 +2,17 @@ import {originalTask10Camps,assertActiveExpansion,FINAL_SPECIES} from './worldEx
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
-import {MONSTER_TYPES,monsterKind} from '../js/monsters/monsters.js';
+import {MONSTER_TYPES,MINI_BOSS_RESPAWN_MS,monsterKind} from '../js/monsters/monsters.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 
 const ordinaryTypes=Object.keys(MONSTER_TYPES).filter(type=>!MONSTER_TYPES[type].boss);
-function setup({type='forestWolf',respawnMs,playNow=0,heroData={},legacy=false}={}){
+function setup({type='forestWolf',bossType,respawnMs,playNow=0,heroData={},legacy=false}={}){
  const node=()=>{const o={visible:true,x:0,y:0};for(const name of ['setDepth','setOrigin','setScale','add','destroy','setRotation'])o[name]=()=>o;o.setVisible=v=>{o.visible=v;return o;};o.setPosition=(x,y)=>{o.x=x;o.y=y;return o;};return o;};
  const scene={playNow,axis:{x:0,y:0},obstacles:[],add:Object.fromEntries(['ellipse','container','triangle','circle','rectangle','text'].map(n=>[n,node])),tweens:{add(){}}};
  const hero=createCharacter({classId:'warrior',level:42,region:'test',x:2000,y:2000,...heroData});hero.hp=hero.maxHp=100000;
- const content=legacy?null:{id:'respawn',camps:[{id:'camp',x:2310,y:2000,radius:110,spawns:[{id:'mob',type,x:2310,y:2000,respawnMs}]}],bosses:[],towns:[]};
+ const content=legacy?null:{id:'respawn',camps:[{id:'camp',x:2310,y:2000,radius:110,spawns:[{id:'mob',type,bossType,x:2310,y:2000,respawnMs}]}],bosses:[],towns:[]};
  const system=new MonsterSystem(scene,hero,()=>{},content);return {scene,hero,system,m:system.monsters[0]};
 }
 function withWall(run){const original=Date.now;let wall=1000000;Date.now=()=>wall;try{run(value=>{wall=value;});}finally{Date.now=original;}}
@@ -95,4 +95,26 @@ test('pausing the scene clock does not extend the absolute thirty-second wall de
  const {system,m}=setup({playNow:1000});system.hit(m,999999,1000);
  setWall(1029999);system.update(1000,0);assert.equal(m.alive,false);
  setWall(1030000);system.update(1000,0);assert.equal(m.alive,true);system.destroy();
+}));
+
+test('authored outdoor minibosses use six minutes without changing other bosses',()=>{
+ for(const region of ['forest','north','ancient','desert']){
+  const content=getRegionContent(region),minis=content.bosses.filter(b=>b.bossType==='mini');
+  assert.ok(minis.length,region);
+  for(const b of minis)assert.equal(monsterKind(b).respawnMs,MINI_BOSS_RESPAWN_MS,b.id);
+  for(const b of content.bosses.filter(b=>b.bossType!=='mini'))assert.equal(monsterKind(b).respawnMs,b.respawnMs||2400000,b.id);
+ }
+ assert.equal(monsterKind({type:'forestWolf',bossType:'dungeon',farmCatacomb:true}).respawnMs,1800000);
+});
+
+test('outdoor miniboss cooldown is exactly six wall minutes even after restoring an older forty-minute record',()=>withWall(setWall=>{
+ const first=setup({bossType:'mini',respawnMs:2400000});
+ first.system.hit(first.m,999999,0);
+ assert.equal(first.hero.worldState.monsters[first.m.key].deadUntil,1360000);
+ first.system.destroy();
+ const restored=setup({bossType:'mini',respawnMs:2400000,heroData:{worldState:{monsters:{'respawn:mob':{killedAt:1000000,deadUntil:3400000,hp:0}}}}});
+ assert.equal(restored.m.respawnAt,1360000);
+ setWall(1359999);restored.system.update(9000,0);assert.equal(restored.m.alive,false);
+ setWall(1360000);restored.system.update(9000,0);assert.equal(restored.m.alive,true);
+ restored.system.destroy();
 }));

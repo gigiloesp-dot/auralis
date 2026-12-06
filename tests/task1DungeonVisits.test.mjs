@@ -9,7 +9,7 @@ import {DungeonExitPortal} from '../js/dungeons/DungeonExitPortal.js';
 
 const restore=hero=>createCharacter(Save.normalize(JSON.parse(JSON.stringify(hero))));
 const heroAt=d=>createCharacter({classId:'warrior',level:Math.max(42,d.level),region:d.region,x:d.x,y:d.y});
-const enter=(hero,d,difficulty)=>{const result=enterDungeon(hero,d.id,difficulty);assert.equal(result.ok,true);Object.assign(hero,result.destination);return result.content;};
+const enter=(hero,d,difficulty,now)=>{const result=enterDungeon(hero,d.id,difficulty,now);assert.equal(result.ok,true);Object.assign(hero,result.destination);return result.content;};
 
 test('all 51 dungeon visits preserve ordinary deaths through time, streamed reconstruction and save migration; only re-entry resets them',()=>{
  for(const d of DUNGEONS)for(const difficulty of Object.keys(DIFFICULTIES)){
@@ -117,4 +117,25 @@ test('portal requires a deliberate nearby interaction and never grants rewards i
  assert.equal(portal.tryUse().ok,false);assert.equal(leaves,0);
  Object.assign(hero,{x:state.x,y:state.y});assert.equal(portal.tryUse().ok,true);assert.equal(leaves,1);
  assert.equal(hero.gold,gold);assert.equal(portal.tryUse().ok,false);assert.equal(leaves,1);
+});
+
+test('all dungeon tiers keep only killed mobs on early re-entry, then start a full new run after the last boss deadline',()=>{
+ const now=1000000;
+ for(const d of DUNGEONS)for(const difficulty of Object.keys(DIFFICULTIES)){
+  let hero=heroAt(d),content=enter(hero,d,difficulty,now);
+  const [killed,living]=content.camps[0].spawns;
+  recordDungeonMinionKill(hero,content,killed.id,now+1);
+  for(const [i,b] of content.bosses.entries())assert.equal(recordDungeonBossKill(hero,d.id,difficulty,b.id,now+10+i*20).ok,true);
+  const lastBoss=content.bosses.at(-1),ready=dungeonBossReadyAt(hero,content,lastBoss.id),gold=hero.gold;
+  Object.assign(hero,leaveDungeon(hero).destination);hero=restore(hero);
+  content=enter(hero,d,difficulty,ready-1);
+  assert.equal(dungeonMonsterState(hero,content,killed,ready-1).visitKilled,true);
+  assert.equal(dungeonMonsterState(hero,content,living,ready-1),undefined);
+  assert.equal(dungeonMonsterState(hero,content,lastBoss,ready-1).deadUntil,ready);
+  assert.equal(hero.gold,gold);
+  Object.assign(hero,leaveDungeon(hero).destination);
+  content=enter(hero,d,difficulty,ready);
+  assert.equal(dungeonMonsterState(hero,content,killed,ready),undefined);
+  for(const b of content.bosses)assert.ok(dungeonMonsterState(hero,content,b,ready)?.deadUntil<=ready);
+ }
 });

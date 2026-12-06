@@ -1,6 +1,6 @@
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,createDungeonContent} from './dungeonData.js';
 import {grantXp} from '../systems/progression.js';
-import {newDungeonVisit,clearDungeonMinionStates,dungeonBossReadyAt,recordDungeonVisitBossKill,restoredDungeonContent} from './dungeonSession.js';
+import {beginDungeonVisit,dungeonBossReadyAt,recordDungeonVisitBossKill,restoredDungeonContent} from './dungeonSession.js';
 export {ensureDungeonVisit,dungeonMonsterState,recordDungeonMinionKill,dungeonExitPortalState,DUNGEON_VISIT_DEAD_UNTIL} from './dungeonSession.js';
 export {DUNGEONS,DIFFICULTIES,dungeonDefinition,createDungeonContent};
 export const DUNGEON_RESPAWN_MS=3600000;
@@ -13,11 +13,10 @@ export function canEnterDungeon(hero,id,difficulty='easy'){
  if(hero.region!==d.region||Math.hypot(hero.x-d.x,hero.y-d.y)>160)return {ok:false,reason:'distance'};
  return {ok:true};
 }
-export function enterDungeon(hero,id,difficulty='easy'){
+export function enterDungeon(hero,id,difficulty='easy',now=Date.now()){
  const checked=canEnterDungeon(hero,id,difficulty);if(!checked.ok)return checked;
  const d=dungeonDefinition(id),content=createDungeonContent(id,difficulty),returnLocation=outsideEntrance(d);
- clearDungeonMinionStates(hero,content);
- hero.dungeonSession=newDungeonVisit(content,returnLocation);hero.returnLocation={...returnLocation};
+ hero.dungeonSession=beginDungeonVisit(hero,content,returnLocation,now);hero.returnLocation={...returnLocation};
  return {ok:true,content,destination:{region:content.id,...content.entry}};
 }
 export function leaveDungeon(hero){

@@ -32,7 +32,7 @@ import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
 import {rollFarmCatacombPotions} from './loot.js';
 import {isMonsterStunned} from '../combat/monsterStun.js';
 import {equipmentStats} from '../equipment/items.js';
-import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,monsterKind,encounterHpFactor,applyEncounterBalance} from './monsters.js';
+import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,MINI_BOSS_RESPAWN_MS,monsterKind,encounterHpFactor,applyEncounterBalance} from './monsters.js';
 import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
 import {createMonsterAnimation,markMonsterAnimationAttack,resetMonsterAnimation,monsterDeathDuration,paintMonsterAnimation} from './monsterAnimation.js';
@@ -88,6 +88,12 @@ export class MonsterSystem{
   // thirty-second interval when restored. World boss timestamps are untouched.
   if(!this.content?.dungeon&&!kind.boss&&Number.isFinite(saved?.killedAt)&&saved.killedAt>0&&saved.deadUntil>0){
    const deadUntil=Math.max(saved.deadUntil,saved.killedAt+ORDINARY_RESPAWN_MS);if(deadUntil!==saved.deadUntil){saved={...saved,deadUntil};this.hero.worldState.monsters[key]=saved;}
+  }
+  // Existing saves keep their actual kill time, not the obsolete forty-minute
+  // deadline. This also applies if the miniboss was killed before this patch.
+  if(!this.content?.dungeon&&!kind.farmCatacomb&&kind.bossType==='mini'&&saved?.deadUntil>0&&Number.isFinite(saved?.killedAt)&&saved.killedAt>=0){
+   const deadUntil=saved.killedAt+MINI_BOSS_RESPAWN_MS;
+   if(deadUntil!==saved.deadUntil)this.hero.worldState.monsters[key]=saved={...saved,deadUntil};
   }
   const point=this.view(x,y),depth=this.depth(x,y);
   const shadow=this.scene.add.ellipse(point.x,point.y+5,38,13,0x0b1d12,.35).setDepth(depth-1),body=this.scene.add.container(point.x,point.y).setDepth(depth);

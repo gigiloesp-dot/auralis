@@ -2,6 +2,7 @@ import {createAur203MonsterTypes} from './aur203Species.js';
 import {speciesTraits} from './speciesRuntime.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 export const ORDINARY_RESPAWN_MS=30000;
+export const MINI_BOSS_RESPAWN_MS=6*60*1000;
 export const FARM_CATACOMB_MOB_RESPAWN_MS=240000;
 export const FARM_CATACOMB_BOSS_RESPAWN_MS=1800000;
 export const MONSTER_STATES=Object.freeze(['idle','patrol','chase','attack','return','dead']);
@@ -30,7 +31,7 @@ const BASE_MONSTER_TYPES=Object.freeze({
  fallenKnight:mechanics('skeleton','fighter',{name:'Падший рыцарь',names:{ru:'Падший рыцарь',en:'Fallen knight',es:'Caballero caído'},level:36,hp:545,attack:58,xp:304,gold:40,speed:73,loot:'skeleton',defense:32}),
  ancientGargoyle:mechanics('gargoyle','gargoyle',{name:'Древняя горгулья',names:{ru:'Древняя горгулья',en:'Ancient gargoyle',es:'Gárgola antigua'},level:38,hp:520,attack:61,xp:330,gold:43,speed:99,loot:'gargoyle',defense:26}),
  voidElemental:mechanics('elemental','elemental',{name:'Стихия пустоты',names:{ru:'Стихия пустоты',en:'Void elemental',es:'Elemental del vacío'},level:40,hp:500,attack:67,xp:360,gold:46,speed:88,loot:'elemental',defense:15,magicDefense:35,magic:true}),
- forestGuardian:mechanics('treant','heavy',{ name:'Страж чащи · мини-босс',names:{ru:'Страж чащи · мини-босс',en:'Grove guardian · miniboss',es:'Guardián del bosque · minijefe'},level:5,hp:750,attack:20,xp:160,gold:70,speed:55,loot:'guardian',boss:true,respawnMs:2400000})
+ forestGuardian:mechanics('treant','heavy',{ name:'Страж чащи · мини-босс',names:{ru:'Страж чащи · мини-босс',en:'Grove guardian · miniboss',es:'Guardián del bosque · minijefe'},level:5,hp:750,attack:20,xp:160,gold:70,speed:55,loot:'guardian',boss:true,bossType:'mini',respawnMs:MINI_BOSS_RESPAWN_MS})
 });
 export const MONSTER_TYPES=Object.freeze({...BASE_MONSTER_TYPES,...createAur203MonsterTypes(BASE_MONSTER_TYPES)});
 export const MONSTER_CAMPS=Object.freeze([
@@ -70,6 +71,7 @@ export function monsterKind(descriptor){
   respawnMs:boss?(descriptor.respawnMs||2400000):Math.max(ORDINARY_RESPAWN_MS,Number.isFinite(descriptor.respawnMs)?descriptor.respawnMs:ORDINARY_RESPAWN_MS)};
  for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
  const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
+ if(tuned.bossType==='mini'&&!descriptor.dungeonId)tuned.respawnMs=MINI_BOSS_RESPAWN_MS;
  if(descriptor.farmCatacomb===true){
   tuned.farmCatacomb=true;
   tuned.respawnMs=boss?FARM_CATACOMB_BOSS_RESPAWN_MS:FARM_CATACOMB_MOB_RESPAWN_MS;

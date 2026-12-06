@@ -11,15 +11,14 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
   const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(host.url);
-  await page.getByRole('button',{name:'Продолжить',exact:true}).click();
-  await page.getByRole('button',{name:'Создать персонажа',exact:true}).first().click();
+  await page.locator('[data-menu-action=new]').tap();
   await page.locator('input').fill('Task1Dungeon');
   await page.getByRole('button',{name:'Начать приключение',exact:true}).click();
   await page.waitForFunction(()=>Auralis.game.scene.getScene('world')?.hero?.name==='Task1Dungeon');
-  const variants=await page.evaluate(async regionFilter=>{
+  const variants=await page.evaluate(async ({regionFilter,dungeonFilter,modeFilter})=>{
    const {DUNGEONS,DIFFICULTIES}=await import('/js/dungeons/dungeonSystem.js');
-   return DUNGEONS.filter(d=>!regionFilter||d.region===regionFilter).flatMap(d=>Object.keys(DIFFICULTIES).map(difficulty=>({...d,difficulty})));
-  },process.env.AURALIS_DUNGEON_REGION||null);
+   return DUNGEONS.filter(d=>(!regionFilter||d.region===regionFilter)&&(!dungeonFilter||d.id===dungeonFilter)).flatMap(d=>Object.keys(DIFFICULTIES).filter(mode=>!modeFilter||mode===modeFilter).map(difficulty=>({...d,difficulty})));
+  },{regionFilter:process.env.AURALIS_DUNGEON_REGION,dungeonFilter:process.env.AURALIS_DUNGEON_ID,modeFilter:process.env.AURALIS_DUNGEON_DIFFICULTY});
   const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const moveFixture=async point=>{
    await page.evaluate(point=>{
@@ -103,7 +102,7 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
    await page.evaluate(variant=>{const s=Auralis.game.scene.getScene('world');const result=s.enterDungeon(variant.id,variant.difficulty);if(!result.ok)throw Error(result.reason);},variant);
    assert.notEqual(await page.evaluate(()=>Auralis.game.scene.getScene('world').hero.dungeonSession.visitId),entered.visit);
    await moveFixture(entered.minion);
-   assert.equal(await page.evaluate(id=>Auralis.game.scene.getScene('world').monsters.monsters.find(m=>m.id===id)?.alive,entered.minion.id),true,'new visit creates fresh ordinary monsters');
+   assert.equal(await page.evaluate(id=>Auralis.game.scene.getScene('world').monsters.monsters.find(m=>m.id===id)?.alive,entered.minion.id),false,'early re-entry preserves killed ordinary monsters during boss cooldown');
    assert.equal(await page.evaluate(()=>!!Auralis.game.scene.getScene('world').exitPortal.root),false,'re-entry never inherits the old portal');
    for(const boss of entered.bosses){
     await moveFixture(boss);
@@ -112,7 +111,21 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
    const exit=await page.evaluate(()=>({...Auralis.game.scene.getScene('world').regionContent.exit}));await moveFixture(exit);
    await page.getByRole('button',{name:'Покинуть подземелье',exact:true}).click();
    assert.equal(await page.evaluate(()=>Auralis.game.scene.getScene('world').hero.region),variant.region,'normal exit remains available');
-   console.log('PASS visit minion death/unload/time, boss hour timer, voluntary glowing portal/touch, reward and fresh re-entry',variant.id,variant.difficulty);
+   const readyAt=Math.max(...Object.values(completion.timers));
+   await page.evaluate(({variant,readyAt})=>{
+    const s=Auralis.game.scene.getScene('world'),real=window.__task1RealDateNow??Date.now;
+    window.__task1RealDateNow=real;
+    const jump=readyAt-real()+2000;Date.now=()=>real()+jump;
+    const result=s.enterDungeon(variant.id,variant.difficulty);if(!result.ok)throw Error(result.reason);
+   },{variant,readyAt});
+   await moveFixture(entered.minion);
+   assert.equal(await page.evaluate(id=>Auralis.game.scene.getScene('world').monsters.monsters.find(m=>m.id===id)?.alive,entered.minion.id),true,'after cooldown the same mob starts a fresh run');
+   for(const boss of entered.bosses){
+    await moveFixture(boss);
+    assert.equal(await page.evaluate(id=>Auralis.game.scene.getScene('world').monsters.monsters.find(m=>m.id===id)?.alive,boss.id),true,'boss also returns in fresh run');
+   }
+   await page.evaluate(()=>Auralis.game.scene.getScene('world').leaveDungeon());
+   console.log('PASS isolated deaths, voluntary exit, re-entry during cooldown and same difficulty reset after expiry',variant.id,variant.difficulty);
   }
   assert.deepEqual(errors,[]);await page.screenshot({path:root+'/work/browser/task1-dungeons.png'});
   console.log('PASS all '+variants.length+' task1 dungeon variants and actual in-dungeon reloads; no JavaScript errors');

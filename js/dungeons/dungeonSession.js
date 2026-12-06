@@ -32,6 +32,19 @@ export function ensureDungeonVisit(hero,content){
  prepared.set(session,{contentId:content.id,minions,bosses});
  return session;
 }
+// A return during a boss cooldown is a continuation of this difficulty's
+// combat state, not a way to farm freshly spawned minions in cleared rooms.
+export function beginDungeonVisit(hero,content,returnLocation,now=Date.now()){
+ const visit=newDungeonVisit(content,returnLocation);
+ if(content.bosses.some(b=>dungeonBossReadyAt(hero,content,b.id)>now)){
+  const records=hero.worldState?.monsters;
+  for(const camp of content.camps)for(const d of camp.spawns){
+   const saved=records?.[content.id+':'+d.id];
+   if(validTime(saved?.killedAt)&&saved?.deadUntil>0)visit.killedMinions.push(d.id);
+  }
+ }else clearDungeonMinionStates(hero,content);
+ return visit;
+}
 export function clearDungeonMinionStates(hero,content){
  if(!hero?.worldState?.monsters)return;
  for(const camp of content.camps)for(const descriptor of camp.spawns)delete hero.worldState.monsters[content.id+':'+descriptor.id];
