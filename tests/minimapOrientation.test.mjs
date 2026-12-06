@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Minimap,minimapBearing,minimapPoint} from '../js/ui/Minimap.js';
+import {MinimapTerrain} from '../js/ui/MinimapTerrain.js';
 import {MapPanel} from '../js/ui/MapPanel.js';
 import {mapPlayerBearing} from '../js/world/mapPresentation.js';
 import {makeMapProjection} from '../js/ui/RegionMapArt.js';
@@ -32,13 +33,18 @@ test('all eight joystick directions share minimap orientation and match the came
 function recordDraw(scene,clientWidth=120,clientHeight=120){
  let path=[];
  const draw={fills:[],strokes:[],rotations:[],scales:[],clips:[]};
- const context={clearRect(){},save(){},restore(){},clip(){draw.clips.push(path);},fillRect(){},
+ const context={clearRect(){},resetTransform(){},save(){},restore(){},ellipse(){},createRadialGradient(){return {addColorStop(){}};},clip(){draw.clips.push(path);},fillRect(){},
   beginPath(){path=[];},closePath(){},arc(x,y,r){path.push({x,y,r});},
   moveTo(x,y){path.push({x,y});},lineTo(x,y){path.push({x,y});},
   fill(){draw.fills.push({style:this.fillStyle,path});},stroke(){draw.strokes.push({style:this.strokeStyle,path});},
   translate(){},scale(x,y){draw.scales.push({x,y});},rotate(a){draw.rotations.push(a);},strokeText(){},fillText(){}};
  const canvas={dataset:{},clientWidth,clientHeight,setAttribute(){}};
- Minimap.prototype.update.call({scene,canvas,context});
+ const terrain={bitmap:null,draw(_c,content,hero,aspect){
+  if(content.dungeon)return false;
+  MinimapTerrain.prototype.rebuild.call({scene,context,canvas:{width:352,height:352},bitmap:null,rebuilds:0},content,{...hero,aspect});
+  return true;
+ }};
+ Minimap.prototype.update.call({scene,canvas,context,terrain});
  return {canvas,...draw};
 }
 
@@ -54,11 +60,13 @@ test('outdoor water, roads, bridges, dungeon pins and nearby enemies use the sha
  samePoint(pin,{x:48,y:60});
  samePoint(draw.fills.find(o=>o.style==='#e17d65').path[0],minimapPoint(enemy,origin));
  assert.deepEqual(JSON.parse(draw.canvas.dataset.monsterIds),[enemy.id]);
- const water=channelOutline(content,Math.max(0,origin.y-1500),Math.min(content.height,origin.y+1500),32,8);
- samePoint(draw.fills.find(o=>o.style==='#4b8cad').path[0],minimapPoint(water[0],origin));
- const roadStroke=draw.strokes.find(o=>o.style==='#ffe1a0').path;
- samePoint(roadStroke[0],minimapPoint(road.from,origin));
- samePoint(roadStroke[1],minimapPoint(road.to,origin));
+ const water=channelOutline(content,Math.max(0,origin.y-2070),Math.min(content.height,origin.y+2070),32,8);
+ // The cached landscape is 28 logical pixels larger on all sides.
+ const patchPoint=p=>{const q=minimapPoint(p,origin);return {x:q.x+28,y:q.y+28};};
+ samePoint(draw.fills.find(o=>o.style==='#396879').path[0],patchPoint(water[0]));
+ const roadArcs=draw.fills.find(o=>o.style==='#dcc59e').path.filter(p=>p.r);
+ samePoint(roadArcs[0],patchPoint(road.to));
+ samePoint(roadArcs[1],patchPoint(road.from));
  const bridge=bridgeLayout(content)[0];
  assert.ok(bridge);
  close(draw.rotations[0],minimapBearing(bridge.ux,bridge.uy));
