@@ -1,14 +1,15 @@
 // Deterministic encounter simulation. All time is the scene's paused game clock,
 // never Date.now(). Balance numbers below are technical proposals for playtesting;
-// this module does not claim a measured30-minute kill time or change HP/rewards.
+// the target still requires manual playtesting.
 // Integration must bypass ordinary monster abilities/boss windups for this boss.
 // Call cancelStoneGiantEncounter on death, unload, disengagement and scene teardown.
 export const STONE_GIANT_RULES=Object.freeze({
  introMs:1200,phaseTransitionMs:1900,recoveryMs:650,maxStalledTickMs:2500,
+ contactDamageMultiplier:.45,interruptResistanceMs:12500,
  maxParticipants:16,maxProjectileLeases:8,collisionRadius:48,leashRadius:300,targetLeashExtra:260,
  names:Object.freeze({ru:Object.freeze(['Пробуждение камня','Раскол земли','Гнев древнего']),en:Object.freeze(['Stone awakening','Earth fracture','Ancient wrath']),es:Object.freeze(['Despertar de piedra','Fractura de la tierra','Ira ancestral'])})
 });
-export const STONE_GIANT_BALANCE_TARGET=Object.freeze({soloDurationMs:1800000,classes:6,verified:false,note:'Target only: HP,actual rotations,potions and avoidance require six-class runtime calibration.'});
+export const STONE_GIANT_BALANCE_TARGET=Object.freeze({soloDurationMs:1800000,classes:6,verified:false,note:'Six-class engine benchmark; actual player-average duration is not verified.'});
 const patterns=Object.freeze({1:Object.freeze(['hammer','boulders','sweep','quake']),2:Object.freeze(['faultLines','charge','boulders','quake','sweep']),3:Object.freeze(['doubleQuake','rockfall','charge','faultLines','boulders'])});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),finite=n=>Number.isFinite(n),point=p=>({x:p.x,y:p.y}),visible=(c,a,b)=>!c.canSee||c.canSee(a,b),angleBetween=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 export function stoneGiantPhase(monster){const max=Number(monster.maxHp||monster.kind?.hp)||1,ratio=Math.max(0,Number(monster.hp)||0)/max;return ratio<=1/3?3:ratio<=2/3?2:1;}
@@ -24,7 +25,7 @@ function participants(c){
  const m=c.monster,home={x:m.homeX??m.x,y:m.homeY??m.y},limit=(c.leashRadius||STONE_GIANT_RULES.leashRadius)+STONE_GIANT_RULES.targetLeashExtra,seen=new Set();
  return (c.participants??(c.hero?[c.hero]:[])).filter(p=>p&&finite(p.x)&&finite(p.y)&&p.hp>0&&!p.safe&&distance(home,p)<=limit).map(p=>({participant:p,id:String(p.id||'solo')})).filter(p=>{if(seen.has(p.id))return false;seen.add(p.id);return true;}).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,STONE_GIANT_RULES.maxParticipants);
 }
-function newState(m,now){m.giantEncounterSerial=(m.giantEncounterSerial||0)+1;return {id:String(m.id||m.key||'stone-giant')+':giant:'+m.giantEncounterSerial,phase:stoneGiantPhase(m),sequence:0,nextAt:now+STONE_GIANT_RULES.introMs,lastNow:now,pausedAt:null,attack:null,projectiles:[]};}
+function newState(m,now){m.giantEncounterSerial=(m.giantEncounterSerial||0)+1;return {id:String(m.id||m.key||'stone-giant')+':giant:'+m.giantEncounterSerial,phase:stoneGiantPhase(m),sequence:0,interruptReadyAt:now,nextAt:now+STONE_GIANT_RULES.introMs,lastNow:now,pausedAt:null,attack:null,projectiles:[]};}
 const circle=(x,y,radius)=>({shape:'circle',x,y,radius}),ring=(origin,innerRadius,radius)=>({shape:'ring',...origin,innerRadius,radius}),cone=(origin,angle,radius,arc)=>({shape:'cone',...origin,angle,radius,arc}),line=(origin,angle,length,width)=>({shape:'line',...origin,toX:origin.x+Math.cos(angle)*length,toY:origin.y+Math.sin(angle)*length,width,radius:length});
 function inside(p,g){
  const d=distance(p,g);if(g.shape==='circle')return d<=g.radius;
@@ -83,16 +84,22 @@ export function tickStoneGiantEncounter(context){
  if(state&&now<state.lastNow){cancelStoneGiantEncounter(m,c,'clock-reset');state=null;}
  if(!state){state=m.giantEncounter=newState(m,now);c.onPhase?.({phase:state.phase,previous:0,names:Object.fromEntries(Object.entries(STONE_GIANT_RULES.names).map(([lang,names])=>[lang,names[state.phase-1]])),encounterId:state.id});}
  if(c.paused){state.pausedAt??=now;return {busy:!!state.attack,paused:true,phase:state.phase};}
- if(state.pausedAt!==null){const delta=Math.max(0,now-state.pausedAt);state.nextAt+=delta;for(const event of state.attack?.events||[])event.at+=delta;for(const p of state.projectiles)p.expiresAt+=delta;state.lastNow=now;state.pausedAt=null;}
+ if(state.pausedAt!==null){const delta=Math.max(0,now-state.pausedAt);state.nextAt+=delta;state.interruptReadyAt+=delta;for(const event of state.attack?.events||[])event.at+=delta;for(const p of state.projectiles)p.expiresAt+=delta;state.lastNow=now;state.pausedAt=null;}
  const all=participants(c).filter(p=>visible(c,m,p.participant));if(!all.length){cancelStoneGiantEncounter(m,c,'target');return {busy:false,reason:'target'};}
- if(now<(m.rootUntil||0)||now<(m.stunUntil||0)){clearAttack(state);state.nextAt=Math.max(state.nextAt,Math.max(m.rootUntil||0,m.stunUntil||0)+350);state.lastNow=now;return {busy:false,phase:state.phase,reason:'controlled'};}
+ // Roots and stuns still affect movement, but chained crowd control no longer
+ // suppresses every telegraph. A clean interrupted windup earns a real opening.
+ const controlledUntil=Math.max(m.rootUntil||0,m.stunUntil||0);
+ if(now<controlledUntil&&now>=state.interruptReadyAt){
+  if(state.attack){clearAttack(state);state.interruptReadyAt=now+STONE_GIANT_RULES.interruptResistanceMs;}
+  state.nextAt=Math.max(state.nextAt,controlledUntil+350);state.lastNow=now;return {busy:false,phase:state.phase,reason:'controlled'};
+ }
  const phase=Math.max(state.phase,stoneGiantPhase(m));
  if(phase!==state.phase){const previous=state.phase;clearAttack(state);for(const p of state.projectiles)retireProjectile(c,p);c.clearProjectiles?.(m,state.id);state.projectiles.length=0;state.phase=phase;state.sequence=0;state.nextAt=now+STONE_GIANT_RULES.phaseTransitionMs;c.onPhase?.({phase,previous,names:Object.fromEntries(Object.entries(STONE_GIANT_RULES.names).map(([lang,names])=>[lang,names[phase-1]])),encounterId:state.id});}
  for(const p of [...state.projectiles])if(now>=p.expiresAt){retireProjectile(c,p);state.projectiles.splice(state.projectiles.indexOf(p),1);}
  if(state.attack&&now-state.lastNow>STONE_GIANT_RULES.maxStalledTickMs){clearAttack(state);state.nextAt=now+STONE_GIANT_RULES.introMs;state.lastNow=now;return {busy:false,phase:state.phase,reason:'stalled'};}
  state.lastNow=now;
  if(state.attack){const attack=state.attack,due=attack.events.find(e=>!e.fired&&now>=e.at);if(due){fire(c,state,attack,due,all,now);if(attack.events.every(e=>e.fired)){state.attack=null;state.nextAt=Math.max(state.nextAt,now+STONE_GIANT_RULES.recoveryMs);}return {busy:!!state.attack,phase:state.phase,ability:attack.name,fired:attack.name,targetId:attack.targetId};}return {busy:true,phase:state.phase,ability:attack.name,targetId:attack.targetId};}
- if(now<state.nextAt||m.windup||now<(m.rootUntil||0)||now<(m.stunUntil||0))return {busy:false,phase:state.phase};
+ if(now<state.nextAt||m.windup)return {busy:false,phase:state.phase};
  const target=all[state.sequence%all.length],pattern=patterns[state.phase],proposed=pattern[state.sequence%pattern.length],name=distance(m,target.participant)>rangeFor(proposed)?'boulders':proposed;
  if(distance(m,target.participant)>rangeFor(name))return {busy:false,phase:state.phase,reason:'range'};
  state.sequence++;const attack=state.attack=attackPlan(name,m,target,state.phase,all);state.nextAt=now+attack.windup+Math.max(...attack.events.map(e=>e.offset))+attack.cooldown;warn(c,state,attack,now);return {busy:true,phase:state.phase,ability:name,targetId:target.id};

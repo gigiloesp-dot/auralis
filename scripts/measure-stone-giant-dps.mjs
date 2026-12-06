@@ -16,7 +16,7 @@ import {grantXp,xpForNextLevel} from '../js/systems/progression.js';
 import {allocateAttribute,derivedAttributes} from '../js/systems/attributes.js';
 import {ITEM_DEFS,addItem,equipItem,equipmentStats} from '../js/equipment/items.js';
 import {EQUIPMENT_SLOTS,canEquip} from '../js/equipment/armor.js';
-import {getSkills,learnSkill} from '../js/skills/skillData.js';
+import {getSkills,getRankedPassives,learnSkill} from '../js/skills/skillData.js';
 import {assignSkillSlot} from '../js/skills/skillSlots.js';
 import {combatSpec,skillEffect} from '../js/combat/skillRuntime.js';
 import {AttackCycle,attackIntervalMs} from '../js/combat/attackTiming.js';
@@ -34,32 +34,34 @@ const WALL_BASE=1700000000000,DUMMY_MAX_HP=1e12;
 const round=(n,places=3)=>Math.round(n*10**places)/10**places;
 const rngFor=seed=>{let state=seed>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};};
 
-export function calibrationHero(classId,{attributeAllocation,skillSlotIndices}={}){
+export function calibrationHero(classId,{attributeAllocation,skillSlotIndices,gearLevel=42,potions={hp:10,mp:5},selectedOnly=false}={}){
  assert.ok(CLASSES.includes(classId));
- const hero=createCharacter({classId,region:'desert',x:1000,y:1000,potions:{hp:10,mp:5}});
+ const hero=createCharacter({classId,region:'desert',x:1000,y:1000,potions:{...potions}});
  for(let i=0;i<55;i++)assert.equal(grantXp(hero,xpForNextLevel(hero.level)),true);
  assert.equal(hero.level,56);assert.equal(hero.skillPoints,110);assert.equal(hero.attributePoints,165);
  const allocation=attributeAllocation||{[PRIMARY[classId]]:110,endurance:55};assert.equal(Object.values(allocation).reduce((sum,n)=>sum+n,0),165);
  for(const [key,points]of Object.entries(allocation)){assert.ok(Object.hasOwn(hero.stats,key)&&Number.isInteger(points)&&points>=0);for(let i=0;i<points;i++)assert.equal(allocateAttribute(hero,key),true);}
- for(const skill of getSkills(classId))for(let rank=0;rank<5;rank++)assert.equal(learnSkill(hero,skill.id),true);
- const slots=skillSlotIndices||SLOTS[classId];assert.ok(slots.length<=4&&new Set(slots).size===slots.length);for(const [i,index]of slots.entries())assert.equal(assignSkillSlot(hero,classId+'_'+index,i+1),true);
+ const slots=skillSlotIndices||SLOTS[classId];
+ for(const skill of [...getSkills(classId).filter(skill=>selectedOnly?slots.includes(skill.index):skill.index<5),...(selectedOnly?getRankedPassives(classId):[])])for(let rank=0;rank<5;rank++)assert.equal(learnSkill(hero,skill.id),true);
+ assert.ok(slots.length<=4&&new Set(slots).size===slots.length);for(const [i,index]of slots.entries())assert.equal(assignSkillSlot(hero,classId+'_'+index,i+1),true);
  for(const slot of EQUIPMENT_SLOTS){
-  const candidate=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot===slot&&d.level<=42&&canEquip(d,hero)).sort((a,b)=>b[1].level-a[1].level||a[0].localeCompare(b[0]))[0];
+  const candidate=Object.entries(ITEM_DEFS).filter(([,d])=>d.slot===slot&&d.level<=gearLevel&&canEquip(d,hero)).sort((a,b)=>b[1].level-a[1].level||a[0].localeCompare(b[0]))[0];
   if(!candidate)continue;
-  assert.equal(addItem(hero,{id:candidate[0],rarity:'rare',quantity:1}),true);
+  assert.equal(addItem(hero,{id:candidate[0],rarity:selectedOnly?'epic':'rare',quantity:1}),true);
   assert.equal(equipItem(hero,hero.inventory.length-1).ok,true);
+  if(selectedOnly&&slot==='ring'){assert.equal(addItem(hero,{id:candidate[0],rarity:'epic',quantity:1}),true);assert.equal(equipItem(hero,hero.inventory.length-1).ok,true);}
  }
  return hero;
 }
 
 function sceneMock(){
  const node=()=>{const n={visible:true,x:0,y:0,list:[]};
-  for(const key of ['setDepth','setOrigin','setScale','setRotation','setTint','clearTint'])n[key]=()=>n;
+  for(const key of ['setDepth','setOrigin','setScale','setRotation','setTint','clearTint','fillStyle','fillCircle','fillEllipse'])n[key]=()=>n;
   n.setPosition=(x,y)=>{n.x=x;n.y=y;return n;};n.setVisible=v=>{n.visible=v;return n;};
   n.add=list=>{n.list.push(...(Array.isArray(list)?list:[list]));return n;};n.removeAll=()=>{n.list=[];return n;};n.destroy=()=>{n.destroyed=true;};return n;
  };
  return {playNow:0,language:'en',axis:{x:0,y:0},obstacles:[],
-  add:Object.fromEntries(['ellipse','container','triangle','circle','rectangle','text'].map(key=>[key,node])),
+  add:Object.fromEntries(['ellipse','container','triangle','circle','rectangle','text','graphics'].map(key=>[key,node])),
   // Rendering is suppressed. Combat callbacks,projectiles and effect queues are
   // real; graphical tween completion is irrelevant to outgoing damage.
   tweens:{add:options=>{options.onComplete?.();}},cameras:{main:{shake(){}}}

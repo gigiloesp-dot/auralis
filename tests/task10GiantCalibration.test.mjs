@@ -4,9 +4,9 @@ import {ITEM_DEFS} from '../js/equipment/items.js';
 import {canEquip} from '../js/equipment/armor.js';
 import {getSkills} from '../js/skills/skillData.js';
 const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
-test('outgoing calibration fixtures earn165 attributes and110 skill points,learn five real rank5 skills and equip only compatible unchanged rare level42-or-lower items',()=>{
+test('outgoing calibration fixtures earn165 attributes and110 skill points,learn five real rank5 skills and equip only compatible unchanged mighty level42-or-lower items',()=>{
  const original=JSON.stringify(ITEM_DEFS);
- for(const classId of classes){const h=calibrationHero(classId);assert.equal(h.level,56);assert.equal(h.attributePoints,0);assert.equal(Object.values(h.stats).reduce((sum,n)=>sum+n,0),25+165);assert.equal(h.skillPoints,85);assert.equal(Object.keys(h.learnedSkills).length,5);assert.ok(Object.values(h.learnedSkills).every(n=>n===5));assert.equal(h.skillSlots.length,4);assert.equal(new Set(h.skillSlots).size,4);for(const item of Object.values(h.equipment)){const def=ITEM_DEFS[item.id];assert.ok(def&&def.level<=42&&canEquip(def,h));assert.equal(item.rarity,'rare');}assert.deepEqual(h.potions,{hp:10,mp:5});}
+ for(const classId of classes){const h=calibrationHero(classId);assert.equal(h.level,56);assert.equal(h.attributePoints,0);assert.equal(Object.values(h.stats).reduce((sum,n)=>sum+n,0),25+165);assert.equal(h.skillPoints,85);assert.equal(Object.keys(h.learnedSkills).length,5);assert.ok(Object.values(h.learnedSkills).every(n=>n===5));assert.equal(h.skillSlots.length,4);assert.equal(new Set(h.skillSlots).size,4);for(const item of Object.values(h.equipment)){const def=ITEM_DEFS[item.id];assert.ok(def&&def.level<=42&&canEquip(def,h));assert.equal(item.rarity,'epic');}assert.deepEqual(h.potions,{hp:10,mp:5});}
  assert.equal(JSON.stringify(ITEM_DEFS),original);
 });
 test('seeded real combat is reproducible and restores random/time globals after the isolated dummy run',()=>{

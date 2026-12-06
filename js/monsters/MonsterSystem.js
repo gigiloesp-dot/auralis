@@ -14,7 +14,7 @@ import {archerPassiveRank} from '../skills/archerExpansion.js';
 import {castArcherExpansion,archerMarkedDamage,archerVeilDamage} from '../combat/archerSkillEffects.js';
 import {patrolCampRadius,patrolPointAllowed,patrolSegmentAllowed} from './patrolTerritory.js';
 import {updateAur203Tactics,aur203IncomingDamage,alertAur203Pack,cancelAur203Tactics} from './aur203Tactics.js';
-import {tickStoneGiantEncounter,cancelStoneGiantEncounter} from './stoneGiantEncounter.js';
+import {tickStoneGiantEncounter,cancelStoneGiantEncounter,STONE_GIANT_RULES} from './stoneGiantEncounter.js';
 import {drawStoneGiantWarning} from './stoneGiantVisuals.js';
 import {ensureDungeonVisit,dungeonMonsterState,recordDungeonMinionKill,DUNGEON_VISIT_DEAD_UNTIL} from '../dungeons/dungeonSession.js';
 import {markMonsterThreat,monsterIntent,steeringWaypoint,leashRadius} from './monsterBehavior.js';
@@ -264,7 +264,7 @@ export class MonsterSystem{
    if(profile.faceTarget&&engaged&&visible&&!walking)m.facing=Math.atan2(this.hero.y-m.y,this.hero.x-m.x);
    if(recoverLivingMonster(m,now,dt,engaged))this.persistHealth(m,now);
    if(!intent.aur203Tactic&&!ability.busy&&!m.windup&&!controlled&&!m.returning&&!this.safe()&&dist<42&&now-m.lastHit>1500&&this.hero.hp>0&&this.sight(m,this.hero)){
-    m.lastHit=now;markMonsterAnimationAttack(m,now,profile.locomotion==='quadruped'?'bite':profile.locomotion==='winged'?'dive':profile.locomotion==='heavy'?'stomp':'cleave',Math.atan2(this.hero.y-m.y,this.hero.x-m.x));this.hurtHero(m.attack,now,m.kind.magic,m);
+    m.lastHit=now;markMonsterAnimationAttack(m,now,profile.locomotion==='quadruped'?'bite':profile.locomotion==='winged'?'dive':profile.locomotion==='heavy'?'stomp':'cleave',Math.atan2(this.hero.y-m.y,this.hero.x-m.x));this.hurtHero(m.kind.encounter==='stoneGiant'?m.attack*STONE_GIANT_RULES.contactDamageMultiplier:m.attack,now,m.kind.magic,m);
    }
    const point=this.view(m.x,m.y),depth=this.depth(m.x,m.y),elevation=profile.elevation||0;
    const pose=paintMonsterAnimation(m,now,point,depth,travel,intent.aur203Tactic);

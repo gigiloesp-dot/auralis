@@ -51,3 +51,18 @@ test('a long deterministic three-phase timeline keeps markers and projectile own
  const f=fixture(),seen=new Set(),counts=new Map();for(let now=0;now<180000;now+=100){f.ctx.now=now;f.m.hp=now<60000?9000:now<120000?5000:2000;f.hero.hp=100000;f.hero.x=f.m.x+130;f.hero.y=f.m.y;const result=tickStoneGiantEncounter(f.ctx),d=stoneGiantEncounterDiagnostics(f.m);if(d){assert.ok(d.markers<=3);assert.ok(d.projectileLeases<=8);assert.ok(d.pendingEvents<=3);}if(result.fired){const key=f.events.effects.at(-1).encounterId+':'+f.m.giantEncounter.sequence+':'+f.events.effects.at(-1).kind+':'+now;assert.ok(!seen.has(key));seen.add(key);counts.set(result.phase,(counts.get(result.phase)||0)+1);}}
  assert.deepEqual([...counts.keys()],[1,2,3]);assert.ok([...counts.values()].every(n=>n>=5));cancelStoneGiantEncounter(f.m,f.ctx);assert.ok(f.events.warnings.every(w=>w.destroyed));assert.ok(f.events.leases.every(l=>l.destroyed));assert.equal(f.m.giantEncounter,undefined);
 });
+test('a successful control interrupt leaves later giant telegraphs briefly resistant to chained control',()=>{
+ const f=fixture();start(f);
+ const first=f.m.giantEncounter.attack.events[0].marker;
+ f.m.stunUntil=f.ctx.now+700;
+ assert.equal(tickStoneGiantEncounter(f.ctx).reason,'controlled');
+ assert.ok(first.destroyed);
+ nextAttack(f);
+ const second=f.m.giantEncounter.attack.events[0].marker;
+ f.m.stunUntil=f.ctx.now+700;
+ assert.ok(tickStoneGiantEncounter(f.ctx).busy);
+ assert.equal(!!second.destroyed,false);
+ f.ctx.now=f.m.giantEncounter.attack.events[0].at;
+ assert.equal(tickStoneGiantEncounter(f.ctx).fired,'boulders');
+ assert.equal(f.events.shots.length,3);
+});

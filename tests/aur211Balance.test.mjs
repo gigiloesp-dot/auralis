@@ -20,12 +20,15 @@ test('boss damage is halved after mode and bespoke tuning while AUR-211 HP stays
  assert.equal(encounterAttackFactor(true),3);
  const native=monsterKind({type:'forestGuardian'});
  assert.deepEqual([native.hp,native.attack],[7500,60]);
- const giant=getRegionContent('desert').bosses.find(d=>d.encounter==='stoneGiant');
- assert.equal(monsterKind(giant).hp,10950000);
- assert.equal(monsterKind(giant).attack,873);
  for(const d of DUNGEONS)for(const mode of ['easy','medium','hard'])for(const boss of createDungeonContent(d.id,mode).bosses){
   const k=monsterKind(boss);assert.equal(encounterHpFactor(k.boss,k.level),10);assert.ok(k.hp>=1000,mode);assert.equal(k.respawnMs,3600000);
  }
+});
+test('the Giant alone uses its calibrated maximum, preserves the wounded percentage and still respawns after 40 minutes',()=>{
+ const giant=getRegionContent('desert').bosses.find(d=>d.encounter==='stoneGiant');
+ const kind=monsterKind(giant);
+ assert.deepEqual([kind.hp,kind.attack,kind.respawnMs],[3750000,450,2400000]);
+ assert.equal(restoredLivingHp({hp:5475000,maxHp:10950000,healthAt:1000,recoverAfter:6000},kind.hp,6000),kind.hp/2);
 });
 test('AUR-211 old injured saves scale once and preserve dead flags and recovery',()=>{
  const old={hp:40,healthAt:1000,recoverAfter:6000};

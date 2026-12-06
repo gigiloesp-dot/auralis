@@ -31,6 +31,6 @@ export const DESERT_BOSSES=freeze([
   names:names('Феникс полуденного пламени','Phoenix of the noonday flame','Fénix de la llama del mediodía')},
  {id:'desert-open-1',region:'desert',type:'desertSnake',bossType:'large',encounterTier:'open',bossTheme:'tusk',level:56,x:18705,y:16456,respawnMs:2400000,patterns:['charge','slam','volley'],
   names:names('Поглотитель караванных путей','Devourer of caravan trails','Devorador de rutas de caravanas')},
- {id:'desert-world-stone-giant',region:'desert',type:'ancientSentinel',bossType:'world',encounterTier:'world',bossTheme:'colossusQuake',encounter:'stoneGiant',leashRadius:450,abilityConfig:{collisionRadius:52,faceTarget:true},maxHp:1095000,damageMultiplier:3,projectileOriginHeight:72,level:56,x:18869,y:18697,respawnMs:2400000,patterns:['slam','volley','charge'],
+ {id:'desert-world-stone-giant',region:'desert',type:'ancientSentinel',bossType:'world',encounterTier:'world',bossTheme:'colossusQuake',encounter:'stoneGiant',leashRadius:450,abilityConfig:{collisionRadius:52,faceTarget:true},maxHp:375000,damageMultiplier:1.55,projectileOriginHeight:72,level:56,x:18869,y:18697,respawnMs:2400000,patterns:['slam','volley','charge'],
   names:names('Каменный гигант','Stone Giant','Gigante de piedra')}
 ].map(d=>({...d,hpMultiplier:d.encounter==='stoneGiant'?1:d.bossType==='large'?12:5,...(d.id==='desert-mini-0'?{movementProfile:'crawler'}:{}),...(d.id==='desert-open-0'?{movementProfile:'gargoyle',speed:95}:{}),...(d.id==='desert-open-1'?{speed:68}:{})})));
