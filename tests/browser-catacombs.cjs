@@ -35,6 +35,12 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    },id);
    await loaded(region,undefined);
    await p.locator('#minimap').tap();
+   const road=p.locator('.world-map [data-map-id="'+id+'-approach"]');
+   assert.equal(await road.count(),1);
+   const endpoint=(await road.getAttribute('points')).trim().split(' ').at(-1).split(',').map(Number);
+   assert.deepEqual(endpoint,await p.evaluate(id=>{
+    const d=Auralis.game.scene.getScene('world').regionContent.catacombEntrances.find(p=>p.id===id);return [d.x,d.y];
+   },id));
    await p.locator('[data-catacomb-pin='+id+']').tap();
    assert.match(await p.locator('.world-map .map-dungeon-info').innerText(),/Катакомбы/);
    await p.locator('.world-map header button').tap();
@@ -67,6 +73,10 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    await go('down');await loaded(prefix+'4',4);
    await go('up');await loaded(prefix+'5',5);
    await go('quick');await loaded(region,undefined);
+   await ready(id=>{
+    const s=Auralis.game.scene.getScene('world'),d=s.regionContent.catacombEntrances.find(p=>p.id===id);
+    return Math.hypot(s.hero.x-d.returnX,s.hero.y-d.returnY)<1;
+   },id);
    console.log(id+' actual touch: 5 floors, boss cooldown after reload, reverse and quick exit');
   }
   assert.deepEqual(errors,[]);

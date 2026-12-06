@@ -52,3 +52,15 @@ test('3 voluntary entrances with level and proximity checks, reciprocal landings
   assert.equal(state.dungeonSession,null);
  }
 });
+
+test('existing in-catacomb sessions leave at the moved entrance instead of the archived point',()=>{
+ const old={north:{x:13700,y:16500},ancient:{x:7190,y:12580},desert:{x:2640,y:9800}};
+ for(const d of CATACOMB_ENTRANCES){
+  const content=createCatacombContent(d.id,1),returnLocation={region:d.region,...old[d.region]};
+  const hero={hp:1,region:content.id,...content.exit,returnLocation,dungeonSession:{dungeonId:d.id,farmCatacomb:true,floor:1,returnLocation}};
+  const result=useCatacombAction(hero,content,'leave');
+  assert.ok(result.ok);
+  assert.deepEqual(result.destination,{region:d.region,x:d.returnX,y:d.returnY});
+  assert.notDeepEqual(result.destination,returnLocation);
+ }
+});

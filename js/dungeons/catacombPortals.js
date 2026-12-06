@@ -1,9 +1,9 @@
-// Fixed clearings on the old capital approaches. Entry prompts and world-map
-// pins use the same coordinates; the return step is clear of the cliff face.
+// Outside portals follow the three marked clearings. Interior identities and
+// persistent cooldowns are unchanged; exits resolve the current return point.
 export const CATACOMB_PORTALS=Object.freeze([
- {id:'catacomb-troy',region:'north',x:13700,y:16420,returnX:13700,returnY:16500},
- {id:'catacomb-shadow',region:'ancient',x:7190,y:12500,returnX:7190,returnY:12580},
- {id:'catacomb-beast',region:'desert',x:2640,y:9720,returnX:2640,returnY:9800}
+ {id:'catacomb-troy',region:'north',x:2035,y:15136.96,returnX:2035,returnY:15226.96},
+ {id:'catacomb-shadow',region:'ancient',x:1154.47,y:9242.04,returnX:1194.72,returnY:9161.54},
+ {id:'catacomb-beast',region:'desert',x:17215,y:4975.98,returnX:17165.08,returnY:5050.86}
 ].map(Object.freeze));
 
 const STYLES={
