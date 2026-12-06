@@ -16,9 +16,10 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
  const art=await p.evaluate(()=>{const w=Auralis.game.scene.getScene('world').world;
   const images=[...w.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('velaronAsset'));
   const gate=images.find(o=>o.getData('velaronAsset')==='gatehouse'),bitmap=gate?.frame.source.image;
-  const c=bitmap?.getContext('2d');
+  const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+  const c=canvas.getContext('2d');c.drawImage(bitmap,0,0);
   // Open arch, not an earlier procedural gate or a painted-on background.
-  const a=c?.getImageData(bitmap.width*.52,bitmap.height*.68,1,1).data[3];
+  const a=c?.getImageData(bitmap.width*.52,bitmap.height*.62,1,1).data[3];
   return {kinds:[...new Set(images.map(o=>o.getData('velaronAsset')))].sort(),centerAlpha:a,vault:gate?.getData('velaronGateDepth')};
  });
  assert.deepEqual(art.kinds,['cottage-clay','cottage-teal','gatehouse','hall','market','tower','ward']);assert.equal(art.centerAlpha,0);assert.ok(art.vault>=40);
@@ -49,6 +50,13 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
  });
  assert.ok(repaired.walls>12&&repaired.opaque&&repaired.plinths>=12,JSON.stringify(repaired));
  await p.screenshot({path:path.join(output,'north-wall.png')});
+ for(const [x,y,name] of [[7773,12439,'armor-and-corner'],[7905,13017,'west-corner'],[8651,12538,'weapon-and-gate']]){
+  await p.evaluate(([x,y])=>Auralis.game.scene.getScene('world').world.load({region:'forest',x,y}),[x,y]);
+  await p.waitForFunction(([x,y])=>{const s=Auralis.game.scene.getScene('world');return Math.hypot(s.hero.x-x,s.hero.y-y)<45&&s.world.chunkWorld.chunks.size>=10;},[x,y]);
+  await p.waitForTimeout(600);
+  await p.screenshot({path:path.join(output,name+'.png')});
+ }
+
  for(const [x,y,name] of [[8161,12459,'step-joint'],[8596,12850,'inside-gate']]){
   await p.evaluate(([x,y])=>Auralis.game.scene.getScene('world').world.load({region:'forest',x,y}),[x,y]);
   await p.waitForFunction(([x,y])=>{const s=Auralis.game.scene.getScene('world'),c=s.world.chunkWorld;

@@ -95,8 +95,10 @@ const posts={
  // The storehouse, armor shop, terminal and VIP counter are distributed
  // along the upper terrace, away from the gate and the stair landing.
  sella:[240,169],oren:[56,-232],tovis:[-392,204],
- 'forest-teleporter':[-269,109],'forest-weaponsmith':[453,-342],
- 'riverhaven-armorsmith':[-307,-224],'vip-merchant-forest':[-179,347]
+ // Smiths stand beside the open side of their cottages, not on their
+ // roof lines or in the eastern wall's foreground silhouette.
+ 'forest-teleporter':[-269,109],'forest-weaponsmith':[405,-373],
+ 'riverhaven-armorsmith':[-251,-196],'vip-merchant-forest':[-179,347]
 };
 export const riverhavenResident=(content,npc)=>{
  const c=citadelFor(content),p=posts[npc.id];

@@ -1,11 +1,8 @@
 import {projectSurface} from '../surface.js';
-import {bakeVelaronGateDepth} from './VelaronGateDepth.js';
 import {velaronSpriteKey} from '../../assets/capitalSpriteArt.js';
 
 const art=Object.freeze({
- gatehouse:{base:.967,slope:0},
- ward:{base:.968,slope:-.227},
- tower:{base:.973,slope:0}
+ ward:{base:.968,slope:-.227}
 });
 // On the new drawings the nearest, shared masonry corner is painted
 // explicitly. Pin that corner to the surveyed ground polygon and scale the
@@ -57,6 +54,20 @@ export function paintVelaronSprite(scene,content,d,depth,footprint){
  const key=velaronSpriteKey(kind);
  if(!scene.textures.exists(key))return null;
  const src=scene.textures.get(key).getSourceImage(),[a,,c]=footprint;
+ // Gate and corner tower now come as complete orthographic objects, with
+ // their wall thickness and cylindrical return painted into the same image.
+ // Never warp a tower or reconstruct an arch from its front silhouette.
+ if(kind==='gatehouse'||kind==='tower'){
+  const projected=projectSurface(d.x,d.y,content);
+  const span=Math.max(...footprint.map(p=>p.x))-Math.min(...footprint.map(p=>p.x));
+  const width=kind==='gatehouse'?363:span*1.04,height=width*src.height/src.width;
+  const x=projected.x-width*(kind==='gatehouse'?.602:.5);
+  const y=projected.y-height*(kind==='gatehouse'?.837:.981)+(kind==='gatehouse'?1:13);
+  const image=scene.add.image(x,y,key).setOrigin(0).setDisplaySize(width,height).setDepth(depth).setName('velaron-painted-'+kind);
+  image.setData?.('velaronAsset',kind);
+  if(kind==='gatehouse')image.setData?.('velaronGateDepth',width*.162);
+  return {image,bounds:{x,y,width,height,right:x+width,bottom:y+height}};
+ }
  const solid=velaronSolidFrame(kind,footprint,src);
  if(solid){
   const {x,y,width,height}=solid;
@@ -67,18 +78,14 @@ export function paintVelaronSprite(scene,content,d,depth,footprint){
  const visualWidth=Math.max(...footprint.map(p=>p.x))-Math.min(...footprint.map(p=>p.x));
  const center=kind==='ward'?{x:(a.x+c.x)/2,y:(a.y+c.y)/2}:projectSurface(d.x,d.y,content);
  const onX=Math.abs(d.groundFootprint[0].x-d.groundFootprint[1].x)>Math.abs(d.groundFootprint[1].y-d.groundFootprint[2].y);
- const width=kind==='gatehouse'?280:kind==='tower'?visualWidth*.92:visualWidth-10;
- const height=kind==='ward'?98:width*src.height/src.width*1.04;
- const framed=fitArt(scene,key,kind,kind==='tower'?-0.14:kind==='gatehouse'?-.33:(onX?.5:-.47),width,height);
+ const width=visualWidth-10,height=98;
+ const framed=fitArt(scene,key,kind,onX?.5:-.47,width,height);
  if(!framed)return null;
- const baseShift=kind==='ward'?6:kind==='tower'?9:4;
+ const baseShift=6;
  const y=center.y-framed.height*framed.base+baseShift,x=center.x-width/2;
- const expanded=kind==='gatehouse'?bakeVelaronGateDepth(scene,framed.cacheKey):null;
- const scale=width/src.width,drawX=x-(expanded?.left||0)*scale,drawWidth=expanded?expanded.width*scale:width;
- const image=scene.add.image(drawX,y,expanded?.key||framed.cacheKey).setOrigin(0).setDisplaySize(drawWidth,framed.height).setDepth(depth).setName('velaron-painted-'+kind);
- if(expanded)image.setData?.('velaronGateDepth',expanded.left*scale);
+ const image=scene.add.image(x,y,framed.cacheKey).setOrigin(0).setDisplaySize(width,framed.height).setDepth(depth).setName('velaron-painted-'+kind);
  image.setData?.('velaronAsset',kind);
- return {image,bounds:{x:drawX,y,width:drawWidth,height:framed.height,right:drawX+drawWidth,bottom:y+framed.height}};
+ return {image,bounds:{x,y,width,height:framed.height,right:x+width,bottom:y+framed.height}};
 }
 
 // Ground-projected mass: bevels and contact shadows are drawn from the actual
