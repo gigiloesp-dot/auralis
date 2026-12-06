@@ -41,3 +41,7 @@
 .game-chat-status{flex:1 1 100%;color:#ffcca7;font-size:11px}
 .game-chat-status:empty{display:none}
 @media(max-height:350px){.game-chat-dialog{gap:4px;padding:6px 8px}.game-chat-history{padding:4px 6px}}
+/* Extra-short landscape (browser bars visible): reserve the joystick's tap area. */
+@media(max-height:310px) and (orientation:landscape){
+ #joy{--short-joy:min(clamp(88px,calc(100vw - 396px),136px),max(88px,calc(100dvh - 149px)));width:var(--short-joy);height:var(--short-joy)}
+}
