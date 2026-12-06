@@ -29,7 +29,7 @@ test('each class uses the same unlock-level ladder and retains all five ranks',(
  }
 });
 
-test('physical skills use current equipment, stats and rage even when delivered as magical damage',()=>{
+test('skills use current equipment, rage and the attack stat shown for each class',()=>{
  const originalRandom=Math.random;
  try{
   Math.random=()=>.999;
@@ -37,12 +37,17 @@ test('physical skills use current equipment, stats and rage even when delivered 
    const h=createCharacter({level:56,classId,stats:{strength:25,intelligence:65},equipment:{weapon:item('weapon_'+classId+'_11'),ring:item('ring_5')}});
    const fight=Object.create(MonsterSystem.prototype);Object.assign(fight,{hero:h,buffs:{},scene:{}});
    const skill=(p,magic)=>fight.damage(p,false,100,magic,true);
-   const basic=fight.damage(1,false,100,false).damage;
+   const basic=fight.damage(1,false,100,classId==='mage').damage;
    assert.ok(skill(1.2,false).damage>basic);
    assert.ok(skill(2.2,false).damage>skill(1.2,false).damage);
    assert.equal(skill(1.7,true).damage,skill(1.7,false).damage);
    assert.equal(skill(1.7,true).magic,true);
-   assert.notEqual(fight.damage(1,false,100,true).damage,basic);
+   const beforeStat=skill(1.7,false).damage;
+   h.stats[classId==='mage'?'intelligence':'strength']+=15;
+   assert.ok(skill(1.7,false).damage>beforeStat);
+   const afterStat=skill(1.7,false).damage;
+   h.stats[classId==='mage'?'strength':'intelligence']+=15;
+   assert.equal(skill(1.7,false).damage,afterStat);
    delete h.equipment.ring;
    const withoutRing=skill(1.7,false).damage;
    h.equipment.ring=item('ring_5');

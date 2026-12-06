@@ -1,6 +1,6 @@
-# v131: physical-attack skill scaling and life-steal feedback
+# v131: class attack skill scaling and life-steal feedback
 
-- All six classes' damaging active skills use the hero's complete physical attack roll (base, strength, equipped bonuses and weapon range), not the magic-attack stat. Magical delivery still uses magical mitigation and keeps elemental effects. The normal mage auto-attack is unchanged.
+- Damaging active skills use the hero's complete attack roll: physical (strength) on five classes, magical (intelligence) on Mage, plus equipped bonuses and weapon range. Magical delivery still uses magical mitigation and keeps elemental effects. The normal mage auto-attack is unchanged.
 - At the same learned rank, the base damage coefficient increases from 120% at character unlock level 1 to 220% at unlock level 40; each subsequent skill rank adds 20 percentage points. Individual ticks, secondary targets and combo strikes retain their partial coefficients. Healing and support retain their separate mechanics. Skill cards display the base coefficient used in combat.
 - Existing legendary life-steal affix IDs retain their rolls, but their values are now 1.5% and 3%. Restore only from damage actually applied and cap at missing HP; show the actual positive recovery in a small green floating label, including on a killing blow. Both character stat panels show the total even at 0%.
-- Archer no longer lists magic attack. Backpack keeps the current hero's gold visible in its header during scroll. No XP, monster stats, loot odds, or commission market changes.
+- Both character panels show only the appropriate attack stat for each class. Backpack keeps the current hero's gold visible in its header during scroll. No XP, monster stats, loot odds, or commission market changes.
