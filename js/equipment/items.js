@@ -1,8 +1,20 @@
+import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refinementRank, refinementStatMultiplier} from './refinement.js';
+import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
+import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
+import {WIND_POTION_ID,WIND_POTION_ITEM} from './windPotionItem.js';
+import {MONSTER_MATERIALS} from './monsterMaterials.js';
+import {ENDGAME_MATERIALS} from './endgameMaterials.js';
+import {QUEST_MATERIALS} from './questMaterials.js';
+import {CRAFTING_MATERIALS} from './craftingMaterials.js';
+import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
-export const INVENTORY_CAPACITY=60;
+import {affixFor, gearPowerMultiplier, isJewelry, LEGENDARY_AFFIXES, normalizedRarity, normalizeItemRarity} from './rarity.js';
+import {inventoryCapacity} from './bagExpansion.js';
+export {INVENTORY_CAPACITY} from './bagExpansion.js';
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
+ paladinStarterShield:{name:'Щит послушницы',names:{en:'Novice shield',es:'Escudo de novicia'},slot:'shield',defense:2,level:1,allowedClasses:['paladin']},
  rustySword:{name:'Ржавый меч',slot:'weapon',attack:7,level:1,allowedClasses:['warrior','paladin']},
  ironSword:{name:'Железный меч',slot:'weapon',attack:12,level:4,allowedClasses:['warrior','paladin']},
  leatherVest:{name:'Кожаный жилет',slot:'chest',defense:3,level:1},
@@ -11,26 +23,95 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  leatherPants:{name:'Кожаные штаны',slot:'pants',defense:2,level:1},
  copperRing:{name:'Медное кольцо',slot:'ring',attack:1,level:1},
  wolfFang:{name:'Клык волка',slot:null,level:1},
- wolfPelt:{name:'Волчья шкура',slot:null,level:1}
+ wolfPelt:{name:'Волчья шкура',slot:null,level:1},
+ ...ENDGAME_MATERIALS,
+ ...QUEST_MATERIALS,
+ ...CRAFTING_MATERIALS,
+ ...MONSTER_MATERIALS,
+ ...RETURN_SCROLL_ITEMS,
+ [WIND_POTION_ID]:WIND_POTION_ITEM,
+ ...REFINEMENT_SCROLL_ITEMS,
+ ...VIP_REFINEMENT_ITEMS
 });
-export const itemDefinition=item=>ITEM_DEFS[item?.id]||null;
-export const itemName=item=>itemDefinition(item)?.name||item?.id||'Предмет';
-export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item))return false;return insertStack(hero.inventory,{...item,rarity:item.rarity||'common'},itemDefinition(item),INVENTORY_CAPACITY).remainder===0;}
-export function normalizeInventory(items){return compactStacks(items,itemDefinition,INVENTORY_CAPACITY);}
+export const itemDefinition=item=>(Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:null);
+export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
+// Keep old ownership only in save metadata; legacy helmets no longer appear
+// as inventory items or equipment, even when there is backpack space.
+export function retireEquippedHeadgear(equipment,inventory,reserve){
+ const gear=equipment&&typeof equipment==='object'&&!Array.isArray(equipment)?{...equipment}:{};
+ const oldBag=Array.isArray(inventory)?inventory:[];
+ const retired=Array.isArray(reserve)?reserve.filter(isRetiredHeadgear):[];
+ retired.push(...oldBag.filter(isRetiredHeadgear));
+ if(isRetiredHeadgear(gear.helmet))retired.push(gear.helmet);
+ delete gear.helmet;
+ for(const slot of Object.keys(gear))if(itemDefinition(gear[slot])?.slot)gear[slot]=normalizeEquipmentItem(gear[slot]);
+ return {equipment:gear,inventory:oldBag.filter(item=>!isRetiredHeadgear(item)).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),...(retired.length?{retiredHeadgear:retired}:{})};
+}
+export function itemName(item,language='ru'){
+ const def=itemDefinition(item),base=localizedItemName(item,def,language);
+ const rank=refinementCategory(def)?refinementRank(item):0;
+ return rank?'+'+rank+' '+base:base;
+}
+export const equipmentRarity=item=>normalizedRarity(item?.rarity,itemDefinition(item));
+export const normalizeEquipmentItem=(item,options)=>normalizeRefinement(normalizeItemRarity(item,itemDefinition(item),options),itemDefinition(item));
+export function addItem(hero,item){if(!hero||!Array.isArray(hero.inventory)||!itemDefinition(item)||isRetiredHeadgear(item))return false;return insertStack(hero.inventory,normalizeEquipmentItem(item),itemDefinition(item),inventoryCapacity(hero)).remainder===0;}
+export function normalizeInventory(items,hero){return compactStacks((items||[]).map(item=>itemDefinition(item)?.slot?normalizeEquipmentItem(item):item),itemDefinition,inventoryCapacity(hero));}
 export {itemCount};
-export function equipItem(hero,index){
+// Ring II is an equipped position, not a second catalog/drop category.
+export const equipmentItemSlot=slot=>slot==='ring2'?'ring':slot;
+export const preferredEquipmentSlot=(hero,slot)=>slot==='ring'&&hero.equipment?.ring&&!hero.equipment?.ring2?'ring2':slot;
+export function equipItem(hero,index,requestedSlot){
  if(!Number.isInteger(index)||index<0||index>=hero.inventory.length)return {ok:false,reason:'invalid'};
  const item=hero.inventory[index],def=itemDefinition(item);
  if(!def?.slot||!EQUIPMENT_SLOTS.includes(def.slot))return {ok:false,reason:'notEquipment'};
  if((hero.level||1)<def.level)return {ok:false,reason:'level'};
  if(!canEquip(def,hero))return {ok:false,reason:'class'};
- const previous=hero.equipment[def.slot];
+ const slot=requestedSlot??preferredEquipmentSlot(hero,def.slot);
+ if(equipmentItemSlot(slot)!==def.slot)return {ok:false,reason:'slot'};
+ const previous=hero.equipment[slot];
  hero.inventory.splice(index,1);if(previous)hero.inventory.push(previous);
- hero.equipment[def.slot]=item;return {ok:true,slot:def.slot};
+ const normalized=normalizeEquipmentItem(item);
+ hero.equipment[slot]=item.rarity===normalized.rarity&&item.affix===normalized.affix&&Object.hasOwn(item,'refinement')===Object.hasOwn(normalized,'refinement')&&item.refinement===normalized.refinement?item:normalized;return {ok:true,slot};
 }
 export function unequipItem(hero,slot){
- if(!EQUIPMENT_SLOTS.includes(slot)||!hero.equipment[slot])return false;
- if(hero.inventory.length>=INVENTORY_CAPACITY)return false;
+ if(!EQUIPMENT_SLOTS.includes(equipmentItemSlot(slot))||!hero.equipment[slot])return false;
+ if(hero.inventory.length>=inventoryCapacity(hero))return false;
  hero.inventory.push(hero.equipment[slot]);delete hero.equipment[slot];return true;
 }
-export function equipmentStats(hero){let attack=0,defense=0;for(const item of Object.values(hero.equipment||{})){const def=itemDefinition(item);if(!def)continue;const mult={common:1,uncommon:1.12,rare:1.28,epic:1.5,legendary:1.85}[item.rarity]||1;attack+=Math.round((def.attack||0)*mult);defense+=Math.round((def.defense||0)*mult);}return {attack,defense};}
+const DEFENSE_PROFILE=Object.freeze({paladin:1.12,warrior:1.07,assassin:1.02,archer:.98,mage:.93,cannoneer:.88});
+const ATTACK_PROFILE=Object.freeze({mage:1.12,cannoneer:1.12,archer:1.06,assassin:1.01,warrior:.96,paladin:.91});
+const ZERO_STATS=Object.freeze({attack:0,defense:0,maxHpBonus:0,attackSpeedBonus:0,criticalChance:0,criticalDamageBonus:0,lifeSteal:0});
+const rounded=n=>Math.round(n*10000)/10000;
+export function equipmentItemStats(item,heroOrClass){
+ const def=itemDefinition(item),base={...ZERO_STATS};
+ if(!def?.slot||def.slot==='helmet')return base;
+ if(isJewelry(def.slot))return {...base,attack:def.attack||0};
+ const weapon=def.slot==='weapon',requested=typeof heroOrClass==='string'?heroOrClass:heroOrClass?.classId;
+ const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
+ const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;
+ const defense=weapon?Math.max(1,(def.level||1)*.07):def.defense||0;
+ const hp=weapon?Math.max(1,(def.level||1)*.22):Math.max(2,2+defense*.38);
+ const speed=rarity!=='common'?(weapon ? .01 : .005):0;
+ const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
+ const affix=affixFor(item,def),enhancement=refinementStatMultiplier(item,def);
+ return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*enhancement),
+  defense:rounded(defense*protection*power*3*enhancement),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:speed,criticalChance:crit,
+  ...(affix?LEGENDARY_AFFIXES[affix]:{})};
+}
+// The old weapon bonus is the floor. Jewelry and other fixed stats never roll.
+export const WEAPON_ATTACK_SPREAD=.30;
+export function weaponAttackRange(item,heroOrClass){
+ if(itemDefinition(item)?.slot!=='weapon')return {min:0,max:0};
+ const min=equipmentItemStats(item,heroOrClass).attack;
+ return {min,max:rounded(min*(1+WEAPON_ATTACK_SPREAD))};
+}
+export function equipmentStats(hero){
+ const total={...ZERO_STATS};
+ for(const [slot,item] of Object.entries(hero?.equipment||{})){
+  if(slot==='helmet')continue;
+  const stats=equipmentItemStats(item,hero);
+  for(const key of Object.keys(total))total[key]+=stats[key];
+ }
+ for(const key of Object.keys(total))total[key]=rounded(total[key]);
+ return total;
+}

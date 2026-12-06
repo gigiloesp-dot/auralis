@@ -1,17 +1,17 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10251c;color:#fff;font-family:system-ui,Arial,sans-serif;touch-action:none}
-#game{position:fixed;inset:0}canvas{display:block}
+#game{position:fixed;inset:0}canvas{display:block}#game>canvas{width:100%!important;height:100%!important}
 button{touch-action:manipulation}
 #hud{position:fixed;top:env(safe-area-inset-top,0px);left:12px;right:12px;pointer-events:none;text-shadow:0 2px 3px #000}
 #brand{font-size:18px;font-weight:900;letter-spacing:3px;color:#ffe6a0}
 #brand small{font-size:9px;letter-spacing:1px;color:#fff8;vertical-align:middle}
 #status{font-size:12px;margin-top:2px}
-#hud .resource-bar{position:relative;width:238px;height:19px;margin-top:5px;border:1px solid #e8e1c480;border-radius:6px;overflow:hidden;background:#17221eaa;isolation:isolate}
-#hud .resource-bar>span{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;transition:width .15s linear}
+:is(#hud,#combat-hud-strip) .resource-bar{position:relative;width:238px;height:19px;margin-top:5px;border:1px solid #e8e1c480;border-radius:6px;overflow:hidden;background:#17221eaa;isolation:isolate}
+:is(#hud,#combat-hud-strip) .resource-bar>span{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;transition:width .15s linear}
 #hpbar{background:linear-gradient(90deg,#a72627,#ed6a48)}
 #mpbar{background:linear-gradient(90deg,#1977c8,#5cd4f6)}
 #xpbar{background:linear-gradient(90deg,#b47c19,#ffda61)}
-#hud .resource-bar .bar-text{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;letter-spacing:.4px;font-weight:800;text-shadow:0 1px 3px #000,0 0 2px #000}
+:is(#hud,#combat-hud-strip) .resource-bar .bar-text{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;letter-spacing:.4px;font-weight:800;text-shadow:0 1px 3px #000,0 0 2px #000}
 #hud .hud-bottom{display:flex;align-items:center;gap:10px;margin-top:5px}
 #hero-level{font-size:19px;color:#ffe3a1;text-shadow:0 2px 4px #000}
 #coords{font-size:11px;color:#f7efb9;margin:0}
@@ -33,7 +33,7 @@ button{touch-action:manipulation}
 #rotate-hint[hidden]{display:none!important}#rotate-hint div{font-size:55px}
 @media(max-height:450px) and (orientation:landscape){
  #brand{font-size:14px}#status,#coords{font-size:10px}
- #hud .resource-bar{width:205px;height:17px;margin-top:4px}#hero-level{font-size:17px}
+ :is(#hud,#combat-hud-strip) .resource-bar{width:205px;height:17px;margin-top:4px}#hero-level{font-size:17px}
  #joy{width:182px;height:182px}#nub{width:76px;height:76px;left:calc(50% - 38px);top:calc(50% - 38px)}
  #actions{bottom:max(32px,calc(env(safe-area-inset-bottom) + 24px));width:245px;height:205px}
  #actions #attack{width:88px;height:88px;font-size:39px}
@@ -53,13 +53,29 @@ button{touch-action:manipulation}
  #skills .skill:nth-child(3){right:77px;bottom:101px}
  #skills .skill:nth-child(4){right:34px;bottom:136px}
 }
-@media(max-width:650px){#notice{display:none}}
+/* Keep the whole combat cluster lower on touch devices without shrinking its
+   hit targets. Reserve space above the system navigation inset in fullscreen. */
+@media(orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px))}
+}
+@media(max-height:450px) and (orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px))}
+}
+@media(max-height:320px) and (orientation:landscape) and (any-pointer:coarse){
+ #actions{bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px))}
+}
 /* Keep panel actions reachable by a fingertip even on short landscape displays. */
 #skills-panel button,#character-panel button,#inventory-panel button,.rpg-toolbar button{min-width:44px;min-height:44px}
 #minimap{position:fixed;right:76px;top:max(8px,env(safe-area-inset-top));width:120px;height:90px;border:1px solid #c1aa74;border-radius:9px;pointer-events:none;box-shadow:0 3px 15px #0008;z-index:3}
-#potions{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;z-index:5}
-#potions button{min-width:52px;min-height:44px;border:1px solid #d8bd80;border-radius:12px;color:#fff;font-weight:800;background:#592d30;box-shadow:0 2px 8px #0008;touch-action:none}
-#potions .mp{background:#244e6a}#potions button:disabled{opacity:.4}
+#potions{position:absolute;display:flex;align-items:center;gap:14px;right:217px;bottom:15px;pointer-events:none}
+#actions #potions button{position:relative;width:52px;height:48px;padding:3px;border:0;border-radius:8px;color:#fff;font-weight:800;background:transparent;box-shadow:none;display:grid;place-items:center}
+#potions img{width:37px;height:37px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #150f0b)}
+#potions .potion-count,#potions .potion-cooldown{position:absolute;bottom:0;right:0;min-width:15px;padding:1px 3px;border-radius:4px;background:#1a110cec;font:700 10px/13px system-ui;pointer-events:none}
+#actions #potions button:disabled{opacity:.65}
+#potions .potion-cooldown{top:50%;left:50%;bottom:auto;right:auto;transform:translate(-50%,-50%);font-size:13px;border:1px solid #af945e}
+#potions .potion-cooldown[hidden]{display:none}
+@media(max-height:450px) and (orientation:landscape){#potions{right:197px;bottom:12px}}
+@media(max-height:320px) and (orientation:landscape){#potions{right:176px;bottom:8px}}
 .menu-open #minimap,.menu-open #potions,.menu-open .npc-interact,.menu-open .quest-tracker{display:none}
 @media(max-height:330px){#minimap{width:96px;height:72px}}
 #minimap{top:60px}#notice{bottom:64px;max-width:38vw;white-space:normal;text-align:center}.quest-tracker{top:150px}

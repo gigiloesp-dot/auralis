@@ -1,0 +1,10 @@
+const labels={
+ ru:{slot:'Ячейка',assign:'В ячейку',use:'Использовать',empty:'Пустая ячейка',set:'Добавлено в ячейку',clear:'Убрать из ячейки',used:'Использовано',missing:'В рюкзаке не осталось этого предмета.',storage:'Не удалось сохранить.',invalid:'Этот предмет сейчас недоступен.',full:'Запас уже полный.',cooldown:'Зелье ещё восстанавливается.',combat:'Нельзя использовать свиток в бою.',blocked:'Сначала покинь подземелье или арену.',transition:'Сейчас вернуться в этот город нельзя.',active:'Зелье ветра уже действует.',wind:'Зелье ветра'},
+ en:{slot:'Slot',assign:'Assign to slot',use:'Use',empty:'Empty slot',set:'Assigned to slot',clear:'Remove from slot',used:'Used',missing:'None left in the backpack.',storage:'Could not save your character.',invalid:'This item cannot be used right now.',full:'Already at full capacity.',cooldown:'The potion is still on cooldown.',combat:'You cannot use a return scroll in combat.',blocked:'Leave the dungeon or arena first.',transition:'You cannot return to this town right now.',active:'Wind potion is already active.',wind:'Wind potion'},
+ es:{slot:'Espacio',assign:'Asignar al espacio',use:'Usar',empty:'Espacio vacío',set:'Asignado al espacio',clear:'Quitar del espacio',used:'Usado',missing:'No queda este objeto en la mochila.',storage:'No se pudo guardar el personaje.',invalid:'Este objeto no se puede usar ahora.',full:'La reserva ya está llena.',cooldown:'La poción sigue en recarga.',combat:'No puedes usar un pergamino de regreso en combate.',blocked:'Sal primero de la mazmorra o de la arena.',transition:'Ahora no puedes volver a este poblado.',active:'La poción de viento ya está activa.',wind:'Poción de viento'}
+};
+export const quickItemText=language=>labels[language]||labels.ru;
+export const quickItemFailure=(reason,language)=>{
+ const t=quickItemText(language),key={save:'storage',empty:'missing',dead:'invalid',unavailable:'invalid',max:'full',windActive:'active'}[reason]||reason;
+ return Object.hasOwn(t,key)?t[key]:t.invalid;
+};

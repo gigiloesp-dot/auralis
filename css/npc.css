@@ -5,3 +5,111 @@
 @media(max-height:420px){.npc-panel{inset:4% 14%;padding:12px 18px}.npc-panel p{margin:8px 0}.quest-tracker{top:140px}}
 
 .npc-tabs{display:flex;gap:8px;margin:12px 0}.npc-tabs button[aria-pressed="true"]{background:#765b2d}.npc-shop-row{display:flex;gap:14px;justify-content:space-between;align-items:center;margin:8px 0;padding-bottom:8px;border-bottom:1px solid #b8965544}.npc-shop-row span{overflow-wrap:anywhere}.npc-shop-row button{flex-shrink:0}.npc-panel button:disabled{opacity:.45}
+.npc-travel-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.npc-panel .npc-travel-list button{min-height:44px!important;text-align:left;white-space:normal;overflow-wrap:anywhere}.npc-dialogue{color:#eddbb5}
+
+.npc-quest{padding:12px 0;border-bottom:1px solid #b99b6044}.npc-quest h3{margin:4px 0}.npc-quest p{margin:7px 0}.npc-target{color:#f2d28c;font-size:13px}.quest-tracker{max-height:70px;overflow:hidden;overflow-wrap:anywhere}.npc-panel{overscroll-behavior:contain}
+
+/* AUR-154: one service, two real destination groups, scroll only the menu body. */
+.npc-panel.npc-travel-only{display:flex;flex-direction:column;width:min(440px,calc(100vw - 24px));max-height:calc(var(--ui-view-height,100dvh) - 16px);min-height:0;overflow:hidden}
+.npc-panel.npc-travel-only[hidden]{display:none}
+.npc-panel.npc-travel-only>.npc-heading,.npc-panel.npc-travel-only>.npc-tabs{flex:none}
+.npc-panel.npc-travel-only .npc-travel-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.npc-panel.npc-travel-only .npc-travel-group h3{font-size:13px;margin:5px 0 4px}
+.npc-panel.npc-travel-only .npc-dialogue{font-size:11px;line-height:1.25;margin:4px 0}
+.npc-panel.npc-travel-only .npc-travel-hint{font-size:10px;line-height:1.25;margin:4px 0;color:#d5c49e}
+.npc-panel.npc-travel-only .npc-travel-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.npc-panel.npc-travel-only .npc-travel-list button{min-height:44px!important;font-size:11px;line-height:1.2;padding:5px;white-space:normal;overflow-wrap:anywhere}
+
+/* The VIP catalog is a one-screen shop with two pack choices per product. */
+.npc-panel.npc-vip-shop .npc-heading h2{color:#f1ce7b}
+.npc-vip-balance{font-weight:700;color:#f1ce7b;font-variant-numeric:tabular-nums}
+.npc-vip-hint{font-size:.84em}
+.npc-vip-stock{display:grid;gap:6px}
+.npc-vip-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;border:1px solid #ad8b494d;border-radius:8px;background:#120d095c}
+.npc-vip-title{display:flex;align-items:center;gap:7px;min-width:0;line-height:1.15}
+.npc-vip-title .item-art-wrap{width:37px;height:37px}
+.npc-vip-actions{display:grid;grid-template-columns:repeat(2,minmax(78px,1fr));gap:5px;flex:none}
+.npc-panel .npc-vip-actions button{display:flex;min-height:44px!important;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.1;padding:3px 6px}
+.npc-vip-actions button small{color:#f0d498;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:500px){.npc-vip-card{align-items:stretch;flex-direction:column}.npc-vip-actions{width:100%}}
+
+/* Separate transaction prompt: keep the catalog scroll position and prevent ghost taps. */
+.npc-trade-overlay{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#08120ece;padding:8px;box-sizing:border-box;touch-action:pan-y}
+.npc-trade-modal{width:min(380px,100%);box-sizing:border-box;max-height:calc(var(--npc-trade-height,100dvh) - 16px);overflow:auto;overscroll-behavior:contain;padding:12px 14px;border:2px solid #c8a265;border-radius:12px;background:#25372b;color:#fbedce;box-shadow:0 12px 40px #000b;font:15px/1.35 Georgia,serif}
+.npc-trade-modal h3{margin:0;color:#ffe1a0}
+.npc-trade-modal p{margin:6px 0}
+.npc-trade-quantity,.npc-trade-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.npc-trade-quantity input{width:7ch;min-height:44px;box-sizing:border-box;background:#14251e;border:1px solid #bc9c60;border-radius:6px;color:#fff4d8;text-align:center;font-size:16px}
+.npc-trade-actions button{min-height:44px;padding:5px 14px;border:1px solid #bc9c60;border-radius:7px;background:#4b613d;color:#fff4d8;font:inherit;touch-action:manipulation}
+.npc-trade-actions [data-npc-trade-cancel]{background:#494136}
+.npc-trade-actions button:disabled{opacity:.5}
+.npc-trade-warning,.npc-trade-error{color:#ffb6a1}
+.npc-trade-error:empty{display:none}
+.npc-panel .npc-purchased{border-color:#b1e49a;background:#426d35!important;color:#efffe7;box-shadow:0 0 0 2px #90df8180}
+.npc-trade-feedback{position:fixed;z-index:2;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0!important;padding:4px 14px;border:1px solid #a3d487;border-radius:8px;background:#284424;color:#ecffe4;font-weight:700;pointer-events:none}
+.npc-refinement-badge{display:inline-block;padding:0 4px;border:1px solid #b3894f;border-radius:4px;background:#4f361e;color:#ffe2a0;font-size:.92em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:baseline}
+
+/* A compact merchant doorway, plus a two-pane workshop on landscape screens. */
+.npc-panel.npc-services{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(310px,calc(100vw - 24px));
+ box-sizing:border-box;max-height:calc(var(--ui-view-height,100dvh) - 16px);padding:6px 12px 12px;
+}
+.npc-panel.npc-services .npc-heading h2{flex:1}
+.npc-services-actions{display:grid;grid-template-columns:1fr;gap:5px}
+.npc-panel.npc-services .npc-services-actions button{width:100%;min-height:44px;font-size:14px}
+.npc-panel.npc-services .npc-services-hint{margin:.45rem 0 0;text-align:center;color:#e0cba3;font-size:13px}
+.npc-panel [data-npc-back]{margin-inline-start:auto}
+.npc-panel.npc-craft-panel{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;
+ box-sizing:border-box;width:min(760px,calc(100vw - 18px));height:min(505px,calc(var(--ui-view-height,100dvh) - 16px));
+ min-height:0;padding:4px 10px 8px;overflow:hidden;font-size:14px;
+}
+.npc-panel.npc-craft-panel .npc-heading{flex:none;gap:6px;padding:0 2px}
+.npc-panel.npc-craft-panel .npc-heading h2{font-size:clamp(14px,2.1vw,18px);line-height:1.2}
+.npc-craft{display:flex;flex:1;flex-direction:column;min-height:0;gap:4px}
+.npc-craft-content{display:grid;grid-template-columns:minmax(0, .87fr) minmax(0,1.13fr);flex:1;min-height:0;gap:6px}
+.npc-craft-catalog,.npc-craft-detail{min-width:0;overflow:auto;overscroll-behavior:contain;border:1px solid #9a7a4e7a;border-radius:7px;background:#1f170f75;padding:5px;touch-action:pan-y}
+.npc-panel.npc-craft-panel .npc-craft-catalog>button{display:flex;width:100%;min-height:44px;margin:0 0 4px;padding:4px;text-align:start}
+.npc-panel.npc-craft-panel .npc-craft-catalog .item-summary{width:100%;gap:5px;min-width:0}
+.npc-craft .item-art-wrap{width:34px;height:34px;flex-shrink:0}
+.npc-craft .item-summary-meta{font-size:12px;line-height:1.24}
+.npc-panel.npc-craft-panel .npc-craft-title{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0 1px}
+.npc-craft-title small{color:#e2c99a;font-size:11px;text-align:end}
+.npc-panel.npc-craft-panel [data-craft-material]{display:grid;grid-template-columns:32px minmax(0,1fr) max-content;align-items:center;gap:5px;min-width:100%;min-height:40px;padding:3px 5px;text-align:start;margin:0 0 3px}
+.npc-panel.npc-craft-panel [data-craft-material] .item-art-wrap{width:30px;height:30px}
+.npc-panel.npc-craft-panel [data-craft-material]:after,.npc-panel.npc-craft-panel [data-craft-recipe]:after{content:none}
+.npc-craft-missing{color:#ffb09c;font-variant-numeric:tabular-nums}
+.npc-craft-enough{color:#c3efad;font-variant-numeric:tabular-nums}
+.npc-craft-source{padding:5px 7px;margin:0 0 4px;border-radius:6px;background:#332619;color:#fff4d8}
+.npc-panel.npc-craft-panel .npc-craft-source p{font-size:13px;margin:3px 0}
+.npc-craft-source small{display:block;color:#ead19c;font-size:12px}
+.npc-panel.npc-craft-panel .npc-craft-fee{color:#f8da9c;font-weight:700}
+.npc-panel.npc-craft-panel [data-craft-create]{min-height:44px}
+.npc-panel.npc-craft-panel .npc-craft-feedback:not(:empty){font-size:13px;color:#f8dfac}
+
+.npc-craft-content{grid-template-columns:minmax(0, .79fr) minmax(0,1.21fr)}
+.npc-craft-detail{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.npc-craft-detail-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 6px;touch-action:pan-y}
+.npc-craft-fixed{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 5px;padding:4px 6px;background:#312315;border-bottom:1px solid #9a7a4e7a}
+.npc-craft-fixed-title{display:flex;min-width:0;gap:5px;align-items:center;font-size:13px;overflow-wrap:anywhere;line-height:1.15}
+.npc-craft-fixed-title .item-art-wrap{width:26px;height:26px}
+.npc-craft-terms{grid-row:2;display:flex;flex-wrap:wrap;gap:1px 5px;align-items:center;font-size:11px;color:#d9e8a7;line-height:1.1}
+.npc-panel.npc-craft-panel .npc-craft-fixed [data-craft-create]{grid-column:2;grid-row:1 / span 2;padding:3px 7px;min-height:44px!important;margin:0;font-size:12px}
+.npc-craft-branch{margin-inline-start:5px;border-inline-start:1px solid #9a7a4e7a;padding-inline-start:3px}
+.npc-panel.npc-craft-panel .npc-craft-catalog button{display:flex;align-items:center;gap:4px;width:100%;margin:0 0 2px;padding:2px 4px;min-height:42px!important;text-align:start;font-size:13px;line-height:1.1;overflow-wrap:anywhere}
+.npc-panel.npc-craft-panel .npc-craft-catalog button:after{content:none}
+.npc-panel.npc-craft-panel .npc-craft-catalog button[aria-expanded=true],.npc-panel.npc-craft-panel .npc-craft-catalog button[aria-pressed=true]{border-color:#f1ce7b;color:#fff4d8;background:#513a22}
+.npc-craft-caret{flex:none;color:#ebc375}
+.npc-craft-leaf-label{display:grid;gap:2px;min-width:0}
+.npc-craft-leaf-label small{color:#f5d894;font-size:11px}
+.npc-craft-catalog .item-art-wrap{width:25px;height:25px}
+.npc-panel.npc-craft-panel .npc-craft-detail [data-craft-material]{min-height:42px!important;width:100%}
+
+.npc-quest-kind{display:inline-block;font:600 .75rem system-ui;letter-spacing:.025em;color:#f5d686}
+.npc-quest[data-quest-kind="repeat"] .npc-quest-kind{color:#93cdff}
+.npc-quest[data-quest-kind="daily"] .npc-quest-kind{color:#a7e891}
+.npc-story-dialogue{margin:5px 0 7px;padding:4px 10px 4px 11px;background:linear-gradient(105deg,#92734234,#29291a24);border-inline-start:2px solid #b99355;border-radius:0 6px 6px 0;color:#ffefcf;font:clamp(13px,1.8vw,16px)/1.45 Georgia,serif;max-height:clamp(60px,24dvh,140px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#bd985a #231e16;scrollbar-width:thin}
+.npc-story-dialogue:focus-visible{outline:2px solid #f4d18a;outline-offset:1px}
+.npc-quest .npc-story-dialogue p{margin:4px 0 8px;white-space:pre-line;overflow-wrap:anywhere}
+.npc-quest .npc-story-dialogue p:last-child{margin-bottom:4px}
+.npc-panel .npc-quest-details>button{padding:4px 10px;min-height:44px;margin:2px 0}
