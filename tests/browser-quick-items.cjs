@@ -73,6 +73,7 @@ const {openPausePanel,resumeGame}=require('./panelNavigation.cjs');
    assert.equal(potion,2);
    await bag.locator('.inventory-cell.occupied').nth(1).tap();
    await assign(2).tap();
+   await detail.locator('.item-actions button').last().tap();
    await bag.locator('.inventory-heading button').tap();await resumeGame(p);
    await slot(1).tap();await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.windPotionUntil>Date.now());
    assert.equal((await read()).inventory.find(i=>i.id==='windPotion').quantity,1);
