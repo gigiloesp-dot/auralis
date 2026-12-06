@@ -81,5 +81,7 @@ export function monsterKind(descriptor){
    tuned.attack=Math.round(tuned.attack*1.3);
   }
  }
- return applyEncounterBalance(tuned);
+ const balanced=applyEncounterBalance(tuned);
+ if(descriptor.region==='forest'&&!descriptor.dungeonId&&(descriptor.bossType==='mini'||descriptor.bossType==='world')) balanced.hp=Math.round(balanced.hp*.65);
+ return balanced;
 }

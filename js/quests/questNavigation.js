@@ -82,7 +82,12 @@ export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],liveNp
   for(const id of REGIONS){const b=getRegionContent(id).bosses.find(b=>b.id===q.target);if(b)return point(b,id,'boss',110);}
  }
  if(q.type==='kill'){
-  const matched=matchingCamp(q);if(matched){const local=liveMonsters.filter(m=>m.alive&&m.hp>0&&(m.kind?.speciesId||m.speciesId)===matched.c.speciesId&&hero.region===matched.region).sort((a,b)=>distance(hero,a)-distance(hero,b))[0];return point(local||matched.c,matched.region,local?'monster':'hunt',85);}
+  const matched=matchingCamp(q);if(matched){
+   const repeat=q.repeat==='unlimited',local=liveMonsters.filter(m=>m.alive&&m.hp>0&&hero.region===matched.region&&
+    (repeat?m.campId===q.targetCampId:(m.kind?.speciesId||m.speciesId)===matched.c.speciesId)).sort((a,b)=>distance(hero,a)-distance(hero,b))[0];
+   const target=local||matched.c;
+   return point(repeat?{...target,names:q.targetNames}:target,matched.region,local?'monster':'hunt',85);
+  }
  }
  if(q.type==='collect'&&Object.hasOwn(QUEST_MATERIALS,q.itemId)){
   // A collected node remains unavailable across chunk reloads and saves. Lead

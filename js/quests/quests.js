@@ -9,6 +9,7 @@ import {itemCount,addItem} from '../equipment/items.js';
 import {grantXp} from '../systems/progression.js';
 import {TASK10_QUESTS,TASK10_DAILY_QUESTS} from './task10QuestData.js';
 import {GATHERING_QUESTS} from './gatheringQuestData.js';
+import {makeRepeatQuests} from './repeatQuestData.js';
 import {dailyEpoch,dailySnapshot,syncDailyQuests,acceptDailyQuest,claimDailyQuest} from './dailyQuests.js';
 export const QUEST_STATES=Object.freeze(['locked','available','active','completed','claimed','queued']);
 export const QUEST_TEXT=Object.freeze({
@@ -32,7 +33,9 @@ export const LEGACY_RUNTIME_QUESTS=Object.freeze(remapWorldObjectives(LEGACY_QUE
 const currentLegacyOffers=LEGACY_RUNTIME_QUESTS.map(q=>
  Object.hasOwn(SETTLEMENT_QUEST_OFFER_DESKS,q.id)&&q.turnInNpcId?{...q,npcId:SETTLEMENT_QUEST_OFFER_DESKS[q.id]}:q
 );
-export const QUESTS=Object.freeze([...currentLegacyOffers,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS]);
+const ordinaryQuests=[...currentLegacyOffers,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS];
+export const REPEAT_QUESTS=makeRepeatQuests(regions,ordinaryQuests);
+export const QUESTS=Object.freeze([...ordinaryQuests,...REPEAT_QUESTS]);
 export const MAX_ACTIVE_QUESTS=6;
 export const dailyQuestViewKey=hero=>dailyEpoch(hero,TASK10_DAILY_QUESTS)+':'+hero.level;
 export const STARTER_QUESTS=Object.freeze(QUESTS.filter(q=>q.id==='forestWolves'));
@@ -53,7 +56,7 @@ function baseQuestProgress(hero,id='forestWolves'){
  const daily=q.daily?dailySnapshot(hero,q,TASK10_DAILY_QUESTS):null,saved=daily?daily.record:hero.quests?.[id];
  const progress=saved?.state==='claimed'?required(q):q.type==='collect'?Math.min(required(q),hasItems(hero,q.itemId)):Math.max(0,Math.min(required(q),Math.trunc(Number(saved?.progress)||0)));
  const prerequisites=(q.requires||[]).every(key=>hero.quests?.[key]?.state==='claimed');
- let state=daily?.claimed||saved?.state==='claimed'?'claimed':saved?.state==='active'||saved?.state==='completed'?(progress>=required(q)?'completed':'active'):(hero.level||1)<(q.level||1)||!prerequisites||daily&&(daily.blocked||(hero.level||1)>q.maxLevel)?'locked':'available';
+ let state=daily?.claimed||saved?.state==='claimed'?'claimed':saved?.state==='active'||saved?.state==='completed'?(progress>=required(q)?'completed':'active'):(hero.level||1)<(q.level||1)||!prerequisites||q.repeat==='unlimited'&&(hero.level||1)>q.maxLevel||daily&&(daily.blocked||(hero.level||1)>q.maxLevel)?'locked':'available';
  if(state==='completed'&&q.type==='deliver'&&hasItems(hero,q.itemId)<(q.quantity||1))state='active';
  return {state,progress,required:required(q)};
 }
@@ -103,7 +106,7 @@ export function recordEvent(hero,type,data={}){
  for(const q of QUESTS){const p=questProgress(hero,q.id);if(p.state!=='active')continue;
  if(q.region&&data.region&&q.region!==data.region)continue;
  let matched=false;
- if(q.type==='kill'&&type==='kill')matched=matchesType(q.target,data.type)&&(!q.targetCampId||q.targetCampId===data.campId)&&(!q.targetSpeciesId||!eventSpecies(data)||q.targetSpeciesId===eventSpecies(data));
+ if(q.type==='kill'&&type==='kill'&&(q.repeat!=='unlimited'||data.region===q.region&&!data.boss))matched=matchesType(q.target,data.type)&&(!q.targetCampId||q.targetCampId===data.campId)&&(!q.targetSpeciesId||!eventSpecies(data)||q.targetSpeciesId===eventSpecies(data));
  if(q.type==='boss'&&type==='boss')matched=q.target===data.id;
  if(q.type==='talk'&&type==='talk')matched=q.target===data.npcId;
  if(q.type==='deliver'&&type==='talk')matched=q.target===data.npcId&&hasItems(hero,q.itemId)>=(q.quantity||1);
@@ -133,6 +136,6 @@ export function claimQuest(hero,id='forestWolves',npcId){
  if(q.reward&&!addItem(preview,q.reward))return {ok:false,reason:'full'};
  const gold=Math.max(0,Number(hero.gold)||0)+(q.gold||0);if(!Number.isSafeInteger(gold))return {ok:false,reason:'invalid'};
  const potions={...hero.potions};if(q.potionRewards)for(const resource of ['hp','mp']){const amount=q.potionRewards[resource]||0,count=Number.isSafeInteger(potions[resource])?Math.max(0,potions[resource]):0;if(count+amount>99)return {ok:false,reason:'potionCapacity'};potions[resource]=count+amount;}
- hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,TASK10_DAILY_QUESTS,required(q));else hero.quests[id]={state:'claimed',progress:required(q)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
+ hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,TASK10_DAILY_QUESTS,required(q));else if(q.repeat==='unlimited')delete hero.quests[id];else hero.quests[id]={state:'claimed',progress:required(q)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
  return {ok:true,xpAwarded};
 }

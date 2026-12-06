@@ -104,3 +104,14 @@
 .npc-craft-leaf-label small{color:#f5d894;font-size:11px}
 .npc-craft-catalog .item-art-wrap{width:25px;height:25px}
 .npc-panel.npc-craft-panel .npc-craft-detail [data-craft-material]{min-height:42px!important;width:100%}
+
+.npc-quest-kind{display:inline-block;font:600 .75rem system-ui;letter-spacing:.025em;color:#f5d686}
+.npc-quest[data-quest-kind="repeat"] .npc-quest-kind{color:#93cdff}
+.npc-quest[data-quest-kind="daily"] .npc-quest-kind{color:#a7e891}
+.npc-quest .npc-story-teaser{color:#e9d7af;font-style:italic;line-height:1.4}
+.npc-story-reader:not([hidden]){display:grid;gap:7px;padding:7px;border:1px solid #b99b6069;border-radius:8px;background:#1a1e1be6}
+.npc-story-reader[hidden],.npc-story-teaser[hidden],.npc-story-open[hidden],.npc-quest-details[hidden]{display:none}
+.npc-story-page{white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;color:#fbefd8;min-height:3em}
+.npc-story-controls{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.npc-panel .npc-story-controls button,.npc-panel .npc-story-open,.npc-panel .npc-quest-details>button{padding:4px 10px;min-height:40px;margin:2px 0}
+.npc-story-counter{font-variant-numeric:tabular-nums;padding:0 4px;color:#d0bb92}

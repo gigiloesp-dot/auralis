@@ -10,7 +10,7 @@ const day=86400000,base=Date.UTC(2026,10,16,12),daily=TASK10_DAILY_QUESTS[0];
 const clock=fn=>{const real=Date.now;let now=base;Date.now=()=>now;try{return fn(v=>now=v);}finally{Date.now=real;}};
 const finish=(hero,q)=>{for(let i=0;i<q.required;i++)recordKill(hero,q.target,{region:q.region,campId:q.targetCampId,speciesId:q.targetSpeciesId});assert.equal(questProgress(hero,q.id).state,'completed');};
 test('all104 original identities,XP,gold,item rewards and claimed prerequisite records survive the149-definition extension',()=>{
- assert.equal(QUESTS.length,149);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,149);
+ assert.equal(QUESTS.filter(q=>q.repeat!=='unlimited').length,149);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,QUESTS.length);
  // Four shop quest desks deliberately moved offers without changing hand-in or rewards.
  const approvedOfferDesks={north_message:'frostford-weaponsmith',north_dispatch_1:'frostford-armorsmith',ancient_message:'dawncamp-weaponsmith',ancient_dispatch_1:'dawncamp-armorsmith'};
  for(const old of LEGACY_QUESTS){
