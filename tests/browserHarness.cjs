@@ -2,13 +2,47 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 async function startServer(){fs.mkdirSync(path.join(root,'work/browser'),{recursive:true});const server=http.createServer((request,response)=>{let file;try{file=path.resolve(root,'.'+decodeURIComponent(new URL(request.url,'http://localhost').pathname));}catch{response.writeHead(400).end();return;}if(!file.startsWith(root+path.sep)&&file!==root){response.writeHead(403).end();return;}const target=file===root?path.join(root,'index.html'):file;fs.readFile(target,(error,data)=>{if(error){response.writeHead(404).end();return;}response.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.json':'application/json'})[path.extname(target)]||'application/octet-stream');response.end(data);});});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return {url:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>server.close(resolve))};}
 const launchOptions={executablePath:process.env.CHROMIUM_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),headless:true,args:['--no-sandbox']};
-// Interact through the one nearest-NPC prompt, then use the actual nearby
-// resident selector. This does not teleport, open panels programmatically or
-// modify character state, so it is also suitable for earned-progression tests.
+// Walk until this resident owns the nearest-NPC prompt, then use that
+// prompt. Does not teleport or call the game's panel handler directly.
 async function openNpc(page,id){
+ await page.waitForFunction(()=>window.Auralis?.game.scene.getScene('world')?.npcPanel&&document.querySelector('#world-loading')?.hidden);
+ if(await page.evaluate(id=>Auralis.game.scene.getScene('world').npcPanel.nearest()?.id!==id,id)){
+  const cdp=await page.context().newCDPSession(page);
+  try{
+   for(let pulse=0;pulse<38;pulse++){
+    const step=await page.evaluate(id=>{
+     const s=Auralis.game.scene.getScene('world'),origin=s.hero;
+     if(s.npcPanel.nearest()?.id===id)return {ready:true};
+     const residents=s.world.npcResidents(),npc=residents.find(n=>n.id===id);
+     if(!npc||Math.hypot(npc.x-origin.x,npc.y-origin.y)>245)return null;
+     const nearest=p=>residents.reduce((best,n)=>{
+      const d=Math.hypot(p.x-n.x,p.y-n.y);return d<best.d?{id:n.id,d}:best;
+     },{id:null,d:150}).id;
+     const goal=p=>nearest(p)===id&&Math.hypot(p.x-npc.x,p.y-npc.y)<90;
+     const walk=(x,y)=>s.world.isWalkable(x,y,12);
+     const queue=[{x:origin.x,y:origin.y,first:null}],res=16,seen=new Set(['0,0']);
+     const moves=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].sort((a,b)=>
+      (b[0]-a[0])*(npc.x-origin.x)+(b[1]-a[1])*(npc.y-origin.y));
+     if(goal(queue[0]))return {ready:true};
+     for(let i=0;i<queue.length&&i<1200;i++){
+      const p=queue[i];for(const [dx,dy] of moves){
+       const x=p.x+dx*res,y=p.y+dy*res,key=Math.round((x-origin.x)/res)+','+Math.round((y-origin.y)/res);
+       if(seen.has(key)||Math.hypot(x-origin.x,y-origin.y)>270||!walk(x,y)||!walk((p.x+x)/2,(p.y+y)/2))continue;
+       seen.add(key);const first=p.first||{dx,dy},next={x,y,first};if(goal(next))return first;queue.push(next);
+      }
+     }
+     return null;
+    },id);
+    if(step?.ready)break;
+    if(!step)throw Error('No walkable approach to nearby NPC '+id);
+    const joy=await page.locator('#joy').boundingBox();
+    if(!joy)throw Error('No joystick for approaching '+id);
+    await pulseJoystick(page,cdp,{x:joy.x+joy.width/2,y:joy.y+joy.height/2},null,joy.width,step.dx,step.dy);
+   }
+  }finally{await cdp.detach();}
+ }
+ await page.waitForFunction(id=>Auralis.game.scene.getScene('world').npcPanel.nearest()?.id===id,id,{timeout:3500});
  await page.locator('.npc-interact').click();
- const selected=await page.evaluate(()=>Auralis.game.scene.getScene('world').npcPanel.npc?.id);
- if(selected!==id)await page.locator('.npc-selector select').selectOption(id);
  await page.waitForFunction(id=>{const s=Auralis.game.scene.getScene('world');return s.npcPanel.opened&&s.npcPanel.npc?.id===id&&s.npcPanel.residents().some(n=>n.id===id);},id);
 }
 async function openQuestNpc(page,id){

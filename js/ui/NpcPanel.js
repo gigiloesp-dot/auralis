@@ -59,7 +59,7 @@ export class NpcPanel{
  update(){
   if(this.messageUntil&&Date.now()>=this.messageUntil){this.messageUntil=0;this.root.querySelectorAll('.npc-status,.npc-trade-feedback').forEach(node=>node.remove());this.root.querySelectorAll('.npc-purchased').forEach(node=>node.classList.remove('npc-purchased'));}
   if(this.opened&&this.dailyViewKey!==dailyQuestViewKey(this.scene.hero))this.render();
-  const blocked=['storagePanel','inventoryPanel','characterPanel','skillsPanel','savePanel','mapPanel','dungeonPanel','travelPanel'].some(key=>this.scene[key]?.opened);
+  const blocked=['storagePanel','inventoryPanel','characterPanel','skillsPanel','savePanel','mapPanel','dungeonPanel','travelPanel','gameChat'].some(key=>this.scene[key]?.opened);
   const npc=this.nearest();this.button.hidden=this.opened||blocked||!npc||this.scene.hero.hp<=0;
   if(npc)this.button.textContent=this.t.talk+': '+this.name(npc);
   if(this.opened&&!this.residents().some(n=>n.id===this.npc?.id))this.close();
@@ -90,8 +90,7 @@ export class NpcPanel{
    back.dataset.npcBack='';heading.append(back);
   }
   const close=this.action(t.close,()=>this.close());close.dataset.npcClose='';heading.append(close);this.root.append(heading);
-  const residents=this.residents();if(residents.length>1&&!travel&&this.tab!=='craft'){const label=element('label',t.nearby,'npc-selector'),select=element('select');for(const resident of residents){const option=element('option',this.name(resident));option.value=resident.id;select.append(option);}select.value=npc.id;select.onchange=()=>this.show(residents.find(n=>n.id===select.value));label.append(select);this.root.append(label);}
-  if(merchant&&this.tab==='services'){this.renderServices(hasQuests,vip);return;}
+  if(merchant&&this.tab==='services'){this.renderServices(hasQuests);return;}
   if(merchant&&this.tab==='craft'){this.crafting.render();return;}
   if(vip&&this.tab==='shop'){this.renderVipShop(message);return;}
   if(merchant&&this.tab==='quest'){this.renderQuests(message);return;}
@@ -110,24 +109,21 @@ export class NpcPanel{
   if(isNpcTeleporter(npc))this.tab='travel';
   if(this.tab==='shop')this.renderShop(message);else if(this.tab==='sell')this.renderSell(message);else if(this.tab==='travel')this.renderTravel(message);else if(this.tab==='info')this.renderInfo();else this.renderQuests(message);
  }
- renderServices(hasQuests,vip){
+ renderServices(hasQuests){
   const copy=craftingText(this.language),actions=element('div','','npc-services-actions');
-  const services=[['shop',copy.shop,true],['quest',copy.quests,hasQuests],['craft',copy.craft,!vip]];
+  const services=[['shop',copy.shop,true],['quest',copy.quests,hasQuests],['craft',copy.craft,true]];
   for(const [tab,label,enabled] of services){
    const b=this.action(label,()=>{
     this.tab=tab;
-    if(tab==='craft'&&!this.crafting.selected)this.crafting.filters.class=this.scene.hero.classId;
     this.renderFromTop();
    });
    b.dataset.npcService=tab;b.disabled=!enabled;
    if(tab==='quest'&&enabled)b.dataset.npcQuests='';
    if(tab==='shop')b.classList.add('primary');
    if(tab==='quest'&&!enabled)b.title=copy.noQuests;
-   if(tab==='craft'&&!enabled)b.title=copy.vip;
    actions.append(b);
   }
   this.root.append(actions);
-  if(vip)this.root.append(element('p',copy.vip,'npc-services-hint'));
  }
  renderQuests(message=''){
   const h=this.scene.hero,t=this.t,npc=this.npc,quests=questsForNpc(h,npc.id),extra=TASK10_QUEST_TEXT[this.language]||TASK10_QUEST_TEXT.ru;
@@ -138,7 +134,7 @@ export class NpcPanel{
    if(quest.location){const region=REGIONS[quest.location.region];card.append(element('p',`${t.target}: ${region?.names?.[this.language]||quest.location.region} · X ${Math.round(quest.location.x)} / Y ${Math.round(quest.location.y)}`,'npc-target'));}
    const reward=[`${quest.xp||0} ${t.xp}`,`${quest.gold||0} ${t.gold}`];if(quest.daily)reward.push(extra.potionReward);if(quest.reward)reward.push(`${itemName(quest.reward,this.language)} ×${quest.reward.quantity||1}`);card.append(element('p',t.reward+': '+reward.join(' · ')));
    if(p.state==='available'&&quest.npcId===npc.id){const button=this.action(this.text.accept,()=>{const result=commitQuestChange(h,()=>acceptQuestResult(h,quest.id,npc.id),()=>this.scene.save());if(result.ok){this.scene.questTracker?.update(true);this.render();}else this.render(result.reason==='storage'?t.storageFailure:result.reason==='activeLimit'?extra.activeLimit:t.invalid);});if(quest.id!=='forestWolves')button.setAttribute('aria-label',this.text.accept+': '+questTitle(quest,this.language));card.append(button);}
-   else if(p.state==='completed'&&questTurnInNpcId(quest)===npc.id){const button=this.action(this.text.claim,()=>{const result=commitQuestChange(h,()=>claimQuest(h,quest.id,npc.id),()=>this.scene.save());this.scene.refreshHud();if(result.ok){this.scene.refreshPotions?.();this.scene.questTracker?.update(true);this.render();}else this.render(result.reason==='storage'?t.storageFailure:result.reason==='potionCapacity'?extra.potionCapacity:t.full);});if(quest.id!=='forestWolves')button.setAttribute('aria-label',this.text.claim+': '+questTitle(quest,this.language));card.append(button);}
+   else if(p.state==='completed'&&questTurnInNpcId(quest)===npc.id){const button=this.action(this.text.claim,()=>{const result=commitQuestChange(h,()=>claimQuest(h,quest.id,npc.id),()=>this.scene.save());this.scene.refreshHud();if(result.ok){this.scene.onQuestAward?.(quest,result.xpAwarded);this.scene.refreshPotions?.();this.scene.questTracker?.update(true);this.render();}else this.render(result.reason==='storage'?t.storageFailure:result.reason==='potionCapacity'?extra.potionCapacity:t.full);});if(quest.id!=='forestWolves')button.setAttribute('aria-label',this.text.claim+': '+questTitle(quest,this.language));card.append(button);}
    else{card.append(element('p',p.state==='queued'?extra.queued:quest.daily&&p.state==='claimed'?extra.todayClaimed:t[p.state]||t.active));if(p.state==='locked'&&quest.requires?.length)card.append(element('p',t.requires+': '+quest.requires.map(id=>questTitle(QUESTS.find(q=>q.id===id)||{id},this.language)).join(', ')));if(['active','completed'].includes(p.state)){const target=NPCS.find(n=>n.id===questTurnInNpcId(quest));if(target)card.append(element('p',`${t.returnTo}: ${this.name(target)} · X ${target.x} / Y ${target.y}`));}}
    this.root.append(card);
   }

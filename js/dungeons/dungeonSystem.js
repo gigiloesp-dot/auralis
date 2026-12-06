@@ -41,9 +41,9 @@ export function recordDungeonBossKill(hero,id,difficulty,bossId,now=Date.now(),{
  progress.bossReadyAt[bossId]=now+DUNGEON_RESPAWN_MS;
  progress.killed.push(bossId);progress.completed=content.bosses.every(b=>progress.killed.includes(b.id));
  hero.worldState??={monsters:{}};hero.worldState.monsters??={};hero.worldState.monsters[content.id+':'+bossId]={deadUntil:now+DUNGEON_RESPAWN_MS,killedAt:now,hp:0};
- let rewarded=false;
- if(progress.completed&&!progress.rewarded){const multiplier=DIFFICULTIES[difficulty].multiplier;hero.gold=(hero.gold||0)+Math.round((80+d.level*12)*multiplier);grantXp(hero,Math.round((120+d.level*22)*multiplier));progress.rewarded=true;progress.completedAt=now;rewarded=true;}
- hero.dungeonProgress[key]=progress;const session=recordDungeonVisitBossKill(hero,content,bossId,{completionBosses:progress.completed?progress.killed:undefined});return {ok:true,completed:progress.completed,visitCompleted:session?.completed===true,rewarded,readyAt:progress.readyAt};
+ let rewarded=false,xpAwarded=0;
+ if(progress.completed&&!progress.rewarded){const multiplier=DIFFICULTIES[difficulty].multiplier;hero.gold=(hero.gold||0)+Math.round((80+d.level*12)*multiplier);grantXp(hero,Math.round((120+d.level*22)*multiplier),{onAward:amount=>{xpAwarded=amount;}});progress.rewarded=true;progress.completedAt=now;rewarded=true;}
+ hero.dungeonProgress[key]=progress;const session=recordDungeonVisitBossKill(hero,content,bossId,{completionBosses:progress.completed?progress.killed:undefined});return {ok:true,completed:progress.completed,visitCompleted:session?.completed===true,rewarded,xpAwarded,readyAt:progress.readyAt};
 }
 export function dungeonContentForHero(hero){
  return restoredDungeonContent(hero);

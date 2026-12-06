@@ -34,6 +34,12 @@ const {openPausePanel}=require('./panelNavigation.cjs');
    return {nameAlloc:m.nameLabel!==null,shown:s.targetPanel.name.textContent};
   });
   assert.deepEqual(ordinary,{nameAlloc:false,shown:'Бивнебородый белый медведь'});
+  const boss=await page.evaluate(()=>{
+   const s=Auralis.game.scene.getScene('world'),m=s.monsters.spawn({type:'snowBear',id:'readability-boss-fixture',x:s.hero.x,y:s.hero.y-90,level:33,bossType:'mini',names:{ru:'Тестовый босс'}});
+   s.monsters.hit(m,2,s.playNow);s.targetPanel.update(m);
+   return {nameAlloc:m.nameLabel!==null,shown:s.targetPanel.name.textContent,boss:m.kind.boss};
+  });
+  assert.deepEqual(boss,{nameAlloc:false,shown:'Тестовый босс',boss:true});
   assert.equal(await page.locator('#target-name').evaluate(n=>getComputedStyle(n).whiteSpace),'normal');
   await openPausePanel(page,'equipment');
   const figure=page.locator('.equipment-avatar');await page.waitForFunction(()=>document.querySelector('.equipment-avatar')?.dataset.previewStatus==='ready');

@@ -133,6 +133,6 @@ export function claimQuest(hero,id='forestWolves',npcId){
  if(q.reward&&!addItem(preview,q.reward))return {ok:false,reason:'full'};
  const gold=Math.max(0,Number(hero.gold)||0)+(q.gold||0);if(!Number.isSafeInteger(gold))return {ok:false,reason:'invalid'};
  const potions={...hero.potions};if(q.potionRewards)for(const resource of ['hp','mp']){const amount=q.potionRewards[resource]||0,count=Number.isSafeInteger(potions[resource])?Math.max(0,potions[resource]):0;if(count+amount>99)return {ok:false,reason:'potionCapacity'};potions[resource]=count+amount;}
- hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,TASK10_DAILY_QUESTS,required(q));else hero.quests[id]={state:'claimed',progress:required(q)};syncQuestQueue(hero);grantXp(hero,q.xp);
- return {ok:true};
+ hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,TASK10_DAILY_QUESTS,required(q));else hero.quests[id]={state:'claimed',progress:required(q)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
+ return {ok:true,xpAwarded};
 }

@@ -33,7 +33,7 @@ const matrix=[['forest','ru','VIP-магазин','Защита и удача д
      &&s.children.list.some(root=>Array.isArray(root.list)&&root.list.some(x=>x.npcLabelId===id&&x.text===title&&x.visible));
    },{id:state.expected,title});
    await p.locator('.npc-interact').tap();
-   assert.ok(await p.locator('[data-npc-service=craft]').isDisabled());
+   assert.ok(await p.locator('[data-npc-service=craft]').isEnabled());
    await p.locator('[data-npc-service=shop]').tap();
    assert.equal(await p.locator('.npc-panel h2').textContent(),title);
    assert.equal(await p.locator('.npc-vip-hint').textContent(),hint);

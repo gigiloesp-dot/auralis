@@ -56,7 +56,7 @@ const scenarios=[['dungeon14','task10-monster-scorpion',0],['dungeon15','task10-
    await actors(spawn.id,key);
    const minion=await page.evaluate(({id,language})=>{
     const s=Auralis.game.scene.getScene('world'),m=s.monsters.monsters.find(m=>m.id===id),entry=m.painted.entry;
-    s.monsters.select(m,s.playNow);return {image:entry.url,atlas:entry.atlasURL,label:m.nameLabel?.text??document.getElementById('target-name').textContent,expected:m.kind.names[language]+(m.kind.boss?' · '+m.kind.level:''),boss:!!m.kind.boss,refs:s.actorTextures.entries.get(entry.key).refs};
+    s.monsters.select(m,s.playNow);return {image:entry.url,atlas:entry.atlasURL,label:document.getElementById('target-name').textContent,expected:m.kind.names[language],boss:!!m.kind.boss,refs:s.actorTextures.entries.get(entry.key).refs};
    },{id:spawn.id,language});
    assert.deepEqual([minion.image,minion.atlas],[asset.image,asset.atlas]);
    assert.equal(minion.label,minion.expected);

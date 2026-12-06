@@ -7,7 +7,7 @@ export class TerrainEffects{
   if(!hazard){this.exposure=0;this.current=null;return;}
   if(this.current!==hazard.id){this.current=hazard.id;this.exposure=0;s.notify?.(hazard.names[s.language]||hazard.names.ru);}
   this.exposure+=Math.min(.1,Math.max(0,dt));if(s.monsters)s.monsters.lastCombat=s.playNow;
-  if(this.exposure>=1){const ticks=Math.floor(this.exposure);this.exposure-=ticks;h.hp=Math.max(0,h.hp-Math.max(1,Math.ceil(h.maxHp*hazard.fractionPerSecond))*ticks);s.refreshHud?.();s.save?.();}
+  if(this.exposure>=1){const ticks=Math.floor(this.exposure);this.exposure-=ticks;const before=h.hp;h.hp=Math.max(0,before-Math.max(1,Math.ceil(h.maxHp*hazard.fractionPerSecond))*ticks);if(h.hp<before)s.onHeroDamage?.(before-h.hp,hazard);s.refreshHud?.();s.save?.();}
  }
  reset(){this.exposure=0;this.current=null;}
 }
