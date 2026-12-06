@@ -66,9 +66,12 @@ export class InventoryPanel{
   const rect=this.anchor.getBoundingClientRect();
   const width=Math.min(300,Math.max(220,window.innerWidth-20));
   box.style.width=width+'px';
+  const footer=this.root.querySelector('.bag-pagination');
+  const bottom=footer?Math.min(window.innerHeight-8,footer.getBoundingClientRect().top-4):window.innerHeight-8;
+  box.style.maxHeight=Math.max(0,bottom-8)+'px';
   const measured=box.getBoundingClientRect(),height=measured.height;
   const left=rect.right+width+10<=window.innerWidth-8?rect.right+8:rect.left-width-8>=8?rect.left-width-8:Math.max(8,Math.min(rect.left,window.innerWidth-width-8));
-  const top=Math.max(8,Math.min(rect.top,Math.max(8,window.innerHeight-height-8)));
+  const top=Math.max(8,Math.min(rect.top,Math.max(8,bottom-height)));
   box.style.left=left+'px';box.style.top=top+'px';
  }
  renderDetail(){
