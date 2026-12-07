@@ -28,7 +28,7 @@ export const CAPITAL_LOCAL_RECEIVERS=Object.freeze([
  capitalReceiver('receiver-forest-sunmeadow','forest',2645,2545,'Солнечная поляна','Sun meadow','Prado del sol'),
  capitalReceiver('receiver-forest-western-pine-edge','forest',1610,8725,'Западная опушка бора','Western Pinewood Edge','Linde occidental del pinar'),
  capitalReceiver('receiver-north-troy-fields','north',1825,15085,TROY_FIELDS_NAMES.ru,TROY_FIELDS_NAMES.en,TROY_FIELDS_NAMES.es),
- capitalReceiver('receiver-north-frostfields','north',3685,3165,'Поля инея','Rime fields','Campos de escarcha'),
+ capitalReceiver('receiver-north-frostfields','north',3580,3445,'Поля инея','Rime fields','Campos de escarcha'),
  capitalReceiver('receiver-ancient-stone-silence','ancient',11235,8340,'Каменное безмолвие','Stone silence','Silencio de piedra'),
  capitalReceiver('receiver-ancient-ancestral-forest','ancient',3025,2875,'Лес предков','Ancestral forest','Bosque ancestral'),
  capitalReceiver('receiver-desert-ancient-towers','desert',5955,4180,'У древних башен','Near the Ancient Towers','Junto a las torres antiguas'),

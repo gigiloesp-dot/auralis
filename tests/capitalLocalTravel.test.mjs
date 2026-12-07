@@ -7,6 +7,7 @@ import {mapAreaLabels,mapPlaces,currentMapArea} from '../js/world/mapPresentatio
 import {CATACOMB_PORTALS} from '../js/dungeons/catacombPortals.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 import {npcWalkableChecker,npcLineClear} from '../js/world/settlementNpcPatrols.js';
+import {MonsterStream} from '../js/monsters/MonsterStream.js';
 import {npcTravelOptions,npcTravelDestination} from '../js/world/npcTravel.js';
 const unchanged={forest:['receiver-forest-city-north'],north:['receiver-north-ash-north'],ancient:['receiver-ancient-sanctum','receiver-ancient-crossroads'],desert:['receiver-desert-east','receiver-desert-west']};
 const omitted={forest:'receiver-forest-city-south',north:'receiver-north-ash-south'};
@@ -31,7 +32,8 @@ test('all eight new arrivals are discoverable on the world map, dry and safely s
   const safe=npcWalkableChecker({...c,dungeons:DUNGEONS.filter(d=>d.region===r.region)},32);
   assert.ok(safe(r),r.id);
   assert.ok(doors.every(d=>gap(d,r)>=200),r.id);
-  assert.ok(c.camps.every(c=>c.spawns.every(p=>gap(p,r)>125)),r.id);
+  const activeSpawns=new MonsterStream(c,r,()=>null,()=>null).descriptors;
+  assert.ok(activeSpawns.every(p=>gap(p,r)>180),r.id+' all streamed spawns including outdoor reinforcements');
   assert.equal(mapPlaces(c).find(p=>p.id===r.id).mapKind,'receiver');
   for(const loc of ['ru','en','es'])assert.ok(r.names[loc].length>5,r.id);
  }
