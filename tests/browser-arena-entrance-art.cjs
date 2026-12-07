@@ -34,18 +34,24 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
     const matches=objects.filter(o=>o.getData?.('arenaEntrance')==='arena-entry');
     const cave=matches[0];
     if(!cave)return null;
-    const [image,label]=cave.list,p=s.project(2280,1140),context=image.texture.context;
+    const [image,label]=cave.list,p=s.project(2280,1140),portrait=image.texture.getSourceImage(),canvas=document.createElement('canvas');
+    canvas.width=portrait.width;canvas.height=portrait.height;const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(portrait,0,0);
+    let violet=0;
+    for(let y=.30;y<.87;y+=.03)for(let x=.34;x<.68;x+=.03){
+     const [r,g,b,a]=context.getImageData(Math.round(x*canvas.width),Math.round(y*canvas.height),1,1).data;
+     if(a>125&&b>125&&r>g+9&&b>g+18)violet++;
+    }
     return {
-     count:matches.length,shape:image.type,texture:image.texture.key,blue:[...context.getImageData(216,260,1,1).data],
+     count:matches.length,shape:image.type,texture:image.texture.key,violet,
      outside:[...context.getImageData(0,0,1,1).data],correctAnchor:cave.x===p.x&&cave.y===p.y,
      label:label.text,interactive:!!cave.input||!!image.input,buildingCollision:world.obstacles.some(o=>o.id==='arena-entry'),
      availableNear:s.world.portal?.id,walkable:s.world.isWalkable(2280,1140),dungeonMarker:cave.getData('dungeonEntrance')??null,
     };
    },language);
    assert.ok(state,'existing arena entrance chunk rendered');
-   const {blue:[r,g,b,a],outside:[,,,alpha],...contract}=state;
-   assert.deepEqual(contract,{count:1,shape:'Image',texture:'auralis-dungeon-cave-forest',correctAnchor:true,label,interactive:false,buildingCollision:false,availableNear:'arena-entry',walkable:true,dungeonMarker:null});
-   assert.ok(b>145&&g>r+22&&b>r+38&&a===255&&alpha===0,'painted rock outline with a blue cave entrance');
+   const {violet,outside:[,,,alpha],...contract}=state;
+   assert.deepEqual(contract,{count:1,shape:'Image',texture:'portal-stone-violet',correctAnchor:true,label,interactive:false,buildingCollision:false,availableNear:'arena-entry',walkable:true,dungeonMarker:null});
+   assert.ok(violet>5&&alpha===0,'painted stone outline with a violet portal');
    assert.equal(await page.locator('.world-travel').textContent(),button+' · '+label);
    if(language==='ru'&&process.env.AURALIS_ARENA_SCREENSHOT){
     const out=path.join(root,'work/browser');fs.mkdirSync(out,{recursive:true});

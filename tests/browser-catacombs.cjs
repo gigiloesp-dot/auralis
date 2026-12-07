@@ -34,6 +34,12 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     s.hero.level=56;s.world.load({region:d.region,x:d.x,y:d.y});
    },id);
    await loaded(region,undefined);
+   const portal=await p.evaluate(id=>{
+    const s=Auralis.game.scene.getScene('world'),marker=s.regionContent.catacombEntrances.find(a=>a.id===id);
+    const entries=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('catacombPortal')===id);
+    const at=s.project(marker.x,marker.y),entry=entries[0],art=entry?.list[0];
+    return {count:entries.length,anchor:entry?.x===at.x&&entry?.y===at.y,texture:art?.list.find(child=>child.texture)?.texture.key};
+   },id);assert.deepEqual(portal,{count:1,anchor:true,texture:'portal-stone-violet'});
    await p.locator('#minimap').tap();
    const road=p.locator('.world-map [data-map-id="'+id+'-approach"]');
    assert.equal(await road.count(),1);
@@ -47,6 +53,10 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    await p.locator('.dungeon-interact').tap();
    await p.locator('[data-catacomb-enter='+id+']').tap();
    await loaded(prefix+'1',1);
+   assert.ok(await p.evaluate(()=>{
+    const s=Auralis.game.scene.getScene('world'),links=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('catacombPortal'));
+    return links.length>0&&links.every(o=>!o.list[0]?.list.some(a=>a.texture?.key==='portal-stone-violet'));
+   }),'floor links keep the old art');
    await p.locator('#minimap').tap();
    await p.locator('[data-catacomb-floor-pin=up]').tap();
    assert.match(await p.locator('.world-map .map-dungeon-info').innerText(),/этаж 2/);

@@ -27,22 +27,31 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
     const chunk=s.world.chunkWorld.chunks.get(Math.floor(d.x/512)+','+Math.floor(d.y/512));
     const cave=chunk?.objects.find(obj=>obj.getData?.('dungeonEntrance')===d.id);
     if(!cave)return null;
-    const {list:[art,label]}=cave,ctx=art.texture.context;
+    const {list:[art,label]}=cave,source=art.texture.getSourceImage(),sampleCanvas=document.createElement('canvas'),sw=source.width,sh=source.height;
+    sampleCanvas.width=sw;sampleCanvas.height=sh;const ctx=sampleCanvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
+    const approved=!!art.getData('dungeonPortalSprite');
+    let glow=0;
+    for(let y=.30;y<.87;y+=.03)for(let x=.34;x<.68;x+=.03){
+     const [r,g,b,a]=ctx.getImageData(Math.round(x*sw),Math.round(y*sh),1,1).data;
+     if(a>125&&((b>155&&g>r+15&&b>r+28)||(r>204&&g>140&&r>b+25)))glow++;
+    }
     const sample=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data);
-    const theme=[[184,102],[195,80],[146,133],[316,181],[178,64]].flatMap(([x,y])=>sample(x,y));
+    const theme=[[.425,.311],[.451,.244],[.338,.405],[.731,.552],[.412,.195]].flatMap(([x,y])=>sample(Math.round(x*sw),Math.round(y*sh)));
     const px=s.project(d.x,d.y),obstacles=s.world.chunkWorld.obstacles;
     return {key:art.texture.key,label:label.text,anchored:cave.x===px.x&&cave.y===px.y,
      entry:s.world.isWalkable(d.x,d.y),outlined:sample(0,0)[3]===0,center:sample(216,260),
      paint:Array.from(theme),interactive:!!cave.input||!!art.input,anyColliders:obstacles.some(o=>o.id===d.id),
-     count:[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('dungeonEntrance')===d.id).length};
+     approved,glow,count:[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('dungeonEntrance')===d.id).length};
    },{d,lang});
    assert.ok(state,d.id+' rendered in its streaming chunk');
-   assert.equal(state.key,'auralis-dungeon-cave-'+d.region);
+   const approvedKeys={forest:'portal-stone-gray',north:'portal-stone-snow',desert:'portal-stone-gold'};
+   assert.equal(state.key,approvedKeys[d.region]||'auralis-dungeon-cave-'+d.region);
    assert.equal(state.label,d.names[lang]);
    assert.equal(state.anchored,true);assert.equal(state.count,1);
    assert.equal(state.entry,true);assert.equal(state.interactive,false);assert.equal(state.anyColliders,false);
    assert.equal(state.outlined,true);
-   const [r,g,b,a]=state.center;assert.ok(b>145&&g>r+22&&b>r+38&&a===255,d.id+' luminous blue interior '+state.center);
+   if(state.approved)assert.ok(state.glow>5,d.id+' luminous colored entrance');
+   else{const [r,g,b,a]=state.center;assert.ok(b>145&&g>r+22&&b>r+38&&a===255,d.id+' luminous blue interior '+state.center);}
    textures.set(d.region,state.paint.join(','));
    if(!first)continue;
    seen.add(d.region);

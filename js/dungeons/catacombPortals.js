@@ -1,3 +1,5 @@
+import {approvedCatacombEntrance} from '../world/render/ApprovedDungeonPortalArt.js';
+
 // Outside portals follow the three marked clearings. Interior identities and
 // persistent cooldowns are unchanged; exits resolve the current return point.
 export const CATACOMB_PORTALS=Object.freeze([
@@ -34,8 +36,10 @@ function inset(g,color,dx=0){
 }
 
 // A stone arch with a layered, slow pulse, not a freestanding HUD effect.
-// Kept as vector art so portals need no atlases or per-frame textures.
+// The existing vectors remain the fallback and the only interior art.
 export function paintCatacombPortal(scene,region,{interior=false,direction='enter'}={}){
+ const approved=interior?null:approvedCatacombEntrance(scene,region,direction);
+ if(approved)return approved;
  const p=STYLES[region]||STYLES.ancient,body=scene.add.container(0,0),rock=scene.add.graphics();
  const light=scene.add.graphics(),face=scene.add.graphics(),height=interior?84:104;
  body.setData('catacombPortalArt',region);body.setData('portalDirection',direction);body.add([rock,light,face]);

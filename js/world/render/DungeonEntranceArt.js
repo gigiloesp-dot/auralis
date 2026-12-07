@@ -1,3 +1,5 @@
+import {approvedDungeonPortalImage} from './ApprovedDungeonPortalArt.js';
+
 // Decorative only. A cave shares the former gateway's ground anchor and uses
 // the same interaction point, depth, and streaming lifetime. Paint once per
 // region (four small transparent textures), not on every game frame.
@@ -171,7 +173,9 @@ function cavePaint(ctx,s){
  ctx.restore();
 }
 
-export function paintDungeonEntrance(scene,region){
+export function paintDungeonEntrance(scene,region,{arena=false}={}){
+ const approved=approvedDungeonPortalImage(scene,region,{arena});
+ if(approved)return approved;
  const style=styles[region];if(!style)return null;
  const key='auralis-dungeon-cave-'+region;
  if(!scene.textures.exists(key)){
