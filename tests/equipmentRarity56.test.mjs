@@ -50,10 +50,10 @@ test('class scaling is strictly ordered, and only the active equipped variant co
  assert.equal(equipmentStats(h).criticalDamageBonus,0);const ref=h.inventory[0];assert.equal(equipItem(h,0).ok,true);assert.equal(h.equipment.weapon,ref);
  assert.equal(equipmentStats(h).criticalDamageBonus,.10);
 });
-test('gold monster reward rolls exactly one of four, is restricted to level requirements 30+, and persists across ground, bag, storage, and equip',()=>{
+test('gold monster reward can roll each rare affix, is restricted to level requirements 30+, and persists across ground, bag, storage, and equip',()=>{
  reset();const h=createCharacter({level:56,classId:'archer',x:1000,y:1000});const world={boss:true,bossType:'world',level:56,loot:'none'};
  const sample=last=>{const r=[.99,.99,.99,.99,0,0,0,last];return rollMonsterLoot(h,world,()=>r.shift()??.99)[0];};
- const rolls=[0,.25,.5,.75].map(sample);
+ const rolls=[0,.08,.16,.24].map(sample);
  assert.deepEqual(rolls.map(x=>x.affix),Object.keys(LEGENDARY_AFFIXES));assert.ok(rolls.every(i=>i.rarity==='legendary'&&itemDefinition(i).level>=30));
  const drop=rolls[3],time=Date.now(),corpse={id:'boss-test',x:1000,y:1000};
  const [id]=createGroundDrops(h,corpse,[drop],time,{now:time}).ids;assert.ok(id);assert.equal(Save.write(h,1),true);

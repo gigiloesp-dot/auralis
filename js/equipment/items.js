@@ -12,7 +12,7 @@ import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
-import {affixFor, gearPowerMultiplier, isJewelry, LEGENDARY_AFFIXES, normalizedRarity, normalizeItemRarity} from './rarity.js';
+import {affixFor, gearPowerMultiplier, isJewelry, legendaryAffixStats, normalizedRarity, normalizeItemRarity} from './rarity.js';
 import {inventoryCapacity} from './bagExpansion.js';
 export {INVENTORY_CAPACITY} from './bagExpansion.js';
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
@@ -98,10 +98,10 @@ export function equipmentItemStats(item,heroOrClass){
  const hp=weapon?Math.max(1,(def.level||1)*.22):Math.max(2,2+defense*.38);
  const speed=rarity!=='common'?(weapon ? .01 : .005):0;
  const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
- const affix=affixFor(item,def),enhancement=refinementStatMultiplier(item,def);
- return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*enhancement),
-  defense:rounded(defense*protection*power*3*enhancement),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:speed,criticalChance:crit,
-  ...(affix?LEGENDARY_AFFIXES[affix]:{})};
+ const bonus=legendaryAffixStats(affixFor(item,def),def)||{},enhancement=refinementStatMultiplier(item,def);
+ return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*enhancement+(bonus.attack||0)),
+  defense:rounded(defense*protection*power*3*enhancement+(bonus.defense||0)),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:rounded(speed+(bonus.attackSpeedBonus||0)),criticalChance:crit,
+  criticalDamageBonus:bonus.criticalDamageBonus||0,lifeSteal:bonus.lifeSteal||0};
 }
 // The old weapon bonus is the floor. Jewelry and other fixed stats never roll.
 export const WEAPON_ATTACK_SPREAD=.30;

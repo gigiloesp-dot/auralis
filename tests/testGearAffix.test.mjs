@@ -10,7 +10,7 @@ import {testGearPatch} from '../js/systems/testGear.js';
 const classes=['archer','assassin','cannoneer','mage','paladin','warrior'];
 const outcomes=['critical10','critical20','vampirism1','vampirism2'];
 const rates=[0,0,.015,.03];
-const draws=[.125,.375,.625,.875];
+const draws=[.0375,.1125,.1875,.2625];
 
 test('every eligible legendary weapon rolls one affix per test grant, including repeated level 56 bows',()=>{
  for(const classId of classes){

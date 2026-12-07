@@ -48,7 +48,7 @@ test('VIP quotes never roll a legendary effect; crafting rolls each one once and
  const previous=globalThis.localStorage,map=new Map();
  globalThis.localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
  try{
-  for(const [roll,affix] of [[.249,'critical10'],[.25,'critical20'],[.5,'vampirism1'],[.75,'vampirism2']]){
+  for(const [roll,affix] of [[.049,'critical10'],[.10,'critical20'],[.20,'vampirism1'],[.26,'vampirism2']]){
    const h=hero(vip,recipe),quote=craftPreview(h,vip,recipe.id);
    assert.equal(quote.ok,true);assert.equal(Object.hasOwn(quote.recipe.item,'affix'),false);
    assert.equal(h.inventory.some(i=>i.id===recipe.item.id),false);
@@ -65,7 +65,7 @@ test('VIP quotes never roll a legendary effect; crafting rolls each one once and
 test('wrong vendors and failed saves cannot grant or charge for a legendary',()=>{
  const vip=VIP_MERCHANTS[0],r=craftingRecipes(vip).find(r=>r.item.id==='shield_11');
  const h=hero(vip,r),inv=h.inventory,state=JSON.stringify(h),before=[];let calls=0;
- const draw=()=>{calls++;return .99;};
+ const draw=()=>{calls++;return .26;};
  for(const wrong of [standard('weapon'),{...vip,townId:'wrong'},{...vip,id:'spoof'},{...vip,region:'north'}]){
   assert.equal(craftPreview(h,wrong,r.id).reason,'invalid');
   assert.equal(craftItem(h,wrong,r.id,accepts,draw).reason,'invalid');

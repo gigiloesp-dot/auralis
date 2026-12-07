@@ -7,6 +7,27 @@ export const LEGENDARY_AFFIXES=Object.freeze({
  vampirism2:Object.freeze({lifeSteal:.03}),
 });
 const AFFIX_KEYS=Object.keys(LEGENDARY_AFFIXES);
+export const SPECIAL_AFFIX_CHANCE=.30;
+const SPEED_AFFIXES=Object.freeze({speed3:Object.freeze({attackSpeedBonus:.03}),speed5:Object.freeze({attackSpeedBonus:.05})});
+const ordinary=(stat,min,max)=>Object.freeze(Object.fromEntries(Array.from({length:max-min+1},(_,i)=>
+ [stat+(min+i),Object.freeze({[stat]:min+i})])));
+const WEAPON_ATTACK_AFFIXES=ordinary('attack',30,40),ARMOR_DEFENSE_AFFIXES=ordinary('defense',60,80);
+const tables=def=>def?.slot==='weapon'?[WEAPON_ATTACK_AFFIXES,SPEED_AFFIXES]:[ARMOR_DEFENSE_AFFIXES];
+export function legendaryAffixStats(id,def){
+ if(Object.hasOwn(LEGENDARY_AFFIXES,id))return LEGENDARY_AFFIXES[id];
+ for(const table of tables(def))if(Object.hasOwn(table,id))return table[id];
+ return null;
+}
+const drawIndex=(size,unit)=>Math.min(size-1,Math.max(0,Math.floor(unit*size)));
+const pick=(table,unit)=>{const keys=Object.keys(table);return keys[drawIndex(keys.length,unit)];};
+export function rollLegendaryAffix(def,raw){
+ const unit=Math.min(1,Math.max(0,Number(raw)||0));
+ if(unit<SPECIAL_AFFIX_CHANCE)return AFFIX_KEYS[drawIndex(AFFIX_KEYS.length,unit/SPECIAL_AFFIX_CHANCE)];
+ const scaled=(unit-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE);
+ if(def?.slot!=='weapon')return pick(ARMOR_DEFENSE_AFFIXES,scaled);
+ // Of ordinary weapon bonuses, half are attack and half are attack speed.
+ return scaled<.5?pick(WEAPON_ATTACK_AFFIXES,scaled*2):pick(SPEED_AFFIXES,(scaled-.5)*2);
+}
 export const isJewelry=slot=>slot==='ring'||slot==='amulet';
 const WEAPON=Object.freeze(['common','uncommon','epic','legendary']);
 const ARMOR=Object.freeze(['common','epic','legendary']);
@@ -24,7 +45,6 @@ export function normalizedRarity(rarity,def){
  if(source==='rare'||(source==='uncommon'&&def.slot!=='weapon'))return 'epic';
  return source;
 }
-const index=n=>Math.min(AFFIX_KEYS.length-1,Math.max(0,Math.floor((Number(n)||0)*AFFIX_KEYS.length)));
 function legacyAffix(id){
  // Old owned items and fixed merchant listings have no recorded roll; use a
  // stable choice so opening UI, refreshing or saving cannot reroll the item.
@@ -34,12 +54,12 @@ function legacyAffix(id){
 }
 export function affixFor(item,def){
  if(normalizedRarity(item?.rarity,def)!=='legendary'||!def?.slot||def.slot==='helmet')return null;
- return Object.hasOwn(LEGENDARY_AFFIXES,item?.affix)?item.affix:legacyAffix(item?.id);
+ return legendaryAffixStats(item?.affix,def)?item.affix:legacyAffix(item?.id);
 }
 export function normalizeItemRarity(item,def,{rng}={}){
  const rarity=normalizedRarity(item?.rarity,def),result={...item,rarity};
  if(def?.slot&&def.slot!=='helmet'&&rarity==='legendary'){
-  result.affix=Object.hasOwn(LEGENDARY_AFFIXES,item?.affix)?item.affix:(rng?AFFIX_KEYS[index(rng())]:legacyAffix(item?.id));
+  result.affix=legendaryAffixStats(item?.affix,def)?item.affix:(rng?rollLegendaryAffix(def,rng()):legacyAffix(item?.id));
  }else delete result.affix;
  return result;
 }

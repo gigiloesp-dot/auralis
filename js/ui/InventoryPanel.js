@@ -1,3 +1,4 @@
+import {affixFor,legendaryAffixStats} from '../equipment/rarity.js';
 import {potionImage,potionName,potionDescription} from './potionPresentation.js';
 import {normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID} from '../systems/quickItems.js';
 import {quickItemText,quickItemFailure} from './quickItemText.js';
@@ -92,6 +93,11 @@ export class InventoryPanel{
   if(town)props.push([scroll.destination,town.names[this.language]||town.names.ru]);
   const itemRows=wearable?gearRows(item,this.scene.hero,this.language):[];
   for(const {key,label,value,max} of itemRows)if(value)props.push([label,gearRangeValue(key,value,max,this.language,true)]);
+  const rolled=legendaryAffixStats(affixFor(item,def),def),bonusTitle={ru:'Доп. бонус',en:'Rolled bonus',es:'Bonificación adicional'}[this.language]||'Доп. бонус';
+  for(const key of ['attack','defense','attackSpeedBonus'])if(rolled?.[key]){
+   const label=itemRows.find(row=>row.key===key)?.label||key;
+   props.push([bonusTitle,label+' '+gearRangeValue(key,rolled[key],rolled[key],this.language,true)]);
+  }
   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
   for(const [k,v] of props)box.append(el('p',k+': '+v));
   if(town)box.append(el('p',scroll.rules));

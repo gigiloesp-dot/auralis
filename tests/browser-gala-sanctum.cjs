@@ -60,7 +60,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    },tier);
    assert.ok(result.quick&&result.regular>=3);assert.equal(result.gold,result.goldExpected);
    assert.equal(result.jewelry.length,2);
-   for(const item of result.jewelry){assert.equal(item.level,tier);assert.ok(item.lifeSteal===.02&&item.criticalDamageBonus===0||item.criticalDamageBonus===.15&&item.lifeSteal===0);}
+   for(const item of result.jewelry){assert.equal(item.level,tier);assert.ok(item.lifeSteal===.02&&item.criticalDamageBonus===0||item.criticalDamageBonus===.15&&item.lifeSteal===0||item.criticalDamageBonus===0&&item.lifeSteal===0);}
    await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world');Object.assign(s.hero,{x:s.regionContent.exit.x,y:s.regionContent.exit.y});s.world.chunkWorld.update(s.hero,undefined,true);});
    await p.getByRole('button',{name:'Покинуть подземелье',exact:true}).tap();await ready();
    await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='ancient');

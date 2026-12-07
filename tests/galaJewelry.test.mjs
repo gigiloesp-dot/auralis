@@ -10,8 +10,8 @@ import {Save} from '../js/systems/save.js';
 
 const boss={key:'gala:40:visit-1:keeper',id:'keeper',x:200,y:200,kind:{boss:true}};
 
-test('Gala has twelve exclusive stat combinations and ordinary jewelry is unchanged',()=>{
- assert.equal(Object.keys(GALA_JEWELRY_ITEMS).length,12);
+test('Gala has eighteen exclusive stat combinations and ordinary jewelry is unchanged',()=>{
+ assert.equal(Object.keys(GALA_JEWELRY_ITEMS).length,18);
  for(const [id,def] of Object.entries(GALA_JEWELRY_ITEMS)){
   assert.equal(ITEM_DEFS[id],undefined);
   assert.equal(GENERATED_ITEMS[id],undefined);
@@ -29,7 +29,7 @@ test('Gala has twelve exclusive stat combinations and ordinary jewelry is unchan
 });
 
 test('one separate seeded event produces 5% two, 20% one, 75% none and distinct item rolls',()=>{
- const makeRoll=chance=>(_key,_when,salt)=>salt.endsWith('count')?chance:salt.endsWith('-0')?.1:.9;
+ const makeRoll=chance=>(_key,_when,salt)=>salt.endsWith('count')?chance:salt==='gala-jewelry-v1-effect-0'?.75:salt.endsWith('-0')?.1:.9;
  for(const [chance,count] of [[0,2],[.04999,2],[.05,1],[.24999,1],[.25,0],[.9,0]]){
   const drops=rollGalaJewelryDrop(boss,987,40,makeRoll(chance));
   assert.equal(drops.length,count);
@@ -39,16 +39,25 @@ test('one separate seeded event produces 5% two, 20% one, 75% none and distinct 
  assert.deepEqual(rollGalaJewelryDrop({...boss,kind:{boss:false}},987,40,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,987,41,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,NaN,40,makeRoll(0)),[]);
- const counts=[0,0,0];
- for(let i=0;i<10000;i++){const drops=rollGalaJewelryDrop(boss,1000+i,54);counts[drops.length]++;assert.deepEqual(rollGalaJewelryDrop(boss,1000+i,54),drops);}
+ for(const [effect,value] of [['plain',0],['plain',.69999],['draining',.70],['draining',.84999],['sundering',.85],['sundering',.99999]]){
+  const [drop]=rollGalaJewelryDrop(boss,987,40,(_key,_when,salt)=>salt.includes('effect-')?value:.1);
+  assert.equal(drop.id,galaJewelryId(40,'ring',effect));
+ }
+ const counts=[0,0,0],outcomes={plain:0,draining:0,sundering:0};
+ for(let i=0;i<10000;i++){
+  const drops=rollGalaJewelryDrop(boss,1000+i,54);counts[drops.length]++;
+  for(const item of drops)outcomes[itemDefinition(item).galaJewelryEffect]++;
+  assert.deepEqual(rollGalaJewelryDrop(boss,1000+i,54),drops);
+ }
  assert.ok(Math.abs(counts[1]/10000-.20)<.015);
  assert.ok(Math.abs(counts[2]/10000-.05)<.009);
+ for(const [effect,chance] of [['plain',.70],['draining',.15],['sundering',.15]])assert.ok(Math.abs(outcomes[effect]/(counts[1]+2*counts[2])-chance)<.03);
 });
 
 test('Gala drops remain different through ground save, pickup, equip and another save',()=>{
  const at=Date.now();
  const region='gala-40',hero=createCharacter({name:'Tester',classId:'mage',level:40,region,x:200,y:200});
- const items=rollGalaJewelryDrop(boss,at,40,(_key,_at,salt)=>salt.endsWith('-1')?.9:0);
+ const items=rollGalaJewelryDrop(boss,at,40,(_key,_at,salt)=>salt==='gala-jewelry-v1-effect-0'?.75:salt.endsWith('-1')?.9:0);
  assert.equal(items.length,2);
  const created=createGroundDrops(hero,boss,items,at,{now:at});
  assert.equal(created.ok,true);
@@ -62,4 +71,16 @@ test('Gala drops remain different through ground save, pickup, equip and another
  assert.equal(reloaded.equipment.amulet.id,items[1].id);
  assert.equal(stats.lifeSteal,.02);
  assert.equal(stats.criticalDamageBonus,.15);
+});
+
+test('attack-only purple jewelry survives save and grants no critical or vampirism bonuses',()=>{
+ const id=galaJewelryId(46,'amulet','plain');
+ const hero=createCharacter({name:'Tester',classId:'mage',level:46,inventory:[{id,rarity:'epic'}]});
+ assert.equal(equipItem(hero,hero.inventory.findIndex(i=>i.id===id)).ok,true);
+ const restored=Save.normalize(hero);
+ assert.deepEqual(restored.equipment.amulet,{id,rarity:'epic',quantity:1});
+ const stats=equipmentItemStats(restored.equipment.amulet,restored);
+ assert.equal(stats.attack,32);
+ assert.equal(stats.lifeSteal,0);
+ assert.equal(stats.criticalDamageBonus,0);
 });
