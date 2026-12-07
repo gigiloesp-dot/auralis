@@ -20,6 +20,7 @@ import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
 import {paintDungeonEntrance,paintDungeonEntranceMotion} from './render/DungeonEntranceArt.js';
 import {paintPortalPulseTarget} from './render/PortalMotion.js';
 import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
+import {EXIT_PORTAL_B,paintDungeonExitB} from './render/DungeonExitArt.js';
 import {paintCapitalArchitecture} from './render/CapitalArchitecture.js';
 import {paintVelaronPlinth} from './render/VelaronSpriteArt.js';
 import {velaronSpriteKey} from '../assets/capitalSpriteArt.js';
@@ -293,6 +294,20 @@ export class ChunkWorld{
   const floorNames={ru:'Этаж',en:'Floor',es:'Piso'};
   for(const marker of markers){
    const p=project(marker.x,marker.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,marker.x,marker.y));
+   if(c.dungeon&&!c.arena&&marker===c.exit&&(!c.farmCatacomb||c.floor===1)){
+    b.setData('dungeonReturnPortal',marker.id);
+    if(c.farmCatacomb)b.setData('catacombPortal',marker.id);
+    b.add(paintDungeonExitB(s));
+    b.add(worldLabel(s,0,EXIT_PORTAL_B.labelY,named(marker,s.language),{color:'#d9faff',stroke:'#18232d'}));
+    const hit=s.add.zone(0,EXIT_PORTAL_B.centerY,EXIT_PORTAL_B.hitWidth,EXIT_PORTAL_B.hitHeight).setInteractive({useHandCursor:true});
+    hit.on('pointerdown',(_p,_x,_y,event)=>{
+     if(!s.hero.dungeonSession||s.hero.hp<=0||s.panelsOpen?.()||Math.hypot(s.hero.x-marker.x,s.hero.y-marker.y)>(marker.radius||90))return;
+     if(c.farmCatacomb&&s.dungeonPanel.interactionTarget()?.direction!=='leave')return;
+     event?.stopPropagation?.();s.controls?.reset();
+     s.withWorldLoading(s.hero.returnLocation?.region||c.region,()=>c.farmCatacomb?s.world.useCatacombAction('leave'):s.leaveDungeon());
+    });
+    b.add(hit);objects.push(b);continue;
+   }
    if(marker.farmCatacomb||c.farmCatacomb){
     const direction=marker.direction||(c.farmCatacomb?'leave':'enter');
     const art=paintCatacombPortal(s,c.region||c.id,{interior:c.farmCatacomb===true,direction});
