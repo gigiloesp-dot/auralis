@@ -13,7 +13,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   function start(id,region='forest'){
    return p.evaluate(async ({id,region})=>{
     const s=Auralis.game.scene.getScene('world'),{dungeonDefinition}=await import('/js/dungeons/dungeonData.js'),{catacombDefinition}=await import('/js/dungeons/catacombSystem.js');
-    const d=catacombDefinition(id)||dungeonDefinition(id);s.hero.level=56;s.hero.hp=s.hero.maxHp;s.world.load({region,x:d.x,y:d.y});
+    const d=catacombDefinition(id)||dungeonDefinition(id);s.hero.level=56;s.hero.hp=s.hero.maxHp=100000;s.world.load({region,x:d.x,y:d.y});
     const entered=s.enterDungeon(id,'easy');if(!entered?.ok)throw Error('Could not enter '+id+' '+JSON.stringify(entered));
    },{id,region});
   }
@@ -23,9 +23,10 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
     const at=type==='after-boss'?s.exitPortal.state:s.regionContent.exit;
     if(!at)throw Error('No registered exit: '+type);
     const h=s.hero;Object.assign(h,{x:at.x+offset,y:at.y});
-    const center=s.project(h.x,h.y);s.cameras.main.centerOn(center.x,center.y);
+    const center=s.project(h.x,h.y);s.body.setPosition(center.x,center.y);s.cameras.main.centerOn(center.x,center.y);
     s.world.chunkWorld.update(h,undefined,true);
    },{type,offset});
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   }
   function probe(type){
    return p.evaluate(type=>{
@@ -61,16 +62,16 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   const b=await probe('return');assert.ok(a.angles.every((angle,i)=>Math.abs(angle-b.angles[i])>1));
   if(process.env.PORTAL_SCREENSHOT)await p.screenshot({path:process.env.PORTAL_SCREENSHOT,type:'jpeg',quality:90});
   await near('return',170);await tap('return');assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.region),'dungeon:dungeon1:easy');
-  await near('return');await tap('return');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');
+  await near('return');await tap('return');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');await ready();
   await start('dungeon1');await completes();await near('after-boss');
   const g=await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.gold);
-  await tap('after-boss');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');
+  await tap('after-boss');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');await ready();
   assert.equal(await p.evaluate(()=>Auralis.game.scene.getScene('world').hero.gold),g);
   await p.emulateMedia({reducedMotion:'reduce'});
   await start('catacomb-shadow','ancient');await near('return');
   const still=await probe('return');await p.waitForTimeout(350);
   assert.deepEqual((await probe('return')).angles,still.angles);
-  await tap('return');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='ancient');
+  await tap('return');await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='ancient');await ready();
   await start('catacomb-shadow','ancient');
   await p.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world');
@@ -81,7 +82,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   });
   assert.equal(await p.evaluate(()=>!!Auralis.game.scene.getScene('world').exitPortal.root),false);
   await completes();await near('after-boss');await tap('after-boss');
-  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='ancient');
+  await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='ancient');await ready();
   assert.deepEqual(errors,[]);
   console.log('PASS mobile world touch before and after boss, normal dungeon and catacombs; rotating B and reduced movement');
  }finally{await browser.close();await server.close();}
