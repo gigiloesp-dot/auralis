@@ -124,8 +124,8 @@ function timber(c,x,y,h){
  fill(c,[pt(x+4,y+4),pt(x+9,y),pt(x+9,y-h-3),pt(x+4,y-h)],'#413137','#352c35');
  line(c,[pt(x-4,y-8),pt(x-4,y-h+5)],'#b38b66',1.4);stone(c,pt(x-9,y+3),pt(x+9,y+6),15,4);
 }
-function arch(c,x,y){
- const l=pt(x-60,y-8),r=pt(x+60,y+8),a=lift(l,75),b=lift(r,75),mid=pt(x,y-108);
+function arch(c,x,y,supports){
+ const [l,r]=supports||[pt(x-60,y-8),pt(x+60,y+8)],a=lift(l,75),b=lift(r,75),mid=lift(mix(l,r,.5),108);
  timber(c,l.x,l.y,74);timber(c,r.x,r.y,74);
  for(const [p,q] of [[a,mid],[mid,b]]){line(c,[p,q],'#3e2d31',13);line(c,[lift(p,4),lift(q,4)],'#7e5843',8);line(c,[lift(p,9),lift(q,9)],'#d9e3f0',6);}
  line(c,[lift(l,58),a,pt(l.x+25,a.y-7)],'#624639',5);
@@ -136,6 +136,34 @@ function arch(c,x,y){
  for(const [p,sign] of [[l,1],[r,-1]]){
   const q=pt(p.x+sign*17,p.y-40);line(c,[lift(p,58),pt(q.x,q.y-12),pt(q.x,q.y-7)],'#342d32',2);
   glow(c,q.x,q.y,24);fill(c,[pt(q.x-4,q.y-7),pt(q.x+4,q.y-7),pt(q.x+5,q.y+5),pt(q.x-5,q.y+5)],'#ffc56e','#3d3035');
+ }
+}
+function palisade(c,content,d,seed){
+ const [first,last]=d.stakes;
+ const length=Math.hypot(first.x-last.x,first.y-last.y),n=Math.max(2,Math.ceil(length/12));
+ const stake=(t)=>{const a=mix(first,last,t);return projectSurface(a.x,a.y,content);};
+ const a=stake(0),b=stake(1);
+ line(c,[lift(a,-4),lift(b,-4)],'rgba(53,61,83,.24)',13);
+ const positions=Array.from({length:n},(_,i)=>stake((i+.5)/n)).sort((a,b)=>a.y-b.y);
+ for(let i=0;i<positions.length;i++){
+  const {x,y}=positions[i],j=hash(seed,i),h=61+j*9,w=6.9+j*1.1;
+  const tip=pt(x+j*1.4,y-h-12),l=pt(x-w,y-h),r=pt(x+w,y-h+1);
+  fill(c,[pt(x-w,y+1),l,tip,r,pt(x+w,y+2),pt(x,y+5)],'#644a3c','#372b2d');
+  fill(c,[pt(x,y+5),pt(x,y-h+3),tip,r,pt(x+w,y+2)],'#493a38');
+  fill(c,[l,tip,pt(x+4,y-h+1)],j>.5?'#b58e63':'#947352');
+  fill(c,[tip,pt(x+2,y-h+4),r],'#725344');
+  for(let k=1;k<5;k++){
+   const off=-w+2+k*2.35,v=x+off;
+   line(c,[pt(v,y-h+4),pt(v-.8,y-h*.51),pt(v+.6,y-h*.24),pt(v-.4,y)],k%2?'rgba(181,129,79,.45)':'rgba(40,26,26,.42)',.7+j*.55);
+  }
+  if(i%4===0)oval(c,x-1,y-h*.54,1.3,2.4,'#35292b');
+  line(c,[pt(x-w,y-9),pt(x+w,y-7)],'#a5a9b5',1.8);
+  line(c,[pt(l.x+2,l.y-2),tip,pt(tip.x+2,tip.y+3)],'#dce7f1',1.65);
+ }
+ for(const level of [22,44]){
+  const rail=[lift(a,level),lift(mix(a,b,.33),level),lift(mix(a,b,.66),level),lift(b,level)];
+  line(c,rail,'#3f2f32',3.3);line(c,rail.map(p=>lift(p,.75)),'#8e6e52',1.1);
+  for(let i=0;i<positions.length;i+=3){const p=lift(positions[i],level);oval(c,p.x-1,p.y,1,.95,'#b1a0a0');}
  }
 }
 function portal(c,x,y){
@@ -237,7 +265,8 @@ export function paintBrastokProp(scene,content,d,depth,key){
    case 'pine':pine(c,base.x,base.y,d.height,seed);break;
    case 'fire':flame(c,base.x,base.y,1.25);break;
    case 'portal':portal(c,base.x,base.y);break;
-   case 'arch':arch(c,base.x,base.y);break;
+   case 'arch':arch(c,base.x,base.y,d.gateSupports?.map(p=>projectSurface(p.x,p.y,content)));break;
+   case 'palisade':palisade(c,content,d,seed);break;
    case 'stall':stall(c,raw,seed);break;
    default:house(c,raw,d.height,type,seed);
   }

@@ -52,7 +52,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  for(const q of QUESTS.filter(q=>q.type==='explore'&&q.target===townId))assert.deepEqual([q.location.x,q.location.y],[town.spawn.x,town.spawn.y],q.id);
  assert.ok(capital.halfSize>=480);
  if(id==='north'){
-  assert.equal(capitalProps.filter(p=>p.decoration.kind==='capitalWall').length,0);
+  assert.equal(capitalProps.filter(p=>p.decoration.kind==='capitalWall'&&p.decoration.style!=='brastok-palisade').length,0);
   assert.ok(capitalProps.some(p=>p.decoration.style==='brastok-hall'));
   return; // building footprints, two exits up the hill and teleport: brastokTown.test.mjs
  }

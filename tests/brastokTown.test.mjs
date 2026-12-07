@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getRegionContent} from '../js/world/regionContent.js';
-import {brastokPoint,BRASTOK_WALKS,BRASTOK_HEIGHT} from '../js/world/brastokTown.js';
+import {brastokPoint,BRASTOK_WALKS,BRASTOK_HEIGHT,BRASTOK_GATES,BRASTOK_FENCE_RUNS} from '../js/world/brastokTown.js';
 import {brastokSpriteKey,BRASTOK_SPRITE_ART} from '../js/assets/capitalSpriteArt.js';
 import {worldWalkable,regionRoads,describeChunk,CHUNK_SIZE} from '../js/world/chunkGeometry.js';
 import {walkingSurfaceHeight,projectSurface,unprojectSurface} from '../js/world/surface.js';
@@ -51,4 +51,28 @@ test('the stone arch keeps the real travel rules, distance, arrival options and 
  assert.equal(npcTravelDestination({...hero,...to(0,0)},sender.id,links[0].id).reason,'invalid');
  assert.equal(npcTravelDestination({...hero,hp:0},sender.id,links[0].id).reason,'invalid');
  const life=capitalTownLife(c);assert.ok(life.walkers>=2&&life.residents.length===4&&!life.castleLoop);
+});
+
+test('the ring is solid between the two arches, roads cross each gate and stay off the fence',()=>{
+ const fence=c.capitalProps.filter(p=>p.decoration.style==='brastok-palisade');
+ const arches=c.capitalProps.filter(p=>p.decoration.style==='brastok-arch');
+ assert.equal(arches.length,2);
+ assert.ok(fence.length>=32);
+ const gatePosts=Object.values(BRASTOK_GATES).flatMap(g=>g.posts);
+ assert.deepEqual([BRASTOK_FENCE_RUNS[0][0],BRASTOK_FENCE_RUNS[1].at(-1),BRASTOK_FENCE_RUNS[0].at(-1),BRASTOK_FENCE_RUNS[1][0]],gatePosts);
+ const outside=[...(["forest","ancient","desert"].map(id=>getRegionContent(id)))];
+ for(const c1 of outside)assert.ok(!c1.capitalProps.some(p=>p.decoration.style==='brastok-palisade'));
+ // Validate the wall all along the curves, at joints, and at its attachment
+ // points, using the same collision as the overworld.
+ for(const run of BRASTOK_FENCE_RUNS)for(let i=1;i<run.length;i++){
+  const a=run[i-1],b=run[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/13);
+  for(let k=0;k<=n;k++)assert.ok(!clear(to(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n),4),[i,k]);
+ }
+ for(const [which,g] of Object.entries(BRASTOK_GATES)){
+  assert.ok(clear(to(...g.at),24),which);
+  for(const p of g.posts)assert.ok(!clear(to(...p),4),which);
+ }
+ const roads=c.roads.filter(r=>['north-capital-approach','brastok-rear-exit'].includes(r.id));
+ assert.equal(roads.length,2);
+ assert.ok(Math.hypot(roads[1].to.x-town.x,roads[1].to.y-town.y)>850,'rear connects to the outside approach');
 });

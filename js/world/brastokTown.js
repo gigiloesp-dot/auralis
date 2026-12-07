@@ -64,14 +64,46 @@ export const BRASTOK_WALKS=Object.freeze({
  forge:[[0,115],[-140,160],[-213,98],[-255,28],[-255,-56]],
  portal:[[234,35],[282,19],[342,-48],[390,-54]]
 });
+// Two continuous arms wrap the city. Their matching endpoints are the only
+// openings; the two timber arches mark the front and back of the same ring.
+export const BRASTOK_GATES=Object.freeze({
+ front:{at:[-322,215],posts:[[-382,197],[-262,233]]},
+ rear:{at:[433,-656],posts:[[373,-674],[493,-638]]}
+});
+export const BRASTOK_FENCE_RUNS=Object.freeze([
+ [BRASTOK_GATES.front.posts[0],[-512,151],[-565,37],[-580,-148],[-570,-391],[-529,-570],[-427,-696],[-232,-763],[-34,-776],[201,-744],BRASTOK_GATES.rear.posts[0]],
+ [BRASTOK_GATES.rear.posts[1],[549,-532],[585,-329],[588,-63],[585,217],[516,305],[390,357],[172,368],[-45,369],[-202,337],BRASTOK_GATES.front.posts[1]]
+]);
+const REAR_ROUTE=[[189,-326],[263,-333],[322,-381],[365,-455],[399,-538],[433,-656],[457,-724],[420,-804],[287,-864],[80,-875],[-142,-867]];
+function palisade(content,index,start,end){
+ const a=brastokPoint(content.brastok,...start),b=brastokPoint(content.brastok,...end),m=mix(a,b,.5),
+  n=Math.hypot(b.x-a.x,b.y-a.y),dx=(a.y-b.y)*10/n,dy=(b.x-a.x)*10/n,
+  groundFootprint=[{x:a.x+dx,y:a.y+dy},{x:b.x+dx,y:b.y+dy},{x:b.x-dx,y:b.y-dy},{x:a.x-dx,y:a.y-dy}];
+ const id='frostford-brastok-palisade-'+index,r=Math.hypot(n/2,10),
+  contactDepth=Math.max(...groundFootprint.map(p=>p.x+p.y+brastokHeight(content,p.x,p.y)*K));
+ const decoration={...m,id,kind:'capitalWall',style:'brastok-palisade',height:76,groundFootprint,contactDepth,r,scale:1,stakes:[a,b]};
+ const xs=groundFootprint.map(p=>p.x),ys=groundFootprint.map(p=>p.y);
+ return {decoration,obstacle:{...m,id,kind:decoration.kind,r,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys),polygons:[groundFootprint],flightBlocked:true}};
+}
+function addPalisade(content,props){
+ let index=0;
+ for(const run of BRASTOK_FENCE_RUNS)for(let i=1;i<run.length;i++){
+  const a=run[i-1],b=run[i],n=Math.ceil(Math.hypot(...a.map((v,k)=>b[k]-v))/96);
+  const at=t=>a.map((v,k)=>v+(b[k]-v)*t);
+  for(let k=0;k<n;k++)props.push(palisade(content,index++,at(k/n),at((k+1)/n)));
+ }
+}
 export function buildBrastokTown(content,town){
  const c={x:town.x,y:town.y},layout={...content,brastok:c},pt=p=>position(c,...p),props=[];
  const add=(...args)=>props.push(prop(layout,...args));
  const previous=content.roads.find(r=>r.id==='north-capital-approach');
- const approach=[...(previous?.points||[]).slice(0,-4),...[[ -616,-392],[-610,-128],[-568,143],...BRASTOK_WALKS.approach].map(pt)];
+ const retained=previous.points.filter(p=>brastokLocal(c,p.x,p.y)[1]<-858);
+ const rearJoin=retained.at(-1);
+ const approach=[...retained,...[[-484,-846],[-614,-764],[-676,-575],[-656,-339],[-647,-137],[-636,39],[-586,178],...BRASTOK_WALKS.approach].map(pt)];
  const roads=[...content.roads.filter(r=>r!==previous),road('approach',103,approach)];
  for(const [id,points] of Object.entries(BRASTOK_WALKS))if(id!=='approach')roads.push(road(id,id==='lane'?94:id==='stairs'?92:74,points.map(pt)));
- // No wall or keep. The hall, forge and teleport arch are separate landmarks.
+ roads.push(road('rear-exit',82,[...REAR_ROUTE.map(pt),rearJoin]));
+ // No castle. The hall and forge remain distinct landmarks inside the timber ring.
  add('inn','House',42,-480,189,142,107,true,'hall');
  add('storehouse','House',-292,-327,111,100,73,true,'house');
  add('upper-houses','House',221,-466,106,82,70,true,'bluehouse');
@@ -92,15 +124,19 @@ export function buildBrastokTown(content,town){
  add('rock-spur-base','Rock',97,-49,84,71,55,true,'rock');
  add('ridge-west','Rock',-273,-572,128,172,140,true,'rock');
  add('ridge-center','Rock',-190,-649,154,158,150,true,'rock');
- add('ridge-east','Rock',319,-574,147,173,146,true,'rock');
+ add('ridge-east','Rock',271,-565,147,173,146,true,'rock');
  add('east-portal','Waystone',342,-113,61,44,109,true,'portal');
- add('north-gate','Gate',-322,215,132,88,119,false,'arch');
+ for(const [which,gate] of Object.entries(BRASTOK_GATES)){
+  add(which==='front'?'north-gate':'rear-gate','Gate',...gate.at,132,88,119,false,'arch');
+  props.at(-1).decoration.gateSupports=gate.posts.map(pt);
+ }
+ addPalisade(layout,props);
  for(const [i,a,b,h] of [[0,-548,-541,121],[1,-503,-463,94],[2,-321,-585,102],[3,468,-482,118],[4,502,-376,102],[5,-540,84,114],[6,517,255,109],[7,471,210,82],[8,-470,326,104],[9,-360,315,80]])
   add('fir-'+i,'Pine',a,b,25,25,h,true,'pine');
  add('stairs','Steps',-116,-65,104,181,15,false,'steps');
  for(const [i,a,b] of [[0,-67,103],[1,127,106],[2,-241,6],[3,290,5],[4,392,-85],[5,-148,-297],[6,140,-293],[7,-290,240],[8,-367,215]])
   add('fire-'+i,'Light',a,b,22,22,29,false,'fire');
- const gateFeet=[[-382,197],[-262,233]].map(([a,b],i)=>{
+ const gateFeet=Object.values(BRASTOK_GATES).flatMap(g=>g.posts).map(([a,b],i)=>{
   const {obstacle}=prop(layout,'gate-foot-'+i,'Gate',a,b,21,21,28,true,'arch');return obstacle;
  });
  const towns=content.towns.map(t=>t.id===town.id?{...t,safeRadius:755,footprintRadius:755}:t);

@@ -82,7 +82,7 @@ function props(ctx,world,h,xy,t){
   }else if(d.groundFootprint){
    const ps=d.groundFootprint;
    polygon(ctx,ps.map(p=>({x:p.x+24,y:p.y+27})),xy,'#19202591');
-   polygon(ctx,ps,xy,d.kind==='capitalTower'?'#47736a':d.kind==='capitalHouse'?'#7b6648':d.kind==='capitalStall'?'#a3845d':d.kind==='capitalWall'?'#bdb196':d.kind==='capitalFountain'?'#76ada5':'#b0a387');
+   polygon(ctx,ps,xy,d.kind==='capitalTower'?'#47736a':d.kind==='capitalHouse'?'#7b6648':d.kind==='capitalStall'?'#a3845d':d.kind==='capitalWall'?(d.style==='brastok-palisade'?'#88634c':'#bdb196'):d.kind==='capitalFountain'?'#76ada5':'#b0a387');
    stroke(ctx,ps.slice(0,3),xy,.52,'#ebd3a776');
   }else if(d.kind==='rock'||d.kind==='cliff'){
    dot(ctx,q.x+.5,q.y+.7,2.1,1.3,'#22241e80');dot(ctx,q.x,q.y,1.6,1.05,'#95917b');
