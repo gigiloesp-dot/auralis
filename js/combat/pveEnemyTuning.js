@@ -30,9 +30,13 @@ function byLevel(table,level){
 }
 
 export const isOrdinaryPveEnemy = kind => !!kind&&!kind.boss&&!kind.bossType;
-// A local encounter modifier, not another step of the global attack curve.
+export const isOrdinaryForestEnemy = (kind,content) =>
+ content?.id==='forest'&&!content.dungeon&&!content.arena&&!content.farmCatacomb&&isOrdinaryPveEnemy(kind);
+// Local encounter modifiers, not another step of the global curves.
 export const ordinaryForestAttackMultiplier = (kind,content) =>
- content?.id==='forest'&&!content.dungeon&&!content.arena&&!content.farmCatacomb&&isOrdinaryPveEnemy(kind)?0.75:1;
+ isOrdinaryForestEnemy(kind,content)?0.75:1;
+export const ordinaryForestHealthMultiplier = (kind,content) =>
+ isOrdinaryForestEnemy(kind,content)&&kind.level>=10&&kind.level<=25?0.7:1;
 export const armorCurveForLevel = level => byLevel(ARMOR_CURVE,level);
 
 export function ordinaryEnemyAttack(kind,legacyAttack=kind?.attack){

@@ -30,7 +30,7 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
   monster.returning=false;monster.aggroUntil=0;monster.targetX=monster.targetY=undefined;monster.patrolTarget=null;
   monster.nextPatrolAt=now+700+random(monster)*1300;
  }
- const sensed=visible&&distance(monster,hero)<detection;
+ const sensed=!monster.retaliationOnly&&visible&&distance(monster,hero)<detection;
  if(!safe&&hero.hp>0&&(sensed||threatened)&&targetAllowed){
   if(visible){monster.targetX=hero.x;monster.targetY=hero.y;monster.lastSeenAt=now;monster.aggroUntil=now+MONSTER_AGGRO_MEMORY_MS;}
   monster.behaviorState='chase';

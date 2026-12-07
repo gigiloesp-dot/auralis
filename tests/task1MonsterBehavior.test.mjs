@@ -104,3 +104,57 @@ test('an expired streamed death reloads hidden and respawns safely when the play
   initial.system.destroy();restored.system.destroy();
  }finally{Date.now=original;}
 });
+
+test('forest mobs at levels 10–25 spawn at 70% HP; other levels, bosses and maps keep their HP',()=>{
+ const {system}=setup({content:{id:'forest',camps:[],bosses:[],towns:[]}});
+ for(const [content,level,bossType,scale,retaliation] of [
+  [{id:'forest'},9,null,1,true],[{id:'forest'},10,null,.7,true],
+  [{id:'forest'},17,null,.7,true],[{id:'forest'},25,null,.7,true],
+  [{id:'forest'},26,null,1,true],[{id:'forest'},17,'mini',1,false],[{id:'forest'},17,'world',1,false],
+  [{id:'north'},17,null,1,false],[{id:'ancient'},17,null,1,false],[{id:'desert'},17,null,1,false],
+  [{id:'forest',dungeon:true},17,null,1,false],[{id:'forest',farmCatacomb:true},17,null,1,false],
+  [{id:'forest',arena:true},17,null,1,false]
+ ]){
+  system.content=content;
+  const d={id:'fixture-'+system.monsters.length,type:'forestWolf',x:2000,y:2000,level,bossType,region:content.id},
+   baseline=monsterKind(d),m=system.spawn(d);
+  assert.equal(m.hp,Math.round(baseline.hp*scale));assert.equal(m.maxHp,m.hp);assert.equal(m.kind.hp,m.hp);
+  assert.equal(m.attack,baseline.attack);assert.equal(m.retaliationOnly,retaliation);
+ }
+ system.destroy();
+});
+
+test('nearby forest mobs do not chase or land contact attacks, and only the hit mob fights',()=>{
+ const heroX=2000,spawns=[
+  {id:'a',type:'forestWolf',level:17,x:heroX+30,y:2000},
+  {id:'b',type:'forestWolf',level:17,x:heroX-30,y:2000}
+ ],content={id:'forest',camps:[{id:'pack',x:heroX,y:2000,radius:100,spawns}],bosses:[],towns:[]};
+ const {hero,system}=setup({heroData:{level:17},content}),[a,b]=system.monsters;
+ const hits=[];system.hurtHero=(_amount,_now,_magic,m)=>hits.push(m.id);
+ for(const m of [a,b]){m.kind.behaviorConfig={pack:{enabled:true}};m.nextPatrolAt=10000;}
+ system.update(2000,0);
+ assert.deepEqual(hits,[]);assert.ok([a,b].every(m=>m.behaviorState!=='chase'&&m.aggroUntil===0));
+ system.hit(a,10,2050);
+ system.update(2100,0);
+ assert.equal(a.behaviorState,'chase');assert.notEqual(b.behaviorState,'chase');assert.equal(b.aggroUntil,0);
+ assert.deepEqual(hits,['a']);
+ system.content={...content,id:'north'};
+ const north=system.spawn({id:'c',type:'forestWolf',level:17,x:2028,y:2000});
+ system.update(2200,0);
+ assert.equal(north.behaviorState,'chase');assert.ok(hits.includes('c'));
+ system.destroy();
+});
+
+test('forest health migration preserves wounded percent and does not restore old proximity aggro',()=>{
+ const d={id:'a',type:'forestWolf',level:17,x:2030,y:2000},content={id:'forest',camps:[{id:'pack',spawns:[d]}],bosses:[],towns:[]};
+ const max=monsterKind(d).hp,wall=Date.now();
+ const saved={hp:max*.5,maxHp:max,healthAt:wall,recoverAfter:wall+9000,aggroUntil:wall+9000,x:d.x,y:d.y};
+ const {system,hero}=setup({content,heroData:{level:17,worldState:{monsters:{'forest:a':saved}}}}),m=system.monsters[0];
+ assert.equal(m.hp,m.maxHp*.5);assert.equal(m.aggroUntil,0);
+ system.hit(m,10,100);
+ const normalized=Save.normalize(hero);
+ assert.equal(normalized.worldState.monsters['forest:a'].retaliationOnly,true);
+ const restored=setup({content,heroData:normalized}),m2=restored.system.monsters[0];
+ assert.equal(m2.hp,m.hp);assert.ok(m2.aggroUntil>0);
+ restored.system.destroy();system.destroy();
+});

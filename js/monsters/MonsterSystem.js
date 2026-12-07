@@ -37,7 +37,7 @@ import {MonsterStream} from './MonsterStream.js';
 import {drawMonster,animateMonsterParts} from './monsterVisuals.js';
 import {createMonsterAnimation,markMonsterAnimationAttack,resetMonsterAnimation,monsterDeathDuration,paintMonsterAnimation} from './monsterAnimation.js';
 import {calculateDamage,equipmentLifeSteal} from '../combat/combat.js';
-import {isOrdinaryPveEnemy,ordinaryEnemyAttack,ordinaryForestAttackMultiplier,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
+import {isOrdinaryPveEnemy,ordinaryEnemyAttack,ordinaryForestAttackMultiplier,ordinaryForestHealthMultiplier,isOrdinaryForestEnemy,armorCurveForLevel} from '../combat/pveEnemyTuning.js';
 import {pveLevelMiss,pveScaledHit,pveReturningIsProtected,pveMitigatedDamage} from '../combat/pveLevelBalance.js';
 import {grantXp} from '../systems/progression.js';
 import {nearestTarget} from '../combat/targeting.js';
@@ -75,7 +75,7 @@ export class MonsterSystem{
   const threat=this.isCombatHot(m,now)&&m.aggroUntil>now;
   const moved=distance(m,{x:m.homeX,y:m.homeY})>1;
   if(m.hp>=m.maxHp&&!moved&&!threat&&!m.returning){delete this.hero.worldState.monsters[m.key];return;}
-  this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed};
+  this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed,...(m.retaliationOnly?{retaliationOnly:true}:{})};
  }
  syncAnnotations(m){const visible=this.canSee(m)&&m.hp<m.maxHp; m.hpBar.setVisible(visible);}
  get obstacles(){return this.scene.obstacles||[];}
@@ -104,18 +104,22 @@ export class MonsterSystem{
   // hidden until update() checks the hero, neighbours and current obstacles.
   const pendingOrdinaryRespawn=(!this.content?.dungeon||kind.farmCatacomb)&&!kind.boss&&saved?.deadUntil>0;
   const alive=!(saved?.visitKilled||saved?.deadUntil>Date.now()||pendingOrdinaryRespawn);
-  const m={...d,key,kind,nameLabel:null,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,kind.hp,Date.now(),kind.hp/encounterHpFactor(kind.boss,kind.level)):0,maxHp:kind.hp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
+  const retaliationOnly=isOrdinaryForestEnemy(kind,this.content),hpScale=ordinaryForestHealthMultiplier(kind,this.content),maxHp=hpScale===1?kind.hp:Math.max(1,Math.round(kind.hp*hpScale));
+  const legacyMaxHp=kind.hp/encounterHpFactor(kind.boss,kind.level);
+  const m={...d,key,kind:hpScale===1?kind:{...kind,hp:maxHp},retaliationOnly,nameLabel:null,active:false,x,y,homeX:x,homeY:y,hp:alive?restoredLivingHp(saved,maxHp,Date.now(),legacyMaxHp):0,maxHp,lastEngagedAt:(this.scene.playNow||0)-MONSTER_RECOVERY_DELAY+Math.max(0,(saved?.recoverAfter||0)-Date.now()),attack:kind.attack,alive,body,shadow,hpBar,lastHit:0,respawnAt:alive?0:saved.deadUntil,phase:(d.i||0)*.7};
   m.animation=createMonsterAnimation(m,d,movementProfile(kind));
   const clock=this.scene.playNow||0,wallNow=Date.now();
   m.visitKilled=saved?.visitKilled===true;
-  m.aggroUntil=clock+Math.max(0,(saved?.aggroUntil||0)-wallNow);
+  // Old records cannot distinguish proximity and pack alerts from retaliation.
+  const savedAggro=!retaliationOnly||saved?.retaliationOnly===true?saved?.aggroUntil||0:0;
+  m.aggroUntil=retaliationOnly&&savedAggro<=wallNow?0:clock+Math.max(0,savedAggro-wallNow);
   m.lastSeenAt=clock-Math.max(0,wallNow-(saved?.lastSeenAt||wallNow));
   m.targetX=Number.isFinite(saved?.targetX)?saved.targetX:undefined;m.targetY=Number.isFinite(saved?.targetY)?saved.targetY:undefined;
   m.returning=saved?.returning===true;m.behaviorSeed=saved?.behaviorSeed;m.nextPatrolAt=clock+500+(Math.abs(d.x*13+d.y*7)%1200);
   if(alive&&Number.isFinite(saved?.x)&&Number.isFinite(saved?.y)&&distance(saved,{x,y})<=leashRadius(m)&&this.canOccupy(m,saved.x,saved.y)){m.x=saved.x;m.y=saved.y;}
   // An expired remembered attacker must send a restored chaser home first.
   // Zero means an ordinary saved patrol, which keeps its existing behaviour.
-  if(alive&&saved?.aggroUntil>0&&saved.aggroUntil<=wallNow&&distance(m,{x,y})>18)m.returning=true;
+  if(alive&&saved?.aggroUntil>0&&savedAggro<=wallNow&&distance(m,{x,y})>18)m.returning=true;
   const paintedEntry=monsterArt(type,kind,d);if(paintedEntry&&this.scene.actorTextures){const fallback=[...body.list];m.painted=new PaintedActor(this.scene,body,paintedEntry);m.painted.ready.then(loaded=>{if(!loaded)return;for(const child of fallback)child.destroy();body.motionParts=null;m.paintedActive=true;body.scaleX=Math.abs(body.scaleX);m.annotationHeight=(paintedEntry.annotationHeight||paintedEntry.scale*170)*(kind.visualScale||1);});}
   this.monsters.push(m);this.setMonsterVisible(m,this.isActive(m));return m;
  }
@@ -199,7 +203,7 @@ export class MonsterSystem{
   return updateAur203Tactics({monster:m,hero:this.hero,now,intent,safe:this.safe(),canOccupy:(x,y)=>this.canOccupy(m,x,y,radius),canTraverse:(a,b)=>this.sight(a,b,radius),warn:config=>this.warnAbility(config)});
  }
  alertPack(m,now){
-  if(!m.kind.behaviorConfig?.pack||m.kind.behaviorConfig.pack.enabled===false)return [];
+  if(m.retaliationOnly||!m.kind.behaviorConfig?.pack||m.kind.behaviorConfig.pack.enabled===false)return [];
   // Only already-streamed actors are examined, never world descriptors. The
   // tactic has its own <=64 candidate / <=6 ally bounds and same-camp guard.
   const nearby=this.monsters.filter(other=>distance(m,other)<=260).sort((a,b)=>distance(m,a)-distance(m,b)).slice(0,64);
@@ -276,7 +280,7 @@ export class MonsterSystem{
    const travel=distance(previous,m),walking=travel>.01;
    if(profile.faceTarget&&engaged&&visible&&!walking)m.facing=Math.atan2(this.hero.y-m.y,this.hero.x-m.x);
    if(recoverLivingMonster(m,now,dt,engaged))this.persistHealth(m,now);
-   if(!intent.aur203Tactic&&!ability.busy&&!m.windup&&!controlled&&!m.returning&&!this.safe()&&dist<42&&now-m.lastHit>1500&&this.hero.hp>0&&this.sight(m,this.hero)){
+   if((!m.retaliationOnly||engaged)&&!intent.aur203Tactic&&!ability.busy&&!m.windup&&!controlled&&!m.returning&&!this.safe()&&dist<42&&now-m.lastHit>1500&&this.hero.hp>0&&this.sight(m,this.hero)){
     m.lastHit=now;markMonsterAnimationAttack(m,now,profile.locomotion==='quadruped'?'bite':profile.locomotion==='winged'?'dive':profile.locomotion==='heavy'?'stomp':'cleave',Math.atan2(this.hero.y-m.y,this.hero.x-m.x));this.hurtHero(m.kind.encounter==='stoneGiant'?m.attack*STONE_GIANT_RULES.contactDamageMultiplier:m.attack,now,m.kind.magic,m);
    }
    const point=this.view(m.x,m.y),depth=this.depth(m.x,m.y),elevation=profile.elevation||0;

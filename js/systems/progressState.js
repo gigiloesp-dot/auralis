@@ -30,6 +30,7 @@ export function normalizeWorldState(value){
   for(const key of ['deadUntil','killedAt','healthAt','recoverAfter','aggroUntil','lastSeenAt']){const timestamp=time(state[key]);if(timestamp!==null)normalized[key]=timestamp;}
   for(const key of ['x','y','targetX','targetY'])if(Number.isFinite(state[key])&&Math.abs(state[key])<=100000)normalized[key]=state[key];
   if(typeof state.returning==='boolean')normalized.returning=state.returning;
+  if(state.retaliationOnly===true)normalized.retaliationOnly=true;
   if(Number.isInteger(state.behaviorSeed)&&state.behaviorSeed>=0&&state.behaviorSeed<=4294967295)normalized.behaviorSeed=state.behaviorSeed;
   if(Number.isFinite(state.hp)&&state.hp>=0)normalized.hp=state.hp;
   if(Number.isFinite(state.maxHp)&&state.maxHp>0)normalized.maxHp=state.maxHp;
