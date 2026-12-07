@@ -105,5 +105,16 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
    scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
   }
  }
+ if(content.brastok){
+  const cityRoads=painted.filter(({road})=>road.id?.startsWith('brastok-')&&road.id!=='brastok-approach');
+  if(cityRoads.length){
+   const path=new Path2D();
+   for(const {road,fillets,filletOnly} of cityRoads){
+    if(!filletOnly)roadShape(path,road,chunk,-2,bridges);
+    for(const fillet of fillets)appendRoadFillet(path,fillet,chunk,-2);
+   }
+   ctx.save();ctx.fillStyle='rgba(137,101,70,.24)';ctx.fill(path);ctx.restore();
+  }
+ }
  return true;
 }

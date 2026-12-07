@@ -27,7 +27,7 @@ for(const [id,spec] of Object.entries(CAPITAL_LOCATIONS))test(id+' capital keeps
   assert.ok(route.points.slice(1).every((p,i)=>npcLineClear(route.points[i],p,clear)));
   if(route.speed)assert.ok(Array.from({length:6},(_,i)=>npcPatrolPose(n,route,i*3000)).some(p=>Math.hypot(n.x-p.x,n.y-p.y)>20));
  }
- if(id==='forest'){
+ if(id==='forest'||id==='north'){
   assert.ok(old.every(n=>namedRoutes.get(n.id).kind==='stand'));
   assert.equal(life.castleLoop,false);
   return;

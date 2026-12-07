@@ -1,3 +1,4 @@
+import {paintBrastokProp} from './render/BrastokArt.js';
 import {SurfaceWaterMotion} from './render/SurfaceWaterMotion.js';
 import {paintCitadelWater,paintCitadelFloors} from './render/RiverhavenArt.js';
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
@@ -245,14 +246,23 @@ export class ChunkWorld{
    const depth=d.style==='citadel-open-gate'?surfaceDepth(c,d.x+60,d.y):d.style==='citadel-keep'?surfaceDepth(c,d.x+98,d.y):d.contactDepth??d.rockContactDepth??snowRockDrawDepth(c,d);
    if(d.kind.startsWith('capital')&&d.groundFootprint){
     if(d.id.startsWith('riverhaven-capital-gate-tower-')&&s.textures.exists(velaronSpriteKey('gatehouse')))continue;
-    const architecture=paintCapitalArchitecture(s,c,d,depth,`capital-art-${key}-${propTextures.length}`);
-    if(architecture){const prop={decoration:d,depth,...architecture},plinth=paintVelaronPlinth(s,c,d,depth);if(plinth)objects.push(plinth);objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse'){occluders.push(prop);this.cityRuins.add(prop);}}
+    const artKey=`capital-art-${key}-${propTextures.length}`,brastok=d.style?.startsWith('brastok-');
+    const architecture=brastok?paintBrastokProp(s,c,d,depth,artKey):paintCapitalArchitecture(s,c,d,depth,artKey);
+    if(architecture){const prop={decoration:d,depth,...architecture},plinth=paintVelaronPlinth(s,c,d,depth);if(plinth)objects.push(plinth);objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='brastok-steps'&&d.style!=='brastok-fire'&&(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse')){occluders.push(prop);this.cityRuins.add(prop);}}
+    if(d.style==='brastok-portal'&&architecture?.image.setInteractive){
+     const sender=c.npcs.find(n=>n.portalStructure&&Math.hypot(n.x-d.x,n.y-d.y)<100);
+     if(sender)architecture.image.setInteractive({useHandCursor:true}).on('pointerup',(_pointer,_x,_y,event)=>{
+      const h=s.hero;if(!h||s.panelsOpen?.()||Math.hypot(h.x-sender.x,h.y-sender.y)>150)return;
+      event?.stopPropagation?.();s.npcPanel?.show(sender);
+     });
+    }
     continue;
    }
    const p=project(d.x,d.y,c),painted=climateFrame(d.kind)||c.id==='desert'&&desertFrame(d.kind)||this.paintedArt&&environmentFrame(d.kind)||worldMaterialFrame(s.textures,d.kind);const image=s.add.image(p.x,p.y,painted?.texture||this.artTexture||'world-art-'+d.kind,painted?.frame||(this.artTexture?d.kind:undefined)).setOrigin(painted?.originX??.5,painted?.originY??145/176).setScale(d.scale*(painted?.scale||1)).setDepth(depth);objects.push(image);if(['oak','pine','cypress','palm','house','tower','wall','cliff','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','charredTree','lavaRock','snowPine','snowRock','cactus'].includes(d.kind)&&image.getBounds){const prop={decoration:d,depth,bounds:image.getBounds(),image};occluders.push(prop);if(d.contactDepth!==undefined)this.cityRuins.add(prop);if(TREE_CANOPIES.has(d.kind)){prop.bridgeCanopy=!!this.forestCrossing&&isForestCrossingCanopy(d);this.indexCanopy(prop);}}}
   for(const bridge of data.bridges)objects.push(...paintReferenceBridge(s,c,bridge));
   for(const z of biomeZones(c))if(Math.floor(z.x/512)===cx&&Math.floor(z.y/512)===cy){const p=project(z.x,z.y,c);objects.push(worldLabel(s,p.x,p.y-55,z.names[s.language]||z.names.ru,{fontSize:'16px',color:'#f9edc9'}).setDepth(surfaceDepth(c,z.x,z.y)));}
   for(const npc of [...data.npcs,...(capitalTownLife(c).chunks.get(cx+','+cy)||[])]){
+   if(npc.portalStructure)continue; // the travel descriptor is rendered by the stone arch
    const pose=this.npcPose(npc),p=project(pose.x,pose.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,pose.x,pose.y));
    const vip=isVipMerchant(npc);
    const torso=s.add.ellipse(0,-24,23,34,vip?0x8e527c:npc.roles?.includes('merchant')?0x537da4:0x967349),head=s.add.circle(0,-48,11,0xddb893);

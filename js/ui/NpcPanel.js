@@ -67,7 +67,7 @@ export class NpcPanel{
   if(this.opened&&this.dailyViewKey!==dailyQuestViewKey(this.scene.hero))this.render();
   const blocked=['storagePanel','inventoryPanel','characterPanel','skillsPanel','savePanel','mapPanel','dungeonPanel','travelPanel','gameChat'].some(key=>this.scene[key]?.opened);
   const npc=this.nearest();this.button.hidden=this.opened||blocked||!npc||this.scene.hero.hp<=0;
-  if(npc)this.button.textContent=this.t.talk+': '+this.name(npc);
+  if(npc)this.button.textContent=npc.portalStructure?this.name(npc):this.t.talk+': '+this.name(npc);
   if(this.opened&&!this.residents().some(n=>n.id===this.npc?.id))this.close();
   if(this.scene.questTracker)this.scene.questTracker.update();
   else{const active=QUESTS.filter(q=>['active','completed'].includes(questProgress(this.scene.hero,q.id).state));this.journal.hidden=blocked||this.opened||!active.length;this.journal.textContent=active.slice(0,3).map(q=>{const p=questProgress(this.scene.hero,q.id);return `${questTitle(q,this.language)}: ${p.progress}/${p.required}`;}).join(' · ');}

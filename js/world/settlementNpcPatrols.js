@@ -72,7 +72,7 @@ function buildPlan(c){
  for(const town of towns){
   const area=town.spawn||town;
   const residents=npcs.filter(n=>n.townId===town.id).slice().sort((a,b)=>Number(npcPatrolLocked(b))-Number(npcPatrolLocked(a))||a.id.localeCompare(b.id));
-  if(c.riverhavenCitadel&&town.id===c.capital?.townId){
+  if((c.riverhavenCitadel||c.brastok)&&town.id===c.capital?.townId){
    for(const n of residents)result.set(n.id,{kind:'stand',points:[n],phase:0,speed:0});
    continue;
   }

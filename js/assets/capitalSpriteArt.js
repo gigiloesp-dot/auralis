@@ -25,3 +25,9 @@ export const velaronSpriteKey=variant=>'velaron-painted-'+variant;
 export const VELARON_SPRITE_ART=Object.freeze(Object.fromEntries(['gatehouse','hall','ward','market','tower','cottage-teal','cottage-clay'].map(variant=>[
  velaronSpriteKey(variant),{type:'image',url:'./assets/world/capitals/velaron-'+variant+'.webp'}
 ])));
+
+// Original snowbound timber pieces cut from the Brastok production sheet.
+export const brastokSpriteKey=variant=>'brastok-painted-'+variant;
+export const BRASTOK_SPRITE_ART=Object.freeze(Object.fromEntries(['hall','house','forge','bluehouse'].map(variant=>[
+ brastokSpriteKey(variant),{type:'image',url:'./assets/world/capitals/brastok-'+variant+'.webp'}
+])));

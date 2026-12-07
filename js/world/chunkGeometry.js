@@ -1,3 +1,4 @@
+import {brastokOwned} from './brastokTown.js';
 import {citadelBlocks,citadelFor,citadelOwned} from './riverhavenCitadel.js';
 import {consolidateNorthBridgeRoads} from './northBridgeApproaches.js';
 import {protectGroundContact} from './trimmedGroundContact.js';
@@ -256,7 +257,7 @@ export function describeChunk(content,cx,cy){
   // Apply after legacy placement, so clearing only the new stone lots cannot
   // change neighboring anchors or consume random rolls.
   for(let i=decorations.length-1;i>=0;i--){
-   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i]))&&!(citadelFor(content)&&citadelOwned(citadelFor(content),decorations[i],19)))continue;
+   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i]))&&!(citadelFor(content)&&citadelOwned(citadelFor(content),decorations[i],19))&&!(content.brastok&&brastokOwned(content.brastok,decorations[i],23)&&['snowPine','snowRock','pine','rock','cliff','ice'].includes(decorations[i].kind)))continue;
    decorations.splice(i,1);obstacles.splice(i,1);
   }
   for(const prop of content.capitalProps||[])if(owned(prop.decoration,cx,cy)){decorations.push(prop.decoration);if(prop.obstacle.r)obstacles.push(prop.obstacle);}

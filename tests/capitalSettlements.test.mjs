@@ -38,7 +38,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.deepEqual(town.spawn,{x:home.x,y:home.y});
  assert.ok(worldWalkable(c,home.x,home.y,18));
  assert.equal(c.receivers.length,3);
- assert.deepEqual(c.roads.filter(r=>r!==approach),original.roads.filter(r=>!r.id.startsWith(townId+'-extension-lane-')));
+ assert.deepEqual(c.roads.filter(r=>r!==approach&&!r.id?.startsWith('brastok-')),original.roads.filter(r=>!r.id.startsWith(townId+'-extension-lane-')));
  const major=regionRoads(original).filter(r=>!r.secondary);
  assert.ok(major.some(r=>distanceToSegment(approach.from,r.from,r.to)<.02));
  assert.ok(major.every(r=>distanceToSegment(town.spawn,r.from,r.to)>750));
@@ -51,6 +51,12 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.ok(!oldChunk.npcs.some(n=>n.townId===townId));
  for(const q of QUESTS.filter(q=>q.type==='explore'&&q.target===townId))assert.deepEqual([q.location.x,q.location.y],[town.spawn.x,town.spawn.y],q.id);
  assert.ok(capital.halfSize>=480);
+ if(id==='north'){
+  assert.equal(capitalProps.filter(p=>p.decoration.kind==='capitalWall').length,0);
+  assert.ok(capitalProps.some(p=>p.decoration.style==='brastok-hall'));
+  return; // building footprints, two exits up the hill and teleport: brastokTown.test.mjs
+ }
+
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalWall').length>=25);
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalHouse').length>=(id==='forest'?8:10));
  const castles=capitalProps.filter(p=>p.decoration.id.endsWith('-capital-castle'));
@@ -58,7 +64,6 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.equal(castles[0].decoration.style,{forest:'citadel-keep',north:'snow-hold',ancient:'old-citadel',desert:'sand-fort'}[id]);
  const cottages=capitalProps.filter(p=>p.decoration.style.startsWith('cottage-'));
  assert.ok(cottages.length>=(id==='forest'?7:10)&&cottages.every(p=>p.decoration.height<.56*castles[0].decoration.height));
- if(id==='north')assert.ok(capitalProps.some(p=>p.decoration.style==='timber'));
  if(id==='ancient')assert.ok(new Set(capitalProps.filter(p=>p.decoration.style==='fallen').map(p=>p.decoration.height)).size>=4);
  assert.equal(new Set(capitalProps.map(p=>p.decoration.id)).size,capitalProps.length);
  const newObstacles=capitalProps.map(p=>p.obstacle).filter(o=>o.r);

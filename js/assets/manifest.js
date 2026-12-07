@@ -1,4 +1,4 @@
-import {CAPITAL_SPRITE_ART,VELARON_SPRITE_ART} from './capitalSpriteArt.js';
+import {BRASTOK_SPRITE_ART,CAPITAL_SPRITE_ART,VELARON_SPRITE_ART} from './capitalSpriteArt.js';
 import {ROAD_ART_KEY,ROAD_ART_URL} from '../world/render/RoadAppearance.js';
 import {CLIMATE_ART} from './climateArt.js';
 import {DESERT_ART} from './desertArt.js';
@@ -8,6 +8,6 @@ const ground=Object.fromEntries(['forest','north','ancient','desert'].map(id=>['
 // A single source of truth for optional visual assets.
 // Add an entry when a real image is committed. Missing assets are not loaded.
 export const ASSET_MANIFEST=Object.freeze({
- characters:{},equipment:{},world:{...ground,...CAPITAL_SPRITE_ART,...VELARON_SPRITE_ART,[ROAD_ART_KEY]:{type:'image',url:ROAD_ART_URL},[CLIMATE_ART.key]:CLIMATE_ART.entry,[ENVIRONMENT_ART.key]:ENVIRONMENT_ART.entry,[DESERT_ART.key]:DESERT_ART.entry},effects:{}
+ characters:{},equipment:{},world:{...ground,...CAPITAL_SPRITE_ART,...VELARON_SPRITE_ART,...BRASTOK_SPRITE_ART,[ROAD_ART_KEY]:{type:'image',url:ROAD_ART_URL},[CLIMATE_ART.key]:CLIMATE_ART.entry,[ENVIRONMENT_ART.key]:ENVIRONMENT_ART.entry,[DESERT_ART.key]:DESERT_ART.entry},effects:{}
 });
 export function getAsset(category,id){return ASSET_MANIFEST[category]?.[id]??null;}

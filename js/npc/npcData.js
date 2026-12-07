@@ -1,3 +1,5 @@
+import {brastokResident} from '../world/brastokTown.js';
+import {CAPITAL_LOCATIONS} from '../world/capitalLocations.js';
 import {VIP_MERCHANT_ROLE,VIP_MERCHANTS} from './settlementVipMerchants.js';
 import {SETTLEMENT_TELEPORTERS} from './settlementTeleporters.js';
 import {relocatedCapitalResident} from '../world/capitalLocations.js';
@@ -36,6 +38,6 @@ export const LEGACY_NPCS=Object.freeze([
 export const RELEASE29_NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
 export const PRE_RELOCATION_NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS,...SETTLEMENT_GEAR_SHOPS]);
 export const NPC_LAYOUT_ANCHORS=Object.freeze([...PRE_RELOCATION_NPCS.map(relocatedCapitalResident),...VIP_MERCHANTS]);
-export const NPCS=Object.freeze(NPC_LAYOUT_ANCHORS.map(npc=>withSettlementNpcPost(npc,TOWNS[npc.townId])));
+export const NPCS=Object.freeze(NPC_LAYOUT_ANCHORS.map(npc=>Object.freeze(brastokResident(withSettlementNpcPost(npc,TOWNS[npc.townId]),CAPITAL_LOCATIONS.north.center))));
 export const STARTER_NPCS=Object.freeze(NPCS.filter(npc=>npc.townId==='forestVillage'));
 export const getRegionNpcs=region=>NPCS.filter(npc=>npc.region===region);
