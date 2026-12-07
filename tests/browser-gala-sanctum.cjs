@@ -19,6 +19,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   });
   const door=p.locator('.dungeon-interact.active-interaction');
   await door.tap();assert.equal(await p.locator('[data-gala-difficulty]:disabled').count(),3);
+  assert.doesNotMatch(await p.locator('.dungeon-panel').innerText(),/добыча|ориентир|Пеплогривый|15–20/i);
   await p.locator('.dungeon-panel header button').tap();
   await p.evaluate(()=>{
    const s=Auralis.game.scene.getScene('world');

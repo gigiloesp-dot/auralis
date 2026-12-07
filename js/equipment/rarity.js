@@ -29,6 +29,21 @@ export function rollLegendaryAffix(def,raw){
  return scaled<.5?pick(WEAPON_ATTACK_AFFIXES,scaled*2):pick(SPEED_AFFIXES,(scaled-.5)*2);
 }
 export const isJewelry=slot=>slot==='ring'||slot==='amulet';
+const JEWELRY_ORDINARY=Object.freeze(['jewelAttack','jewelDefense','speed3','speed5']);
+export function rollJewelryAffix(raw){
+ const unit=Math.min(1,Math.max(0,Number(raw)||0));
+ if(unit<SPECIAL_AFFIX_CHANCE)return AFFIX_KEYS[drawIndex(AFFIX_KEYS.length,unit/SPECIAL_AFFIX_CHANCE)];
+ return JEWELRY_ORDINARY[drawIndex(JEWELRY_ORDINARY.length,(unit-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE))];
+}
+export function regularJewelryAffixStats(id,def){
+ if(!isJewelry(def?.slot)||def.galaJewelryEffect)return null;
+ if(Object.hasOwn(LEGENDARY_AFFIXES,id))return LEGENDARY_AFFIXES[id];
+ if(Object.hasOwn(SPEED_AFFIXES,id))return SPEED_AFFIXES[id];
+ if(id==='jewelAttack')return {attack:Math.round(2+(def.level||1)*.25)};
+ if(id==='jewelDefense')return {defense:Math.round(3+(def.level||1)*.55)};
+ return null;
+}
+
 const WEAPON=Object.freeze(['common','uncommon','epic','legendary']);
 const ARMOR=Object.freeze(['common','epic','legendary']);
 export function allowedGearRarities(def){
@@ -58,7 +73,11 @@ export function affixFor(item,def){
 }
 export function normalizeItemRarity(item,def,{rng}={}){
  const rarity=normalizedRarity(item?.rarity,def),result={...item,rarity};
- if(def?.slot&&def.slot!=='helmet'&&rarity==='legendary'){
+ if(isJewelry(def?.slot)&&!def.galaJewelryEffect){
+  if(!regularJewelryAffixStats(item?.affix,def)){
+   if(rng)result.affix=rollJewelryAffix(rng());else delete result.affix;
+  }
+ }else if(def?.slot&&def.slot!=='helmet'&&rarity==='legendary'){
   result.affix=legendaryAffixStats(item?.affix,def)?item.affix:(rng?rollLegendaryAffix(def,rng()):legacyAffix(item?.id));
  }else delete result.affix;
  return result;

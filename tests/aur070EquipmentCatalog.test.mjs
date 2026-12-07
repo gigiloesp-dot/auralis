@@ -78,8 +78,9 @@ test('AUR-070: every generated gear ID is reachable from a regular monster at it
   assert.ok(index>=0,id);
   const jewelry=d.slot==='ring'||d.slot==='amulet';
   const rolls=[jewelry?0.00005:0.009,(slot+.5)/EQUIPMENT_SLOTS.length,(index+.5)/scope.length];
+  if(jewelry)rolls.push(.52); // New jewelry has an independent bonus draw after selection.
   const loot=rollLoot({classId},{type:'equipment-audit',level:d.level},()=>rolls.shift());
-  assert.deepEqual(loot,[{id,rarity:jewelry?'epic':'common',quantity:1}]);
+  assert.deepEqual(loot,[{id,rarity:jewelry?'epic':'common',quantity:1,...(jewelry?{affix:'jewelDefense'}:{})}]);
   assert.equal(rolls.length,0);
  }
 });

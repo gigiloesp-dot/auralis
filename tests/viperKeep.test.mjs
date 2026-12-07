@@ -11,7 +11,7 @@ import {monsterKind} from '../js/monsters/monsters.js';
 import {dungeonInteriorStyle} from '../js/world/render/DungeonInteriorArt.js';
 const at=Date.parse('2026-12-07T22:59:49Z'),midnight=Date.parse('2026-12-07T23:00:00Z'),id=VIPER_KEEP.id;
 const fresh=(level=56)=>createCharacter({level,region:'forest',x:VIPER_KEEP.returnLocation.x,y:VIPER_KEEP.returnLocation.y});
-test('Velaron castle threshold; level gates and Madrid midnight shared by every colour',()=>{
+test('Velaron portal; level gates and Madrid midnight shared by every colour',()=>{
  const low=fresh(34);assert.equal(canEnterDungeon(low,id,'easy',at).requiredLevel,35);
  const h=fresh(35);assert.equal(enterDungeon(h,id,'medium',at).requiredLevel,45);
  assert.equal(enterDungeon(h,id,'hard',at).requiredLevel,55);
@@ -31,13 +31,20 @@ test('Velaron castle threshold; level gates and Madrid midnight shared by every 
 });
 test('each color has a continuous, distinct route from the door to a different colored serpent',()=>{
  const h=fresh(),forest=getRegionContent('forest');
- assert.ok(worldWalkable(forest,h.x,h.y,12));assert.ok(worldWalkable(forest,7983,12803,12));
+ assert.deepEqual([VIPER_KEEP.x,VIPER_KEEP.y],[8163,12539]);
+ assert.ok(worldWalkable(forest,h.x,h.y,25));assert.ok(worldWalkable(forest,VIPER_KEEP.x,VIPER_KEEP.y,12));
+ assert.equal(canEnterDungeon({...h,x:7982,y:12803},id,'easy',at).reason,'distance');
  const routes=[];
  for(const [mode,config] of Object.entries(VIPER_MODES)){
   const c=createDungeonContent(id,mode);
   assert.equal(c.camps.length,9);assert.equal(c.camps.flatMap(x=>x.spawns).length,45);
   assert.equal(c.bosses.length,1);const [boss]=c.bosses,k=monsterKind(boss);
-  assert.equal(boss.type,'desertSnake');assert.equal(k.level,config.level);assert.equal(k.hp,config.bossHp);assert.equal(k.bodyTint,config.tint);assert.equal(monsterArt(boss.type,k,boss).key,'task10-boss-desert-mini-7');
+  assert.equal(boss.type,'desertSnake');assert.equal(k.level,config.level);assert.equal(k.hp,Math.round(config.bossHp*.65));assert.equal(k.bodyTint,config.tint);assert.equal(monsterArt(boss.type,k,boss).key,'task10-boss-desert-mini-7');
+  for(const enemy of [boss,...c.camps.flatMap(c=>c.spawns)]){
+   const before=monsterKind({...enemy,dungeonId:'balance-reference'}),after=monsterKind(enemy);
+   assert.equal(after.hp,Math.round(before.hp*.65));assert.equal(after.attack,Math.round(before.attack*.65));
+   assert.equal(after.defense,before.defense);assert.equal(after.xp,before.xp);assert.equal(after.gold,before.gold);
+  }
   assert.equal(dungeonInteriorStyle(c).id,'viper-'+config.names.en.toLowerCase());
   for(const {points:[a,b]} of c.roads)for(let j=0;j<=32;j++)assert.ok(worldWalkable(c,a.x+(b.x-a.x)*j/32,a.y+(b.y-a.y)*j/32,12));
   for(const p of [c.entry,boss,...c.camps.flatMap(c=>c.spawns)])assert.ok(worldWalkable(c,p.x,p.y,12));

@@ -15,13 +15,16 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
   await ready();
   const atDoor=level=>p.evaluate(async level=>{
    const {VIPER_KEEP}=await import('/js/dungeons/viperKeep.js');
-   const s=Auralis.game.scene.getScene('world');s.hero.level=level;s.hero.hp=s.hero.maxHp;s.world.load(VIPER_KEEP.returnLocation);
+   const s=Auralis.game.scene.getScene('world');s.hero.level=level;s.hero.hp=s.hero.maxHp;s.world.load({region:'forest',x:VIPER_KEEP.x,y:VIPER_KEEP.y});
+   const marker=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).find(o=>o.getData?.('viperKeepEntrance')==='viper-keep');
+   if(!marker?.list[0]?.list.some(o=>o.texture?.key==='portal-stone-violet'))throw Error('Missing visible violet portal');
    return s.world.isWalkable(s.hero.x,s.hero.y);
   },level);
   assert.ok(await atDoor(34));
   const prompt=p.locator('.dungeon-interact.active-interaction');
   await prompt.tap();
   assert.equal(await p.locator('[data-viper-difficulty]:disabled').count(),3);
+  assert.doesNotMatch(await p.locator('.dungeon-panel').innerText(),/добыча|ориентир|возрождаются|20–25/i);
   await p.locator('.dungeon-panel header button').tap();
   assert.ok(await atDoor(35));await prompt.tap();
   assert.equal(await p.locator('[data-viper-difficulty]:disabled').count(),2);
@@ -40,6 +43,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
     s.world.chunkWorld.update(h,undefined,true);s.monsters.update(s.playNow,0);
     const m=s.monsters.monsters.find(m=>m.id===b.id);
     if(!m?.alive)throw Error('Missing living Viper boss');
+    if(m.maxHp!==({easy:142350,medium:230750,hard:336700}[mode]))throw Error('Incorrect reduced boss HP');
     assertBrowserBossArt();
     function assertBrowserBossArt(){if(m.painted?.entry?.key!=='task10-boss-desert-mini-7')throw Error('Missing painted double-headed Viper');}
     const before=h.gold;
@@ -58,6 +62,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,{x,y}=s.regionContent.exit;Object.assign(h,{x,y,hp:h.maxHp});s.world.chunkWorld.update(h,undefined,true);});
    await p.getByRole('button',{name:'Покинуть подземелье',exact:true}).tap();await ready();
    await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');
+   assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.x,h.y];}),[8197,12539]);
   }
   await prompt.tap();assert.equal(await p.locator('[data-viper-difficulty]:disabled').count(),3);
   assert.match(await p.locator('.dungeon-status').innerText(),/закончились/);

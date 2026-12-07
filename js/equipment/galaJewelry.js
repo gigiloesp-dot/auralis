@@ -38,3 +38,8 @@ export const GALA_JEWELRY_ITEMS=Object.freeze(Object.fromEntries(GALA_KEY_TIERS.
   return [galaJewelryId(level,slot,effect),Object.freeze({name:names.ru,names,slot,level,baselineId,attack:GENERATED_ITEMS[baselineId].attack*2,galaJewelryEffect:effect,galaJewelryStats})];
  }));
 })));
+
+export function rollGalaJewelryEffect(value){
+ const ordinary=['attacking','guarding','swift'];
+ return value<.70?ordinary[Math.min(2,Math.max(0,Math.floor(value/.70*3)))]:value<.85?'draining':'sundering';
+}

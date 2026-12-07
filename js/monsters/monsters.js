@@ -86,6 +86,10 @@ export function monsterKind(descriptor){
   }
  }
  const balanced=applyEncounterBalance(tuned);
+ if(descriptor.dungeonId==='viper-keep'){
+  balanced.hp=Math.round(balanced.hp*.65);
+  balanced.attack=Math.round(balanced.attack*.65);
+ }
  if(descriptor.region==='forest'&&!descriptor.dungeonId&&(descriptor.bossType==='mini'||descriptor.bossType==='world')) balanced.hp=Math.round(balanced.hp*.65);
  return balanced;
 }

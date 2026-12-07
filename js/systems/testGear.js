@@ -1,6 +1,7 @@
 import {GAME_CONFIG} from '../config/gameConfig.js';
 import {EQUIPMENT_SLOTS,canEquip} from '../equipment/armor.js';
 import {ITEM_DEFS,addItem,itemDefinition,normalizeEquipmentItem} from '../equipment/items.js';
+import {GALA_JEWELRY_ITEMS,galaJewelryId,rollGalaJewelryEffect} from '../equipment/galaJewelry.js';
 import {allowedGearRarities} from '../equipment/rarity.js';
 import {grantXp,xpForNextLevel} from './progression.js';
 import {Save} from './save.js';
@@ -13,7 +14,8 @@ function eligible(hero,def){
  return !!def?.slot&&EQUIPMENT_SLOTS.includes(def.slot)&&canEquip(def,hero);
 }
 export function testGearOptions(hero,slot){
- return Object.entries(ITEM_DEFS).filter(([,def])=>def.slot===slot&&eligible(hero,def))
+ const gala=Object.entries(GALA_JEWELRY_ITEMS).filter(([,def])=>def.galaJewelryEffect==='plain');
+ return [...Object.entries(ITEM_DEFS),...gala].filter(([,def])=>def.slot===slot&&eligible(hero,def))
   .map(([id,def])=>({id,level:def.level,rarities:allowedGearRarities(def)})).sort((a,b)=>a.level-b.level);
 }
 export function testLevelPatch(hero){
@@ -25,10 +27,15 @@ export function testLevelPatch(hero){
  return Object.fromEntries(fields.map(key=>[key,h[key]]));
 }
 export function testGearPatch(hero,id,rarity,rng=Math.random){
- const item={id,rarity},def=itemDefinition(item);
+ let item={id,rarity};const def=itemDefinition(item);
  if(!eligible(hero,def)||!allowedGearRarities(def).includes(rarity))return {error:'invalid'};
+ if(def.galaJewelryEffect){
+  // The list exposes a single random sample per Gala tier, not each named affix.
+  if(def.galaJewelryEffect!=='plain')return {error:'invalid'};
+  item={id:galaJewelryId(def.level,def.slot,rollGalaJewelryEffect(rng())),rarity};
+ }
  const fork={bagExtraRows:hero.bagExtraRows,inventory:[...hero.inventory]};
- // Give every newly granted legendary its own roll, just like boss loot.
+ // Test grants use the same affixes as real monster drops.
  if(!addItem(fork,normalizeEquipmentItem(item,{rng})))return {error:'full'};
  return {patch:{inventory:fork.inventory}};
 }

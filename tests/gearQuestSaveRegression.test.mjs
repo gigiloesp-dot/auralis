@@ -28,7 +28,7 @@ test('every selectable gear and rarity reloads on all classes without disturbing
    assert.equal(restored.classId,classId);
    assert.equal(restored.level,56);
    assert.equal(questProgress(restored,'forestWolves').state,'completed');
-   assert.equal(restored.equipment[slot].id,id);
+   assert.equal(restored.equipment[slot].id,itemHero.equipment[slot].id);
    assert.equal(restored.equipment[slot].rarity,rarity);
    assert.deepEqual(restored.equipment[slot].affix,itemHero.equipment[slot].affix);
    assert.equal(store.get(Save.key(2)),savedOther);

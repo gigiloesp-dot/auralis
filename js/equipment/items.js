@@ -12,7 +12,7 @@ import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
-import {affixFor, gearPowerMultiplier, isJewelry, legendaryAffixStats, normalizedRarity, normalizeItemRarity} from './rarity.js';
+import {affixFor, gearPowerMultiplier, isJewelry, legendaryAffixStats, normalizedRarity, normalizeItemRarity, regularJewelryAffixStats} from './rarity.js';
 import {inventoryCapacity} from './bagExpansion.js';
 export {INVENTORY_CAPACITY} from './bagExpansion.js';
 export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
@@ -97,10 +97,14 @@ const DEFENSE_PROFILE=Object.freeze({paladin:1.12,warrior:1.07,assassin:1.02,arc
 const ATTACK_PROFILE=Object.freeze({mage:1.12,cannoneer:1.12,archer:1.06,assassin:1.01,warrior:.96,paladin:.91});
 const ZERO_STATS=Object.freeze({attack:0,defense:0,maxHpBonus:0,attackSpeedBonus:0,criticalChance:0,criticalDamageBonus:0,lifeSteal:0});
 const rounded=n=>Math.round(n*10000)/10000;
+export const jewelryBonusStats=(item,def=itemDefinition(item))=>def?.galaJewelryStats||regularJewelryAffixStats(item?.affix,def);
 export function equipmentItemStats(item,heroOrClass){
  const def=itemDefinition(item),base={...ZERO_STATS};
  if(!def?.slot||def.slot==='helmet')return base;
- if(isJewelry(def.slot))return {...base,...def.galaJewelryStats,attack:(def.attack||0)+(def.galaJewelryStats?.attack||0)};
+ if(isJewelry(def.slot)){
+  const bonus=jewelryBonusStats(item,def);
+  return {...base,...bonus,attack:(def.attack||0)+(bonus?.attack||0)};
+ }
  const weapon=def.slot==='weapon',requested=typeof heroOrClass==='string'?heroOrClass:heroOrClass?.classId;
  const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
  const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;

@@ -304,10 +304,12 @@ export class ChunkWorld{
     objects.push(b);continue;
    }
    if(marker.id==='viper-keep'||marker.id==='gala-sanctum'){
-    // The keep facade already paints the door. Only its wayfinding label is additional.
-    b.setDepth(surfaceDepth(c,marker.x,marker.y)+100).setData(marker.id==='viper-keep'?'viperKeepEntrance':'galaEntrance',marker.id);
-    b.add(worldLabel(s,0,-103,named(marker,s.language)+(marker.id==='viper-keep'?' · 35+':''), {color:'#f9e9bd',stroke:'#18232d'}));
-    const door=s.add.zone(0,-39,70,102).setInteractive({useHandCursor:true});
+    const viper=marker.id==='viper-keep';
+    // Gala still uses the temple door; Viper has its own freestanding arch.
+    b.setDepth(surfaceDepth(c,marker.x,marker.y)+(viper?0:100)).setData(viper?'viperKeepEntrance':'galaEntrance',marker.id);
+    if(viper)b.add(paintCatacombPortal(s,'forest',{direction:'enter'}));
+    b.add(worldLabel(s,0,viper?-113:-103,named(marker,s.language)+(viper?' · 35+':''), {color:'#f9e9bd',stroke:'#18232d'}));
+    const door=s.add.zone(0,-46,viper?90:70,102).setInteractive({useHandCursor:true});
     door.on('pointerdown',(_pointer,_x,_y,event)=>{
      if(s.hero.hp<=0||s.panelsOpen?.()||s.dungeonPanel?.nearest()?.id!==marker.id)return;
      event?.stopPropagation?.();s.dungeonPanel.show();
