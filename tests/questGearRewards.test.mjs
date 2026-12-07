@@ -4,12 +4,12 @@ import {createCharacter} from '../js/characters/Character.js';
 import {addItem,equipItem,itemDefinition} from '../js/equipment/items.js';
 import {inventoryCapacity} from '../js/equipment/bagExpansion.js';
 import {QUEST_GEAR_MILESTONES} from '../js/quests/questGearRewards.js';
-import {QUESTS,acceptQuest,claimQuest,questDefinition,questGearReward,questProgress,questTurnInNpcId,recordEvent} from '../js/quests/quests.js';
+import {QUESTS,acceptQuest,claimQuest,questDefinition,questGearRewards,questProgress,questTurnInNpcId,recordEvent} from '../js/quests/quests.js';
 const classes=['warrior','archer','assassin','paladin','mage','cannoneer'];
 const milestones={forest:[25,22,21],north:[38,38,37],ancient:[42,42,42],desert:[56,56,56]};
 
 function complete(q,hero){
- hero.quests=Object.fromEntries((q.requires||[]).map(id=>[id,{state:'claimed',progress:99}]));
+ for(const id of q.requires||[])hero.quests[id]??={state:'claimed',progress:99};
  assert.equal(acceptQuest(hero,q.id,q.npcId),true,q.id);
  if(q.itemId)assert.equal(addItem(hero,{id:q.itemId,rarity:'common',quantity:q.quantity||q.required||1}),true,q.id);
  if(q.type!=='collect')for(let i=0;i<(q.required||1);i++){
@@ -19,51 +19,95 @@ function complete(q,hero){
  assert.equal(questProgress(hero,q.id).state,'completed',q.id);
 }
 
-test('all four regional milestones award a wearable weapon and four separate armor pieces to every class; shield is paladin-only',()=>{
+test('all four maps give each class its four gray pieces and a green weapon over two quests',()=>{
  for(const {region,level,quests} of QUEST_GEAR_MILESTONES){
   const [cap,weapon,armor]=milestones[region];assert.equal(level,cap);
-  assert.equal(new Set(Object.values(quests)).size,6);
+  const anchors=Object.entries(quests).filter(([,slot])=>['weapon','chest'].includes(slot));
+  assert.equal(anchors.length,2);
   for(const [id,slot] of Object.entries(quests)){
    const q=questDefinition(id);
    assert.ok(q&&!q.daily&&!q.repeat,q?.id??id);assert.equal(q.region,region);
    assert.ok(q.level<=level,q.id);assert.ok(!q.reward,q.id);
    for(const classId of classes){
     const hero=createCharacter({classId,level:q.level,region,inventory:[],quests:{}});
-    const reward=questGearReward(hero,q);
-    if(slot==='shield'&&classId!=='paladin'){assert.equal(reward,null);continue;}
-    const def=itemDefinition(reward);
-    assert.equal(def.slot,slot);assert.equal(def.level,slot==='weapon'?weapon:armor);
-    if(def.allowedClasses)assert.ok(def.allowedClasses.includes(classId));
-    assert.deepEqual(reward,{id:reward.id,quantity:1,rarity:slot==='weapon'?'uncommon':'common'});
+    const rewards=questGearRewards(hero,q);
+    const slots=slot==='chest'?['chest','pants','gloves','boots']:slot==='weapon'?
+     (classId==='paladin'?['weapon','shield']:['weapon']):[];
+    assert.deepEqual(rewards.map(r=>itemDefinition(r).slot),slots,q.id);
+    for(const reward of rewards){
+     const def=itemDefinition(reward);
+     assert.equal(def.level,def.slot==='weapon'?weapon:armor);
+     if(def.allowedClasses)assert.ok(def.allowedClasses.includes(classId));
+     assert.deepEqual(reward,{id:reward.id,quantity:1,rarity:def.slot==='weapon'?'uncommon':'common'});
+    }
     const gold=hero.gold;
     complete(q,hero);
     assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true,q.id);
     assert.equal(hero.gold-gold,q.gold||0);
-    const index=hero.inventory.findIndex(i=>i.id===reward.id);
-    assert.ok(index>=0,q.id);
-    assert.equal(hero.inventory[index].rarity,reward.rarity);
+    assert.deepEqual(hero.inventory,rewards);
     assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,false);
-    hero.level=cap;assert.deepEqual(equipItem(hero,index),{ok:true,slot});
+    hero.level=cap;
+    for(const reward of rewards){
+     const index=hero.inventory.findIndex(i=>i.id===reward.id);
+     assert.ok(index>=0,q.id);
+     assert.deepEqual(equipItem(hero,index),{ok:true,slot:itemDefinition(reward).slot});
+    }
    }
   }
  }
 });
 
-test('full bag leaves quest and rewards untouched; freeing a slot permits exactly one award',()=>{
- const q=questDefinition('forest_contract_7'),hero=createCharacter({classId:'archer',level:22,region:'forest',inventory:[],quests:{}});
+test('one slot short leaves the whole armor bundle, XP and gold unclaimed',()=>{
+ const q=questDefinition('task10-city-outpost'),hero=createCharacter({classId:'archer',level:25,region:'forest',inventory:[],quests:{}});
  complete(q,hero);
- const reward=questGearReward(hero,q);
- hero.inventory=Array.from({length:inventoryCapacity(hero)},()=>({id:'rustySword',rarity:'common',quantity:1}));
+ const rewards=questGearRewards(hero,q);
+ hero.inventory=Array.from({length:inventoryCapacity(hero)-3},()=>({id:'rustySword',rarity:'common',quantity:1}));
  const before=JSON.stringify(hero);
  assert.deepEqual(claimQuest(hero,q.id,questTurnInNpcId(q)),{ok:false,reason:'full'});
  assert.equal(JSON.stringify(hero),before);
  hero.inventory.pop();
  assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true);
- assert.equal(hero.inventory.filter(i=>i.id===reward.id).length,1);
+ assert.deepEqual(hero.inventory.slice(-4),rewards);
+ const restored=createCharacter(JSON.parse(JSON.stringify(hero)));
+ assert.deepEqual(questGearRewards(restored,questDefinition('forest_contract_8')),[]);
 });
 
-test('repeatables, daily quests, and old claimed records never pay new gear',()=>{
- const hero=createCharacter({classId:'paladin',level:56,quests:{forest_contract_7:{state:'claimed',progress:99}}});
- for(const q of QUESTS.filter(q=>q.daily||q.repeat))assert.equal(questGearReward(hero,q),null);
+test('pre-update claims keep earned pieces and can still complete the set without duplicates',()=>{
+ const armor=questDefinition('task10-city-outpost'),pants=questDefinition('forest_contract_8');
+ const hero=createCharacter({classId:'paladin',level:56,quests:{
+  forest_contract_6:{state:'claimed',progress:99},forest_contract_7:{state:'claimed',progress:99}
+ }});
+ assert.deepEqual(questGearRewards(hero,armor).map(r=>itemDefinition(r).slot),['chest','pants','boots']);
+ assert.deepEqual(questGearRewards(hero,pants),[]);
+ hero.quests[armor.id]={state:'claimed',progress:99};
+ assert.deepEqual(questGearRewards(hero,pants).map(r=>itemDefinition(r).slot),['pants']);
+ assert.deepEqual(questGearRewards(hero,questDefinition('forest_delivery_1')).map(r=>itemDefinition(r).slot),['shield']);
  assert.equal(claimQuest(hero,'forest_contract_7').ok,false);
+ for(const q of QUESTS.filter(q=>q.daily||q.repeat))assert.deepEqual(questGearRewards(hero,q),[]);
+});
+
+test('paladin can claim the sword and shield together but later cannot claim the shield twice',()=>{
+ const hero=createCharacter({classId:'paladin',level:25,region:'forest',inventory:[],quests:{}});
+ const q=questDefinition('forest_contract_7'),shieldQuest=questDefinition('forest_delivery_1');
+ complete(q,hero);
+ assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true);
+ assert.deepEqual(hero.inventory.map(r=>itemDefinition(r).slot),['weapon','shield']);
+ assert.deepEqual(questGearRewards(createCharacter(JSON.parse(JSON.stringify(hero))),shieldQuest),[]);
+});
+
+test('quests finished under the new rules before the anchor do not reduce its bundle',()=>{
+ const hero=createCharacter({classId:'paladin',level:25,region:'forest',inventory:[],quests:{}});
+ for(const id of ['forest_contract_6','forest_delivery_1','forest_survey_5']){
+  const q=questDefinition(id);
+  complete(q,hero);
+  assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true,q.id);
+  assert.deepEqual(hero.inventory,[],q.id);
+ }
+ for(const [id,count] of [['task10-city-outpost',4],['forest_contract_7',2]]){
+  const q=questDefinition(id);
+  complete(q,hero);
+  assert.equal(questGearRewards(hero,q).length,count,q.id);
+  assert.equal(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,true,q.id);
+ }
+ assert.equal(hero.inventory.length,6);
 });

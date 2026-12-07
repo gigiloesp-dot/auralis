@@ -23,14 +23,36 @@ export const QUEST_GEAR_MILESTONES=Object.freeze([
  })},
 ].map(Object.freeze));
 
-const rules=new Map(QUEST_GEAR_MILESTONES.flatMap(({region,level,quests})=>
- Object.entries(quests).map(([id,slot])=>[id,{region,level,slot}])));
+const slotOrder=['chest','pants','gloves','boots','weapon','shield'];
+const rules=new Map(QUEST_GEAR_MILESTONES.flatMap(milestone=>
+ Object.keys(milestone.quests).map(id=>[id,milestone])));
 
-export function questGearReward(hero,quest){
+export function questGearClaimMetadata(quest,gear){
+ return rules.has(quest.id)?{gearBundle:gear.length>0}:{};
+}
+
+export function questGearRewards(hero,quest){
  const rule=rules.get(quest?.id);
- if(!rule||quest.region!==rule.region||quest.daily||quest.repeat)return null;
- const classId=hero?.classId;
- if(rule.slot==='shield'&&classId!=='paladin')return null;
- const id=equipmentForLevel(rule.level,rule.slot,classId)[0];
- return id?{id,rarity:rule.slot==='weapon'?'uncommon':'common',quantity:1}:null;
+ if(!rule||quest.region!==rule.region||quest.daily||quest.repeat)return [];
+ const classId=hero?.classId,slot=rule.quests[quest.id];
+ const weaponGroup=slot==='weapon'||slot==='shield';
+ if(slot==='shield'&&classId!=='paladin')return [];
+ const group=Object.entries(rule.quests).filter(([,part])=>
+  (part==='weapon'||part==='shield')===weaponGroup&&(part!=='shield'||classId==='paladin'))
+  .sort((a,b)=>slotOrder.indexOf(a[1])-slotOrder.indexOf(b[1]));
+ const anchorSlot=weaponGroup?'weapon':'chest';
+ const anchor=group.find(([,part])=>part===anchorSlot)[0];
+ const anchorRecord=hero?.quests?.[anchor];
+ // Before bundles, a claimed anchor paid just one piece. Leave the other
+ // original quests available to finish that set without reopening a quest.
+ const legacyAnchor=anchorRecord?.state==='claimed'&&anchorRecord.gearBundle===undefined;
+ if(quest.id!==anchor&&!legacyAnchor)return [];
+ return group.filter(([id])=>{
+  const record=hero?.quests?.[id];
+  return (record?.state!=='claimed'||record.gearBundle===false)&&(!legacyAnchor||id===quest.id);
+ })
+  .flatMap(([,part])=>{
+   const id=equipmentForLevel(rule.level,part,classId)[0];
+   return id?[{id,rarity:part==='weapon'?'uncommon':'common',quantity:1}]:[];
+  });
 }
