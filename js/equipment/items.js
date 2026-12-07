@@ -9,7 +9,7 @@ import {GALA_KEY_ITEMS} from './galaKeys.js';
 import {GALA_JEWELRY_ITEMS} from './galaJewelry.js';
 import {CRAFTING_MATERIALS} from './craftingMaterials.js';
 import {localizedItemName} from '../i18n/entityNames.js';
-import {GENERATED_ITEMS} from './catalog.js';
+import {ARMOR_TIERS,GENERATED_ITEMS} from './catalog.js';
 import {insertStack,compactStacks,itemCount} from './stacking.js';
 import {canEquip,EQUIPMENT_SLOTS} from './armor.js';
 import {affixFor, gearPowerMultiplier, isJewelry, legendaryAffixStats, normalizedRarity, normalizeItemRarity, regularJewelryAffixStats} from './rarity.js';
@@ -95,6 +95,15 @@ export function unequipItem(hero,slot){
 }
 const DEFENSE_PROFILE=Object.freeze({paladin:1.12,warrior:1.07,assassin:1.02,archer:.98,mage:.93,cannoneer:.88});
 const ATTACK_PROFILE=Object.freeze({mage:1.12,cannoneer:1.12,archer:1.06,assassin:1.01,warrior:.96,paladin:.91});
+// Extra health belongs to the item tier, not the hero level. Preserve
+// starter pieces and ramp toward a roughly 3–4k pool in endgame armor.
+const ARMOR_HP_AT_TOP=Object.freeze({chest:740,pants:600,gloves:430,boots:430,shield:160});
+const ARMOR_HP_TOP_LEVEL=ARMOR_TIERS.at(-1);
+function armorHp(def,defense){
+ const cap=ARMOR_HP_AT_TOP[def.slot]||0;
+ const tierProgress=Math.min(1,Math.max(0,((def.level||1)-1)/(ARMOR_HP_TOP_LEVEL-1)));
+ return Math.max(2,2+defense*.38)+Math.round(cap*tierProgress*tierProgress);
+}
 const ZERO_STATS=Object.freeze({attack:0,defense:0,maxHpBonus:0,attackSpeedBonus:0,criticalChance:0,criticalDamageBonus:0,lifeSteal:0});
 const rounded=n=>Math.round(n*10000)/10000;
 export const jewelryBonusStats=(item,def=itemDefinition(item))=>def?.galaJewelryStats||regularJewelryAffixStats(item?.affix,def);
@@ -109,7 +118,7 @@ export function equipmentItemStats(item,heroOrClass){
  const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
  const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;
  const defense=weapon?Math.max(1,(def.level||1)*.07):def.defense||0;
- const hp=weapon?Math.max(1,(def.level||1)*.22):Math.max(2,2+defense*.38);
+ const hp=weapon?Math.max(1,(def.level||1)*.22):armorHp(def,defense);
  const speed=rarity!=='common'?(weapon ? .01 : .005):0;
  const crit=rarity==='epic'||rarity==='legendary'?(weapon?1:.5):0;
  const bonus=legendaryAffixStats(affixFor(item,def),def)||{},enhancement=refinementStatMultiplier(item,def);
