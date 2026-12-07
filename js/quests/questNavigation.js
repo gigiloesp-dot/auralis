@@ -6,7 +6,7 @@ import {QUESTS,questDefinition,questProgress,questTitle} from './quests.js';
 import {NPCS} from '../npc/npcData.js';
 import {getRegionContent} from '../world/regionContent.js';
 import {NPC_TRAVEL_LINKS} from '../world/npcTravelData.js';
-import {DUNGEONS,createDungeonContent} from '../dungeons/dungeonData.js';
+import {dungeonDefinition,createDungeonContent} from '../dungeons/dungeonData.js';
 import {projectSurface} from '../world/surface.js';
 import {GATHERING_NODES} from '../world/gatheringData.js';
 import {QUEST_MATERIALS} from '../equipment/questMaterials.js';
@@ -53,7 +53,7 @@ export function synchronizeTrackedQuest(hero,{persist}={}){
 function contentForHero(hero,content){
  if(content)return content;
  if(REGIONS.includes(hero.region))return getRegionContent(hero.region);
- const s=hero.dungeonSession;if(s?.dungeonId&&DUNGEONS.some(d=>d.id===s.dungeonId))return createDungeonContent(s.dungeonId,s.difficulty||'easy');
+ const s=hero.dungeonSession;if(s?.dungeonId&&dungeonDefinition(s.dungeonId))return createDungeonContent(s.dungeonId,s.difficulty||'easy');
  return null;
 }
 const point=(p,region,kind,radius=100)=>finite(p)?{id:p.id||null,x:p.x,y:p.y,region:p.region&&REGIONS.includes(p.region)?p.region:region,kind,radius:p.radius||radius,names:isTeleportService(p)?TELEPORT_SERVICE_NAMES:kind==='npc'?Object.fromEntries(['ru','en','es'].map(lang=>[lang,npcDisplayName(p,lang)])):p.names||null}:null;
@@ -69,8 +69,8 @@ export function resolveQuestObjective(hero,quest,{content,liveMonsters=[],liveNp
  if(ready){const n=resident(questTurnInNpcId(q));return point(n,n?.region,'npc',140);}
  if(q.type==='talk'||q.type==='deliver'){const n=resident(q.target||q.turnInNpcId);if(n)return point(n,n.region,'npc',140);}
  if(q.type==='dungeon'){
-  const d=DUNGEONS.find(d=>d.id===q.target);if(!d)return null;
-  if(c?.dungeon&&c.dungeonId===d.id){
+  const d=dungeonDefinition(q.target);if(!d)return null;
+  if(c?.dungeon&&c.dungeonId===d.id&&(!q.targetDifficulty||q.targetDifficulty===c.difficulty)){
    const defeated=new Set([...(hero.dungeonSession?.killedBosses||[]),...(hero.dungeonSession?.completionBosses||[])]),remaining=(c.bosses||[]).filter(b=>!defeated.has(b.id));
    const target=remaining.map(b=>liveMonsters.find(m=>m.id===b.id&&m.alive&&m.hp>0)||b).sort((a,b)=>distance(hero,a)-distance(hero,b))[0];
    return target?{...point(target,c.id,'dungeonBoss',110),region:c.id}:finite(c.exit)?{...point(c.exit,c.id,'dungeonExit',90),region:c.id}:null;

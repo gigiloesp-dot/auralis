@@ -50,7 +50,8 @@ function buildCitadel(content){
  ]:[
   // Put the guards in opposite quarters rather than lining both up
   // with the weapon shop when the plaza is seen from the bridge.
-  ['guard','torvin',[[-153,-332]]],['guard','orion',[[420,279]]],
+  // The upper armored resident now has a named quest post at the same spot.
+  ['guard','orion',[[420,279]]],
   ['pace','tera',[[64,-104],[129,-94],[64,-104]]],
   ['pace','sella',[[92,203],[166,203],[92,203]]],
   ['pace','elia',[[-200,-65],[-215,-127],[-200,-65]]]

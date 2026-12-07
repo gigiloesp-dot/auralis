@@ -1,5 +1,7 @@
 // Riverhaven's two walkable levels share the overworld coordinates. This
 // module has no renderer dependencies and can be used by both collision paths.
+export const WARDEN_NPC_ID='riverhaven-varden';
+export const WARDEN_POST=Object.freeze([-153,-332]);
 export const CITADEL=Object.freeze({
  left:-515,right:515,top:-410,bottom:410,outerX:670,outerY:562,
  gate:79,stairHalf:88,upperEdge:-120,stairFoot:32,levelHeight:49,
@@ -96,6 +98,7 @@ const posts={
  sella:[240,169],oren:[56,-232],tovis:[-392,204],
  // Smiths stand beside the open side of their cottages, not on their
  // roof lines or in the eastern wall's foreground silhouette.
+ [WARDEN_NPC_ID]:WARDEN_POST,
  'forest-teleporter':[-166,153],'forest-weaponsmith':[405,-373],
  'riverhaven-armorsmith':[-251,-196],'vip-merchant-forest':[-179,347]
 };

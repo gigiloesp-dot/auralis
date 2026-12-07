@@ -1,3 +1,4 @@
+import {riverhavenResident,WARDEN_NPC_ID} from '../world/riverhavenCitadel.js';
 import {eldorasResident} from '../world/eldorasTown.js';
 import {sarvelResident} from '../world/sarvelTown.js';
 import {brastokResident} from '../world/brastokTown.js';
@@ -39,7 +40,11 @@ export const LEGACY_NPCS=Object.freeze([
 ]);
 export const RELEASE29_NPCS=Object.freeze([...LEGACY_NPCS,...TASK10_NPCS]);
 export const PRE_RELOCATION_NPCS=Object.freeze([...RELEASE29_NPCS,...SETTLEMENT_TELEPORTERS,...SETTLEMENT_GEAR_SHOPS]);
-export const NPC_LAYOUT_ANCHORS=Object.freeze([...PRE_RELOCATION_NPCS.map(relocatedCapitalResident),...VIP_MERCHANTS]);
+const warden=Object.freeze(riverhavenResident({riverhavenCitadel:CAPITAL_LOCATIONS.forest.center},{
+ ...npc(WARDEN_NPC_ID,'riverhaven',0,0,['questGiver'],{ru:'Варден',en:'Varden',es:'Varden'},35,56),
+ appearanceId:'torvin'
+}));
+export const NPC_LAYOUT_ANCHORS=Object.freeze([...PRE_RELOCATION_NPCS.map(relocatedCapitalResident),...VIP_MERCHANTS,warden]);
 export const atCapitalPost=npc=>npc.townId==='dawncamp'?eldorasResident(npc,CAPITAL_LOCATIONS.ancient.center):npc.townId==='caravanOasis'?sarvelResident(npc,CAPITAL_LOCATIONS.desert.center):npc;
 export const NPCS=Object.freeze(NPC_LAYOUT_ANCHORS.map(npc=>{
  const post=atCapitalPost(brastokResident(withSettlementNpcPost(npc,TOWNS[npc.townId]),CAPITAL_LOCATIONS.north.center));

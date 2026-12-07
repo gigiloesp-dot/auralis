@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {QUESTS,LEGACY_RUNTIME_QUESTS,REPEAT_QUESTS,questDefinition,claimQuest} from '../js/quests/quests.js';
 import {TASK10_QUESTS,TASK10_DAILY_QUESTS} from '../js/quests/task10QuestData.js';
+import {VIPER_BOUNTIES} from '../js/quests/viperBounties.js';
 import {GATHERING_QUESTS} from '../js/quests/gatheringQuestData.js';
 import {makeRepeatQuests} from '../js/quests/repeatQuestData.js';
 import {getRegionContent} from '../js/world/regionContent.js';
@@ -12,7 +13,8 @@ test('multiply authored gold by 100 for all quest families without increasing XP
  const base=[...LEGACY_RUNTIME_QUESTS,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS];
  const regions=Object.fromEntries(['forest','north','ancient','desert'].map(r=>[r,getRegionContent(r)]));
  const original=[...base,...makeRepeatQuests(regions,base)];
- assert.equal(original.length,QUESTS.length);assert.equal(REPEAT_QUESTS.length,29);
+ assert.equal(original.length+VIPER_BOUNTIES.length,QUESTS.length);
+ for(const q of VIPER_BOUNTIES)assert.equal(questDefinition(q.id).gold,q.gold,q.id);assert.equal(REPEAT_QUESTS.length,29);
  for(const q of original){
   const live=questDefinition(q.id);
   assert.equal(live.gold,q.gold>0?q.gold*100:q.gold,q.id);

@@ -11,8 +11,8 @@ export function dailyEpoch(hero,quests,now=Date.now()){
 export function dailySnapshot(hero,quest,quests,now=Date.now()){
  const epoch=dailyEpoch(hero,quests,now),meta=hero.quests?.[META],saved=hero.quests?.[quest.id],record=day(saved?.day)===epoch?saved:null;
  const claimed=(day(saved?.lastClaimDay)??-1)>=epoch||(record?.state==='claimed');
- const other=quests.some(q=>q.id!==quest.id&&day(hero.quests?.[q.id]?.day)===epoch&&['active','completed','claimed'].includes(hero.quests[q.id].state));
- const blocked=!claimed&&((day(meta?.claimedDay)??-1)>=epoch||other);
+ const other=quests.some(q=>q.id!==quest.id&&!q.dailyIndependent&&day(hero.quests?.[q.id]?.day)===epoch&&['active','completed','claimed'].includes(hero.quests[q.id].state));
+ const blocked=!quest.dailyIndependent&&!claimed&&((day(meta?.claimedDay)??-1)>=epoch||other);
  return {epoch,record,claimed,blocked};
 }
 export function syncDailyQuests(hero,quests,now=Date.now()){
@@ -32,5 +32,5 @@ export function acceptDailyQuest(hero,quest,quests){
 export function claimDailyQuest(hero,quest,quests,progress){
  syncDailyQuests(hero,quests);const epoch=dailyEpoch(hero,quests);
  hero.quests[quest.id]={state:'claimed',progress,day:epoch,lastClaimDay:epoch};
- hero.quests[META]={...hero.quests[META],claimedDay:epoch,claimedQuestId:quest.id};
+ if(!quest.dailyIndependent)hero.quests[META]={...hero.quests[META],claimedDay:epoch,claimedQuestId:quest.id};
 }
