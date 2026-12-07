@@ -1,3 +1,4 @@
+import {dungeonHeight,dungeonChunkRelief} from '../dungeons/dungeonRelief.js';
 import {eldorasHeight,eldorasChunkRelief} from './eldorasTown.js';
 import {brastokHeight,brastokChunkRelief} from './brastokTown.js';
 import {CITADEL,citadelElevation,citadelFor,citadelOwned} from './riverhavenCitadel.js';
@@ -13,8 +14,9 @@ export const SAND_HILLS=Object.freeze([
  {id:'southern-sand-ridge',x:6000,y:14500,rx:2200,ry:1400,height:62},
  {id:'far-dunes',x:16600,y:16600,rx:2000,ry:1500,height:68}
 ]);
-export function chunkHasRelief(content,chunk){if(content.brastok)return brastokChunkRelief(content,chunk);if(content.eldoras)return eldorasChunkRelief(content,chunk);if(content.id!=='desert'||!content.reliefRevision||content.dungeon)return false;return SAND_HILLS.some(h=>{const x=Math.max(chunk.x,Math.min(chunk.x+chunk.width,h.x)),y=Math.max(chunk.y,Math.min(chunk.y+chunk.height,h.y));return ((x-h.x)/h.rx)**2+((y-h.y)/h.ry)**2<1;});}
+export function chunkHasRelief(content,chunk){if(content.dungeon)return dungeonChunkRelief(content,chunk);if(content.brastok)return brastokChunkRelief(content,chunk);if(content.eldoras)return eldorasChunkRelief(content,chunk);if(content.id!=='desert'||!content.reliefRevision||content.dungeon)return false;return SAND_HILLS.some(h=>{const x=Math.max(chunk.x,Math.min(chunk.x+chunk.width,h.x)),y=Math.max(chunk.y,Math.min(chunk.y+chunk.height,h.y));return ((x-h.x)/h.rx)**2+((y-h.y)/h.ry)**2<1;});}
 export function terrainSurfaceHeight(content,x,y){
+ if(content.dungeon)return dungeonHeight(content,x,y);
  if(content.brastok&&!content.dungeon)return brastokHeight(content,x,y);
  if(content.eldoras&&!content.dungeon)return eldorasHeight(content,x,y);
  if(content.dungeon||content.id!=='desert'||!content.reliefRevision||!Number.isFinite(x)||!Number.isFinite(y))return 0;
@@ -60,7 +62,7 @@ function drawTriangle(ctx,source,points,left,top){
  ctx.save();ctx.beginPath();points.forEach((p,i)=>{const x=p.x-left,y=p.y-top,dx=x-mx,dy=y-my,l=Math.hypot(dx,dy)||1;ctx[i?'lineTo':'moveTo'](x+dx/l*2,y+dy/l*2);});ctx.closePath();ctx.clip();ctx.setTransform(tx[0],ty[0],tx[1],ty[1],tx[2],ty[2]);ctx.drawImage(source,-4,-4);ctx.restore();
 }
 export function createSurfaceGround(scene,content,chunk,sourceKey,key){
- const mesh=surfaceMesh(content,chunk,content.brastok||content.eldoras?32:64),original=scene.textures.get(sourceKey).getSourceImage(),source=document.createElement('canvas');source.width=original.width+8;source.height=original.height+8;const padding=source.getContext('2d');padding.drawImage(original,4,4);padding.drawImage(original,0,0,original.width,1,4,0,original.width,4);padding.drawImage(original,0,original.height-1,original.width,1,4,original.height+4,original.width,4);padding.drawImage(source,4,0,1,source.height,0,0,4,source.height);padding.drawImage(source,original.width+3,0,1,source.height,original.width+4,0,4,source.height);const texture=scene.textures.createCanvas(key,mesh.width,mesh.height),ctx=texture.context;
+ const mesh=surfaceMesh(content,chunk,content.dungeon?40:content.brastok||content.eldoras?32:64),original=scene.textures.get(sourceKey).getSourceImage(),source=document.createElement('canvas');source.width=original.width+8;source.height=original.height+8;const padding=source.getContext('2d');padding.drawImage(original,4,4);padding.drawImage(original,0,0,original.width,1,4,0,original.width,4);padding.drawImage(original,0,original.height-1,original.width,1,4,original.height+4,original.width,4);padding.drawImage(source,4,0,1,source.height,0,0,4,source.height);padding.drawImage(source,original.width+3,0,1,source.height,original.width+4,0,4,source.height);const texture=scene.textures.createCanvas(key,mesh.width,mesh.height),ctx=texture.context;
  for(const triangle of mesh.triangles)drawTriangle(ctx,source,triangle.map(i=>mesh.vertices[i]),mesh.left,mesh.top);
  texture.refresh();scene.textures.remove(sourceKey);return scene.add.image(mesh.left,mesh.top,key).setOrigin(0).setDepth(-100000);
 }

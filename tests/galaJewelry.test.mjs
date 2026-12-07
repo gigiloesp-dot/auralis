@@ -10,8 +10,8 @@ import {Save} from '../js/systems/save.js';
 
 const boss={key:'gala:40:visit-1:keeper',id:'keeper',x:200,y:200,kind:{boss:true}};
 
-test('Gala has eighteen exclusive stat combinations and ordinary jewelry is unchanged',()=>{
- assert.equal(Object.keys(GALA_JEWELRY_ITEMS).length,18);
+test('Gala has six exclusive effects per slot and tier, including grandfathered plain jewelry',()=>{
+ assert.equal(Object.keys(GALA_JEWELRY_ITEMS).length,36);
  for(const [id,def] of Object.entries(GALA_JEWELRY_ITEMS)){
   assert.equal(ITEM_DEFS[id],undefined);
   assert.equal(GENERATED_ITEMS[id],undefined);
@@ -20,7 +20,9 @@ test('Gala has eighteen exclusive stat combinations and ordinary jewelry is unch
   for(const classId of ['archer','mage','warrior','paladin','cannoneer','assassin']){
    const standard=equipmentItemStats({id:def.baselineId},classId),stats=equipmentItemStats({id},classId);
    assert.equal(standard.lifeSteal+standard.criticalDamageBonus,0);
-   assert.equal(stats.attack,standard.attack*2);
+   assert.equal(stats.attack,standard.attack*2+(def.galaJewelryEffect==='attacking'?{40:30,46:35,54:40}[def.level]:0));
+   assert.equal(stats.defense,def.galaJewelryEffect==='guarding'?{40:60,46:70,54:80}[def.level]:0);
+   assert.equal(stats.attackSpeedBonus,def.galaJewelryEffect==='swift'?{40:.03,46:.03,54:.05}[def.level]:0);
    assert.equal(stats.lifeSteal,def.galaJewelryEffect==='draining'?.02:0);
    assert.equal(stats.criticalDamageBonus,def.galaJewelryEffect==='sundering'?.15:0);
   }
@@ -39,11 +41,11 @@ test('one separate seeded event produces 5% two, 20% one, 75% none and distinct 
  assert.deepEqual(rollGalaJewelryDrop({...boss,kind:{boss:false}},987,40,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,987,41,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,NaN,40,makeRoll(0)),[]);
- for(const [effect,value] of [['plain',0],['plain',.69999],['draining',.70],['draining',.84999],['sundering',.85],['sundering',.99999]]){
+ for(const [effect,value] of [['attacking',0],['attacking',.23332],['guarding',.234],['guarding',.46666],['swift',.467],['swift',.69999],['draining',.70],['draining',.84999],['sundering',.85],['sundering',.99999]]){
   const [drop]=rollGalaJewelryDrop(boss,987,40,(_key,_when,salt)=>salt.includes('effect-')?value:.1);
   assert.equal(drop.id,galaJewelryId(40,'ring',effect));
  }
- const counts=[0,0,0],outcomes={plain:0,draining:0,sundering:0};
+ const counts=[0,0,0],outcomes={plain:0,attacking:0,guarding:0,swift:0,draining:0,sundering:0};
  for(let i=0;i<10000;i++){
   const drops=rollGalaJewelryDrop(boss,1000+i,54);counts[drops.length]++;
   for(const item of drops)outcomes[itemDefinition(item).galaJewelryEffect]++;
@@ -51,7 +53,8 @@ test('one separate seeded event produces 5% two, 20% one, 75% none and distinct 
  }
  assert.ok(Math.abs(counts[1]/10000-.20)<.015);
  assert.ok(Math.abs(counts[2]/10000-.05)<.009);
- for(const [effect,chance] of [['plain',.70],['draining',.15],['sundering',.15]])assert.ok(Math.abs(outcomes[effect]/(counts[1]+2*counts[2])-chance)<.03);
+ assert.equal(outcomes.plain,0);
+ for(const [effect,chance] of [['attacking',.70/3],['guarding',.70/3],['swift',.70/3],['draining',.15],['sundering',.15]])assert.ok(Math.abs(outcomes[effect]/(counts[1]+2*counts[2])-chance)<.03);
 });
 
 test('Gala drops remain different through ground save, pickup, equip and another save',()=>{
@@ -83,4 +86,18 @@ test('attack-only purple jewelry survives save and grants no critical or vampiri
  assert.equal(stats.attack,32);
  assert.equal(stats.lifeSteal,0);
  assert.equal(stats.criticalDamageBonus,0);
+});
+
+test('new purple jewelry retains its specific ordinary bonus through save and equip',()=>{
+ for(const slot of ['ring','amulet'])for(const [effect,bonus,amount] of [['attacking','attack',40],['guarding','defense',80],['swift','attackSpeedBonus',.05]]){
+  const id=galaJewelryId(54,slot,effect);
+  const hero=createCharacter({name:'Tester',classId:'mage',level:54,inventory:[{id,rarity:'epic'}]});
+  assert.ok(equipItem(hero,hero.inventory.findIndex(i=>i.id===id)).ok);
+  const restored=Save.normalize(hero);
+  assert.equal(restored.equipment[slot].id,id);
+  assert.equal(restored.equipment[slot].rarity,'epic');
+  const stats=equipmentItemStats(restored.equipment[slot],restored);
+  assert.equal(stats[bonus],amount+(bonus==='attack'?itemDefinition({id}).attack:0));
+  assert.equal(stats.lifeSteal+stats.criticalDamageBonus,0);
+ }
 });

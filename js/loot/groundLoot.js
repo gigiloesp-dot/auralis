@@ -4,7 +4,7 @@ import {inventoryCapacity} from '../equipment/bagExpansion.js';
 import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
 export const LOOT_PICKUP_RADIUS=180;
 export const GROUND_LOOT_LIFETIME_MS=60000;
-const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix});
+const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix,...(typeof item.dungeonClass==='string'?{dungeonClass:item.dungeonClass}:{})});
 const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;

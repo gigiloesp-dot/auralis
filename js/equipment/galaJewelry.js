@@ -4,12 +4,24 @@ import {GALA_KEY_TIERS} from './galaKeys.js';
 export const GALA_JEWELRY_SLOTS=Object.freeze(['ring','amulet']);
 export const GALA_JEWELRY_EFFECTS=Object.freeze({
  plain:Object.freeze({}),
+ attacking:Object.freeze({attack:30}),
+ guarding:Object.freeze({defense:60}),
+ swift:Object.freeze({attackSpeedBonus:.03}),
  draining:Object.freeze({lifeSteal:.02}),
  sundering:Object.freeze({criticalDamageBonus:.15})
 });
 const levels=new Set(GALA_KEY_TIERS.map(t=>t.level));
 const namesBySlot={ring:['Кольцо','Ring','Anillo'],amulet:['Ожерелье','Necklace','Collar']};
-const namesByEffect={plain:['','',''],draining:['поглощения','Draining','de absorción'],sundering:['сокрушения','Sundering','de fractura']};
+const namesByEffect={
+ plain:['','',''],attacking:['удара','Striking','de ataque'],
+ guarding:['защиты','Guarding','de defensa'],swift:['скорости','Swift','de velocidad'],
+ draining:['поглощения','Draining','de absorción'],sundering:['сокрушения','Sundering','de fractura']
+};
+const ordinaryByLevel=Object.freeze({
+ 40:{attacking:{attack:30},guarding:{defense:60},swift:{attackSpeedBonus:.03}},
+ 46:{attacking:{attack:35},guarding:{defense:70},swift:{attackSpeedBonus:.03}},
+ 54:{attacking:{attack:40},guarding:{defense:80},swift:{attackSpeedBonus:.05}}
+});
 
 export function galaJewelryId(level,slot,effect){
  if(!levels.has(level)||!GALA_JEWELRY_SLOTS.includes(slot)||!Object.hasOwn(GALA_JEWELRY_EFFECTS,effect))return null;
@@ -22,6 +34,7 @@ export const GALA_JEWELRY_ITEMS=Object.freeze(Object.fromEntries(GALA_KEY_TIERS.
   const [ru,en,es]=namesBySlot[slot],[suffixRu,prefixEn,suffixEs]=namesByEffect[effect];
   const names=Object.freeze({ru:[ru,'Галы',suffixRu].filter(Boolean).join(' '),en:[prefixEn,'Gala',en].filter(Boolean).join(' '),es:[es,'de Gala',suffixEs].filter(Boolean).join(' ')});
   const baselineId=slot+'_'+baselineTier;
-  return [galaJewelryId(level,slot,effect),Object.freeze({name:names.ru,names,slot,level,baselineId,attack:GENERATED_ITEMS[baselineId].attack*2,galaJewelryEffect:effect})];
+  const galaJewelryStats=Object.freeze(ordinaryByLevel[level]?.[effect]||GALA_JEWELRY_EFFECTS[effect]);
+  return [galaJewelryId(level,slot,effect),Object.freeze({name:names.ru,names,slot,level,baselineId,attack:GENERATED_ITEMS[baselineId].attack*2,galaJewelryEffect:effect,galaJewelryStats})];
  }));
 })));

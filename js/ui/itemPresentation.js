@@ -16,6 +16,7 @@ const labels={
 };
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function itemArt(item,definition=itemDefinition(item),classId){
+ classId=definition?.dungeonClass||classId;
  const art=node('span',undefined,'item-art-wrap');art.dataset.rarity=itemUiRarity(item,definition);
  const fitted=fittedArcherItemArt(item,definition,classId)||fittedAssassinItemArt(item,definition,classId)||fittedWarriorItemArt(item,definition,classId)||fittedPaladinItemArt(item,definition,classId)||fittedMageItemArt(item,definition,classId)||fittedCannoneerItemArt(item,definition,classId);
  if(fitted){

@@ -1,3 +1,4 @@
+import {paintDungeonStone} from './render/DungeonStoneArt.js';
 import {isOldSettlementArch,senderForSettlementArch,paintSettlementPortal,usesSettlementArch} from './render/SettlementPortalArt.js';
 import {paintEldorasProp} from './render/EldorasArt.js';
 import {paintSarvelProp,paintSarvelWater,sarvelOccludes} from './render/SarvelArt.js';
@@ -246,7 +247,7 @@ export class ChunkWorld{
    }else bakeTexture(g,sourceKey,data.width,data.height);
   }
   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=projectTerrain(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
-  const propTextures=[],objects=[ground,...paintCitadelFloors(s,c,data,key,propTextures)],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[];
+  const propTextures=[],objects=[ground,...paintCitadelFloors(s,c,data,key,propTextures),...(interior?paintDungeonStone(s,c,data):[])],occluders=[],npcActors=[],npcIndicators=[],npcRecords=[];
   const addSettlementPortal=(npc,anchor,depth,height)=>{
    const at=project(anchor.x,anchor.y,c),b=paintSettlementPortal(s,at,depth,npc,{height});
    const label=worldLabel(s,0,-height-9,npcDisplayName(npc,s.language),{fontSize:'13px',color:'#ffe5a0'});

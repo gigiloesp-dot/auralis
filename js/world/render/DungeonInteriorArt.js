@@ -41,7 +41,7 @@ export function dungeonPerimeter(rects){
 const roomsCache=new WeakMap();
 function plan(content){
  if(roomsCache.has(content))return roomsCache.get(content);
- const p={edges:dungeonPerimeter(content.walkableRects),rooms:content.rooms,rects:content.walkableRects};
+ const p={edges:dungeonPerimeter(content.walkableRects),rooms:content.sideRooms?.length?[...content.rooms.slice(0,-1),...content.sideRooms,content.rooms.at(-1)]:content.rooms,rects:content.walkableRects};
  roomsCache.set(content,p);return p;
 }
 

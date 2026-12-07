@@ -43,6 +43,21 @@ export function createViperKeep(difficulty){
   walkableRects.push({x:Math.min(x,u)-r,y:Math.min(y,v)-r,width:Math.abs(u-x)+r*2,height:Math.abs(v-y)+r*2});
   roads.push({id:'viper-corridor-'+i,width:r*2,points:[{x,y},{x:u,y:v}]});
  }
+ // The guard hall has an outer gallery returning to its own west/east
+ // doors. It is longer than the old passage and does not bypass guard rooms.
+ const [a,b]=route.slice(0,2).map(([x,y])=>({x,y})),outer=[316,1275,178][index],wardX=Math.round((a.x+b.x)/2),wardY=outer+(index===1?150:-85);
+ const ward={id:'viper-side-ward',x:wardX-106,y:wardY-48,width:212,height:96},sideRooms=[ward];
+ const add=(id,points,width)=>{
+  const pad=width/2;
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   walkableRects.push({x:Math.min(a.x,b.x)-pad,y:Math.min(a.y,b.y)-pad,width:Math.abs(a.x-b.x)+width,height:Math.abs(a.y-b.y)+width});
+  }
+  roads.push({id,points,width});
+ };
+ walkableRects.push({...ward});
+ add('viper-outer-gallery',[a,{x:a.x,y:outer},{x:b.x,y:outer},b],118);
+ add('viper-ward-access',[{x:wardX,y:outer},{x:wardX,y:wardY}],100);
  const types=['desertSnake','scarab','fallenKnight','thornSnake','ancientSentinel'];
  const offsets=[[-108,-54],[-5,72],[104,-52],[108,74],[-106,62]];
  const camps=route.slice(1,-1).map(([x,y],i)=>{
@@ -57,7 +72,7 @@ export function createViperKeep(difficulty){
   bodyTint:mode.tint,leashRadius:385,patterns:index===0?['volley','slam']:index===1?['charge','volley','slam']:['charge','slam','volley','slam'],
   dungeonId:id,difficulty,respawnMs:8640000000000000,names:label(mode.names.ru+' змей',mode.names.en+' serpent','Serpiente '+mode.names.es.toLowerCase())}];
  return {id:'dungeon:'+id+':'+difficulty,region:'forest',name:names.ru,names,width:Math.max(...route.map(p=>p[0]))+480,height:Math.max(...route.map(p=>p[1]))+440,
-  dungeon:true,viperKeep:true,theme:mode.theme,dungeonId:id,difficulty,definition:VIPER_KEEP,rooms,walkableRects,entry,exit:{...entry,radius:86},towns:[],npcs:[],camps,bosses,roads,portals:[],obstacles:[],landmarks:[],river:false,
+  dungeon:true,viperKeep:true,theme:mode.theme,dungeonId:id,difficulty,definition:VIPER_KEEP,rooms,sideRooms,walkableRects,entry,exit:{...entry,radius:86},towns:[],npcs:[],camps,bosses,roads,portals:[],obstacles:[],landmarks:[],river:false,
   palette:{ground:0x282522,detail:0x846d55,road:0x645147,water:0x34434b}};
 }
 export function viperLoot(drops,boss){

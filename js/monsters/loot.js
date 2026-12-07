@@ -17,6 +17,46 @@ const catalog=Object.entries(GENERATED_ITEMS);
 const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
 const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
 const heroClass=hero=>CLASSES.includes(hero?.classId)?hero.classId:'warrior';
+export const DUNGEON_OWN_CLASS_GEAR_CHANCE=.60;
+const restrictedBySlotLevel=new Map(),dungeonArmorSlots=new Set(['chest','pants','gloves','boots']);
+for(const [id,def] of catalog){
+ if(!def.allowedClasses?.length||isJewelry(def.slot))continue;
+ const key=def.slot+':'+def.level;
+ let entries=restrictedBySlotLevel.get(key);
+ if(!entries)restrictedBySlotLevel.set(key,entries=[]);
+ entries.push({id,classes:def.allowedClasses});
+}
+// Map completed equipment rolls without consuming the loot-table RNG or
+// touching quantity, slot, level, rarity or its already-rolled bonus.
+export function assignDungeonLootClasses(items,hero,monster,deathAt,rng=consumableEventRoll){
+ if(typeof monster?.key!=='string'||!monster.key||monster.key.length>160||!Number.isFinite(deathAt)||deathAt<0||deathAt>8640000000000000)return items;
+ const own=heroClass(hero);
+ return items.map((item,ordinal)=>{
+  const def=Object.hasOwn(GENERATED_ITEMS,item?.id)&&GENERATED_ITEMS[item.id];
+  const sample=salt=>rng(monster.key,deathAt,'dungeon-class-v1:'+ordinal+':'+salt);
+  if(def&&dungeonArmorSlots.has(def.slot)&&!def.allowedClasses){
+   // The armor's stable art ID is shared by classes; tag only this physical
+   // drop. The tag is a real class requirement and stays through loot/save.
+   const alternatives=CLASSES.filter(classId=>classId!==own);
+   return {...item,dungeonClass:sample('type')<DUNGEON_OWN_CLASS_GEAR_CHANCE?own:alternatives[index(()=>sample('class'),alternatives.length)]};
+  }
+  if(!def?.allowedClasses?.length||isJewelry(def.slot))return item;
+  const entries=restrictedBySlotLevel.get(def.slot+':'+def.level);
+  const ownGear=entries.filter(candidate=>candidate.classes.includes(own));
+  const otherGear=entries.filter(candidate=>!candidate.classes.includes(own));
+  // A Paladin shield genuinely has no other-class version; leave it intact.
+  if(!ownGear.length||!otherGear.length)return item;
+  const ownDrop=sample('type')<DUNGEON_OWN_CLASS_GEAR_CHANCE;
+  if(ownDrop&&def.allowedClasses.includes(own))return item;
+  const chosen=ownDrop?ownGear:otherGear;
+  const otherClasses=!ownDrop&&CLASSES.filter(classId=>classId!==own&&chosen.some(candidate=>candidate.classes.includes(classId)));
+  const recipient=ownDrop?own:otherClasses[index(()=>sample('class'),otherClasses.length)];
+  const candidates=chosen.filter(candidate=>candidate.classes.includes(recipient));
+  const {id}=candidates.length===1?candidates[0]:candidates[index(()=>sample('item'),candidates.length)];
+  return id===item.id?item:{...item,id};
+ });
+}
+
 
 // Material rarity distribution is unchanged. Legendary equipment has one source:
 // the explicit world-boss group below, never an elite/material shortcut.

@@ -6,7 +6,7 @@ import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
 import {GALA_KEY_ITEMS} from './galaKeys.js';
-import {GALA_JEWELRY_ITEMS,GALA_JEWELRY_EFFECTS} from './galaJewelry.js';
+import {GALA_JEWELRY_ITEMS} from './galaJewelry.js';
 import {CRAFTING_MATERIALS} from './craftingMaterials.js';
 import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
@@ -38,7 +38,17 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
 });
 // Dungeon exclusives can be owned, equipped and saved, but never enter the
 // catalogue enumerated by merchants and crafting.
-export const itemDefinition=item=>Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:Object.hasOwn(GALA_JEWELRY_ITEMS,item?.id)?GALA_JEWELRY_ITEMS[item.id]:null;
+const dungeonArmorSlots=new Set(['chest','pants','gloves','boots']);
+const dungeonArmorClasses=new Set(['warrior','archer','mage','paladin','assassin','cannoneer']);
+const dungeonArmorDefinitions=new Map();
+export function itemDefinition(item){
+ const base=Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:Object.hasOwn(GALA_JEWELRY_ITEMS,item?.id)?GALA_JEWELRY_ITEMS[item.id]:null;
+ const role=item?.dungeonClass;
+ if(!base||!dungeonArmorSlots.has(base.slot)||!dungeonArmorClasses.has(role)||base.allowedClasses)return base;
+ const key=item.id+':'+role;
+ if(!dungeonArmorDefinitions.has(key))dungeonArmorDefinitions.set(key,Object.freeze({...base,dungeonClass:role,allowedClasses:Object.freeze([role])}));
+ return dungeonArmorDefinitions.get(key);
+}
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
 // Keep old ownership only in save metadata; legacy helmets no longer appear
 // as inventory items or equipment, even when there is backpack space.
@@ -90,7 +100,7 @@ const rounded=n=>Math.round(n*10000)/10000;
 export function equipmentItemStats(item,heroOrClass){
  const def=itemDefinition(item),base={...ZERO_STATS};
  if(!def?.slot||def.slot==='helmet')return base;
- if(isJewelry(def.slot))return {...base,attack:def.attack||0,...GALA_JEWELRY_EFFECTS[def.galaJewelryEffect]};
+ if(isJewelry(def.slot))return {...base,...def.galaJewelryStats,attack:(def.attack||0)+(def.galaJewelryStats?.attack||0)};
  const weapon=def.slot==='weapon',requested=typeof heroOrClass==='string'?heroOrClass:heroOrClass?.classId;
  const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
  const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;

@@ -49,6 +49,32 @@ const pattern=(theme,floor)=>{
   [2590,2190],[2590,2510+n],[930,2510+n],[930,2250],[380,2250],[380,1220],[520,1220],[520,530]
  ];
 };
+function crossGalleries(theme,floor,key,place){
+ const n=(floor-1)*25,paths=[],rooms=[];
+ const add=(id,points,width)=>paths.push({id:key+':'+id,points:points.map(place),width});
+ const hall=(id,p,w,h)=>rooms.push(alcove(key+':'+id,place(p),w,h));
+ if(theme==='frost'){
+  // Across the frozen court with a lookout off the direct crosscut.
+  const y=1390+n,x=1780-n;
+  add('ice-crosscut',[[520,y],[3100,y]],126);
+  add('ice-lookout',[[x,y],[x,y-285]],104);
+  hall('ice-lookout-hall',[x,y-285],188,154);
+ }else if(theme==='shadow'){
+  // The dogleg goes around the dark central vault; it retains the main ring.
+  const y=1050+n,x=1460+n,lower=1505+n;
+  add('shadow-crosscut',[[760,y],[x,y],[x,lower],[3000,lower]],112);
+  add('shadow-vault-wing',[[x,lower],[x,lower+300]],98);
+  hall('shadow-vault-antechamber',[x,lower+300],214,176);
+ }else{
+  // Two linked crosscuts create a short ladder between the western gallery
+  // and the eastern ring, without opening a new gate to the boss chamber.
+  const y=1635+n,d=1960+n,x=1490-n;
+  add('beast-crosscut',[[380,y],[2870,y]],112);
+  add('beast-parallel-wing',[[380,d],[x,d],[x,y]],104);
+  hall('beast-pillared-hall',[x,d],252,140);
+ }
+ return {paths,rooms};
+}
 function sampleRing(points,count){
  const legs=points.slice(1).map((b,i)=>({a:points[i],b,length:distance(points[i],b)}));
  const perimeter=legs.reduce((n,leg)=>n+leg.length,0);
@@ -109,10 +135,13 @@ export function createCatacombContent(id,floor=1){
   {id:key+':lower-branch',points:[lowerJoint,lowerCenter],width:TUNNEL-34},
  ];
  const rects=[...roomEntries,...roads.flatMap(r=>r.points.slice(1).map((p,i)=>segment(r.points[i],p,r.width)))];
+ const extra=crossGalleries(definition.theme,floor,key,place);
+ roads.push(...extra.paths);
+ rects.push(...extra.rooms,...extra.paths.flatMap(r=>r.points.slice(1).map((p,i)=>segment(r.points[i],p,r.width))));
  const content={id:key,region:definition.region,names:definition.names,name:definition.names.ru,
   width:Math.max(...rects.map(r=>r.x+r.width))+180,height:Math.max(...rects.map(r=>r.y+r.height))+180,
   dungeon:true,farmCatacomb:true,dungeonId:id,difficulty:'easy',floor,definition,level,theme:definition.theme,
-  rooms:roomEntries,walkableRects:rects,entry,exit,floorLinks,quickExit,loopWaypoints,
+  rooms:roomEntries,sideRooms:extra.rooms,walkableRects:rects,entry,exit,floorLinks,quickExit,loopWaypoints,
   towns:[],npcs:[],camps,bosses,roads,portals:[],obstacles:[],landmarks:[],river:false,palette:definition.palette};
  cache.set(key,content);
  return content;

@@ -44,6 +44,22 @@ export function createGalaSanctum(difficulty){
   walkableRects.push({x:Math.min(x,u)-r,y:Math.min(y,v)-r,width:Math.abs(u-x)+r*2,height:Math.abs(v-y)+r*2});
   roads.push({id:'gala-passage-'+i,width:r*2,points:[{x,y},{x:u,y:v}]});
  }
+ // An arched procession gallery loops around a side chapel adjoining the
+ // first passage. Its stepped bend keeps the main hall and final gate intact.
+ const [a,b]=route.slice(0,2).map(([x,y])=>({x,y})),outer=[215,178,1508][index],normal=Math.sign(outer-a.y);
+ const turn=Math.round(a.x+(b.x-a.x)*.58),inner=outer-normal*88,chapelX=turn+123,chapelY=outer+normal*86;
+ const chapel={id:'gala-side-chapel',x:chapelX-100,y:chapelY-43,width:200,height:86},sideRooms=[chapel];
+ const add=(id,points,width)=>{
+  const pad=width/2;
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   walkableRects.push({x:Math.min(a.x,b.x)-pad,y:Math.min(a.y,b.y)-pad,width:Math.abs(a.x-b.x)+width,height:Math.abs(a.y-b.y)+width});
+  }
+  roads.push({id,points,width});
+ };
+ walkableRects.push({...chapel});
+ add('gala-procession-gallery',[a,{x:a.x,y:inner},{x:turn,y:inner},{x:turn,y:outer},{x:b.x,y:outer},b],108);
+ add('gala-chapel-access',[{x:chapelX,y:outer},{x:chapelX,y:chapelY}],94);
  const types=['fallenKnight','arcaneWisp','ancientSentinel','scarab','ancientGargoyle'];
  const camps=route.slice(1,-1).map(([x,y],i)=>{
   const campId='gala-guard-'+i,type=types[(i+index)%types.length];
@@ -61,6 +77,6 @@ export function createGalaSanctum(difficulty){
   names:tr('Пеплогривый дракон','Cindercrest Dragon','Dragón de Cresta de Ceniza')}];
  return {id:'dungeon:'+id+':'+difficulty,region:'ancient',name:names.ru,names,width:Math.max(...route.map(p=>p[0]))+480,height:Math.max(...route.map(p=>p[1]))+440,
   dungeon:true,galaSanctum:true,galaTier:mode.level,theme:mode.theme,dungeonId:id,difficulty,definition:GALA_SANCTUM,
-  rooms,walkableRects,entry,exit:{...entry,radius:88},towns:[],npcs:[],camps,bosses,roads,portals:[],obstacles:[],landmarks:[],river:false,
+  rooms,sideRooms,walkableRects,entry,exit:{...entry,radius:88},towns:[],npcs:[],camps,bosses,roads,portals:[],obstacles:[],landmarks:[],river:false,
   palette:{ground:0x282425,detail:0x987c63,road:0x675448,water:0x37484e}};
 }

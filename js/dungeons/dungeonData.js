@@ -19,6 +19,54 @@ export const LEGACY_DUNGEONS=Object.freeze([...RELEASE21_DUNGEONS,...DESERT_DUNG
 export const DUNGEONS=Object.freeze(LEGACY_DUNGEONS.map(overworldDungeonEntrance));
 export const dungeonDefinition=id=>id===VIPER_KEEP.id?VIPER_KEEP:id===GALA_SANCTUM.id?GALA_SANCTUM:DUNGEONS.find(d=>d.id===id);
 export const dungeonName=(d,language='ru')=>d?.names?.[language]||d?.names?.ru||d?.id||'';
+// Two connections to the old route make the lower gallery an alternate
+// route. A pocket chamber is a deliberate dead end off the gallery.
+const SIDE_GALLERIES=Object.freeze([
+ [0,1,118,176,96,.43],[0,2,148,220,110,.64],[1,2,128,192,132,.57],
+ [0,2,180,254,116,.36],[1,2,162,210,144,.61],[0,1,136,182,156,.46],
+ [0,2,190,228,122,.53],[0,2,142,234,160,.41],[0,2,165,204,140,.67],
+ [0,1,160,216,108,.47],[1,2,128,184,114,.62],[0,2,192,266,158,.52],
+]);
+function addSideGallery(number,rooms,walkableRects,roads){
+ const [first,last,drop,roomWidth,roomHeight,bias]=SIDE_GALLERIES[number-1],width=96,half=width/2;
+ const center=r=>({x:r.x+r.width/2,y:r.y+r.height/2}),a=center(rooms[first]),b=center(rooms[last]);
+ const base=Math.max(...rooms.map(room=>room.y+room.height)),y=base+drop;
+ const junction={x:Math.round(a.x+(b.x-a.x)*bias),y};
+ const chamber=(id,x,y,w,h)=>({id,x:x-w/2,y:y-h/2,width:w,height:h});
+ const gallery=chamber('side-gallery',junction.x,y,roomWidth,roomHeight);
+ const pocketWidth=number%2?124:154,pocketHeight=number%3===0?148:116,kind=number%4;
+ const pocketY=y+roomHeight/2+68+pocketHeight/2;
+ const pocketX=junction.x+(kind===2?(number%3===0?-152:152):kind===3?-126:0);
+ const pocket=chamber('side-pocket',pocketX,pocketY,pocketWidth,pocketHeight);
+ const second=kind===3?chamber('side-pocket-east',junction.x+129,pocketY,112,104):null;
+ const sideRooms=second?[gallery,pocket,second]:[gallery,pocket];
+ walkableRects.push(...sideRooms.map(room=>({...room})));
+ const add=(id,points)=>{
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   walkableRects.push({x:Math.min(a.x,b.x)-half,y:Math.min(a.y,b.y)-half,width:Math.abs(a.x-b.x)+width,height:Math.abs(a.y-b.y)+width});
+  }
+  roads.push({id,points,width});
+ };
+ add('side-link-west',[a,{x:a.x,y},junction]);
+ add('side-link-east',[junction,{x:b.x,y},b]);
+ if(kind===0){
+  // Connect the middle chamber too: a junction with two independent loops.
+  const c=center(rooms[first+1]);
+  add('side-link-middle',[c,{x:c.x,y}]);
+ }
+ if(pocketX===junction.x)add('side-pocket-access',[junction,center(pocket)]);
+ else {
+  const cornerY=y+roomHeight/2+54;
+  const fork={x:junction.x,y:cornerY};
+  add('side-pocket-access',[junction,fork,{x:pocketX,y:cornerY},center(pocket)]);
+  if(second){
+   const east=center(second);
+   add('side-pocket-east-access',[fork,{x:east.x,y:cornerY},east]);
+  }
+ }
+ return {sideRooms,height:Math.max(...sideRooms.map(room=>room.y+room.height))+120};
+}
 export function createDungeonContent(id,difficulty='easy'){
  if(id===GALA_SANCTUM.id)return createGalaSanctum(difficulty);
  if(id===VIPER_KEEP.id)return createViperKeep(difficulty);
@@ -35,9 +83,10 @@ export function createDungeonContent(id,difficulty='easy'){
   walkableRects.push({x:Math.min(a.x,b.x)-50,y:a.y-50,width:Math.abs(a.x-b.x)+100,height:100},{x:b.x-50,y:Math.min(a.y,b.y)-50,width:100,height:Math.abs(a.y-b.y)+100});
   roads.push({id:'passage'+i,points:[a,corner,b],width:100});
  }
+ const {sideRooms,height}=addSideGallery(definition.number,rooms,walkableRects,roads);
  const types=definition.region==='forest'?['forestRaider','spider','bear','skeleton']:definition.region==='north'?['iceWolf','skeleton','frostGolem']:['skeleton','arcaneWisp','ancientSentinel'];
  const camps=rooms.slice(0,-1).map((room,index)=>{const type=types[(index+definition.number)%types.length],center={x:room.x+160,y:room.y+140},campId=id+'-room-'+index;return {id:campId,type,region:id,level:definition.level,...center,spawns:Array.from({length:4+(index%2)},(_,i)=>({id:campId+'-mob-'+i,type,level:definition.level,x:center.x+(i%3-1)*55,y:center.y+(Math.floor(i/3)-.5)*65,hpMultiplier:mode.multiplier,damageMultiplier:mode.multiplier,respawnMs:DUNGEON_MINION_RESPAWN_MS}))};});
  const bosses=Array.from({length:definition.bossCount},(_,i)=>{const room=rooms[rooms.length-definition.bossCount+i];const bossId=id+'-boss-'+i;return {id:bossId,type:types[(definition.number+i+1)%types.length],region:id,level:definition.level,x:room.x+210,y:room.y+140,bossType:'dungeon',patterns:[['slam','charge'],['volley','slam'],['charge','volley','slam']][(definition.number+i)%3],names:{ru:['Смотритель','Палач','Хранитель'][i]+' · '+definition.names.ru,en:['Warden','Executioner','Keeper'][i]+' · '+definition.names.en,es:['Celador','Verdugo','Guardián'][i]+' · '+definition.names.es},hpMultiplier:mode.multiplier,damageMultiplier:mode.multiplier,respawnMs:3600000,dungeonId:id,difficulty};});
  const entry={x:rooms[0].x+70,y:rooms[0].y+140};
- return {id:`dungeon:${id}:${difficulty}`,region:definition.region,names:definition.names,name:definition.names.ru,width:rooms.at(-1).x+rooms.at(-1).width+120,height:Math.max(...rooms.map(r=>r.y+r.height))+120,dungeon:true,dungeonId:id,difficulty,definition,rooms,walkableRects,entry,exit:{...entry,radius:90},towns:[],npcs:[],camps,bosses,portals:[],roads,obstacles:[],landmarks:[],river:false,palette:{ground:definition.region==='north'?0x283d49:definition.region==='ancient'?0x24283a:0x282a23,detail:0x6f725f,road:0x847b65,water:0x34434b}};
+ return {id:`dungeon:${id}:${difficulty}`,region:definition.region,names:definition.names,name:definition.names.ru,width:rooms.at(-1).x+rooms.at(-1).width+120,height,dungeon:true,dungeonId:id,difficulty,definition,rooms,sideRooms,walkableRects,entry,exit:{...entry,radius:90},towns:[],npcs:[],camps,bosses,portals:[],roads,obstacles:[],landmarks:[],river:false,palette:{ground:definition.region==='north'?0x283d49:definition.region==='ancient'?0x24283a:0x282a23,detail:0x6f725f,road:0x847b65,water:0x34434b}};
 }

@@ -3,7 +3,8 @@ import {GALA_KEY_TIERS} from '../equipment/galaKeys.js';
 import {consumableEventRoll} from './groundConsumables.js';
 
 export const GALA_JEWELRY_DROP=Object.freeze({single:.20,double:.05});
-const effectFor=value=>value<.70?'plain':value<.85?'draining':'sundering';
+const ordinaryEffects=Object.freeze(['attacking','guarding','swift']);
+const effectFor=value=>value<.70?ordinaryEffects[Math.min(2,Math.floor(value/.70*3))]:value<.85?'draining':'sundering';
 
 // Used only by the Gala boss reward path. The count is one independent
 // event: 5% two, 20% one and 75% none. Slots and effects roll per item.
