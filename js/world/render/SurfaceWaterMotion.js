@@ -1,3 +1,4 @@
+import {sarvelRippleBasins} from '../sarvelTown.js';
 import {biomeZones} from '../biomes.js';
 import {channelHalfWidth,channelX,oasisBridge} from '../regionalBridges.js';
 import {CITADEL, citadelFor} from '../riverhavenCitadel.js';
@@ -114,6 +115,7 @@ export function chunkWaterRipples(content,chunk){
   const x=z.x+z.rx*.55,y=z.y-z.ry*.4,rx=z.rx*.21,ry=z.ry*.175;
   poolRipples(chunk,out,{x,y,rx,ry,color:TINT.desert,contains:(px,py)=>((px-x)/(rx-6))**2+((py-y)/(ry-6))**2<1});
  }
+ if(content.sarvel)for(const basin of sarvelRippleBasins(content))poolRipples(chunk,out,basin);
  fountainRipples(content,chunk,out);
  return out;
 }

@@ -1,3 +1,5 @@
+import {eldorasOwned} from './eldorasTown.js';
+import {sarvelOwned} from './sarvelTown.js';
 import {brastokOwned} from './brastokTown.js';
 import {citadelBlocks,citadelFor,citadelOwned} from './riverhavenCitadel.js';
 import {consolidateNorthBridgeRoads} from './northBridgeApproaches.js';
@@ -50,6 +52,8 @@ function randomFor(region,cx,cy){let seed=2166136261;for(const char of `${region
 export const capitalNaturalKey=d=>d.kind+':'+d.x+':'+d.y;
 const owned=(p,cx,cy)=>Math.floor(p.x/CHUNK_SIZE)===cx&&Math.floor(p.y/CHUNK_SIZE)===cy;
 const DECORATION_CLEARANCE=20, LANDMARK_CLEARANCE=25;
+const SOUTH_CAPITAL_SCENERY=new Set(['oak','pine','cypress','palm','charredTree','snowPine','rock','lavaRock','snowRock','cactus','cliff','ice','ruin','ruin1','ruin2','ruinHouse','ivyWall','ruinTower','tower','wall']);
+export const cityGeometryReach=(content,x,y)=>content.sarvel&&sarvelOwned(content.sarvel,{x,y},120)||content.eldoras&&eldorasOwned(content.eldoras,{x,y},120)?310:0;
 function chunkReservations(content,x,y,width,height){
  // Decorations only test points inside this chunk. Discard distant
  // reservations once before generation, retaining the exact distance test.
@@ -257,7 +261,8 @@ export function describeChunk(content,cx,cy){
   // Apply after legacy placement, so clearing only the new stone lots cannot
   // change neighboring anchors or consume random rolls.
   for(let i=decorations.length-1;i>=0;i--){
-   if(!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i]))&&!(citadelFor(content)&&citadelOwned(citadelFor(content),decorations[i],19))&&!(content.brastok&&brastokOwned(content.brastok,decorations[i],23)&&['snowPine','snowRock','pine','rock','cliff','ice'].includes(decorations[i].kind)))continue;
+   const d=decorations[i], newCapital=(content.eldoras&&eldorasOwned(content.eldoras,d,24)||content.sarvel&&sarvelOwned(content.sarvel,d,24))&&SOUTH_CAPITAL_SCENERY.has(d.kind);
+   if(!newCapital&&!content.capitalClearedScenery?.has(capitalNaturalKey(decorations[i]))&&!(citadelFor(content)&&citadelOwned(citadelFor(content),decorations[i],19))&&!(content.brastok&&brastokOwned(content.brastok,decorations[i],23)&&['snowPine','snowRock','pine','rock','cliff','ice'].includes(decorations[i].kind)))continue;
    decorations.splice(i,1);obstacles.splice(i,1);
   }
   for(const prop of content.capitalProps||[])if(owned(prop.decoration,cx,cy)){decorations.push(prop.decoration);if(prop.obstacle.r)obstacles.push(prop.obstacle);}
@@ -276,7 +281,7 @@ export function worldWalkable(content,x,y,radius=12){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>content.width-radius||y>content.height-radius)return false;
  if(content.dungeon&&!dungeonFloorContains(content,x,y,radius))return false;
  if(riverBlocked(content,x,y,radius))return false;
- const reach=content.dungeon?60:content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:120;
+ const reach=content.dungeon?60:content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:cityGeometryReach(content,x,y)||120;
  for(let cy=Math.max(0,Math.floor((y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((x+radius+reach)/CHUNK_SIZE));cx++)if(describeChunk(content,cx,cy).obstacles.some(o=>blocksPoint(o,x,y,radius)))return false;
  return true;
 }

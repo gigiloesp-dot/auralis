@@ -1,3 +1,5 @@
+import {paintEldorasProp} from './render/EldorasArt.js';
+import {paintSarvelProp,paintSarvelWater,sarvelOccludes} from './render/SarvelArt.js';
 import {paintBrastokProp} from './render/BrastokArt.js';
 import {SurfaceWaterMotion} from './render/SurfaceWaterMotion.js';
 import {paintCitadelWater,paintCitadelFloors} from './render/RiverhavenArt.js';
@@ -231,6 +233,7 @@ export class ChunkWorld{
     if(!approved)paintRoadSurface(g,c,data,roads.map(r=>({...r,width:roadDisplayWidth(r)})));
     paintRegionalWater(g,c,data);
     paintCitadelWater(g,c,data);
+    if(c.sarvel)paintSarvelWater(g,c,data);
    }
    paintRelief(g,c,data);
    if(textured){
@@ -247,8 +250,8 @@ export class ChunkWorld{
    if(d.kind.startsWith('capital')&&d.groundFootprint){
     if(d.id.startsWith('riverhaven-capital-gate-tower-')&&s.textures.exists(velaronSpriteKey('gatehouse')))continue;
     const artKey=`capital-art-${key}-${propTextures.length}`,brastok=d.style?.startsWith('brastok-');
-    const architecture=brastok?paintBrastokProp(s,c,d,depth,artKey):paintCapitalArchitecture(s,c,d,depth,artKey);
-    if(architecture){const prop={decoration:d,depth,...architecture},plinth=paintVelaronPlinth(s,c,d,depth);if(plinth)objects.push(plinth);objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(d.style!=='brastok-steps'&&d.style!=='brastok-fire'&&(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse')){occluders.push(prop);this.cityRuins.add(prop);}}
+    const architecture=brastok?paintBrastokProp(s,c,d,depth,artKey):d.style?.startsWith('eldoras-')?paintEldorasProp(s,c,d,depth,artKey):d.style?.startsWith('sarvel-')?paintSarvelProp(s,c,d,depth,artKey):paintCapitalArchitecture(s,c,d,depth,artKey);
+    if(architecture){const prop={decoration:d,depth,...architecture},plinth=paintVelaronPlinth(s,c,d,depth);if(plinth)objects.push(plinth);objects.push(architecture.image);if(architecture.textureKey)propTextures.push(architecture.textureKey);if(!d.noOcclusion&&!['eldoras-steps','eldoras-bridge','eldoras-torch','eldoras-rosette'].includes(d.style)&&(!d.style?.startsWith('sarvel-')||sarvelOccludes(d))&&d.style!=='brastok-steps'&&d.style!=='brastok-fire'&&(d.style!=='citadel-open-gate'||architecture.image.getData?.('velaronAsset')==='gatehouse')){occluders.push(prop);this.cityRuins.add(prop);}}
     if(d.style==='brastok-portal'&&architecture?.image.setInteractive){
      const sender=c.npcs.find(n=>n.portalStructure&&Math.hypot(n.x-d.x,n.y-d.y)<100);
      if(sender)architecture.image.setInteractive({useHandCursor:true}).on('pointerup',(_pointer,_x,_y,event)=>{

@@ -1,3 +1,5 @@
+import {buildEldorasTown} from './eldorasTown.js';
+import {buildSarvelTown} from './sarvelTown.js';
 import {buildBrastokTown} from './brastokTown.js';
 import {buildRiverhavenCitadel} from './riverhavenCitadel.js';
 import {blocksPoint,lineClear} from '../combat/geometry.js';
@@ -32,6 +34,8 @@ export function addCapital(content,dungeons=[]){
  if(!town)return content;
  if(content.id==='forest')return buildRiverhavenCitadel(content,town);
  if(content.id==='north')return buildBrastokTown(content,town);
+ if(content.id==='ancient')return buildEldorasTown(content,town);
+ if(content.id==='desert')return buildSarvelTown(content,town);
  const routes=regionRoads(content),around=a=>Math.hypot(a.x-town.x,a.y-town.y)<HALF*2;
  const nearbyRoutes=routes.filter(r=>Math.max(r.from.x,r.to.x)>=town.x-HALF-200&&Math.min(r.from.x,r.to.x)<=town.x+HALF+200&&Math.max(r.from.y,r.to.y)>=town.y-HALF-200&&Math.min(r.from.y,r.to.y)<=town.y+HALF+200);
  // Dungeon approaches are intentionally off-road and not drawn as new

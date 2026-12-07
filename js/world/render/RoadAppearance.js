@@ -105,15 +105,16 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
    scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
   }
  }
- if(content.brastok){
-  const cityRoads=painted.filter(({road})=>road.id?.startsWith('brastok-')&&road.id!=='brastok-approach');
+ if(content.brastok||content.eldoras||content.sarvel){
+  const prefix=content.brastok?'brastok-':content.eldoras?'eldoras-':'sarvel-';
+  const cityRoads=painted.filter(({road})=>road.id?.startsWith(prefix)&&road.id!==prefix+'approach');
   if(cityRoads.length){
    const path=new Path2D();
    for(const {road,fillets,filletOnly} of cityRoads){
     if(!filletOnly)roadShape(path,road,chunk,-2,bridges);
     for(const fillet of fillets)appendRoadFillet(path,fillet,chunk,-2);
    }
-   ctx.save();ctx.fillStyle='rgba(137,101,70,.24)';ctx.fill(path);ctx.restore();
+   ctx.save();ctx.fillStyle=content.eldoras?'rgba(147,154,140,.43)':content.sarvel?'rgba(243,212,153,.44)':'rgba(137,101,70,.24)';ctx.fill(path);ctx.restore();
   }
  }
  return true;

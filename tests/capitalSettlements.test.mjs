@@ -7,6 +7,7 @@ import {questDefinition,QUESTS} from '../js/quests/quests.js';
 import {nearestTown} from '../js/world/towns.js';
 import {CAPITAL_TOWN_IDS} from '../js/world/capitalLayout.js';
 import {describeChunk,CHUNK_SIZE,regionRoads,worldWalkable,distanceToSegment} from '../js/world/chunkGeometry.js';
+import {capitalTownLife} from '../js/world/capitalTownLife.js';
 import {lineClear} from '../js/combat/geometry.js';
 import {NPC_TRAVEL_RECEIVERS} from '../js/world/npcTravelData.js';
 import {isNpcTeleporter,npcTravelOptions} from '../js/world/npcTravel.js';
@@ -27,7 +28,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.equal(nearestTown({region:id,...spec.center}).id,townId);
  assert.deepEqual(nearestTown({region:id,...spec.center}).spawn,capitalLanding(spec));
  assert.ok(worldWalkable(c,spec.old.x,spec.old.y,18),'old road remains walkable');
- if(id!=='forest')assert.deepEqual(c.npcLayoutAnchors.filter(n=>n.role!=='vipMerchant'),original.npcs.map(n=>n.townId!==townId?n:{
+ if(id==='north')assert.deepEqual(c.npcLayoutAnchors.filter(n=>n.role!=='vipMerchant'),original.npcs.map(n=>n.townId!==townId?n:{
   ...n,x:n.x+spec.center.x-spec.old.x,y:n.y+spec.center.y-spec.old.y
  }));
  assert.ok(c.npcs.filter(n=>n.townId===townId).every(n=>worldWalkable(c,n.x,n.y,12)));
@@ -38,7 +39,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  assert.deepEqual(town.spawn,{x:home.x,y:home.y});
  assert.ok(worldWalkable(c,home.x,home.y,18));
  assert.equal(c.receivers.length,3);
- assert.deepEqual(c.roads.filter(r=>r!==approach&&!r.id?.startsWith('brastok-')),original.roads.filter(r=>!r.id.startsWith(townId+'-extension-lane-')));
+ assert.deepEqual(c.roads.filter(r=>r!==approach&&!/^(brastok|eldoras|sarvel)-/.test(r.id||'')),original.roads.filter(r=>!r.id.startsWith(townId+'-extension-lane-')));
  const major=regionRoads(original).filter(r=>!r.secondary);
  assert.ok(major.some(r=>distanceToSegment(approach.from,r.from,r.to)<.02));
  assert.ok(major.every(r=>distanceToSegment(town.spawn,r.from,r.to)>750));
@@ -57,6 +58,11 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
   return; // building footprints, two exits up the hill and teleport: brastokTown.test.mjs
  }
 
+ if(id==='ancient'||id==='desert'){
+  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalHouse').length>=10);
+  assert.ok(capitalProps.some(p=>p.decoration.style===(id==='ancient'?'eldoras-castle':'sarvel-castle')));
+  return; // southernCapitals.test verifies the replacement layouts and services.
+ }
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalWall').length>=25);
  assert.ok(capitalProps.filter(p=>p.decoration.kind==='capitalHouse').length>=(id==='forest'?8:10));
  const castles=capitalProps.filter(p=>p.decoration.id.endsWith('-capital-castle'));
@@ -115,11 +121,11 @@ test('walking routes lengthen without moving fixed posts or crossing scenery',()
  let pacing=0;
  for(const id of Object.keys(CAPITAL_LOCATIONS)){
   const c=getRegionContent(id),plans=settlementNpcPatrols(c);
-  for(const n of c.npcs){
-   const plan=plans.get(n.id);if(npcPatrolLocked(n)){
+  for(const n of [...c.npcs,...capitalTownLife(c).residents]){
+   const plan=plans.get(n.id)||capitalTownLife(c).routes.get(n.id);if(npcPatrolLocked(n)){
     assert.equal(plan.kind,'stand');assert.deepEqual(plan.points,[n]);continue;
    }
-   if(plan.kind==='pace'){pacing++;assert.ok(Math.hypot(plan.points[1].x-plan.points[0].x,plan.points[1].y-plan.points[0].y)>=44,n.id);}
+   if(plan.kind==='pace'){pacing++;assert.ok(Math.hypot(plan.points[1].x-plan.points[0].x,plan.points[1].y-plan.points[0].y)>=(n.ambient?24:44),n.id);}
    if(plan.kind==='stand')continue;
    for(let j=1;j<plan.points.length;j++){
     const a=plan.points[j-1],b=plan.points[j],steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/5));

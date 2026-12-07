@@ -17,7 +17,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const screen=(a,b)=>Math.hypot((a.x-b.x-a.y+b.y)*Math.SQRT1_2,(a.x-b.x+a.y-b.y)*Math.SQRT1_2*.5);
 const minGap=(npcs,plans,measure)=>Math.min(...npcs.flatMap((a,i)=>npcs.slice(i+1).map(b=>measure(plans.get(a.id).points[0],plans.get(b.id).points[0]))));
 const withoutPosition=({x,y,...rest})=>rest;
-const movedTowns={forestVillage:2,riverhaven:0,oakwatch:3,frostford:5,dawncamp:5,caravanOasis:5};
+const movedTowns={forestVillage:2,riverhaven:0,oakwatch:3,frostford:5,dawncamp:0,caravanOasis:0};
 
 for(const region of ['forest','north','ancient','desert'])test(region+' widens busy service posts, keeps exact scenery and residents, and lets the player use the new posts',()=>{
  const c=getRegionContent(region),original=settlementNpcLayoutContent(c),plans=settlementNpcPatrols(c),prior=settlementNpcPatrols(original);

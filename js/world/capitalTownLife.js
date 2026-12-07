@@ -1,3 +1,5 @@
+import {ELDORAS_AMBIENT,eldorasPoint} from './eldorasTown.js';
+import {SARVEL_LOCALS,sarvelPoint} from './sarvelTown.js';
 import {brastokPoint} from './brastokTown.js';
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
 import {CAPITAL_LOCATIONS} from './capitalLocations.js';
@@ -39,9 +41,9 @@ function castleLap(center,phase,clear){
  return null;
 }
 function buildCitadel(content){
- const north=!!content.brastok,city=content.brastok||content.riverhavenCitadel,walkable=npcWalkableChecker(content),local=([x,y])=>north?brastokPoint(city,x,y):{x:city.x+x,y:city.y+y};
+ const north=!!content.brastok,city=content.brastok||content.eldoras||content.sarvel||content.riverhavenCitadel,walkable=npcWalkableChecker(content),local=([x,y])=>north?brastokPoint(city,x,y):content.eldoras?eldorasPoint(city,x,y):content.sarvel?sarvelPoint(city,x,y):{x:city.x+x,y:city.y+y};
  const residents=[],routes=new Map(),chunks=new Map();
- for(const [role,id,raw] of (north?[
+ for(const [role,id,raw] of (content.eldoras?ELDORAS_AMBIENT:content.sarvel?SARVEL_LOCALS:north?[
   ['guard','torvin',[[-368,249]]],['guard','orion',[[-285,243]]],
   ['pace','sella',[[215,-328],[153,-336],[215,-328]]],
   ['pace','elia',[[215,71],[240,41],[215,71]]]
@@ -55,7 +57,7 @@ function buildCitadel(content){
  ])){
   const points=raw.map(local);
   if(!points.every(walkable)||!points.slice(1).every((p,i)=>npcLineClear(points[i],p,walkable)))continue;
-  const npc={...points[0],id:(north?'brastok':'riverhaven-citadel')+'-local-'+residents.length,appearanceId:id,region:content.id,townId:content.capital.townId,roles:['resident'],role:'resident',ambient:true,citadelResident:true};
+  const npc={...points[0],id:(north?'brastok':content.eldoras?'eldoras':content.sarvel?'sarvel':'riverhaven-citadel')+'-local-'+residents.length,appearanceId:id,region:content.id,townId:content.capital.townId,roles:['resident'],role:'resident',ambient:true,citadelResident:true};
   residents.push(npc);routes.set(npc.id,{kind:role==='pace'?'pace':'stand',points,phase:residents.length/3,speed:role==='pace'?17:0});
   const k=Math.floor(npc.x/CHUNK_SIZE)+','+Math.floor(npc.y/CHUNK_SIZE);
   if(!chunks.has(k))chunks.set(k,[]);chunks.get(k).push(npc);
@@ -64,7 +66,7 @@ function buildCitadel(content){
  return {residents,routes,chunks,walkers,moving:walkers,total:residents.length+(content.npcs||[]).filter(n=>n.townId===content.capital.townId).length,castleLoop:false};
 }
 function build(content){
- if(content.riverhavenCitadel||content.brastok)return buildCitadel(content);
+ if(content.riverhavenCitadel||content.brastok||content.eldoras||content.sarvel)return buildCitadel(content);
  const city=content.capital,spec=CAPITAL_LOCATIONS[content.id],phase=phases[content.id];
  if(!city||!spec||content.dungeon||content.arena)return empty;
  const keep=content.capitalProps?.find(p=>p.decoration.id===city.townId+'-capital-castle')?.decoration;

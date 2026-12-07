@@ -1,5 +1,5 @@
 import {isVipMerchant} from '../npc/settlementVipMerchants.js';
-import {CHUNK_SIZE,describeChunk,riverBlocked} from './chunkGeometry.js';
+import {CHUNK_SIZE,cityGeometryReach,describeChunk,riverBlocked} from './chunkGeometry.js';
 import {blocksPoint} from '../combat/geometry.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -23,7 +23,7 @@ export function settlementNpcLayoutContent(content){
 export function npcWalkableChecker(c,radius=9){
  const chunks=new Map(),sample=(cx,cy)=>{const k=cx+','+cy;if(!chunks.has(k))chunks.set(k,describeChunk(c,cx,cy).obstacles);return chunks.get(k);};
  return p=>{
-  const reach=c.id==='forest'?400:130;
+  const reach=c.id==='forest'?400:cityGeometryReach(c,p.x,p.y)||130;
   if(p.x<radius||p.y<radius||p.x>c.width-radius||p.y>c.height-radius||riverBlocked(c,p.x,p.y,radius))return false;
   for(let cy=Math.max(0,Math.floor((p.y-reach)/CHUNK_SIZE));cy<=Math.min(Math.floor((c.height-1)/CHUNK_SIZE),Math.floor((p.y+reach)/CHUNK_SIZE));cy++)
    for(let cx=Math.max(0,Math.floor((p.x-reach)/CHUNK_SIZE));cx<=Math.min(Math.floor((c.width-1)/CHUNK_SIZE),Math.floor((p.x+reach)/CHUNK_SIZE));cx++)
@@ -72,7 +72,7 @@ function buildPlan(c){
  for(const town of towns){
   const area=town.spawn||town;
   const residents=npcs.filter(n=>n.townId===town.id).slice().sort((a,b)=>Number(npcPatrolLocked(b))-Number(npcPatrolLocked(a))||a.id.localeCompare(b.id));
-  if((c.riverhavenCitadel||c.brastok)&&town.id===c.capital?.townId){
+  if((c.riverhavenCitadel||c.brastok||c.eldoras||c.sarvel)&&town.id===c.capital?.townId){
    for(const n of residents)result.set(n.id,{kind:'stand',points:[n],phase:0,speed:0});
    continue;
   }

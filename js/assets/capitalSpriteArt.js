@@ -31,3 +31,12 @@ export const brastokSpriteKey=variant=>'brastok-painted-'+variant;
 export const BRASTOK_SPRITE_ART=Object.freeze(Object.fromEntries(['hall','house','forge','bluehouse'].map(variant=>[
  brastokSpriteKey(variant),{type:'image',url:'./assets/world/capitals/brastok-'+variant+'.webp'}
 ])));
+
+export const citySpriteKey=(city,variant)=>city+'-painted-'+variant;
+const paintedCity=(city,variants)=>Object.fromEntries(variants.map(variant=>[
+ citySpriteKey(city,variant),{type:'image',url:'./assets/world/capitals/'+city+'-'+variant+'.webp'}
+]));
+export const SOUTHERN_CITY_SPRITE_ART=Object.freeze({
+ ...paintedCity('eldoras',['house','forge','temple','castle','rockwide','rocktall']),
+ ...paintedCity('sarvel',['palace','house','workshop','palm'])
+});

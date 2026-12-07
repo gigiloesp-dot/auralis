@@ -1,3 +1,4 @@
+import {sarvelWaterPolygons} from '../world/sarvelTown.js';
 import {citadelMapGeometry} from '../world/riverhavenCitadel.js';
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
@@ -93,6 +94,7 @@ export class MapPanel{
   if(c.dungeon){create('rect',{width:c.width,height:c.height,fill:'#9b896d'},geography);if(c.arenaFloor){const {x,y,radius}=c.arenaFloor;create('circle',{cx:x,cy:y,r:radius,fill:'#decca1',stroke:'#64503d','stroke-width':2/scale,'data-map-kind':'floor'},geography);}for(const floor of c.walkableRects||[])create('rect',{...floor,fill:'#dac59b',stroke:'#80674a','stroke-width':.55/scale,'data-map-kind':'floor'},geography);}
   // The raster and every vector share this exact affine world projection.
   const water=channelOutline(c,0,c.height,40,0.5/scale);if(water.length)create('polygon',{points:water.map(p=>p.x+','+p.y).join(' '),fill:atlas.water,stroke:atlas.waterEdge,'stroke-width':.7/scale,opacity:.85,'data-map-kind':'river'},geography);
+  if(c.sarvel)for(const poly of sarvelWaterPolygons(c.sarvel))create('polygon',{points:poly.map(p=>p.x+','+p.y).join(' '),fill:'#438b89',stroke:'#76bbb5','stroke-width':.45/scale,opacity:.93,'data-map-kind':'oasis-water','pointer-events':'none'},geography);
   for(const r of regionRoads(c))if(r.goalKind!=='catacomb'){
    const points=[r.from,r.to].map(p=>p.x+','+p.y).join(' '),width=Math.max(roadDisplayWidth(r),.85/scale);
    if(!r.accessTrail)create('polyline',{points,fill:'none',stroke:atlas.shore,'stroke-width':width+1.3/scale,opacity:r.secondary?.31:.48,'stroke-linecap':'round','pointer-events':'none'},geography);

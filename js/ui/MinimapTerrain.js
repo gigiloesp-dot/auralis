@@ -1,3 +1,4 @@
+import {sarvelWaterPolygons} from '../world/sarvelTown.js';
 import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {citadelMapGeometry} from '../world/riverhavenCitadel.js';
 import {regionRoads} from '../world/chunkGeometry.js';
@@ -136,6 +137,7 @@ export class MinimapTerrain{
   if(river.length){polygon(c,river,xy,t.deep);stroke(c,river,xy,1,t.bank,true);}
   paintMinimapRoadNetwork(c,minimapRoadSegments(content,xy));
   citadel(c,content,xy);
+  if(content.sarvel)for(const ps of sarvelWaterPolygons(content.sarvel)){polygon(c,ps,xy,'#317c79');stroke(c,ps,xy,.62,'#8bd6bf',true);}
   props(c,this.scene.world,h,xy,t);
   for(const b of bridgeLayout(content)){
    const q=xy(b);if(q.x<-5||q.y<-5||q.x>EDGE+5||q.y>EDGE+5)continue;
