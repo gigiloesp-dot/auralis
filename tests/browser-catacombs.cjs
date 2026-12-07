@@ -79,7 +79,7 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     const s=Auralis.game.scene.getScene('world'),b=s.regionContent.bosses[0],entry=s.hero.worldState.monsters[s.regionContent.id+':'+b.id];
     return {quick:s.hero.dungeonSession.quickExit,delta:entry?.deadUntil-entry?.killedAt};
    });
-   assert.deepEqual(saved,{quick:true,delta:1800000});
+   assert.deepEqual(saved,{quick:true,delta:600000});
    await go('down');await loaded(prefix+'4',4);
    await go('up');await loaded(prefix+'5',5);
    await go('quick');await loaded(region,undefined);

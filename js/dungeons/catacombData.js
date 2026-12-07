@@ -24,8 +24,8 @@ export const CATACOMBS=Object.freeze([
 ]);
 export const CATACOMB_FLOOR_COUNT=5;
 export const CATACOMB_CAMPS_PER_FLOOR=20;
-export const CATACOMB_MINION_RESPAWN_MS=240000;
-export const CATACOMB_BOSS_RESPAWN_MS=1800000;
+export const CATACOMB_MINION_RESPAWN_MS=3*60*1000;
+export const CATACOMB_BOSS_RESPAWN_MS=10*60*1000;
 const TUNNEL=194;
 const PATROL=67;
 const point=(x,y)=>({x,y});

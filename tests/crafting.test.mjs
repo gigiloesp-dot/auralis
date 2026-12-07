@@ -28,6 +28,7 @@ test('all canonical tiers have exclusive vendor categories and real non-legendar
  for(const category of shops)for(const r of craftingRecipes(shop(category))){
   assert.equal(r.category,category);assert.ok(r.classes.every(c=>Object.hasOwn(CLASSES,c)));
   assert.ok(!all.has(r.id));all.set(r.id,r);assert.ok(Object.isFrozen(r.ingredients));
+  if(r.slot==='galaKey')continue; // Separate fragment and key contract in galaKeys.test.mjs.
   for(const entry of r.ingredients){assert.ok(Object.hasOwn(CRAFTING_MATERIALS,entry.id));assert.ok(entry.quantity>0&&(r.slot==='scroll'||entry.quantity%(CRAFTING_MATERIALS[entry.id].component==='seal'?2:7)===0));}
   const d=itemDefinition(r.item);assert.ok(d);
   if(d.slot){

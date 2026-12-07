@@ -1,7 +1,12 @@
+import {GALA_KEY_TIERS} from '../equipment/galaKeys.js';
 import {WIND_POTION_ITEM} from '../equipment/windPotionItem.js';
 import {potionSprite} from './potionPresentation.js';
 // Vector equipment icons: crisp at mobile sizes; item tier and rarity affect appearance.
+const galaShape=(color,part)=>part
+ ?`<path d="M22 4C12 4 5 10 5 19c0 8 6 13 12 14l-2 7 11 4 3-10-4-3 5-4-3-6 7-1C33 10 29 5 22 4Z" fill="${color}" stroke="#241d20" stroke-width="2.4"/><path d="M23 13a6 6 0 1 0-5 11" fill="none" stroke="#1b2c2d" stroke-width="5"/><path d="m32 23 5 3-3 6 4 4 6-9-5-7Z" fill="${color}" opacity=".72"/><path d="M9 17q2-9 12-10" fill="none" stroke="#fffae7" stroke-width="1.5"/>`
+ :`<path d="M17 5a12 12 0 0 0 0 24l16 15 7-1 2-4-4-4-4 3-3-3 3-4-4-4-4 3-4-4A12 12 0 0 0 17 5Z" fill="${color}" stroke="#251e22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="17" cy="17" r="5" fill="#192c2c" stroke="#fff1d2" stroke-width="1.3"/><path d="M8 16q2-8 9-9m4 18 14 14" stroke="#fff7d9" stroke-width="1.5" fill="none"/>`;
 const shapes={
+ ...Object.fromEntries(GALA_KEY_TIERS.flatMap(t=>[[t.key,galaShape(t.color,false)],[t.part,galaShape(t.color,true)]])),
  returnScroll:'<path d="M12 9Q14 5 19 6L34 7Q39 8 38 14L33 36Q32 43 26 42L11 41Q6 40 7 34Z" fill="#edce8f" stroke="#573923" stroke-width="2"/><path d="M12 9q4-6 10-2l14 1q-3 3-4 9H15q0-5-3-8ZM9 34q6 0 7 5l15 1q-2 3-5 3l-15-1Q6 41 9 34Z" fill="#c59a60" stroke="#795333" stroke-width="1.5"/><path d="M16 20h12m-13 5h10m-11 5h7" fill="none" stroke="#8f623b" stroke-linecap="round" stroke-width="1.7"/><path d="m30 30 1 4 4 2-4 2-1 4-2-4-4-2 4-2Z" fill="#78e0d4" stroke="#315b5e" stroke-width="1.6"/>',
  forestMoonflower:'<image href="assets/world/gathering/moonflower.png" x="4" y="4" width="40" height="40"/>',
  northFrostHerb:'<image href="assets/world/gathering/frost-herb.png" x="4" y="4" width="40" height="40"/>',

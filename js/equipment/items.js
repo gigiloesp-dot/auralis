@@ -5,6 +5,7 @@ import {WIND_POTION_ID,WIND_POTION_ITEM} from './windPotionItem.js';
 import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
+import {GALA_KEY_ITEMS} from './galaKeys.js';
 import {CRAFTING_MATERIALS} from './craftingMaterials.js';
 import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
@@ -27,6 +28,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...ENDGAME_MATERIALS,
  ...QUEST_MATERIALS,
  ...CRAFTING_MATERIALS,
+ ...GALA_KEY_ITEMS,
  ...MONSTER_MATERIALS,
  ...RETURN_SCROLL_ITEMS,
  [WIND_POTION_ID]:WIND_POTION_ITEM,

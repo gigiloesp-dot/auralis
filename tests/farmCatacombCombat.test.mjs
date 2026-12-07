@@ -144,11 +144,11 @@ test('catacomb collision blocks pursuit through a wall, but a saved ranged targe
  restored.system.destroy();
 });
 
-test('farm deaths persist across another floor and save reload, respawning after four or thirty minutes',()=>{
+test('farm deaths persist across another floor and save reload, respawning after three or ten minutes',()=>{
  const realNow=Date.now;let time=1000000;Date.now=()=>time;
  try{
   const {hero,system,kills,m,boss}=setup();
-  for(const [monster,duration] of [[m,240000],[boss,1800000]]){
+  for(const [monster,duration] of [[m,180000],[boss,600000]]){
    system.hit(monster,999999,0);
    assert.equal(monster.visitKilled,false);
    assert.deepEqual(hero.worldState.monsters[monster.key],{deadUntil:time+duration,killedAt:time,hp:0});
@@ -157,19 +157,32 @@ test('farm deaths persist across another floor and save reload, respawning after
   const saved=Save.normalize(hero);system.destroy();
   const elseFloor=setup(saved,0,'catacomb:test:4');
   assert.equal(elseFloor.m.alive,true);elseFloor.system.destroy();
-  time+=239999;
+  time+=179999;
   const restored=setup(saved,600000);
   assert.equal(restored.m.alive,false);assert.equal(restored.boss.alive,false);
   restored.system.update(600000,0);assert.equal(restored.m.alive,false);
   time++;restored.system.update(600001,0);
   assert.equal(restored.m.alive,true);assert.equal(restored.boss.alive,false);
-  time=2799999;restored.system.update(700000,0);
+  time=1599999;restored.system.update(700000,0);
   assert.equal(restored.boss.alive,false);
   time++;restored.system.update(700001,0);
   assert.equal(restored.boss.alive,true);restored.system.destroy();
  }finally{Date.now=realNow;}
 });
 
+
+test('old saved catacomb deadlines get shortened from the original kill time',()=>{
+ const realNow=Date.now;Date.now=()=>1190000;
+ try{
+  const {hero,system,m,boss}=setup({worldState:{monsters:{
+   'catacomb:test:5:mob':{killedAt:1000000,deadUntil:1240000,hp:0},
+   'catacomb:test:5:keeper':{killedAt:1000000,deadUntil:2800000,hp:0}
+  }}});
+  assert.equal(hero.worldState.monsters[m.key].deadUntil,1180000);
+  assert.equal(hero.worldState.monsters[boss.key].deadUntil,1600000);
+  assert.equal(boss.alive,false);system.update(1,0);assert.equal(m.alive,true);system.destroy();
+ }finally{Date.now=realNow;}
+});
 
 test('a wounded creature preserves its HP fraction across the balance update and repeated save reload',()=>{
  const realNow=Date.now;Date.now=()=>2000000;

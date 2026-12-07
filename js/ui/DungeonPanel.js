@@ -1,3 +1,4 @@
+import {CATACOMB_MINION_RESPAWN_MS,CATACOMB_BOSS_RESPAWN_MS} from '../dungeons/catacombData.js';
 import {VIPER_KEEP,VIPER_MODES,VIPER_RUN_LIMIT,viperRunsLeft} from '../dungeons/viperKeep.js';
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,canEnterDungeon} from '../dungeons/dungeonSystem.js';
 import {dungeonName} from '../dungeons/dungeonData.js';
@@ -7,10 +8,11 @@ const TEXT={
  en:{enter:'Enter',leave:'Leave dungeon',choose:'Choose difficulty',level:'Required level',close:'Close',reward:'Defeat all bosses for experience and gold. Each difficulty has separate rewards and boss respawns.',cooldown:'Bosses respawn after 60 minutes. Re-entering during the cooldown does not revive defeated mobs.',levelError:'Your character level is too low.',distance:'Move closer to the entrance.',dead:'You cannot enter while dead.',invalid:'Dungeon unavailable.',inside:'Leave your current dungeon first.'},
  es:{enter:'Entrar',leave:'Salir de la mazmorra',choose:'Elige dificultad',level:'Nivel requerido',close:'Cerrar',reward:'Derrota a todos los jefes para ganar experiencia y oro. Cada dificultad tiene recompensas y reapariciones independientes.',cooldown:'Los jefes reaparecen a los 60 minutos. Entrar de nuevo durante la espera no revive a los monstruos derrotados.',levelError:'El nivel de tu personaje es demasiado bajo.',distance:'Acércate a la entrada.',dead:'No puedes entrar mientras estás muerto.',invalid:'Mazmorra no disponible.',inside:'Sal primero de la mazmorra actual.'}
 };
+const mobReset=CATACOMB_MINION_RESPAWN_MS/60000,bossReset=CATACOMB_BOSS_RESPAWN_MS/60000;
 const FARM_TEXT={
- ru:{up:'Подняться на этаж',down:'Спуститься на этаж',leave:'Выйти из катакомб',quick:'Быстрый выход',hint:'Пять этажей для охоты. Монстры возрождаются через 4 минуты, босс через 30 минут.'},
- en:{up:'Go up to floor',down:'Go down to floor',leave:'Leave the catacombs',quick:'Quick exit',hint:'Five hunting floors. Monsters respawn after 4 minutes, the boss after 30 minutes.'},
- es:{up:'Subir al piso',down:'Bajar al piso',leave:'Salir de las catacumbas',quick:'Salida rápida',hint:'Cinco pisos de caza. Los monstruos reaparecen tras 4 minutos y el jefe tras 30 minutos.'}
+ ru:{up:'Подняться на этаж',down:'Спуститься на этаж',leave:'Выйти из катакомб',quick:'Быстрый выход',hint:`Пять этажей для охоты. Монстры возрождаются через ${mobReset} минуты, босс через ${bossReset} минут.`},
+ en:{up:'Go up to floor',down:'Go down to floor',leave:'Leave the catacombs',quick:'Quick exit',hint:`Five hunting floors. Monsters respawn after ${mobReset} minutes, the boss after ${bossReset} minutes.`},
+ es:{up:'Subir al piso',down:'Bajar al piso',leave:'Salir de las catacumbas',quick:'Salida rápida',hint:`Cinco pisos de caza. Los monstruos reaparecen tras ${mobReset} minutos y el jefe tras ${bossReset} minutos.`}
 };
 const VIPER_TEXT={
  ru:{left:'Входов сегодня',limit:'Лимит на все три версии общий. Обновляется в полночь по времени Мадрида.',hint:'Пройди залы и победи змея. Добыча ×3, повышенный опыт.',time:'Ориентир: 20–25 мин на зачистку и 10–15 мин на босса.',daily:'На сегодня входы закончились.'},

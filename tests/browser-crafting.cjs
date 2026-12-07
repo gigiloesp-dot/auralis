@@ -90,7 +90,7 @@ const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
    await open('armor');await service('craft').tap();assert.equal(await panel.locator('[data-craft-workshop]').getAttribute('data-craft-workshop'),'armor');
    await branch('paladin').tap();assert.equal(await branch('shield').count(),0);assert.ok(await branch('chest').count());
    await open('consumables');await service('craft').tap();
-   assert.deepEqual(await panel.locator('[data-craft-key]').evaluateAll(nodes=>nodes.map(el=>el.dataset.craftKey)),['amulet','ring','scroll']);
+   assert.deepEqual(await panel.locator('[data-craft-key]').evaluateAll(nodes=>nodes.map(el=>el.dataset.craftKey)),['amulet','ring','scroll','galaKey']);
    for(const kind of ['amulet','ring']){
     await branch(kind).tap();
     assert.equal(await branch('56').count(),1);await branch('56').scrollIntoViewIfNeeded();await branch('56').tap();

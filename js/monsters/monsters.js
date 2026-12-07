@@ -1,10 +1,11 @@
 import {createAur203MonsterTypes} from './aur203Species.js';
 import {speciesTraits} from './speciesRuntime.js';
+import {CATACOMB_MINION_RESPAWN_MS,CATACOMB_BOSS_RESPAWN_MS} from '../dungeons/catacombData.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 export const ORDINARY_RESPAWN_MS=30000;
 export const MINI_BOSS_RESPAWN_MS=6*60*1000;
-export const FARM_CATACOMB_MOB_RESPAWN_MS=240000;
-export const FARM_CATACOMB_BOSS_RESPAWN_MS=1800000;
+export const FARM_CATACOMB_MOB_RESPAWN_MS=CATACOMB_MINION_RESPAWN_MS;
+export const FARM_CATACOMB_BOSS_RESPAWN_MS=CATACOMB_BOSS_RESPAWN_MS;
 export const MONSTER_STATES=Object.freeze(['idle','patrol','chase','attack','return','dead']);
 const mechanics=(family,movementProfile,values)=>({family,movementProfile,...values});
 const BASE_MONSTER_TYPES=Object.freeze({

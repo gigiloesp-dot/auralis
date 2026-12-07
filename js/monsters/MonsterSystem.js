@@ -26,6 +26,7 @@ import {projectAngle} from '../world/projection.js';
 import {recoverLivingMonster,restoredLivingHp,MONSTER_RECOVERY_DELAY} from './health.js';
 import {placeTrap,tickClassEffects,guardBlock,guardResponse,clearClassEffects} from '../combat/classEffects.js';
 import {derivedAttributes} from '../systems/attributes.js';
+import {rollGalaKeyPartDrop} from '../loot/galaKeyDrops.js';
 import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
 import {rollCraftingMaterialDrop} from '../loot/craftingDrops.js';
 import {rollEncounterLoot} from './encounterLoot.js';
@@ -95,6 +96,11 @@ export class MonsterSystem{
   if(!this.content?.dungeon&&!kind.farmCatacomb&&kind.bossType==='mini'&&saved?.deadUntil>0&&Number.isFinite(saved?.killedAt)&&saved.killedAt>=0){
    const deadUntil=saved.killedAt+MINI_BOSS_RESPAWN_MS;
    if(deadUntil!==saved.deadUntil)this.hero.worldState.monsters[key]=saved={...saved,deadUntil};
+  }
+  // Keep the original death moment on both new and pre-update saves.
+  if(kind.farmCatacomb&&saved?.deadUntil>0&&Number.isFinite(saved?.killedAt)&&saved.killedAt>=0){
+   const deadUntil=saved.killedAt+kind.respawnMs;
+   if(saved.deadUntil!==deadUntil)this.hero.worldState.monsters[key]=saved={...saved,deadUntil};
   }
   const point=this.view(x,y),depth=this.depth(x,y);
   const shadow=this.scene.add.ellipse(point.x,point.y+5,38,13,0x0b1d12,.35).setDepth(depth-1),body=this.scene.add.container(point.x,point.y).setDepth(depth);
@@ -336,7 +342,7 @@ export class MonsterSystem{
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,m.kind.xp,{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep?3:1);
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,this.content?.viperKeep?viperLoot(drops,m.kind.boss):drops,deathAt);this.onChange();
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,this.content?.viperKeep?viperLoot(drops,m.kind.boss):drops,deathAt);this.onChange();
   }
   return true;
  }

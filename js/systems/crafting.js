@@ -1,4 +1,5 @@
 import {CLASSES} from '../characters/classes.js';
+import {GALA_KEY_TIERS,GALA_KEY_PARTS_REQUIRED,GALA_KEY_DROP} from '../equipment/galaKeys.js';
 import {GENERATED_ITEMS} from '../equipment/catalog.js';
 import {addItem,ITEM_DEFS,itemCount,normalizeEquipmentItem} from '../equipment/items.js';
 import {CRAFT_COMPONENTS,CRAFTING_MATERIALS} from '../equipment/craftingMaterials.js';
@@ -16,7 +17,7 @@ import {equipmentPrice} from './trading.js';
 
 const classes=Object.freeze(Object.keys(CLASSES));
 const armorSlots=new Set(['boots','chest','gloves','pants']);
-const categoryFor=slot=>slot==='weapon'||slot==='shield'?'weapon':armorSlots.has(slot)?'armor':isJewelry(slot)||slot==='scroll'?'consumables':null;
+const categoryFor=slot=>slot==='weapon'||slot==='shield'?'weapon':armorSlots.has(slot)?'armor':isJewelry(slot)||slot==='scroll'||slot==='galaKey'?'consumables':null;
 const regionFor=level=>level<25?'forest':level<35?'north':level<=42?'ancient':'desert';
 const orderOf={common:0,uncommon:1,epic:2,legendary:3};
 // The catalogue prices recipe inputs, not inventory stacks: a requirement may
@@ -49,6 +50,7 @@ const catalogue=Object.freeze([
  ...Object.entries({...GENERATED_ITEMS,paladinStarterShield:ITEM_DEFS.paladinStarterShield}).flatMap(([id,def])=>
   categoryFor(def.slot)?allowedGearRarities(def).map(r=>equipmentRecipe(id,def,r)):[]),
  makeRecipe(REFINEMENT_SCROLL_IDS.weapon,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,16,{scale:false}),ingredient(CRAFT_COMPONENTS.forest.ore,10,{scale:false})],7300),
+ ...GALA_KEY_TIERS.map(t=>makeRecipe(t.key,'common',{level:t.level,slot:'galaKey'},[ingredient(t.part,GALA_KEY_PARTS_REQUIRED,{scale:false})],0)),
  makeRecipe(REFINEMENT_SCROLL_IDS.armor,'common',{level:1,slot:'scroll'},[ingredient(CRAFT_COMPONENTS.forest.fiber,10,{scale:false}),ingredient(CRAFT_COMPONENTS.forest.ore,6,{scale:false})],4300)
 ].sort((a,b)=>a.level-b.level||a.slot.localeCompare(b.slot)||a.item.id.localeCompare(b.item.id)||orderOf[a.item.rarity]-orderOf[b.item.rarity]));
 const recipesById=new Map(catalogue.map(r=>[r.id,r]));
@@ -67,6 +69,16 @@ const mobNames={ru:'Обычные монстры',en:'Ordinary monsters',es:'Mo
 const commonExamples={forest:'forestWolf',north:'iceWolf',ancient:'fallenKnight',desert:'ancientSentinel'};
 const sourceCache=new Map();
 export function craftingSources(itemId){
+ const keyTier=GALA_KEY_TIERS.find(t=>t.part===itemId);
+ if(keyTier){
+  if(sourceCache.has(itemId))return sourceCache.get(itemId);
+  const c=createCatacombContent(keyTier.catacomb,5),boss=c.bosses[0];
+  const rows=Object.freeze([[1,GALA_KEY_DROP.single],[2,GALA_KEY_DROP.double]].map(([quantity,chance])=>Object.freeze({
+   region:keyTier.region,kind:'boss',type:'dungeon',names:c.names,quantity,chance,
+   minLevel:boss.level,maxLevel:boss.level,examples:quantity===1?[boss.names]:[]
+  })));
+  sourceCache.set(itemId,rows);return rows;
+ }
  const def=CRAFTING_MATERIALS[itemId];
  if(!Object.hasOwn(CRAFTING_MATERIALS,itemId))return noRecipes;
  if(sourceCache.has(itemId))return sourceCache.get(itemId);
