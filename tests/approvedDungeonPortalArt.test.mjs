@@ -13,11 +13,11 @@ function fakeScene({assets=true}={}){
   get(_t,p){if(p==='createRadialGradient'||p==='createLinearGradient')return ()=>({addColorStop(){}});return ()=>{};}
  });
  return {images,canvases,pulses,textures:{
-  exists:k=>assets&&k.startsWith('portal-stone-'),
+  exists:k=>canvases.includes(k)||assets&&k.startsWith('portal-stone-'),
   get:()=>({getSourceImage:()=>({width:421,height:605})}),
   createCanvas:(key)=>{canvases.push(key);return {context:ctx,refresh(){}};}
  },add:{
-  image(x,y,key){const im=object({x,y,key});images.push(im);return im;},
+  image(x,y,key){const im=object({x,y,key,displayWidth:421,displayHeight:605});images.push(im);return im;},
   ellipse(x,y,width,height,color,alpha){return object({x,y,width,height,color,alpha});},
   container:()=>object(),
   graphics:()=>{const o=object();for(const t of ['fillStyle','lineStyle','beginPath','moveTo','lineTo','closePath','fillPath','strokePath','fillEllipse','fillCircle'])o[t]=()=>o;return o;}
@@ -26,7 +26,7 @@ function fakeScene({assets=true}={}){
 
 test('overworld dungeon art uses the approved biome sprites at the existing entrance anchor',()=>{
  const scene=fakeScene();
- for(const [region,key] of [['forest','portal-stone-gray'],['north','portal-stone-snow'],['desert','portal-stone-gold']]){
+ for(const [region,key] of [['forest','portal-stone-gray'],['north','portal-stone-snow'],['desert','portal-stone-redrock']]){
   const art=paintDungeonEntrance(scene,region);
   assert.deepEqual([art.x,art.y], [0,0]);assert.deepEqual(art.origin,[.5,.94]);
   assert.equal(art.key,key);
@@ -47,17 +47,18 @@ test('catacomb screens reuse only the overworld art and clean up their pulse on 
   const b=paintCatacombPortal(scene,region);
   assert.equal(b.data.catacombPortalArt,region);
   assert.equal(b.data.portalDirection,'enter');
-  const [light,image]=b.list;
+  const [,image,motion]=b.list;
   assert.equal(image.key,'portal-stone-violet');
   assert.ok(image.scale*605<=106.0001);
   const pulse=scene.pulses.at(-1);
-  assert.equal(pulse.spec.targets,light);
-  b.destroy();assert.equal(pulse.removed,true);
+  assert.equal(motion.data.portalMotion,true);
+  assert.equal(pulse.spec.targets,motion.list[1]);
+  motion.destroy();assert.equal(pulse.removed,true);
  }
  const count=scene.images.length;
  const floor=paintCatacombPortal(scene,'north',{interior:true,direction:'down'});
  assert.equal(floor.data.portalDirection,'down');
- assert.equal(scene.images.length,count,'interior links keep existing vector art');
+ assert.ok(scene.images.slice(count).every(image=>image.key.startsWith('auralis-portal-vortex-')),'interior keeps existing vector art under the motion overlay');
  const offline=fakeScene({assets:false});assert.equal(paintCatacombPortal(offline,'desert').data.catacombPortalArt,'desert');
- assert.equal(offline.images.length,0);
+ assert.ok(offline.images.every(image=>image.key.startsWith('auralis-portal-vortex-')));
 });

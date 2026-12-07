@@ -1,13 +1,14 @@
 import {dungeonExitPortalState} from './dungeonSession.js';
 import {catacombFloorActions} from './catacombSystem.js';
 import {paintCatacombPortal} from './catacombPortals.js';
+import {paintPortalMotion} from '../world/render/PortalMotion.js';
 const NAMES={ru:'Портал к выходу',en:'Exit portal',es:'Portal de salida'};
 
 // A voluntary world-space interaction. Completion and rewards belong to the
 // dungeon ledger; using this visual never calls the reward handler again.
 export class DungeonExitPortal{
  constructor(scene){this.scene=scene;this.root=null;this.state=null;this.destroyed=false;}
- update(content=this.scene.regionContent,now=this.scene.playNow||0){
+ update(content=this.scene.regionContent){
   if(this.destroyed)return;
   const state=this.exitState(content);
   if(!state){this.clear();return;}
@@ -15,8 +16,6 @@ export class DungeonExitPortal{
   this.state=state;
   const visible=this.scene.hero.hp>0&&!this.scene.panelsOpen?.();
   this.root.setVisible(visible);this.zone.input.enabled=visible;
-  if(this.glow)this.glow.alpha=.72+Math.sin(now*.003)*.16;
-  this.core?.setScale(1+Math.sin(now*.003)*.035,1+Math.cos(now*.003)*.025);
  }
  exitState(content){
   const hero=this.scene.hero;
@@ -42,7 +41,8 @@ export class DungeonExitPortal{
   const label=this.label=s.add.text(0,-105,NAMES[s.language]||NAMES.ru,{fontFamily:'Arial',fontSize:'12px',color:'#c8fff1',stroke:'#102c30',strokeThickness:3}).setOrigin(.5);
   const zone=this.zone=s.add.zone(0,-35,100,135).setInteractive({useHandCursor:true});
   zone.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();this.scene.withWorldLoading(this.scene.hero.returnLocation?.region,()=>this.tryUse());});
-  this.root.add([glow,core,label,zone]);this.state=state;
+  this.root.add([glow,core]);paintPortalMotion(s,this.root,{y:-35,rx:23,ry:36,tone:'mint',reverse:true});
+  this.root.add([label,zone]);this.state=state;
  }
  tryUse(){
   const hero=this.scene.hero,state=this.exitState(this.scene.regionContent);

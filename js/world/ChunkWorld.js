@@ -16,7 +16,8 @@ import {bridgeCoordinates,bridgeLayout,paintRegionalWater} from './regionalBridg
 import {isForestCrossingCanopy} from './approvedCrossings.js';
 import {ensureWorldMaterialProps,worldMaterialFrame} from './render/WorldMaterialProps.js';
 import {paintReferenceBridge} from './render/ReferenceBridgeArt.js';
-import {paintDungeonEntrance} from './render/DungeonEntranceArt.js';
+import {paintDungeonEntrance,paintDungeonEntranceMotion} from './render/DungeonEntranceArt.js';
+import {paintPortalMotion} from './render/PortalMotion.js';
 import {paintCatacombPortal} from '../dungeons/catacombPortals.js';
 import {paintCapitalArchitecture} from './render/CapitalArchitecture.js';
 import {paintVelaronPlinth} from './render/VelaronSpriteArt.js';
@@ -310,8 +311,14 @@ export class ChunkWorld{
    }
    const cave=!c.dungeon&&(arenaEntrance||c.dungeons?.includes(marker))?paintDungeonEntrance(s,c.id,{arena:arenaEntrance}):null;
    if(cave){b.setData(arenaEntrance?'arenaEntrance':'dungeonEntrance',marker.id);b.add(cave);}
-   else b.add([s.add.ellipse(0,0,55,25,0x85cfca,.45),s.add.rectangle(0,-33,40,65,0x394d62).setStrokeStyle(3,0xd5c485),s.add.ellipse(0,-33,26,49,0x51a5bb,.7)]);
-   b.add(worldLabel(s,0,cave?(c.id==='north'?-141:-127):-90,named(marker,s.language),{color:'#e2fbff',stroke:'#17232e'}));objects.push(b);
+   else {
+    b.add([s.add.ellipse(0,0,55,25,0x85cfca,.45),s.add.rectangle(0,-33,40,65,0x394d62).setStrokeStyle(3,0xd5c485),s.add.ellipse(0,-33,26,49,0x51a5bb,.7)]);
+    paintPortalMotion(s,b,{y:-33,rx:11,ry:22,tone:'mint',reverse:true});
+   }
+   const label=worldLabel(s,0,cave?(c.id==='north'?-141:-127):-90,named(marker,s.language),{color:'#e2fbff',stroke:'#17232e'});
+   b.add(label);
+   if(cave)paintDungeonEntranceMotion(s,b,cave,c.id,{arena:arenaEntrance});
+   objects.push(b);
   }
   for(const receiver of (c.receivers||[]).filter(r=>Math.floor(r.x/512)===cx&&Math.floor(r.y/512)===cy)){
    const p=project(receiver.x,receiver.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,receiver.x,receiver.y)-2),biome=arrivalAppearance(c,receiver);

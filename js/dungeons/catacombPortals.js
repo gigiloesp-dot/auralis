@@ -1,4 +1,5 @@
 import {approvedCatacombEntrance} from '../world/render/ApprovedDungeonPortalArt.js';
+import {paintPortalMotion} from '../world/render/PortalMotion.js';
 
 // Outside portals follow the three marked clearings. Interior identities and
 // persistent cooldowns are unchanged; exits resolve the current return point.
@@ -101,11 +102,9 @@ export function paintCatacombPortal(scene,region,{interior=false,direction='ente
   stroke(face,chevron,3,p.glow,.76);stroke(face,chevron,1.4,p.core,.99);
   if(direction==='quick')stroke(face,[[10,arrowY-7],[2,arrowY],[10,arrowY+7]],1.4,p.core,.91);
  }else polygon(face,[[0,-height-4],[7,-height+3],[0,-height+12],[-7,-height+3]],p.core,.89);
- const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
- if(!reduced&&scene.tweens){
-  light.setAlpha(.73);
-  const pulse=scene.tweens.add({targets:light,alpha:1,duration:1060,ease:'Sine.easeInOut',yoyo:true,repeat:-1});
-  body.once('destroy',()=>pulse?.remove?.());
- }
+ const tone=region==='desert'?'mint':region==='north'?'ice':region==='arena'?'mint':'violet';
+ paintPortalMotion(scene,body,{y:-opening*.49,rx:18,ry:opening*.36,tone,reverse:direction==='down'||direction==='leave'});
+ // Keep the existing floor chevron on top of the animated light.
+ if(body.bringToTop)body.bringToTop(face);
  return body;
 }

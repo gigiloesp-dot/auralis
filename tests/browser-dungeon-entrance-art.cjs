@@ -44,7 +44,7 @@ const {startServer,launchOptions,root}=require('./browserHarness.cjs');
      approved,glow,count:[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('dungeonEntrance')===d.id).length};
    },{d,lang});
    assert.ok(state,d.id+' rendered in its streaming chunk');
-   const approvedKeys={forest:'portal-stone-gray',north:'portal-stone-snow',desert:'portal-stone-gold'};
+   const approvedKeys={forest:'portal-stone-gray',north:'portal-stone-snow',desert:'portal-stone-redrock'};
    assert.equal(state.key,approvedKeys[d.region]||'auralis-dungeon-cave-'+d.region);
    assert.equal(state.label,d.names[lang]);
    assert.equal(state.anchored,true);assert.equal(state.count,1);

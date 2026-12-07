@@ -7,7 +7,7 @@ import {ENVIRONMENT_ART} from './environmentArt.js';
 const ground=Object.fromEntries(['forest','north','ancient','desert'].map(id=>['aur210-'+id,{type:'image',url:'./assets/terrain/'+id+'.webp'}]));
 // Shared, trimmed transparent portal sprites. Referenced by every capital
 // and by the biome-specific dungeon entrance renderers.
-const portalArt=Object.fromEntries(['gray','gold','snow','violet'].map(kind=>[
+const portalArt=Object.fromEntries(['gray','gold','snow','violet','redrock'].map(kind=>[
  'portal-stone-'+kind,{type:'image',url:'./assets/world/portals/stone-'+kind+'.webp'}
 ]));
 // A single source of truth for optional visual assets.
