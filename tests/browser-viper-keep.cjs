@@ -40,6 +40,8 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
     s.world.chunkWorld.update(h,undefined,true);s.monsters.update(s.playNow,0);
     const m=s.monsters.monsters.find(m=>m.id===b.id);
     if(!m?.alive)throw Error('Missing living Viper boss');
+    assertBrowserBossArt();
+    function assertBrowserBossArt(){if(m.painted?.entry?.key!=='task10-boss-desert-mini-7')throw Error('Missing painted double-headed Viper');}
     const before=h.gold;
     const painted=m.kind.bodyTint;
     s.monsters.hit(m,20000000,s.playNow);

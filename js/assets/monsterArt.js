@@ -233,7 +233,8 @@ const ARENA_PAINTED_SPECIES=Object.freeze({
  forestRaider:'forest-species-009',bear:'forest-species-010',frostGolem:'north-species-001',ancientSentinel:'ancient-species-004'
 });
 export function monsterArt(type,kind,descriptor={}){
- const artId=descriptor.farmCatacomb&&descriptor.artSourceId||descriptor.id;
+ // Reuse the fully animated, locally packaged double-headed viper.
+ const artId=descriptor.id==='viper-warden'?'desert-mini-7':descriptor.farmCatacomb&&descriptor.artSourceId||descriptor.id;
  const baseArt=type==='forestWolf'?ACTOR_ART.forestWolf:MONSTER_ART[type]||null;
  // Arena aliases are generated per level, not individually painted boss IDs.
  // They retain their combat type and boss scaling but share its painted anatomy.
