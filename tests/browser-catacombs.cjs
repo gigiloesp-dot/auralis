@@ -24,6 +24,12 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
     Object.assign(s.hero,{x:target.x,y:target.y});
     const p=s.project(target.x,target.y);
     s.cameras.main.centerOn(p.x,p.y);
+    s.world.chunkWorld.update(s.hero,undefined,true);
+    if(direction==='up'||direction==='down'){
+     const marker=[...s.world.chunkWorld.chunks.values()].flatMap(chunk=>chunk.objects).find(o=>o.getData?.('catacombPortal')===target.id);
+     const art=marker?.list[0],violet=art?.list.some(a=>a.texture?.key==='portal-stone-violet');
+     if(!violet||Math.abs(art.scaleX-2/3)>1e-8)throw Error('Incorrect scaled portal for '+target.id);
+    }
    },direction);
    await p.locator('[data-catacomb-action='+direction+']').tap();
   };
@@ -53,10 +59,6 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    await p.locator('.dungeon-interact').tap();
    await p.locator('[data-catacomb-enter='+id+']').tap();
    await loaded(prefix+'1',1);
-   assert.ok(await p.evaluate(()=>{
-    const s=Auralis.game.scene.getScene('world'),links=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('catacombPortal'));
-    return links.some(o=>o.list[0]?.list.some(a=>a.texture?.key==='portal-stone-violet')&&Math.abs(o.list[0].scaleX-2/3)<1e-8);
-   }),'floor links use a two-thirds-size copy of the outdoor entrance');
    await p.locator('#minimap').tap();
    await p.locator('[data-catacomb-floor-pin=up]').tap();
    assert.match(await p.locator('.world-map .map-dungeon-info').innerText(),/этаж 2/);
