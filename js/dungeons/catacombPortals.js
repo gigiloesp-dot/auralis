@@ -37,10 +37,17 @@ function inset(g,color,dx=0){
 }
 
 // A stone arch with a layered, slow pulse, not a freestanding HUD effect.
-// The existing vectors remain the fallback and the only interior art.
+// Inter-floor links use the same arch, animation and ground anchor as the
+// entrance. Quick exits keep their distinct art so they do not imply stairs.
+export const CATACOMB_FLOOR_PORTAL_SCALE=2/3;
 export function paintCatacombPortal(scene,region,{interior=false,direction='enter'}={}){
- const approved=interior?null:approvedCatacombEntrance(scene,region,direction);
- if(approved)return approved;
+ const floorLink=interior&&(direction==='up'||direction==='down');
+ const approved=interior&&!floorLink?null:approvedCatacombEntrance(scene,region,direction);
+ if(approved)return approved.setScale(floorLink?CATACOMB_FLOOR_PORTAL_SCALE:1);
+ if(floorLink){
+  const fallback=paintCatacombPortal(scene,region,{direction});
+  return fallback.setScale(CATACOMB_FLOOR_PORTAL_SCALE);
+ }
  const p=STYLES[region]||STYLES.ancient,body=scene.add.container(0,0),rock=scene.add.graphics();
  const light=scene.add.graphics(),face=scene.add.graphics(),height=interior?84:104;
  body.setData('catacombPortalArt',region);body.setData('portalDirection',direction);body.add([rock,light,face]);

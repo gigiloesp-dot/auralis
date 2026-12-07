@@ -10,9 +10,9 @@ export function minimapPoint(point,hero,aspect=1){
  return {x:60+p.x/15,y:60+p.y*aspect/15};
 }
 export function minimapBearing(x,y,aspect=1){const p=project(x,y);return Math.atan2(p.y*aspect,p.x);}
-function fillPolygon(ctx,points,projectPoint){
- ctx.beginPath();for(const [i,point] of points.entries()){const p=projectPoint(point);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}
- ctx.closePath();ctx.fill();
+function appendPolygon(ctx,points,projectPoint){
+ for(const [i,point] of points.entries()){const p=projectPoint(point);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}
+ ctx.closePath();
 }
 const colors={town:'#91d6a2',landmark:'#c6c5a1',portal:'#72ccdd',dungeon:'#d3a9ff',catacomb:'#abffe5','catacomb-floor':'#f4df9f',receiver:'#8ad5c2',teleporter:'#72ccdd',exit:'#d3a9ff'};
 export class Minimap{
@@ -28,9 +28,13 @@ export class Minimap{
   c.fillStyle='#171821';c.fillRect(0,0,120,120);
   const a=content.arenaFloor,at=xy(a);c.fillStyle='#62594d';c.strokeStyle='#c8ae7d';c.lineWidth=1;
   c.beginPath();c.ellipse(at.x,at.y,a.radius/15,a.radius*aspect/30,0,0,Math.PI*2);c.fill();c.stroke();
- }else if(content.dungeon){c.fillStyle='#74705a';for(const {x,y,width,height} of content.walkableRects||[]){
-   fillPolygon(c,[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],xy);
-  }}
+ }else if(content.dungeon){
+  c.fillStyle='#74705a';c.beginPath();
+  for(const {x,y,width,height} of content.walkableRects||[]){
+   appendPolygon(c,[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}],xy);
+  }
+  c.fill('nonzero');
+ }
   if(land){
    const v=c.createRadialGradient(60,60,37,60,60,60);v.addColorStop(0,'#0000');v.addColorStop(1,'#15150a71');c.fillStyle=v;c.fillRect(0,0,120,120);
    c.beginPath();c.arc(60,60,57.5,0,Math.PI*2);c.lineWidth=.85;c.strokeStyle='#e3c184a0';c.stroke();

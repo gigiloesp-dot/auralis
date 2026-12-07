@@ -45,7 +45,7 @@ test('overworld dungeon art uses the approved biome sprites at the existing entr
  assert.equal(paintDungeonEntrance(fakeScene({assets:false}),'north').key,'auralis-dungeon-cave-north');
 });
 
-test('catacomb screens reuse only the overworld art and clean up their pulse on unload',()=>{
+test('catacomb inter-floor links use the same arch and pulse as the entrance at exactly two-thirds scale',()=>{
  const scene=fakeScene();
  for(const region of ['north','ancient','desert']){
   const b=paintCatacombPortal(scene,region);
@@ -58,11 +58,18 @@ test('catacomb screens reuse only the overworld art and clean up their pulse on 
   assert.equal(motion.data.portalMotion,true);
   assert.equal(pulse.spec.targets,motion);
   motion.destroy();assert.equal(pulse.removed,true);
+  for(const direction of ['up','down']){
+   const floor=paintCatacombPortal(scene,region,{interior:true,direction}),[,mini,glow]=floor.list;
+   assert.equal(floor.data.portalDirection,direction);
+   assert.equal(floor.scale/b.scale,2/3);
+   assert.equal(mini.key,image.key);assert.equal(mini.scale,image.scale);assert.deepEqual(mini.origin,image.origin);
+   assert.ok(glow.data.portalMotion);
+  }
  }
  const count=scene.images.length;
- const floor=paintCatacombPortal(scene,'north',{interior:true,direction:'down'});
- assert.equal(floor.data.portalDirection,'down');
- assert.equal(scene.images.length,count,'interior pulses the original vector light directly');
+ paintCatacombPortal(scene,'north',{interior:true,direction:'quick'});
+ assert.equal(scene.images.length,count,'quick exit keeps its distinct art');
  const offline=fakeScene({assets:false});assert.equal(paintCatacombPortal(offline,'desert').data.catacombPortalArt,'desert');
+ assert.equal(paintCatacombPortal(offline,'desert',{interior:true,direction:'up'}).scale,2/3);
  assert.equal(offline.images.length,0);
 });

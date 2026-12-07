@@ -55,8 +55,8 @@ const {launchOptions,startServer}=require('./browserHarness.cjs');
    await loaded(prefix+'1',1);
    assert.ok(await p.evaluate(()=>{
     const s=Auralis.game.scene.getScene('world'),links=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).filter(o=>o.getData?.('catacombPortal'));
-    return links.length>0&&links.every(o=>!o.list[0]?.list.some(a=>a.texture?.key==='portal-stone-violet'));
-   }),'floor links keep the old art');
+    return links.some(o=>o.list[0]?.list.some(a=>a.texture?.key==='portal-stone-violet')&&Math.abs(o.list[0].scaleX-2/3)<1e-8);
+   }),'floor links use a two-thirds-size copy of the outdoor entrance');
    await p.locator('#minimap').tap();
    await p.locator('[data-catacomb-floor-pin=up]').tap();
    assert.match(await p.locator('.world-map .map-dungeon-info').innerText(),/этаж 2/);

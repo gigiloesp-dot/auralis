@@ -226,7 +226,7 @@ export class ChunkWorld{
    g.destroy();
   }else{
    if(!textured)g.fillStyle(c.dungeon&&!c.desertDungeon?0x20292a:palette.ground).fillRect(0,0,data.width,data.height);
-   if(c.dungeon){for(const r of c.walkableRects||[]){g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);g.lineStyle(2,c.desertDungeon?palette.detail:0xb5aa88,.4).strokeRect(r.x-data.x,r.y-data.y,r.width,r.height);}}
+   if(c.dungeon){for(const r of c.walkableRects||[])g.fillStyle(c.desertDungeon?palette.road:0x706b5b).fillRect(r.x-data.x,r.y-data.y,r.width,r.height);}
    else{
     if(textured){paintLavaPools(g,c,data);paintOasisPools(g,c,data);}
     else{
@@ -299,17 +299,16 @@ export class ChunkWorld{
     b.setData('catacombPortal',marker.id);
     if(art)b.add(art);
     const labels=Object.fromEntries(['ru','en','es'].map(lang=>[lang,marker.toFloor?(direction==='up'?'↑ ':'↓ ')+floorNames[lang]+' '+marker.toFloor:named(marker,lang)]));
-    const label=worldLabel(s,0,-110,labels[s.language]||labels.ru,{color:'#e2fbff',stroke:'#18232d'});
+    const label=worldLabel(s,0,marker.toFloor?-77:-110,labels[s.language]||labels.ru,{color:'#e2fbff',stroke:'#18232d'});
     label.catacombPortalNames=labels;b.add(label);
     objects.push(b);continue;
    }
    if(marker.id==='viper-keep'||marker.id==='gala-sanctum'){
     const viper=marker.id==='viper-keep';
-    // Gala still uses the temple door; Viper has its own freestanding arch.
-    b.setDepth(surfaceDepth(c,marker.x,marker.y)+(viper?0:100)).setData(viper?'viperKeepEntrance':'galaEntrance',marker.id);
-    if(viper)b.add(paintCatacombPortal(s,'forest',{direction:'enter'}));
-    b.add(worldLabel(s,0,viper?-113:-103,named(marker,s.language)+(viper?' · 35+':''), {color:'#f9e9bd',stroke:'#18232d'}));
-    const door=s.add.zone(0,-46,viper?90:70,102).setInteractive({useHandCursor:true});
+    // Both facades already paint their doors; add only the label and hit area.
+    b.setDepth(surfaceDepth(c,marker.x,marker.y)+100).setData(viper?'viperKeepEntrance':'galaEntrance',marker.id);
+    b.add(worldLabel(s,0,-103,named(marker,s.language)+(viper?' · 35+':''), {color:'#f9e9bd',stroke:'#18232d'}));
+    const door=s.add.zone(0,-39,70,102).setInteractive({useHandCursor:true});
     door.on('pointerdown',(_pointer,_x,_y,event)=>{
      if(s.hero.hp<=0||s.panelsOpen?.()||s.dungeonPanel?.nearest()?.id!==marker.id)return;
      event?.stopPropagation?.();s.dungeonPanel.show();

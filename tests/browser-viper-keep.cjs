@@ -17,7 +17,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    const {VIPER_KEEP}=await import('/js/dungeons/viperKeep.js');
    const s=Auralis.game.scene.getScene('world');s.hero.level=level;s.hero.hp=s.hero.maxHp;s.world.load({region:'forest',x:VIPER_KEEP.x,y:VIPER_KEEP.y});
    const marker=[...s.world.chunkWorld.chunks.values()].flatMap(c=>c.objects).find(o=>o.getData?.('viperKeepEntrance')==='viper-keep');
-   if(!marker?.list[0]?.list.some(o=>o.texture?.key==='portal-stone-violet'))throw Error('Missing visible violet portal');
+   if(!marker||marker.list.some(o=>o.getData?.('catacombPortalArt')))throw Error('Viper should use the original castle door');
    return s.world.isWalkable(s.hero.x,s.hero.y);
   },level);
   assert.ok(await atDoor(34));
@@ -62,7 +62,7 @@ const {startServer,launchOptions}=require('./browserHarness.cjs');
    await p.evaluate(()=>{const s=Auralis.game.scene.getScene('world'),h=s.hero,{x,y}=s.regionContent.exit;Object.assign(h,{x,y,hp:h.maxHp});s.world.chunkWorld.update(h,undefined,true);});
    await p.getByRole('button',{name:'Покинуть подземелье',exact:true}).tap();await ready();
    await p.waitForFunction(()=>Auralis.game.scene.getScene('world').hero.region==='forest');
-   assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.x,h.y];}),[8197,12539]);
+   assert.deepEqual(await p.evaluate(()=>{const h=Auralis.game.scene.getScene('world').hero;return [h.x,h.y];}),[8020,12803]);
   }
   await prompt.tap();assert.equal(await p.locator('[data-viper-difficulty]:disabled').count(),3);
   assert.match(await p.locator('.dungeon-status').innerText(),/закончились/);

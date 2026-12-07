@@ -3,9 +3,9 @@ import {REFINEMENT_SCROLL_IDS} from '../equipment/refinement.js';
 
 const label=(ru,en,es)=>({ru,en,es});
 export const VIPER_KEEP=Object.freeze({
- id:'viper-keep',region:'forest',x:8163,y:12539,level:35,radius:118,
+ id:'viper-keep',region:'forest',x:7982,y:12803,level:35,radius:118,
  names:label('Змеиные залы Веларона','Viper Halls of Velaron','Salones de la Víbora de Velaron'),
- returnLocation:{region:'forest',x:8197,y:12539}
+ returnLocation:{region:'forest',x:8020,y:12803}
 });
 export const VIPER_RUN_LIMIT=3;
 const KEY='viper-keep-daily';

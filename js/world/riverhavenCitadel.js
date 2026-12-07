@@ -99,7 +99,7 @@ const posts={
  // Smiths stand beside the open side of their cottages, not on their
  // roof lines or in the eastern wall's foreground silhouette.
  [WARDEN_NPC_ID]:WARDEN_POST,
- 'forest-teleporter':[-166,153],'forest-weaponsmith':[405,-373],
+ 'forest-teleporter':[-97,-261],'forest-weaponsmith':[405,-373],
  'riverhaven-armorsmith':[-251,-196],'vip-merchant-forest':[-179,347]
 };
 export const riverhavenResident=(content,npc)=>{

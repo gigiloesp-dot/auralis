@@ -4,6 +4,7 @@ import {makeMapProjection} from '../js/ui/RegionMapArt.js';
 import {MapPanel} from '../js/ui/MapPanel.js';
 import {getRegionContent} from '../js/world/regionContent.js';
 import {DUNGEONS,createDungeonContent} from '../js/dungeons/dungeonData.js';
+import {CATACOMBS,createCatacombContent} from '../js/dungeons/catacombData.js';
 
 function element(tag,width,height){
  const attrs=new Map(), listeners=new Map();
@@ -52,5 +53,35 @@ test('all 17 dungeon pins project exact landmarks and expose a localized touch/k
   const {all}=render(createDungeonContent('dungeon1'),'ru',844,390);
   assert.ok(all.some(n=>n.attrs.get('data-map-kind')==='exit'));
   assert.ok(!all.some(n=>n.attrs.has('data-dungeon-pin')||n.className==='map-dungeon-info'));
+ }finally{Object.assign(globalThis,orig);}
+});
+
+test('all dungeon maps draw one exact floor footprint and no road cap overlay; city road branches share one layer',()=>{
+ const orig={document:globalThis.document,visualViewport:globalThis.visualViewport,fetch:globalThis.fetch};
+ try{
+  globalThis.fetch=async()=>{throw new DOMException('isolated DOM check','AbortError');};
+  globalThis.visualViewport={width:844,height:390};
+  globalThis.document={createElement:n=>element(n,844,390),createElementNS:(_,n)=>element(n,844,390)};
+  const instances=[
+   ...[...DUNGEONS.map(d=>d.id),'viper-keep','gala-sanctum'].flatMap(id=>['easy','medium','hard'].map(mode=>createDungeonContent(id,mode))),
+   ...CATACOMBS.flatMap(d=>[1,2,3,4,5].map(floor=>createCatacombContent(d.id,floor)))
+  ];
+  for(const content of instances){
+   const {all}=render(content,'ru',844,390),floors=all.filter(n=>n.attrs.get('data-map-kind')==='floor');
+   assert.equal(floors.length,1,content.id);assert.equal(floors[0].tag,'path');
+   assert.equal(floors[0].attrs.get('fill-rule'),'nonzero');
+   assert.equal(floors[0].attrs.get('d').match(/M/g).length,content.walkableRects.length);
+   assert.equal(all.filter(n=>n.attrs.has('data-map-floor-edge')).length,1);
+   assert.ok(!all.some(n=>n.attrs.get('data-map-kind')==='road'),content.id);
+  }
+  for(const region of ['forest','north','ancient','desert']){
+   const {all}=render(getRegionContent(region),'ru',844,390);
+   const casing=all.find(n=>n.attrs.get('data-map-road-layer')==='outline'),
+    surface=all.find(n=>n.attrs.get('data-map-road-layer')==='surface');
+   assert.ok(all.indexOf(casing)<all.indexOf(surface));
+   assert.ok(casing.children.length>0&&casing.children.length===surface.children.length);
+   assert.equal(new Set(surface.children.map(n=>n.attrs.get('stroke'))).size,1);
+   assert.ok(surface.children.every(n=>!n.attrs.has('opacity')));
+  }
  }finally{Object.assign(globalThis,orig);}
 });

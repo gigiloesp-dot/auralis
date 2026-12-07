@@ -4,12 +4,45 @@ import {bridgeLayout,channelOutline} from '../world/regionalBridges.js';
 import {mapLegendEntries,mapLegendText} from './mapLegend.js';
 import {regionRoads} from '../world/chunkGeometry.js';
 import {roadDisplayWidth} from '../world/render/RoadCurves.js';
+import {dungeonPerimeter} from '../world/render/DungeonInteriorArt.js';
 import {mapPlaces,mapName,mapAreaLabels,mapSceneBearing} from '../world/mapPresentation.js';
 import {atlasPalette} from './WorldAtlasArt.js';
 import {RegionMapArt,makeMapProjection} from './RegionMapArt.js';
 const labels={ru:{title:'Карта региона',open:'Карта',close:'Закрыть',town:'Поселение',portal:'Переход',arrival:'Прибытие',hidden:'Место охоты не отмечается на карте'},en:{title:'Region map',open:'Map',close:'Close',town:'Settlement',portal:'Passage',arrival:'Arrival',hidden:'Hunting locations are not marked on the map'},es:{title:'Mapa de la región',open:'Mapa',close:'Cerrar',town:'Poblado',portal:'Paso',arrival:'Llegada',hidden:'Las zonas de caza no se marcan en el mapa'}};
 const ns='http://www.w3.org/2000/svg';
 const create=(tag,attrs={},parent)=>{const n=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,String(v));parent?.append(n);return n;};
+function drawDungeonPlan(parent,content,scale){
+ create('rect',{width:content.width,height:content.height,fill:'#9b896d'},parent);
+ if(content.arenaFloor){
+  const {x,y,radius}=content.arenaFloor;
+  create('circle',{cx:x,cy:y,r:radius,fill:'#decca1',stroke:'#64503d','stroke-width':2/scale,'data-map-kind':'floor'},parent);
+  return;
+ }
+ const rects=content.walkableRects||[];
+ // The corridor rectangles are overlapping collision pieces, not individual
+ // rooms to outline. A compound nonzero fill paints their union once. Only
+ // the exposed edges get ink; the road centrelines are never drawn over it.
+ const footprint=rects.map(({x,y,width,height})=>`M${x},${y}h${width}v${height}h${-width}Z`).join('');
+ const edge=dungeonPerimeter(rects).map(([x,y,u,v])=>`M${x},${y}L${u},${v}`).join('');
+ if(footprint)create('path',{d:footprint,fill:'#f2e3b9','fill-rule':'nonzero','data-map-kind':'floor'},parent);
+ if(edge)create('path',{d:edge,fill:'none',stroke:'#80674a','stroke-width':.55/scale,'stroke-linecap':'round','data-map-floor-edge':''},parent);
+}
+
+function drawAtlasRoadNetwork(parent,content,scale,atlas){
+ // Opacity belongs to the whole layer, not its crossing segments. Put every
+ // outline underneath every fill so a branch never draws a line over a road.
+ const edges=create('g',{opacity:.42,'data-map-road-layer':'outline','pointer-events':'none'},parent);
+ const surface=create('g',{opacity:.87,'data-map-road-layer':'surface','pointer-events':'none'},parent);
+ const draw=(r,vertices,minWidth)=>{
+  const points=vertices.map(p=>p.x+','+p.y).join(' '),
+   width=Math.max(roadDisplayWidth(r),minWidth/scale);
+  const base={points,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'};
+  create('polyline',{...base,stroke:atlas.shore,'stroke-width':width+1.3/scale},edges);
+  create('polyline',{...base,stroke:'#fff0c8','stroke-width':width,'data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},surface);
+ };
+ for(const r of regionRoads(content))if(r.goalKind!=='catacomb')draw(r,[r.from,r.to],.85);
+ for(const r of content.accessPaths||[])if(r.goalKind==='catacomb')draw(r,r.points,1.25);
+}
 function atlasFrame(svg,w,h,view,content,lang){
  const g=create('g',{'pointer-events':'none','aria-hidden':'true',class:'atlas-frame'},svg);
  for(const inset of [5,9])create('rect',{x:inset,y:inset,width:w-2*inset,height:h-2*inset,rx:inset===5?4:1},g);
@@ -91,18 +124,11 @@ export class MapPanel{
   const svg=create('svg',{viewBox:`0 0 ${W} ${H}`,'aria-label':t.title},this.root);atlasFrame(svg,W,H,view,c,s.language);const geography=create('g',{transform:view.svg},svg);this.svg=svg;
   const atlas=atlasPalette(c.id,c.dungeon);
   create('rect',{width:c.width,height:c.height,fill:'none',stroke:atlas.shore,opacity:.67,'stroke-width':1.4/scale,'pointer-events':'none'},geography);
-  if(c.dungeon){create('rect',{width:c.width,height:c.height,fill:'#9b896d'},geography);if(c.arenaFloor){const {x,y,radius}=c.arenaFloor;create('circle',{cx:x,cy:y,r:radius,fill:'#decca1',stroke:'#64503d','stroke-width':2/scale,'data-map-kind':'floor'},geography);}for(const floor of c.walkableRects||[])create('rect',{...floor,fill:'#dac59b',stroke:'#80674a','stroke-width':.55/scale,'data-map-kind':'floor'},geography);}
+  if(c.dungeon)drawDungeonPlan(geography,c,scale);
   // The raster and every vector share this exact affine world projection.
   const water=channelOutline(c,0,c.height,40,0.5/scale);if(water.length)create('polygon',{points:water.map(p=>p.x+','+p.y).join(' '),fill:atlas.water,stroke:atlas.waterEdge,'stroke-width':.7/scale,opacity:.85,'data-map-kind':'river'},geography);
   if(c.sarvel)for(const poly of sarvelWaterPolygons(c.sarvel))create('polygon',{points:poly.map(p=>p.x+','+p.y).join(' '),fill:'#438b89',stroke:'#76bbb5','stroke-width':.45/scale,opacity:.93,'data-map-kind':'oasis-water','pointer-events':'none'},geography);
-  for(const r of regionRoads(c))if(r.goalKind!=='catacomb'){
-   const points=[r.from,r.to].map(p=>p.x+','+p.y).join(' '),width=Math.max(roadDisplayWidth(r),.85/scale);
-   if(!r.accessTrail)create('polyline',{points,fill:'none',stroke:atlas.shore,'stroke-width':width+1.3/scale,opacity:r.secondary?.31:.48,'stroke-linecap':'round','pointer-events':'none'},geography);
-   create('polyline',{points,fill:'none',stroke:r.accessTrail?'#dcc195':r.secondary?'#efe0b0':'#fff0c8','stroke-width':width,opacity:r.accessTrail?.62:.87,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':r.accessTrail?'true':'false','data-map-kind':'road','data-map-id':r.id},geography);
-  }
-  for(const r of c.accessPaths||[])if(r.goalKind==='catacomb'){
-   create('polyline',{points:r.points.map(p=>p.x+','+p.y).join(' '),fill:'none',stroke:'#fff0cc','stroke-width':Math.max(roadDisplayWidth(r),1.25/scale),opacity:.83,'stroke-linecap':'round','stroke-linejoin':'round','data-road-access':'true','data-map-kind':'road','data-map-id':r.id,'pointer-events':'none'},geography);
-  }
+  if(!c.dungeon)drawAtlasRoadNetwork(geography,c,scale,atlas);
   const citadel=citadelMapGeometry(c);
   if(citadel)for(const [part,fill] of [['moat','#427e94'],['island','#b8a887'],['bridge','#dac596']])
    create('polygon',{points:citadel[part].map(p=>p.x+','+p.y).join(' '),fill,'data-map-kind':'citadel-'+part},geography);

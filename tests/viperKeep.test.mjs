@@ -31,9 +31,9 @@ test('Velaron portal; level gates and Madrid midnight shared by every colour',()
 });
 test('each color has a continuous, distinct route from the door to a different colored serpent',()=>{
  const h=fresh(),forest=getRegionContent('forest');
- assert.deepEqual([VIPER_KEEP.x,VIPER_KEEP.y],[8163,12539]);
+ assert.deepEqual([VIPER_KEEP.x,VIPER_KEEP.y],[7982,12803]);
  assert.ok(worldWalkable(forest,h.x,h.y,25));assert.ok(worldWalkable(forest,VIPER_KEEP.x,VIPER_KEEP.y,12));
- assert.equal(canEnterDungeon({...h,x:7982,y:12803},id,'easy',at).reason,'distance');
+ assert.equal(canEnterDungeon({...h,x:8163,y:12539},id,'easy',at).reason,'distance');
  const routes=[];
  for(const [mode,config] of Object.entries(VIPER_MODES)){
   const c=createDungeonContent(id,mode);

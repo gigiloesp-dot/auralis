@@ -24,8 +24,7 @@ export function openSettlementPortal(scene,sender,event){
 export function paintSettlementPortal(scene,at,depth,sender,{height=111}={}){
  const b=scene.add.container(at.x,at.y).setDepth(depth).setData('settlementPortal',sender.id);
  const portalKey=SETTLEMENT_PORTAL_KEY,w=height*.94;
- // The Velaron arch stands left of the stairway. Mirror its painted side
- // so the illuminated opening faces the descending route and city gate.
+ // Keep the Velaron arch facing out into the lane from its terrace-side post.
  const faceExit=sender.id==='forest-teleporter';
  if(scene.textures.exists(portalKey)){
   const src=scene.textures.get(portalKey).getSourceImage();
