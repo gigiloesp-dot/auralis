@@ -7,7 +7,7 @@ export const sarvelLocal=(c,x,y)=>[(x-c.x-y+c.y)*K,(x-c.x+y-c.y)*K];
 export function sarvelOwned(c,p,pad=0){
  if(!c)return false;
  const [a,b]=sarvelLocal(c,p.x,p.y);
- return (a>-540-pad&&a<542+pad&&b>-750-pad&&b<342+pad)||Math.hypot((a-655),(b+731)*.7)<180+pad;
+ return (a>-630-pad&&a<675+pad&&b>-895-pad&&b<445+pad)||Math.hypot((a-655),(b+731)*.7)<180+pad;
 }
 const rect=(a,b,w,d)=>[[a-w/2,b-d/2],[a+w/2,b-d/2],[a+w/2,b+d/2],[a-w/2,b+d/2]];
 const PA=[-116,-294,204,238];
@@ -50,9 +50,9 @@ export function sarvelRippleBasins({sarvel:c}){
  ];
 }
 const npcPosts={
- 'desert-guide':[59,34], 'desert-daily':[-238,-4], 'desert-weaponsmith':[272,69],
- 'desert-armorsmith':[394,70],'desert-apothecary':[137,45],
- 'desert-teleporter':[293,-479],'desert-storekeeper':[146,-547],
+ 'desert-guide':[59,34], 'desert-daily':[-238,-4], 'desert-weaponsmith':[317,164],
+ 'desert-armorsmith':[456,110],'desert-apothecary':[151,178],
+ 'desert-teleporter':[293,-479],'desert-storekeeper':[168,-580],
  'vip-merchant-desert':[-229,-578]
 };
 export const SARVEL_LOCALS=Object.freeze([
@@ -112,27 +112,47 @@ function buildWater(c,props){
  EAST_BRIDGES.forEach((a,i)=>props.push(prop(c,'east-crossing-'+i,'Bridge',a,EAST[2],80,139,15,false,'bridge',{bridgeAxis:'b'})));
  props.push(prop(c,'south-crossing','Bridge',SOUTH[2],SOUTH_BRIDGE,132,81,15,false,'bridge',{bridgeAxis:'a'}));
 }
+export const SARVEL_CAMP_OFFSETS=Object.freeze({
+ 'desert-spot-032':Object.freeze({x:158,y:-145}),
+ 'desert-spot-040':Object.freeze({x:-187,y:83})
+});
+const shiftPoint=(p,by)=>({...p,x:p.x+by.x,y:p.y+by.y});
+function separateSarvelCamps(content){
+ const offsets=id=>Object.hasOwn(SARVEL_CAMP_OFFSETS,id)?SARVEL_CAMP_OFFSETS[id]:null;
+ const camps=(content.camps||[]).map(c=>{
+  const by=offsets(c.id);return by?{...shiftPoint(c,by),spawns:(c.spawns||[]).map(p=>shiftPoint(p,by))}:c;
+ });
+ const accessPaths=(content.accessPaths||[]).map(r=>{
+  const by=offsets(r.goalId);if(!by||r.goalKind!=='camp'||!r.points?.length)return r;
+  // A prior tip is also the branch origin for another trail; don't move it.
+  return {...r,points:[...r.points,shiftPoint(r.points.at(-1),by)]};
+ });
+ const accessApproaches=(content.accessApproaches||[]).map(a=>{
+  const by=offsets(a.goalId);return by?{...a,point:shiftPoint(a.point,by),center:shiftPoint(a.center,by),onward:a.onward.map(p=>shiftPoint(p,by))}:a;
+ });
+ return {camps,accessPaths,accessApproaches};
+}
 export function buildSarvelTown(content,town){
  const sarvel={x:town.x,y:town.y},props=[],add=(...args)=>props.push(prop(sarvel,...args)),at=p=>sarvelPoint(sarvel,...p);
  const previous=content.roads.find(r=>r.id==='desert-capital-approach'),survivors=previous?.points.filter(p=>sarvelLocal(sarvel,p.x,p.y)[1]>540)||[];
  const roads=[...content.roads.filter(r=>r!==previous),road('desert-capital-approach',100,[...survivors,...SARVEL_WALKS.approach.map(at)])];
  for(const [id,points] of Object.entries(SARVEL_WALKS))if(id!=='approach')roads.push(road('sarvel-'+id,id==='loop'?92:74,points.map(at)));
  buildWater(sarvel,props);
- add('dome','House',-129,-733,240,133,164,true,'palace');
- add('weaver','House',144,311,94,66,79,true,'house');
- add('far-dyer','House',354,348,111,105,87,true,'workshop');
- add('armory','House',466,59,102,83,79,true,'house');
- add('forge','House',263,14,103,63,82,true,'workshop');
- add('cedar-inn','House',43,-695,112,96,95,true,'house');
- add('spice-store','House',188,-627,99,86,74,true,'workshop');
- add('white-arcade','House',327,-582,104,75,92,true,'house');
- add('west-1','House',-483,-499,101,95,85,true,'house');
- add('west-2','House',-446,-339,94,85,79,true,'workshop');
- add('west-3','House',-450,-183,93,76,76,true,'house');
- add('west-4','House',-397,60,101,86,82,true,'workshop');
- add('caravan-store','House',-279,143,93,71,79,true,'house');
- add('silk-patio','House',535,-392,89,85,73,true,'house');
- add('salt-house','House',515,-121,105,84,86,true,'workshop');
+ add('dome','House',-129,-820,240,133,164,true,'palace');
+ add('weaver','House',144,373,94,66,79,true,'house');
+ add('far-dyer','House',344,403,111,105,87,true,'workshop');
+ add('armory','House',553,110,102,83,79,true,'house');
+ add('forge','House',329,261,103,63,82,true,'workshop');
+ add('cedar-inn','House',42,-769,112,96,95,true,'house');
+ add('spice-store','House',198,-711,99,86,74,true,'workshop');
+ add('white-arcade','House',366,-646,104,75,92,true,'house');
+ add('west-1','House',-575,-530,101,95,85,true,'house');
+ add('west-2','House',-559,-339,94,85,79,true,'workshop');
+ add('west-3','House',-548,-175,93,76,76,true,'house');
+ add('west-4','House',-479,72,101,86,82,true,'workshop');
+ add('caravan-store','House',-356,225,93,71,79,true,'house');
+ add('silk-patio','House',620,-431,89,85,73,true,'house');
+ add('salt-house','House',600,-111,105,84,86,true,'workshop');
  add('desert-keep','House',666,-744,239,153,149,true,'castle');
  for(const [i,a,b,h] of [
   [0,-67,-82,100],[1,-240,-97,105],[2,-303,-206,121],[3,-314,-368,115],
@@ -143,23 +163,26 @@ export function buildSarvelTown(content,town){
   [20,-409,-590,107],[21,147,-660,117],[22,488,-533,111],[23,548,-275,112],[24,-215,245,106]
  ])add('palm-'+i,'Palm',a,b,17,17,h,true,'palm');
  for(const [i,a,b,color] of [
-  [0,109,114,'teal'],[1,190,168,'ochre'],[2,264,148,'berry'],[3,315,251,'teal'],
-  [4,476,157,'berry'],[5,310,-70,'teal'],[6,-209,69,'ochre'],[7,-319,112,'berry'],
-  [8,-270,-463,'teal'],[9,77,-619,'berry'],[10,210,-549,'ochre']
+  [0,47,286,'teal'],[1,192,303,'ochre'],[2,256,269,'berry'],[3,306,321,'teal'],
+  [4,529,207,'berry'],[5,490,-116,'teal'],[6,-254,161,'ochre'],[7,-367,142,'berry'],
+  [8,-434,-401,'teal'],[9,82,-688,'berry'],[10,232,-594,'ochre']
  ])add('awning-'+i,'Stall',a,b,49,48,38,true,'stall',{color});
  for(const [i,a,b] of [[0,70,-412],[1,89,-449],[2,65,-457],[3,64,-476],[4,-312,-448],[5,-317,-416],[6,-257,-513],[7,-256,-539]])
   add('spring-rock-'+i,'Rock',a,b,35,38,26+i%4*6,true,'rock');
- add('caravan-awning','Canopy',141,167,122,44,55,false,'canopy',{color:'teal'});
- add('southern-awning','Canopy',-221,220,118,48,54,false,'canopy',{color:'berry'});
+ add('caravan-awning','Canopy',134,229,122,44,55,false,'canopy',{color:'teal'});
+ add('southern-awning','Canopy',-246,306,118,48,54,false,'canopy',{color:'berry'});
  add('fountain-south','Waterfall',-145,245,52,36,35,false,'fountain');
  add('fountain-east','Waterfall',514,-278,48,33,38,false,'fountain');
  add('portal-court','Waystone',277,-524,52,48,81,true,'portal');
  for(const [i,a,b] of [[0,110,-454],[1,95,-426]])add('spring-'+i,'Waterfall',a,b,55,33,45,false,'spring');
  for(const [i,a,b] of [[0,-219,-171],[1,-40,-308],[2,-159,-351]])add('boat-'+i,'Boat',a,b,31,16,12,false,'boat');
+ // The two camps whose edges used to approach the city are moved wholesale.
+ // Keep spawn identity, local spread and the existing branch junctions.
+ const shifted=separateSarvelCamps(content);
  const towns=content.towns.map(t=>t.id===town.id?{...t,safeRadius:755,footprintRadius:755}:t);
  const npcs=content.npcs?.map(n=>sarvelResident(n,sarvel));
  const npcLayoutAnchors=content.npcLayoutAnchors?.map(n=>sarvelResident(n,sarvel));
- return {...content,sarvel,towns,roads,npcs,npcLayoutAnchors,
+ return {...content,...shifted,sarvel,towns,roads,npcs,npcLayoutAnchors,
   capital:{townId:town.id,x:sarvel.x,y:sarvel.y,halfSize:1000},
   capitalProps:props,capitalClearedScenery:new Set()};
 }

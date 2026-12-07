@@ -27,6 +27,26 @@ function stoneVeneer(c,a,b,h,seed,dark=false){
   }
  }
 }
+function rampart(c,ps,h,seed,pier){
+ const [a,b,d,e]=ps;
+ // Shaded inner and outer faces, with a bright wide limestone cap.
+ stoneVeneer(c,a,e,h,seed,true);stoneVeneer(c,a,b,h,seed+7,true);
+ stoneVeneer(c,b,d,h,seed+11,true);stoneVeneer(c,e,d,h,seed+22);
+ const top=ps.map(q=>up(q,h));fill(c,top,'#a49e88','#524c43',1);
+ line(c,[top[0],top[1]],'#e4d7b6',1.8);line(c,[top[3],top[2]],'#c8b797',1.9);
+ const merlons=pier?3:Math.max(3,Math.round(Math.hypot(d.x-e.x,d.y-e.y)/17));
+ for(let i=0;i<merlons;i++){
+  const j=(i+.05)/merlons,k=(i+(pier?.85:.58))/merlons,aa=mix(a,b,j),bb=mix(a,b,k),ee=mix(e,d,j),dd=mix(e,d,k),r=pier?8:7;
+  const start=[mix(ee,aa,.18),mix(dd,bb,.18),ee,dd].map(q=>up(q,h));
+  fill(c,[start[2],start[3],up(start[3],r),up(start[2],r)],i%2?'#8f856e':'#9b9077','#605749',.7);
+  fill(c,[start[0],start[1],start[3],start[2]].map(q=>up(q,r)),i%2?'#beb39a':'#d1c5a5','#8b8068',.7);
+ }
+ for(let i=0;i<5;i++){
+  const t=rnd(seed,i),q=up(mix(e,d,t),h*(.2+.49*rnd(seed+4,i)));
+  line(c,[q,p(q.x+(i%2?-4:5),q.y+5),p(q.x+1,q.y+8)],i%2?'rgba(75,88,51,.65)':'rgba(36,38,33,.43)',1.15);
+ }
+ if(pier)glow(c,up(mix(e,d,.5),h-9).x,up(mix(e,d,.5),h-9).y,8);
+}
 function foliage(c,x,y,r,seed){
  const tone=['#252f24','#374326','#4a592b','#657443','#7e8847','#85964b'];
  for(let i=0;i<48;i++){
@@ -189,7 +209,7 @@ function rosette(c,base){
 }
 export function paintEldorasProp(scene,content,d,depth,key){
  const type=d.style.slice(8),base=projectSurface(d.x,d.y,content),ps=d.groundFootprint.map(a=>projectSurface(a.x,a.y,content));
- const flat=type==='steps'||type==='bridge'||type==='rosette',w=Math.ceil(Math.max(100,Math.max(...ps.map(a=>Math.abs(a.x-base.x)))*2+72));
+ const flat=type==='steps'||type==='bridge'||type==='rosette',masonry=type==='wall'||type==='pier',w=Math.ceil(Math.max(masonry?48:100,Math.max(...ps.map(a=>Math.abs(a.x-base.x)))*2+(masonry?27:72)));
  const sprite='eldoras-painted-'+(type==='rock'?(d.id.includes('-wall')?'rockwide':'rocktall'):type);
  if((ELDORAS_SPRITE_VARIANTS.includes(type)||type==='rock')&&scene.textures.exists(sprite)){
   const src=scene.textures.get(sprite).getSourceImage(),span=Math.max(...ps.map(v=>v.x))-Math.min(...ps.map(v=>v.x));
@@ -199,7 +219,7 @@ export function paintEldorasProp(scene,content,d,depth,key){
   if(type==='rock'&&(d.id.includes('-east-wall')||(!d.id.includes('-west-wall')&&d.id.split('').reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%2)))image.setFlipX(true);
   image.setData('eldorasStyle',type);return {image,bounds:image.getBounds()};
  }
- const ht=type==='rosette'?90:flat?426:Math.ceil(Math.max(100,d.height+Math.max(...ps.map(a=>Math.abs(a.y-base.y)))*2+68)),ox=w/2,oy=flat?ht*.55:ht-39,scale=w>300?1.35:2;
+ const ht=type==='rosette'?90:flat?426:Math.ceil(Math.max(100,d.height+Math.max(...ps.map(a=>Math.abs(a.y-base.y)))*2+68)),ox=w/2,oy=flat?ht*.55:ht-39,scale=masonry?1.25:w>300?1.35:2;
  const texture=scene.textures.createCanvas(key,Math.ceil(w*scale),Math.ceil(ht*scale)),c=texture.context;
  c.scale(scale,scale);c.translate(ox-base.x,oy-base.y);
  c.lineJoin='round';c.lineCap='round';
@@ -207,8 +227,10 @@ export function paintEldorasProp(scene,content,d,depth,key){
  if(flat){
   if(type==='steps')stair(c,content);else if(type==='bridge')bridge(c,content);else rosette(c,base);
  }else{
-  oval(c,base.x+3,base.y+8,Math.min(w*.45,211),type==='rock'?23:12,'rgba(48,44,31,.21)');
+  if(!masonry)oval(c,base.x+3,base.y+8,Math.min(w*.45,211),type==='rock'?23:12,'rgba(48,44,31,.21)');
   switch(type){
+   case 'wall':rampart(c,ps,d.height,seed,false);break;
+   case 'pier':rampart(c,ps,d.height,seed,true);break;
    case 'rock':rock(c,ps,d.height,seed);break;
    case 'cypress':cypress(c,base.x,base.y,d.height,seed);break;
    case 'torch':fire(c,base.x,base.y,d.height);break;

@@ -1,4 +1,13 @@
 const K=Math.SQRT1_2;
+const FENCE_WIDTH=19, FENCE_SPAN=83;
+export const ELDORAS_GATE_RUNS=Object.freeze({
+ upper:{ends:[[526,-883],[691,-858]],passage:[610,-870]},
+ lower:{ends:[[-425,327],[-275,327]],passage:[-350,327]}
+});
+export const ELDORAS_WALL_RUNS=Object.freeze([
+ [ELDORAS_GATE_RUNS.upper.ends[0],[375,-908],[120,-909],[-160,-914],[-392,-882],[-555,-818],[-642,-689],[-666,-497],[-662,-250],[-658,1],[-625,195],[-548,288],ELDORAS_GATE_RUNS.lower.ends[0]],
+ [ELDORAS_GATE_RUNS.lower.ends[1],[-75,342],[225,352],[459,324],[568,249],[643,123],[698,-92],[731,-321],[736,-565],[707,-755],ELDORAS_GATE_RUNS.upper.ends[1]]
+]);
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
@@ -46,7 +55,8 @@ export const ELDORAS_PATHS=Object.freeze({
  stairs:[[0,0],[-25,-42],[-25,-331],[-45,-425],[-33,-523],[-25,-623]],
  terraces:[[-423,-437],[-317,-416],[-237,-410],[-142,-416],[-45,-425],[100,-425],[214,-447],[309,-469],[443,-473],[582,-492]],
  bridge:[[180,-448],[188,-481],[188,-615],[232,-692],[358,-740]],
- portal:[[468,-28],[404,-76],[380,-147]]
+ portal:[[468,-28],[404,-76],[380,-147]],
+ 'lower-gate':[[-342,39],[-350,139],[-350,248],ELDORAS_GATE_RUNS.lower.passage,[-350,409],[-322,442],[-284,497]]
 });
 function road(id,width,points){
  const path=[points[0]];
@@ -65,6 +75,30 @@ function prop(content,id,type,a,b,w,d,height,solid,style,data={}){
  const r=Math.hypot(w/2,d/2);
  const decoration={...at,id:'dawncamp-eldoras-'+id,kind:'capital'+type,style:'eldoras-'+style,height,scale:1,groundFootprint,contactDepth,r,...data};
  return {decoration,obstacle:{id:decoration.id,...at,r:solid?r:0,minX:Math.min(...xs),minY:Math.min(...ys),maxX:Math.max(...xs),maxY:Math.max(...ys),kind:decoration.kind,polygons:solid?[groundFootprint]:[],flightBlocked:solid}};
+}
+function masonryRun(content,props,run,index){
+ const c=content.eldoras,pt=p=>eldorasPoint(c,...p);
+ for(let i=1;i<run.length;i++){
+  const [a,b]=run[i-1],[u,v]=run[i],len=Math.hypot(u-a,v-b),n=Math.ceil(len/FENCE_SPAN),nx=(b-v)/len*FENCE_WIDTH/2,ny=(u-a)/len*FENCE_WIDTH/2;
+  for(let k=0;k<n;k++){
+   const x=a+(u-a)*(k/n),y=b+(v-b)*(k/n),q=a+(u-a)*(k+1)/n,w=b+(v-b)*(k+1)/n;
+   const f=[pt([x+nx,y+ny]),pt([q+nx,w+ny]),pt([q-nx,w-ny]),pt([x-nx,y-ny])],at=pt([(x+q)/2,(y+w)/2]);
+   const id='dawncamp-eldoras-wall-'+index+'-'+i+'-'+k,kind='capitalWall',r=Math.hypot(len/n/2,FENCE_WIDTH/2);
+   const decoration={...at,id,kind,style:'eldoras-wall',scale:1,r,height:45,groundFootprint:f,wallLine:[pt([x,y]),pt([q,w])],contactDepth:Math.max(...f.map(p=>p.x+p.y+eldorasHeight(content,p.x,p.y)*K))};
+   props.push({decoration,obstacle:{...at,id,kind,r,minX:Math.min(...f.map(p=>p.x)),minY:Math.min(...f.map(p=>p.y)),maxX:Math.max(...f.map(p=>p.x)),maxY:Math.max(...f.map(p=>p.y)),polygons:[f],flightBlocked:true}});
+  }
+ }
+ // Round, fully colliding buttresses conceal angled mortar joints.
+ for(const [j,[a,b]] of run.entries())props.push(prop(content,'pier-'+index+'-'+j,'Wall',a,b,j===0||j===run.length-1?38:29,j===0||j===run.length-1?38:29,j===0||j===run.length-1?64:53,true,'pier'));
+}
+function bypassOldTrail(content,c){
+ return content.accessPaths?.map(path=>{
+  if(path.id!=='aur205-ancient-spot-042')return path;
+  const before=path.points.filter(p=>eldorasLocal(c,p.x,p.y)[0]>987);
+  const end=path.points.slice(-2);
+  const outside=[[937,-704],[849,-678],[812,-598],[820,-366],[884,-277],[909,-201],[877,-106],[790,31],[710,172],[641,286],[552,382],[446,428],[270,462],[62,476],[-164,473]].map(p=>eldorasPoint(c,...p));
+  return {...path,...road(path.id,path.width,[...before,...outside,...end])};
+ });
 }
 export function buildEldorasTown(content,town){
  const c={x:town.x,y:town.y},layout={...content,eldoras:c};
@@ -104,6 +138,8 @@ export function buildEldorasTown(content,town){
   add('torch-'+i,'Light',a,b,16,16,42,false,'torch');
  for(const [i,a,b,h] of [[0,-589,-388,101],[1,-520,64,96],[2,466,-391,80],[3,537,77,97],[4,-403,213,94],[5,456,-760,81],[6,82,-632,87],[7,-155,-676,106]])
   add('cypress-'+i,'Pine',a,b,22,22,h,true,'cypress');
+ for(const [i,run] of ELDORAS_WALL_RUNS.entries())masonryRun(layout,props,run,i);
+ const accessPaths=bypassOldTrail(content,c);
  const towns=content.towns.map(t=>t.id===town.id?{...t,safeRadius:790,footprintRadius:770}:t);
- return {...layout,towns,roads,capital:{townId:town.id,x:c.x,y:c.y,halfSize:1000},capitalProps:props,capitalClearedScenery:new Set()};
+ return {...layout,towns,roads,accessPaths,capital:{townId:town.id,x:c.x,y:c.y,halfSize:1000},capitalProps:props,capitalClearedScenery:new Set()};
 }

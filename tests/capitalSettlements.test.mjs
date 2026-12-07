@@ -11,6 +11,10 @@ import {capitalTownLife} from '../js/world/capitalTownLife.js';
 import {lineClear} from '../js/combat/geometry.js';
 import {NPC_TRAVEL_RECEIVERS} from '../js/world/npcTravelData.js';
 import {isNpcTeleporter,npcTravelOptions} from '../js/world/npcTravel.js';
+import {SARVEL_CAMP_OFFSETS} from '../js/world/sarvelTown.js';
+import {npcWalkableChecker,npcLineClear} from '../js/world/settlementNpcPatrols.js';
+import {resolveQuestObjective} from '../js/quests/questNavigation.js';
+import {createCharacter} from '../js/characters/Character.js';
 import {DUNGEONS} from '../js/dungeons/dungeonData.js';
 
 const capitalDimensions=({x,y,halfSize:s})=>[x-s,y-s,x+s,y+s];
@@ -21,7 +25,13 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  const [left,top,right,bottom]=capitalDimensions(capital);
  const spec=CAPITAL_LOCATIONS[id],approach=c.roads.find(r=>r.id===id+'-capital-approach'),otherTowns=ts=>ts.filter(t=>t.id!==townId);
  assert.deepEqual(otherTowns(c.towns),otherTowns(original.towns));
- assert.deepEqual(c.camps.slice(0,original.camps.length),original.camps);
+ const restoredCamps=c.camps.slice(0,original.camps.length).map(camp=>{
+  const by=id==='desert'&&SARVEL_CAMP_OFFSETS[camp.id];
+  if(!by)return camp;
+  const undo=p=>({...p,x:p.x-by.x,y:p.y-by.y});
+  return {...undo(camp),spawns:camp.spawns.map(undo)};
+ });
+ assert.deepEqual(restoredCamps,original.camps);
  assert.deepEqual(c.bosses,original.bosses);
  assert.deepEqual(c.portals,original.portals);
  assert.deepEqual(town.spawn,capitalLanding(spec));
@@ -134,4 +144,21 @@ test('walking routes lengthen without moving fixed posts or crossing scenery',()
   }
  }
  assert.ok(pacing>=7);
+});
+
+test('the only two moved desert camps keep their hunt identities and extend existing paths',()=>{
+ const c=getRegionContent('desert'),original=getTask10RegionContent('desert'),clear=npcWalkableChecker(c,17);
+ const center=c.sarvel,dist=p=>Math.hypot(p.x-center.x,p.y-center.y);
+ for(const id of Object.keys(SARVEL_CAMP_OFFSETS)){
+  const prev=original.camps.find(a=>a.id===id),camp=c.camps.find(a=>a.id===id);
+  assert.ok(dist(camp)>=dist(prev)+190,id);
+  assert.ok(camp.spawns.every(p=>clear(p)&&dist(p)>1000),id);
+  const trail=c.accessPaths.find(p=>p.goalId===id),end=trail.points.at(-1),approach=c.accessApproaches.find(p=>p.goalId===id);
+  assert.deepEqual(approach.point,end);
+  assert.deepEqual(approach.center,{x:camp.x,y:camp.y});
+  assert.ok(npcLineClear(trail.points.at(-2),end,clear)&&npcLineClear(end,camp,clear),id);
+  const quest=QUESTS.find(q=>q.targetCampId===id),hero=createCharacter({...center,region:'desert',level:quest.level,quests:{[quest.id]:{state:'active',progress:0}}});
+  const target=resolveQuestObjective(hero,quest);
+  assert.deepEqual([target.id,target.x,target.y],[camp.id,camp.x,camp.y],id);
+ }
 });
