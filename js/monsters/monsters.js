@@ -69,7 +69,7 @@ export function monsterKind(descriptor){
   magicDefense:Math.round((base.magicDefense??((base.defense||0)*.6))*downscale+delta*.65),hp:Math.round((Number.isFinite(descriptor.maxHp)&&descriptor.maxHp>0?descriptor.maxHp:hp)*(descriptor.hpMultiplier||1)),attack:Math.round((base.attack*downscale+delta*2)*(descriptor.damageMultiplier||1)),
   xp:descriptor.xp||Math.round((base.xp*downscale+delta*12)*(boss?3:1)),gold:descriptor.gold||Math.round((base.gold*downscale+delta)*(boss?7:1)),
   respawnMs:boss?(descriptor.respawnMs||2400000):Math.max(ORDINARY_RESPAWN_MS,Number.isFinite(descriptor.respawnMs)?descriptor.respawnMs:ORDINARY_RESPAWN_MS)};
- for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
+ for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight','bodyTint'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
  const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
  if(tuned.bossType==='mini'&&!descriptor.dungeonId)tuned.respawnMs=MINI_BOSS_RESPAWN_MS;
  if(descriptor.farmCatacomb===true){

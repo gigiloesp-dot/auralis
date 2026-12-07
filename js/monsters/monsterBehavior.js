@@ -3,12 +3,21 @@ import {patrolCampRadius,patrolRangeFactor} from './patrolTerritory.js';
 // route search; pursuit searches only when a direct route is obstructed.
 export const MONSTER_AGGRO_MEMORY_MS=8000;
 export const MONSTER_LEASH_RADIUS=360;
+export const CATACOMB_COMPACT_LEASH=115;
+// Archer basic range is 340. Leave room for a mob already off its spawn
+// point and for the attacker to move, without expanding passive detection.
+export const CATACOMB_RANGED_LEASH=450;
+const ordinaryCatacomb=monster=>monster.kind?.farmCatacomb&&!monster.kind.boss;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const hash=value=>{let h=2166136261;for(const c of String(value))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
 const random=monster=>{monster.behaviorSeed=(Math.imul(monster.behaviorSeed??hash(monster.id||monster.key||'mob'),1664525)+1013904223)>>>0;return monster.behaviorSeed/4294967296;};
-export const leashRadius=monster=>monster.kind?.boss?(Number.isFinite(monster.kind.leashRadius)?Math.max(100,Math.min(800,monster.kind.leashRadius)):300):monster.kind?.farmCatacomb&&!monster.kind.boss?115:MONSTER_LEASH_RADIUS;
-export function markMonsterThreat(monster,attacker,now){
+export const leashRadius=monster=>monster.kind?.boss?(Number.isFinite(monster.kind.leashRadius)?Math.max(100,Math.min(800,monster.kind.leashRadius)):300):ordinaryCatacomb(monster)?(monster.catacombRangedPursuit?CATACOMB_RANGED_LEASH:CATACOMB_COMPACT_LEASH):MONSTER_LEASH_RADIUS;
+export function markMonsterThreat(monster,attacker,now,{directHit=false}={}){
  if(!monster.alive||!attacker)return;
+ if(directHit&&ordinaryCatacomb(monster)&&!monster.returning){
+  const fromHome=distance(attacker,{x:monster.homeX,y:monster.homeY});
+  if(fromHome>CATACOMB_COMPACT_LEASH&&fromHome<=CATACOMB_RANGED_LEASH)monster.catacombRangedPursuit=true;
+ }
  monster.aggroUntil=now+MONSTER_AGGRO_MEMORY_MS;
  monster.lastSeenAt=now;monster.targetX=attacker.x;monster.targetY=attacker.y;
  // A hit cannot repeatedly release a monster that is already leashed home.
@@ -28,10 +37,11 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
   monster.behaviorState='return';
   if(homeDistance>18)return {x:home.x,y:home.y,speed:62,engaged:false,returning:true};
   monster.returning=false;monster.aggroUntil=0;monster.targetX=monster.targetY=undefined;monster.patrolTarget=null;
+  monster.catacombRangedPursuit=false;
   monster.nextPatrolAt=now+700+random(monster)*1300;
  }
- const sensed=!monster.retaliationOnly&&visible&&distance(monster,hero)<detection;
- if(!safe&&hero.hp>0&&(sensed||threatened)&&targetAllowed){
+ const sensed=!monster.retaliationOnly&&visible&&distance(monster,hero)<detection&&(!ordinaryCatacomb(monster)||heroHome<=CATACOMB_COMPACT_LEASH);
+ if(!safe&&hero.hp>0&&(sensed||threatened&&monster.aggroUntil>now)&&targetAllowed){
   if(visible){monster.targetX=hero.x;monster.targetY=hero.y;monster.lastSeenAt=now;monster.aggroUntil=now+MONSTER_AGGRO_MEMORY_MS;}
   monster.behaviorState='chase';
   return {x:monster.targetX??hero.x,y:monster.targetY??hero.y,speed:monster.kind.speed,engaged:true,visible};

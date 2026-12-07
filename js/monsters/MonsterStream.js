@@ -1,6 +1,6 @@
 import {OUTDOOR_CAMP_REINFORCEMENT_OFFSETS} from './outdoorCampReinforcementOffsets.js';
 import {project,unproject} from '../world/projection.js';
-import {leashRadius,MONSTER_LEASH_RADIUS} from './monsterBehavior.js';
+import {leashRadius,MONSTER_LEASH_RADIUS,CATACOMB_RANGED_LEASH} from './monsterBehavior.js';
 const CELL=512;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // Monster residency follows the projected camera footprint. The environment
@@ -19,7 +19,7 @@ function outdoorCampSpawns(content,camp){
 }
 export class MonsterStream{
  constructor(content,hero,create,remove,options={}){
-  this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
+  this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(content.farmCatacomb?CATACOMB_RANGED_LEASH:MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
   this.project=options.project||((x,y)=>project(x,y,content.height||0));
   const outdoor=!content.dungeon&&!content.arena;
   this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(content.farmCatacomb?{farmCatacomb:true}:{}),...(outdoor?{expandedPatrol:true}:{})}))),...(content.farmCatacomb?(content.bosses||[]).map(d=>({...d,farmCatacomb:true})):(content.bosses||[]))];
@@ -36,7 +36,7 @@ export class MonsterStream{
  shouldActivate(m){if(!this.currentView&&!this.view())return this.hot(m)||distance(m,this.hero)<=700;return this.hot(m)||distance(m,this.hero)<=MONSTER_STREAM_POLICY.loadRadius||this.inView(m,16);}
  savedPosition(descriptor){
   const saved=this.hero.worldState?.monsters?.[(this.content.id||'legacy')+':'+descriptor.id];
-  if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y)||saved.deadUntil>0||distance(saved,descriptor)>leashRadius({kind:{boss:!!(descriptor.bossType||descriptor.boss),farmCatacomb:descriptor.farmCatacomb,leashRadius:descriptor.leashRadius}}))return null;
+  if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y)||saved.deadUntil>0||distance(saved,descriptor)>leashRadius({kind:{boss:!!(descriptor.bossType||descriptor.boss),farmCatacomb:descriptor.farmCatacomb,leashRadius:descriptor.leashRadius},catacombRangedPursuit:saved?.catacombRangedPursuit===true}))return null;
   return {x:saved.x,y:saved.y,bossType:descriptor.bossType};
  }
  cellRange(view){

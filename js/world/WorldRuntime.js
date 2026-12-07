@@ -11,6 +11,7 @@ import {moveHeroWithObstacleSlide} from './heroTreeSlide.js';
 import {projectSurface,unprojectSurface,surfaceDepth} from './surface.js';
 import {MonsterSystem} from '../monsters/MonsterSystem.js';
 import {respawnAtTown} from './towns.js';
+import {VIPER_KEEP} from '../dungeons/viperKeep.js';
 import {DUNGEONS,dungeonContentForHero,enterDungeon,leaveDungeon,recordDungeonBossKill} from '../dungeons/dungeonSystem.js';
 import {CATACOMB_ENTRANCES,catacombDefinition,enterCatacomb,isCatacombVisit,leaveCatacomb,openCatacombQuickExit,restoredCatacombContent,useCatacombAction} from '../dungeons/catacombSystem.js';
 import {generateArenaContent} from './arena.js';
@@ -26,7 +27,7 @@ export class WorldRuntime{
   const s=this.scene,h=s.hero;cancelMonsterStun(h);this.gathering?.clear();s.clearTarget?.();s.groundLoot?.clearVisuals();s.exitPortal?.clear();if(destination)Object.assign(h,destination);
   if(s.monsters?.hero===h)s.monsters.persistCooldowns?.(s.playNow);this.chunkWorld?.destroy();s.monsters?.destroy();s.closePanels?.();
   const inside=provided||(h.region==='arena'?generateArenaContent(h):(isCatacombVisit(h.dungeonSession)?restoredCatacombContent(h):dungeonContentForHero(h)));if(!inside&&h.dungeonSession){h.dungeonSession=null;h.returnLocation=null;}if(!inside&&!Object.hasOwn(REGIONS,h.region)){h.region='forest';h.x=1030;h.y=1140;h.dungeonSession=null;}
-  this.terrainEffects.reset();this.content=inside?{...inside}: {...getRegionContent(h.region),dungeons:DUNGEONS.filter(d=>d.region===h.region),catacombEntrances:CATACOMB_ENTRANCES.filter(d=>d.region===h.region)};
+  this.terrainEffects.reset();this.content=inside?{...inside}: {...getRegionContent(h.region),dungeons:[...DUNGEONS,VIPER_KEEP].filter(d=>d.region===h.region),catacombEntrances:CATACOMB_ENTRANCES.filter(d=>d.region===h.region)};
   if(this.content.arena){h.dungeonSession=null;const back=validReturn(h.returnLocation)?h.returnLocation:{region:'forest',x:2280,y:1220};this.content.portals=[{id:'arena-exit',...this.content.exit,toRegion:back.region,toX:back.x,toY:back.y,names:{ru:'Выход с арены',en:'Leave arena',es:'Salir de la arena'}}];}
   else if(h.region==='forest')this.content.portals=[...this.content.portals,{id:'arena-entry',x:2280,y:1140,toRegion:'arena',toX:250,toY:600,names:{ru:'Круг испытаний',en:'Circle of trials',es:'Círculo de pruebas'}}];
   if(this.content.farmCatacomb){

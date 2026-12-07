@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MonsterSystem} from '../js/monsters/MonsterSystem.js';
 import {monsterKind} from '../js/monsters/monsters.js';
 import {rollMonsterLoot,rollFarmCatacombPotions} from '../js/monsters/loot.js';
-import {leashRadius,monsterIntent} from '../js/monsters/monsterBehavior.js';
+import {CATACOMB_RANGED_LEASH,leashRadius,markMonsterThreat,monsterIntent} from '../js/monsters/monsterBehavior.js';
 import {GENERATED_ITEMS} from '../js/equipment/catalog.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
@@ -80,6 +80,70 @@ function setup(saved={},playNow=0,floor='catacomb:test:5'){
  const system=new MonsterSystem(scene,hero,()=>{},content);
  return {hero,system,kills,m:system.monsters.find(m=>m.id==='mob'),boss:system.monsters.find(m=>m.id==='keeper')};
 }
+test('catacomb ranged arrow triggers sustained pursuit and a melee strike, then resets to the compact leash',()=>{
+ const {hero,system,m}=setup({classId:'archer',x:2000,y:2000});
+ m.hp=m.maxHp=1e6;
+ system.scene.world={isWalkable:(_x,y,radius=0)=>Math.abs(y-2000)+radius<=45};
+ system.update(0,0);
+ assert.equal(m.behaviorState,'idle');
+ assert.equal(system.attack(100),true);
+ assert.equal(system.projectiles.length,1);
+ let now=100;
+ for(;now<7800&&hero.hp===hero.maxHp;now+=50)system.update(now,.05);
+ assert.ok(m.hp<m.maxHp,'the real projectile struck');
+ assert.ok(m.homeX-m.x>260,'the mob left its 115-unit idle territory');
+ assert.ok(hero.hp<hero.maxHp,'the wolf reached and hit the archer');
+ assert.equal(leashRadius(m),CATACOMB_RANGED_LEASH);
+ // Running off beyond the combat tether disengages even a wounded wolf.
+ hero.x=m.homeX-CATACOMB_RANGED_LEASH-35;
+ system.update(now,.05);
+ assert.equal(m.returning,true);
+ assert.equal(m.aggroUntil,0);
+ for(let i=1;i<=130&&m.returning;i++)system.update(now+50*i,.05);
+ assert.equal(m.returning,false);
+ assert.equal(leashRadius(m),115);
+ system.destroy();
+});
+
+test('ranged combat leash is not granted by alarms, is capped, and is never applied to catacomb bosses',()=>{
+ const mob={kind:{farmCatacomb:true,speed:64},alive:true,x:0,y:0,homeX:0,homeY:0};
+ const hero={x:330,y:0,hp:100};
+ const near={...hero,x:90};
+ assert.equal(monsterIntent({...mob},near,1,{visible:true,detection:105}).engaged,true);
+ const alarm={...mob};markMonsterThreat(alarm,hero,1);
+ assert.equal(monsterIntent(alarm,hero,2,{visible:true}).engaged,false);
+ const far={...hero,x:500};
+ const tooFar={...mob};markMonsterThreat(tooFar,far,1,{directHit:true});
+ assert.equal(monsterIntent(tooFar,far,2,{visible:true}).engaged,false);
+ const boss={...mob,kind:{...mob.kind,boss:true,leashRadius:220}};markMonsterThreat(boss,hero,1,{directHit:true});
+ assert.equal(leashRadius(boss),220);
+ assert.equal(monsterIntent(boss,hero,2,{visible:true}).engaged,false);
+ const shot={...mob};markMonsterThreat(shot,hero,1,{directHit:true});
+ assert.equal(monsterIntent(shot,hero,2,{visible:false}).engaged,true,'a corner does not instantly erase memory');
+ assert.equal(monsterIntent(shot,hero,9000,{visible:false}).returning,true,'unseen target is eventually forgotten');
+});
+
+test('catacomb collision blocks pursuit through a wall, but a saved ranged target keeps its leash',()=>{
+ const {hero,system,m}=setup({classId:'archer',x:2000,y:2000});
+ m.hp=m.maxHp=1e6;
+ // The shot and initial pursuit share an open corridor. Block it below after saving.
+ system.scene.world={isWalkable:(_x,y,radius=0)=>Math.abs(y-2000)+radius<=42};
+ markMonsterThreat(m,hero,10,{directHit:true});
+ for(let now=10;now<3000;now+=50)system.update(now,.05);
+ assert.ok(m.homeX-m.x>115);
+ system.persistHealth(m,3000);
+ const saved=Save.normalize(hero),x=m.x;
+ system.destroy();
+ const restored=setup(saved,3000);
+ assert.equal(restored.m.x,x);
+ assert.equal(leashRadius(restored.m),CATACOMB_RANGED_LEASH);
+ const wall=x-30;
+ restored.system.scene.world={isWalkable:(x,y,radius=0)=>Math.abs(y-2000)+radius<=42&&(x+radius<wall-5||x-radius>wall+5)};
+ for(let now=3010;now<5500;now+=50)restored.system.update(now,.05);
+ assert.ok(restored.m.x>=wall+5,'cannot cut through the stone wall');
+ restored.system.destroy();
+});
+
 test('farm deaths persist across another floor and save reload, respawning after four or thirty minutes',()=>{
  const realNow=Date.now;let time=1000000;Date.now=()=>time;
  try{

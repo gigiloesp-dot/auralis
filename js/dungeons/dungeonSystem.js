@@ -1,22 +1,31 @@
+import {VIPER_KEEP,VIPER_MODES,consumeViperRun,viperRunsLeft} from './viperKeep.js';
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,createDungeonContent} from './dungeonData.js';
 import {grantXp} from '../systems/progression.js';
-import {beginDungeonVisit,dungeonBossReadyAt,recordDungeonVisitBossKill,restoredDungeonContent} from './dungeonSession.js';
+import {beginDungeonVisit,clearDungeonMinionStates,newDungeonVisit,dungeonBossReadyAt,recordDungeonVisitBossKill,restoredDungeonContent} from './dungeonSession.js';
 export {ensureDungeonVisit,dungeonMonsterState,recordDungeonMinionKill,dungeonExitPortalState,DUNGEON_VISIT_DEAD_UNTIL} from './dungeonSession.js';
 export {DUNGEONS,DIFFICULTIES,dungeonDefinition,createDungeonContent};
 export const DUNGEON_RESPAWN_MS=3600000;
-const outsideEntrance=d=>({region:d.region,x:d.x,y:d.y+80});
-export function canEnterDungeon(hero,id,difficulty='easy'){
+const outsideEntrance=d=>d.returnLocation?{...d.returnLocation}:{region:d.region,x:d.x,y:d.y+80};
+export function canEnterDungeon(hero,id,difficulty='easy',now=Date.now()){
  const d=dungeonDefinition(id);if(!d||!Object.hasOwn(DIFFICULTIES,difficulty))return {ok:false,reason:'invalid'};
  if(!hero||hero.hp<=0)return {ok:false,reason:'dead'};
  if(hero.dungeonSession)return {ok:false,reason:'inside'};
- if(hero.level<d.level)return {ok:false,reason:'level',requiredLevel:d.level};
- if(hero.region!==d.region||Math.hypot(hero.x-d.x,hero.y-d.y)>160)return {ok:false,reason:'distance'};
+ const daily=d===VIPER_KEEP,requiredLevel=daily?VIPER_MODES[difficulty].level:d.level;
+ if(hero.level<requiredLevel)return {ok:false,reason:'level',requiredLevel};
+ if(hero.region!==d.region||Math.hypot(hero.x-d.x,hero.y-d.y)>(d.radius||160))return {ok:false,reason:'distance'};
+ if(daily&&!viperRunsLeft(hero,now))return {ok:false,reason:'daily'};
  return {ok:true};
 }
 export function enterDungeon(hero,id,difficulty='easy',now=Date.now()){
- const checked=canEnterDungeon(hero,id,difficulty);if(!checked.ok)return checked;
+ const checked=canEnterDungeon(hero,id,difficulty,now);if(!checked.ok)return checked;
  const d=dungeonDefinition(id),content=createDungeonContent(id,difficulty),returnLocation=outsideEntrance(d);
- hero.dungeonSession=beginDungeonVisit(hero,content,returnLocation,now);hero.returnLocation={...returnLocation};
+ if(d===VIPER_KEEP){
+  if(!consumeViperRun(hero,now))return {ok:false,reason:'daily'};
+  clearDungeonMinionStates(hero,content);
+  for(const boss of content.bosses)delete hero.worldState?.monsters?.[content.id+':'+boss.id];
+  hero.dungeonSession=newDungeonVisit(content,returnLocation);
+ }else hero.dungeonSession=beginDungeonVisit(hero,content,returnLocation,now);
+ hero.returnLocation={...returnLocation};
  return {ok:true,content,destination:{region:content.id,...content.entry}};
 }
 export function leaveDungeon(hero){
@@ -29,6 +38,16 @@ export function leaveDungeon(hero){
 export function recordDungeonBossKill(hero,id,difficulty,bossId,now=Date.now(),{deathRecordedAt}={}){
  const d=dungeonDefinition(id);if(!d||!Object.hasOwn(DIFFICULTIES,difficulty)||!Number.isFinite(now)||now<0)return {ok:false,reason:'invalid'};
  const content=createDungeonContent(id,difficulty);if(!content.bosses.some(b=>b.id===bossId))return {ok:false,reason:'boss'};
+ if(d===VIPER_KEEP){
+  if(hero.region!==content.id||hero.dungeonSession?.dungeonId!==id||hero.dungeonSession?.difficulty!==difficulty)return {ok:false,reason:'outside'};
+  const previous=hero.dungeonSession.completed;
+  if(previous)return {ok:false,reason:'duplicate'};
+  const session=recordDungeonVisitBossKill(hero,content,bossId);
+  if(!session?.completed)return {ok:false,reason:'invalid'};
+  let xpAwarded=0;
+  grantXp(hero,VIPER_MODES[difficulty].xp*15,{onAward:amount=>{xpAwarded=amount;}});
+  return {ok:true,completed:true,visitCompleted:true,rewarded:true,xpAwarded};
+ }
  const key=id+':'+difficulty;hero.dungeonProgress??={};const old=hero.dungeonProgress[key];
  const validIds=new Set(content.bosses.map(b=>b.id)),oldKilled=Array.isArray(old?.killed)?[...new Set(old.killed.filter(id=>validIds.has(id)))]:[];
  if(dungeonBossReadyAt(hero,content,bossId,{deathRecordedAt:deathRecordedAt===now?deathRecordedAt:undefined})>now)return {ok:false,reason:'cooldown'};

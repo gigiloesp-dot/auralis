@@ -23,6 +23,11 @@ export const DUNGEON_INTERIORS=Object.freeze({
 
 // Optional farming wings use separate palettes without altering any of the
 // existing story dungeon art keys or difficulty variants.
+export const VIPER_INTERIORS=Object.freeze({
+ viperGreen:kit('viper-green','ashlar','venom','#344337','#2c352e','#a6c88b','#686f51','#83f69a'),
+ viperYellow:kit('viper-yellow','sandstone','venom','#504632','#3f3629','#e3c18a','#856941','#ffde77'),
+ viperRed:kit('viper-red','basalt','venom','#49343a','#372c31','#c8938c','#82534d','#ff746b')
+});
 export const CATACOMB_INTERIORS=Object.freeze({
  frost:kit('troy-frost','ice','frost','#2c5368','#2a4156','#a1def2','#6698b4','#83e7fb'),
  shadow:kit('shadow-vault','slate','moon','#453854','#30283f','#9d84be','#6c5283','#c1a0ee'),

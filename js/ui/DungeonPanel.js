@@ -1,3 +1,4 @@
+import {VIPER_KEEP,VIPER_MODES,VIPER_RUN_LIMIT,viperRunsLeft} from '../dungeons/viperKeep.js';
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,canEnterDungeon} from '../dungeons/dungeonSystem.js';
 import {dungeonName} from '../dungeons/dungeonData.js';
 import {CATACOMB_ENTRANCES,catacombDefinition,nearbyCatacombAction} from '../dungeons/catacombSystem.js';
@@ -11,7 +12,12 @@ const FARM_TEXT={
  en:{up:'Go up to floor',down:'Go down to floor',leave:'Leave the catacombs',quick:'Quick exit',hint:'Five hunting floors. Monsters respawn after 4 minutes, the boss after 30 minutes.'},
  es:{up:'Subir al piso',down:'Bajar al piso',leave:'Salir de las catacumbas',quick:'Salida rápida',hint:'Cinco pisos de caza. Los monstruos reaparecen tras 4 minutos y el jefe tras 30 minutos.'}
 };
-const ENTRANCES=[...DUNGEONS,...CATACOMB_ENTRANCES];
+const VIPER_TEXT={
+ ru:{left:'Входов сегодня',limit:'Лимит на все три версии общий. Обновляется в полночь по времени Мадрида.',hint:'Пройди залы и победи змея. Добыча ×3, повышенный опыт.',time:'Ориентир: 20–25 мин на зачистку и 10–15 мин на босса.',daily:'На сегодня входы закончились.'},
+ en:{left:'Entries left today',limit:'The three tiers share one limit. It resets at midnight Madrid time.',hint:'Clear the halls and defeat the serpent. Triple loot and bonus XP.',time:'Target: 20–25 min to clear the halls, then 10–15 min for the boss.',daily:'No entries left today.'},
+ es:{left:'Entradas restantes hoy',limit:'Las tres versiones comparten el límite. Se renueva a medianoche, hora de Madrid.',hint:'Limpia los salones y derrota a la serpiente. Botín triple y experiencia adicional.',time:'Objetivo: 20–25 min para limpiar los salones y 10–15 min para el jefe.',daily:'No quedan entradas hoy.'}
+};
+const ENTRANCES=[...DUNGEONS,...CATACOMB_ENTRANCES,VIPER_KEEP];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export class DungeonPanel{
  constructor(scene){
@@ -27,7 +33,7 @@ export class DungeonPanel{
   this.root=el('section','','dungeon-panel');this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-label',this.text.choose);document.body.append(this.button,this.root);
   this.onKey=e=>{if(e.key==='Escape')this.close();};document.addEventListener('keydown',this.onKey);
  }
- nearest(){const h=this.scene.hero;return ENTRANCES.filter(d=>d.region===h.region&&Math.hypot(h.x-d.x,h.y-d.y)<=160).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))[0];}
+ nearest(){const h=this.scene.hero;return ENTRANCES.filter(d=>d.region===h.region&&Math.hypot(h.x-d.x,h.y-d.y)<=(d.radius||160)).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))[0];}
  interactionTarget(){
   const s=this.scene;
   return s.regionContent?.farmCatacomb?nearbyCatacombAction(s.hero,s.regionContent):s.hero.dungeonSession?s.regionContent?.exit:this.nearest();
@@ -50,6 +56,24 @@ export class DungeonPanel{
  close(){this.opened=false;this.root.hidden=true;}
  render(message=''){
   const farm=catacombDefinition(this.selected),d=farm||dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head,el('p',`${t.level}: ${d.level}`));
+  if(d===VIPER_KEEP){
+   const ui=VIPER_TEXT[this.language]||VIPER_TEXT.ru,hero=this.scene.hero,left=viperRunsLeft(hero),choices=el('div','','dungeon-difficulties');
+   this.root.append(el('p',ui.hint),el('p',ui.time),el('p',ui.left+': '+left+'/'+VIPER_RUN_LIMIT),el('p',ui.limit));
+   for(const mode of Object.values(VIPER_MODES)){
+    const b=el('button',mode.names[this.language]+' · '+mode.level+'+');
+    b.type='button';b.dataset.viperDifficulty=mode.id;b.style.color=mode.css;
+    b.disabled=left===0||hero.level<mode.level;
+    b.onclick=async()=>{
+     for(const choice of choices.children)choice.disabled=true;
+     const result=await this.scene.withWorldLoading(d.region,()=>this.scene.enterDungeon?.(d.id,mode.id));
+     if(result?.ok===false){this.render(ui[result.reason]||t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}
+     this.close();
+    };
+    choices.append(b);
+   }
+   const status=el('p',message||(left===0?ui.daily:hero.level<d.level?t.levelError:''),'dungeon-status');
+   status.setAttribute('role','status');this.root.append(choices,status);return;
+  }
   if(farm){
    const label=FARM_TEXT[this.language]||FARM_TEXT.ru;
    this.root.append(el('p',label.hint));

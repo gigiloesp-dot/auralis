@@ -167,6 +167,7 @@ export function paintMonsterAnimation(m,now,point,depth,travel=0,tactic=null){
   if(a.tintState!==state||a.tintStyle!==style){
    if(state==='hurt')sprite.setTint(0xffc7b5);
    else if(state==='windup'&&(style==='haunt'||style==='blink'||style==='frost'))sprite.setTint(0xc9e8ff);
+   else if(Number.isInteger(m.kind.bodyTint))sprite.setTint(m.kind.bodyTint);
    else sprite.clearTint();
    a.tintState=state;a.tintStyle=style;
   }

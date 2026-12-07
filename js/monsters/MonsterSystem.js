@@ -1,3 +1,4 @@
+import {viperLoot} from '../dungeons/viperKeep.js';
 import {heroAttackRange,skillDamageTick,rollAttack} from '../combat/heroAttackRange.js';
 import {CANNONBALL_IRON,CANNONBALL_VISUAL_SCALE,drawIronCannonball} from '../characters/CannonballArt.js';
 import {CANNONEER_CAST_DURATIONS,CANNONEER_SKILL_RANGES} from '../skills/cannoneerExpansion.js';
@@ -75,7 +76,7 @@ export class MonsterSystem{
   const threat=this.isCombatHot(m,now)&&m.aggroUntil>now;
   const moved=distance(m,{x:m.homeX,y:m.homeY})>1;
   if(m.hp>=m.maxHp&&!moved&&!threat&&!m.returning){delete this.hero.worldState.monsters[m.key];return;}
-  this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed,...(m.retaliationOnly?{retaliationOnly:true}:{})};
+  this.hero.worldState.monsters[m.key]={hp:m.hp,maxHp:m.maxHp,healthAt:wallNow,recoverAfter:wallNow+Math.max(0,MONSTER_RECOVERY_DELAY-(now-(m.lastEngagedAt??now))),x:m.x,y:m.y,aggroUntil:threat?wallNow+m.aggroUntil-now:0,lastSeenAt:Number.isFinite(m.lastSeenAt)?Math.max(0,wallNow-(now-m.lastSeenAt)):0,targetX:m.targetX,targetY:m.targetY,returning:m.returning===true,behaviorSeed:m.behaviorSeed,...(m.retaliationOnly?{retaliationOnly:true}:{}),...(m.catacombRangedPursuit?{catacombRangedPursuit:true}:{})};
  }
  syncAnnotations(m){const visible=this.canSee(m)&&m.hp<m.maxHp; m.hpBar.setVisible(visible);}
  get obstacles(){return this.scene.obstacles||[];}
@@ -97,7 +98,7 @@ export class MonsterSystem{
   }
   const point=this.view(x,y),depth=this.depth(x,y);
   const shadow=this.scene.add.ellipse(point.x,point.y+5,38,13,0x0b1d12,.35).setDepth(depth-1),body=this.scene.add.container(point.x,point.y).setDepth(depth);
-  drawMonster(this.scene,body,type,kind.boss);
+  drawMonster(this.scene,body,type,kind.boss,kind.bodyTint);
   // The target HUD is the only enemy name display, including bosses.
   const hpBar=this.scene.add.rectangle(point.x,point.y-48,36,5,0xc94c42).setDepth(depth+1);
   // An elapsed ordinary death still needs a safe respawn position. Keep it
@@ -115,6 +116,7 @@ export class MonsterSystem{
   m.aggroUntil=retaliationOnly&&savedAggro<=wallNow?0:clock+Math.max(0,savedAggro-wallNow);
   m.lastSeenAt=clock-Math.max(0,wallNow-(saved?.lastSeenAt||wallNow));
   m.targetX=Number.isFinite(saved?.targetX)?saved.targetX:undefined;m.targetY=Number.isFinite(saved?.targetY)?saved.targetY:undefined;
+  m.catacombRangedPursuit=kind.farmCatacomb&&!kind.boss&&saved?.catacombRangedPursuit===true;
   m.returning=saved?.returning===true;m.behaviorSeed=saved?.behaviorSeed;m.nextPatrolAt=clock+500+(Math.abs(d.x*13+d.y*7)%1200);
   if(alive&&Number.isFinite(saved?.x)&&Number.isFinite(saved?.y)&&distance(saved,{x,y})<=leashRadius(m)&&this.canOccupy(m,saved.x,saved.y)){m.x=saved.x;m.y=saved.y;}
   // An expired remembered attacker must send a restored chaser home first.
@@ -242,7 +244,7 @@ export class MonsterSystem{
      }else if(m.body.visible){m.body.setVisible(false);m.shadow.setVisible(false);}
      continue;
     }
-    resetMonsterAnimation(m);m.dyingUntil=0;m.hurtUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.archerMark=null;m.assassinSeal=null;m.returning=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
+    resetMonsterAnimation(m);m.dyingUntil=0;m.hurtUntil=0;m.alive=true;m.hp=m.maxHp;m.x=spawn.x;m.y=spawn.y;m.poison=null;m.archerMark=null;m.assassinSeal=null;m.returning=false;m.catacombRangedPursuit=false;m.aggroUntil=0;m.patrolTarget=null;m.nextPatrolAt=now+1000;delete this.hero.worldState.monsters[m.key];this.setMonsterVisible(m,true);
    }
    if(this.hero.hp>0&&m.poison&&now>=m.poison.next){
     const poison=m.poison;
@@ -326,15 +328,15 @@ export class MonsterSystem{
   return {magic,damage:calculateDamage({attack:attack*multiplier,critical,criticalDamageBonus:gear.criticalDamageBonus||0})+(critical?Math.round((usesMagicAttack?this.hero.stats.intelligence:this.hero.stats.strength)*.3):0),critical};
  }
  hit(m,amount,now,critical=false,magic=false){
-  if(!m.alive||!Number.isFinite(amount)||amount<=0||m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level))return false;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);amount=pveScaledHit(amount,this.hero.level,m.kind.level);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now);if(!this.selected?.alive||this.selected===m)this.select(m,now);const priorHp=m.hp;m.hp=Math.max(0,priorHp-amount);const absorbed=equipmentLifeSteal(this.hero,priorHp-m.hp,equipmentStats(this.hero).lifeSteal);if(absorbed>0){const recovered=new Intl.NumberFormat(this.scene.language||'ru',{maximumFractionDigits:2}).format(absorbed);this.label(this.hero.x,this.hero.y,'+'+recovered,'#88f39f',{size:11,offsetX:14});if(m.hp>0)this.onChange();}m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
+  if(!m.alive||!Number.isFinite(amount)||amount<=0||m.returning&&pveReturningIsProtected(this.hero.level,m.kind.level))return false;amount=paladinDamageDealt(this.hero,this.buffs,amount,now,magic);amount=mageDamageDealt(this.hero,this.buffs,m,amount,now,magic);amount=warriorDamageDealt(this.hero,this.buffs,m,amount,now);amount=aur203IncomingDamage(m,assassinSealDamage(this.hero,m,archerMarkedDamage(this.hero,m,amount,now),now),now);amount=pveScaledHit(amount,this.hero.level,m.kind.level);this.alertPack(m,now);this.lastCombat=now;m.lastEngagedAt=now;markMonsterThreat(m,this.hero,now,{directHit:true});if(!this.selected?.alive||this.selected===m)this.select(m,now);const priorHp=m.hp;m.hp=Math.max(0,priorHp-amount);const absorbed=equipmentLifeSteal(this.hero,priorHp-m.hp,equipmentStats(this.hero).lifeSteal);if(absorbed>0){const recovered=new Intl.NumberFormat(this.scene.language||'ru',{maximumFractionDigits:2}).format(absorbed);this.label(this.hero.x,this.hero.y,'+'+recovered,'#88f39f',{size:11,offsetX:14});if(m.hp>0)this.onChange();}m.hurtUntil=now+180;this.label(m.x,m.y,'-'+amount+(critical?'!':''),critical?'#ffb45c':'#fff1a0');
   this.persistHealth(m,now);this.syncAnnotations(m);
   if(m.hp===0){
    const deathAt=m.deathAt=Date.now(),minion=this.content?.dungeon&&!this.content.farmCatacomb&&!m.kind.boss,respawnMs=m.kind.boss?(m.kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,m.kind.respawnMs||ORDINARY_RESPAWN_MS);
    m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+monsterDeathDuration(m);
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
-   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,m.kind.xp,{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold;
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,drops,deathAt);this.onChange();
+   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,m.kind.xp,{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep?3:1);
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,this.content?.viperKeep?viperLoot(drops,m.kind.boss):drops,deathAt);this.onChange();
   }
   return true;
  }

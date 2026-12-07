@@ -1,3 +1,4 @@
+import {VIPER_KEEP,createViperKeep} from './viperKeep.js';
 import {townDisplayName} from '../world/towns.js';
 import {DESERT_DUNGEONS,createDesertDungeonContent} from './desertDungeons.js';
 import {overworldDungeonEntrance} from './overworldEntrances.js';
@@ -15,9 +16,10 @@ export const DIFFICULTIES=Object.freeze({easy:{id:'easy',multiplier:1,names:{ru:
 export const RELEASE21_DUNGEONS=Object.freeze(locations.map(([region,level,x,y],index)=>Object.freeze({id:'dungeon'+(index+1),number:index+1,region,level,x,y,names:{ru:titles[index][0],en:titles[index][1],es:titles[index][2]},size:index<3?'small':index<7?'medium':'large',bossCount:index<3?1:index<7?2:3})));
 export const LEGACY_DUNGEONS=Object.freeze([...RELEASE21_DUNGEONS,...DESERT_DUNGEONS]);
 export const DUNGEONS=Object.freeze(LEGACY_DUNGEONS.map(overworldDungeonEntrance));
-export const dungeonDefinition=id=>DUNGEONS.find(d=>d.id===id);
+export const dungeonDefinition=id=>id===VIPER_KEEP.id?VIPER_KEEP:DUNGEONS.find(d=>d.id===id);
 export const dungeonName=(d,language='ru')=>d?.names?.[language]||d?.names?.ru||d?.id||'';
 export function createDungeonContent(id,difficulty='easy'){
+ if(id===VIPER_KEEP.id)return createViperKeep(difficulty);
  const definition=LEGACY_DUNGEONS.find(d=>d.id===id),mode=DIFFICULTIES[difficulty];
  if(!definition||!mode)throw new RangeError('Unknown dungeon or difficulty');
  if(definition.region==='desert')return createDesertDungeonContent(definition,difficulty,mode,DUNGEON_MINION_RESPAWN_MS);

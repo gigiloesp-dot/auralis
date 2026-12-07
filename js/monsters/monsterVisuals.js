@@ -1,7 +1,7 @@
 // Fallback anatomy remains usable while painted atlases stream. Limbs are kept
 // as real parts so locomotion animates wings, feet, tails and spectral bodies.
 const familyFor=type=>({forestWolf:'wolf',iceWolf:'wolf',wildBoar:'boar',bear:'bear',snowBear:'bear',forestRaider:'raider',snowRaider:'raider',skeleton:'skeleton',fallenKnight:'skeleton',forestOrc:'orc',spider:'spider',forestBat:'bat',iceBat:'bat',thornSnake:'snake',desertSnake:'snake',frostGolem:'golem',ancientSentinel:'sentinel',forestGuardian:'treant',arcaneWisp:'elemental',iceElemental:'elemental',voidElemental:'elemental',wraith:'ghost',scarab:'scarab',ancientGargoyle:'gargoyle'}[type]||'wolf');
-export function drawMonster(scene,body,type,boss=false){
+export function drawMonster(scene,body,type,boss=false,bodyTint){
  const a=scene.add,family=familyFor(type),motion=body.motionParts={legs:[],wings:[],tail:[],body:[]};
  const add=list=>{body.add(list);return list;},ellipse=(x,y,w,h,color,alpha=1)=>a.ellipse(x,y,w,h,color,alpha),circle=(x,y,r,c,alpha=1)=>a.circle(x,y,r,c,alpha);
  const foot=(x,y,w,h,c)=>{const part=ellipse(x,y,w,h,c);part.restX=x;part.restY=y;motion.legs.push(part);add([part]);return part;};
@@ -29,7 +29,7 @@ export function drawMonster(scene,body,type,boss=false){
   add([ellipse(0,-19,beetle?41:35,beetle?35:27,color),ellipse(0,-36,beetle?22:24,18,beetle?0xa5874c:0x79608b)]);eyes(0,-39,beetle?0xa8e4dd:0xf4a888);
   if(beetle)add([a.rectangle(0,-20,2,30,0xc8ac67),a.triangle(0,-48,-6,9,0,-12,6,9,0xbb9f5d)]);
  }else if(family==='snake'){
-  const ash=type==='desertSnake',colors=ash?[0xa76e48,0x77503c,0xd1aa76]:[0x577d44,0x3a5935,0xc2c981];
+  const ash=type==='desertSnake',colors=Number.isInteger(bodyTint)?[bodyTint,(bodyTint>>1)&0x7f7f7f,0xf2daad]:ash?[0xa76e48,0x77503c,0xd1aa76]:[0x577d44,0x3a5935,0xc2c981];
   for(let i=0;i<6;i++){const segment=ellipse(-25+i*9,-9-i*2,17-i,12,colors[i%2]);segment.restY=-9-i*2;motion.tail.push(segment);add([segment]);}
   add([ellipse(24,-26,18,23,colors[0]),ellipse(29,-38,22,17,colors[0]),a.triangle(21,-32,-5,8,-7,-12,9,-4,colors[2]),a.triangle(35,-31,-6,7,5,-11,8,0,colors[2])]);eyes(30,-40,0xf4d27e);
  }else if(family==='bat'||family==='gargoyle'){
