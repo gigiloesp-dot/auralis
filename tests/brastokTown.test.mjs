@@ -46,7 +46,7 @@ test('the stone arch keeps the real travel rules, distance, arrival options and 
  assert.ok(clear(c.receivers.find(r=>r.home),18));
  const hero={region:'north',hp:100,...to(342,36)};
  const links=npcTravelOptions(hero,sender);
- assert.deepEqual(links.map(r=>r.id),['receiver-forest-riverhaven','receiver-north-ash-south','receiver-north-ash-north','receiver-ancient-dawncamp']);
+ assert.deepEqual(links.map(r=>r.id),['receiver-forest-riverhaven','receiver-north-ash-north','receiver-ancient-dawncamp','receiver-north-troy-fields','receiver-north-frostfields']);
  for(const r of links)assert.ok(npcTravelDestination(hero,sender.id,r.id).ok,r.id);
  assert.equal(npcTravelDestination({...hero,...to(0,0)},sender.id,links[0].id).reason,'invalid');
  assert.equal(npcTravelDestination({...hero,hp:0},sender.id,links[0].id).reason,'invalid');

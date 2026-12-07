@@ -48,7 +48,7 @@ for(const [id,townId] of Object.entries(CAPITAL_TOWN_IDS))test(id+' capital move
  const home=NPC_TRAVEL_RECEIVERS.find(r=>r.region===id&&r.home);
  assert.deepEqual(town.spawn,{x:home.x,y:home.y});
  assert.ok(worldWalkable(c,home.x,home.y,18));
- assert.equal(c.receivers.length,3);
+ assert.equal(c.receivers.length,['forest','north'].includes(id)?4:5);
  assert.deepEqual(c.roads.filter(r=>r!==approach&&!/^(brastok|eldoras|sarvel)-/.test(r.id||'')),original.roads.filter(r=>!r.id.startsWith(townId+'-extension-lane-')));
  const major=regionRoads(original).filter(r=>!r.secondary);
  assert.ok(major.some(r=>distanceToSegment(approach.from,r.from,r.to)<.02));
@@ -116,9 +116,9 @@ test('interregional NPC travel still offers the exact two neighboring capitals a
   const c=getRegionContent(id);
   for(const npc of c.npcs.filter(isNpcTeleporter)){
    const links=npcTravelOptions({region:id,hp:100,x:npc.x,y:npc.y},npc);
-   assert.equal(links.length,4,npc.id);
+   assert.equal(links.length,npc.portalStructure?(['forest','north'].includes(id)?5:6):(['forest','north'].includes(id)?3:4),npc.id);
    assert.equal(links.filter(d=>d.home).length,2,npc.id);
-   assert.equal(links.filter(d=>d.region===id).length,2,npc.id);
+   assert.equal(links.filter(d=>d.region===id).length,npc.portalStructure?(['forest','north'].includes(id)?3:4):(['forest','north'].includes(id)?1:2),npc.id);
    for(const d of links.filter(d=>d.home)){
     const landing=capitalLanding(CAPITAL_LOCATIONS[d.region]);
     assert.deepEqual([d.x,d.y],[landing.x,landing.y],d.id);

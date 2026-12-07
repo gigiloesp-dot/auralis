@@ -1,12 +1,14 @@
 import {NPCS} from '../npc/npcData.js';
-import {NPC_TRAVEL_LINKS,NPC_TRAVEL_RECEIVERS} from './npcTravelData.js';
+import {NPC_TRAVEL_LINKS,NPC_TRAVEL_RECEIVERS,visibleLocalReceiver} from './npcTravelData.js';
+import {CAPITAL_LOCATIONS} from './capitalLocations.js';
 import {getRegionContent} from './regionContent.js';
 import {worldWalkable} from './chunkGeometry.js';
 import {DUNGEONS} from '../dungeons/dungeonData.js';
 export const isNpcTeleporter=n=>!!n&&(n.roles||[n.role]).includes('teleporter');
 function permittedReceivers(hero,npc){
  if(!isNpcTeleporter(npc)||!hero||hero.region!==npc.region||!(hero.hp>0)||hero.dungeonSession||hero.region==='arena')return [];
- return NPC_TRAVEL_RECEIVERS.filter(r=>r.region===npc.region?!r.home:r.home&&NPC_TRAVEL_LINKS[npc.region]?.includes(r.region));
+ const inCapital=CAPITAL_LOCATIONS[npc.region]?.townId===npc.townId;
+ return NPC_TRAVEL_RECEIVERS.filter(r=>r.region===npc.region?visibleLocalReceiver(r,inCapital):r.home&&NPC_TRAVEL_LINKS[npc.region]?.includes(r.region));
 }
 function safeAuthoredArrival(receiver){
  const content={...getRegionContent(receiver.region),dungeons:DUNGEONS.filter(d=>d.region===receiver.region)};

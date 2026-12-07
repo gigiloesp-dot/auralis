@@ -8,19 +8,19 @@ import {npcTravelOptions,commitNpcTravel} from '../js/world/npcTravel.js';
 
 const senders=NPCS.filter(n=>n.roles.includes('teleporter'));
 const heroAt=n=>({hp:10,region:n.region,x:n.x,y:n.y});
-test('all four destinations lists contain only the twelve authored arrivals and all locale labels',()=>{
- assert.equal(new Set(receivers.map(r=>r.id)).size,12);
+test('all settlement menus contain only authored arrivals and localized names',()=>{
+ assert.equal(new Set(receivers.map(r=>r.id)).size,18);
  const used=new Set();
  for(const n of senders){
   const options=npcTravelOptions(heroAt(n),n);
-  assert.equal(options.filter(r=>r.region===n.region).length,2,n.id);
+  assert.equal(options.filter(r=>r.region===n.region).length,n.portalStructure?(['forest','north'].includes(n.region)?3:4):(['forest','north'].includes(n.region)?1:2),n.id);
   assert.equal(options.filter(r=>r.region!==n.region).length,2,n.id);
   for(const r of options){
    for(const lang of ['ru','en','es'])assert.ok(r.names[lang].trim(),r.id+' '+lang);
    assert.ok(r.arrivalOnly);used.add(r.id);
   }
  }
- assert.equal(used.size,12);
+ assert.equal(used.size,18);
  for(const r of receivers.filter(r=>r.id.startsWith('receiver-forest-city-'))){
   const biome=climateAt(getRegionContent('forest'),r.x,r.y);
   assert.equal(biome.id,'abandoned-city');

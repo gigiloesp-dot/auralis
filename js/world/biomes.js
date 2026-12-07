@@ -1,3 +1,4 @@
+import {TROY_FIELDS_NAMES} from './npcTravelData.js';
 import {cityPaths} from './climateRoads.js';
 import {climateAt,climateLabels,paintClimate,lavaPool,protectedTerrain} from './climate.js';
 import {naturalRoadPoints} from './roadPaths.js';
@@ -26,7 +27,7 @@ const ZONES=Object.freeze({
 });
 const EXTRA_ZONES={
  forest:[zone('far-oaklands','grove',15300,4800,2100,2200,0x436f3c,{ru:'Дальние дубравы',en:'Far oaklands',es:'Robledales lejanos'}),zone('southern-meadows','hills',7200,15600,4000,1600,0x849b5a,{ru:'Южные луга',en:'Southern meadows',es:'Prados del sur'})],
- north:[zone('eastern-glacier','icebasin',18100,6000,2100,3300,0x82b4ca,{ru:'Восточный ледник',en:'Eastern glacier',es:'Glaciar oriental'}),zone('southern-snowfields','snowfield',9000,18500,6200,1800,0xc3d1d3,{ru:'Южные снежные поля',en:'Southern snowfields',es:'Campos nevados del sur'})],
+ north:[zone('troy-fields','snowfield',1700,14840,740,665,0xc9d7d8,TROY_FIELDS_NAMES),zone('eastern-glacier','icebasin',18100,6000,2100,3300,0x82b4ca,{ru:'Восточный ледник',en:'Eastern glacier',es:'Glaciar oriental'}),zone('southern-snowfields','snowfield',9000,18500,6200,1800,0xc3d1d3,{ru:'Южные снежные поля',en:'Southern snowfields',es:'Campos nevados del sur'})],
  desert:[zone('golden-dunes','dunes',6500,4200,5000,3200,0xd9bb7d,{ru:'Золотые дюны',en:'Golden dunes',es:'Dunas doradas'}),zone('southern-dunes','dunes',16100,16600,3500,3000,0xd8b578,{ru:'Южные дюны',en:'Southern dunes',es:'Dunas del sur'}),zone('stony-wastes','wastes',6500,12000,3500,4000,0xa99576,{ru:'Каменистые пустоши',en:'Stony wastes',es:'Yermos pedregosos'}),zone('caravan-oasis','oasis',1600,1800,650,600,0x92ac78,{ru:'Пальмовый оазис',en:'Palm oasis',es:'Oasis de palmeras'}),zone('mirror-oasis','oasis',11700,7600,800,700,0x8fa979,{ru:'Зеркальный оазис',en:'Mirror oasis',es:'Oasis del espejo'}),zone('south-oasis','oasis',7200,16800,900,600,0x91a878,{ru:'Южный оазис',en:'Southern oasis',es:'Oasis del sur'}),zone('lost-desert-ruins','ruinfield',13200,10500,1700,1500,0xb49e78,{ru:'Затерянные руины',en:'Lost ruins',es:'Ruinas perdidas'}),zone('tower-precinct','ruinfield',7000,3500,1000,800,0xc3a77e,{ru:'Квартал древних башен',en:'Ancient tower precinct',es:'Recinto de torres antiguas'})]
 };
 const ALL_ZONES=Object.fromEntries(['forest','north','ancient','desert'].map(id=>[id,Object.freeze([...(ZONES[id]||[]),...(EXTRA_ZONES[id]||[])])]));

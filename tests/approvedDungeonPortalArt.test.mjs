@@ -7,10 +7,14 @@ import {paintCatacombPortal} from '../js/dungeons/catacombPortals.js';
 function fakeScene({assets=true}={}){
  const images=[],canvases=[],pulses=[];
  function object(extra={}){
-  return {...extra,list:[],data:{},setScale(x){this.scale=x;return this;},setOrigin(x,y){this.origin=[x,y];return this;},setData(k,v){this.data[k]=v;return this;},add(x){this.list.push(...[x].flat());return this;},once(name,cb){this[name]=cb;return this;},setAlpha(a){this.alpha=a;return this;}};
+  return {...extra,list:[],data:{},setScale(x){this.scale=x;return this;},setOrigin(x,y){this.origin=[x,y];return this;},setDisplaySize(w,h){this.size=[w,h];return this;},setData(k,v){this.data[k]=v;return this;},add(x){this.list.push(...[x].flat());return this;},once(name,cb){this[name]=cb;return this;},setAlpha(a){this.alpha=a;return this;}};
  }
  const ctx=new Proxy({},{
-  get(_t,p){if(p==='createRadialGradient'||p==='createLinearGradient')return ()=>({addColorStop(){}});return ()=>{};}
+  get(_t,p){
+   if(p==='createRadialGradient'||p==='createLinearGradient')return ()=>({addColorStop(){}});
+   if(p==='getImageData')return (_x,_y,width,height)=>({width,height,data:Uint8ClampedArray.from({length:width*height*4},(_,i)=>[147,49,250,255][i%4])});
+   return ()=>{};
+  }
  });
  return {images,canvases,pulses,textures:{
   exists:k=>canvases.includes(k)||assets&&k.startsWith('portal-stone-'),
@@ -52,13 +56,13 @@ test('catacomb screens reuse only the overworld art and clean up their pulse on 
   assert.ok(image.scale*605<=106.0001);
   const pulse=scene.pulses.at(-1);
   assert.equal(motion.data.portalMotion,true);
-  assert.equal(pulse.spec.targets,motion.list[1]);
+  assert.equal(pulse.spec.targets,motion);
   motion.destroy();assert.equal(pulse.removed,true);
  }
  const count=scene.images.length;
  const floor=paintCatacombPortal(scene,'north',{interior:true,direction:'down'});
  assert.equal(floor.data.portalDirection,'down');
- assert.ok(scene.images.slice(count).every(image=>image.key.startsWith('auralis-portal-vortex-')),'interior keeps existing vector art under the motion overlay');
+ assert.equal(scene.images.length,count,'interior pulses the original vector light directly');
  const offline=fakeScene({assets:false});assert.equal(paintCatacombPortal(offline,'desert').data.catacombPortalArt,'desert');
- assert.ok(offline.images.every(image=>image.key.startsWith('auralis-portal-vortex-')));
+ assert.equal(offline.images.length,0);
 });

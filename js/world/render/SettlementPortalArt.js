@@ -1,4 +1,4 @@
-import {paintPortalMotion,paintSpritePortalMotion} from './PortalMotion.js';
+import {paintPortalPulseTarget,paintSpritePortalMotion} from './PortalMotion.js';
 
 export const SETTLEMENT_PORTAL_KEY='portal-stone-gold';
 const legacyArch=new Set(['brastok-portal','sarvel-portal']);
@@ -34,12 +34,14 @@ export function paintSettlementPortal(scene,at,depth,sender,{height=111}={}){
   // sprite is decoded, without depending on an NPC silhouette.
   b.add([
    scene.add.ellipse(0,-1,w*.86,18,0x211c16,.35),
-   scene.add.ellipse(0,-height*.49,w*.82,height*.91,0x675a4b).setStrokeStyle(3,0xb39c77),
+   scene.add.ellipse(0,-height*.49,w*.82,height*.91,0x675a4b).setStrokeStyle(3,0xb39c77)
+  ]);
+  const light=scene.add.container(0,0);light.add([
    scene.add.ellipse(0,-height*.49,w*.57,height*.74,0xe29b32).setStrokeStyle(4,0xffd26e),
    scene.add.ellipse(0,-height*.49,w*.42,height*.61,0xffdf83,.84),
    scene.add.ellipse(0,-height*.44,w*.33,height*.50,0xfff0a8,.67)
   ]);
-  paintPortalMotion(scene,b,{y:-height*.5,rx:w*.16,ry:height*.24,tone:'amber'});
+  b.add(light);paintPortalPulseTarget(scene,light,light,{tone:'amber'});
  }
  // Non-rendered zone has a full, forgiving hit box at portal height. No
  // colliders are added here: two existing city arch plots retain theirs.

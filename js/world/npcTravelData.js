@@ -20,5 +20,21 @@ export const PRE_RELOCATION_RECEIVERS=Object.freeze([
  receiver('receiver-desert-east','desert',16879,17471,'Восточный караванный тракт','Eastern caravan trail','Ruta oriental de caravanas'),
  receiver('receiver-desert-west','desert',5800,13050,'Западный караванный тракт','Western caravan trail','Ruta occidental de caravanas')
 ]);
-export const NPC_TRAVEL_RECEIVERS=Object.freeze(PRE_RELOCATION_RECEIVERS.map(relocatedCapitalReceiver));
+// New regional waystones are offered only by the capital. The village
+// networks keep their original local destinations and all original saves.
+export const TROY_FIELDS_NAMES=names('Юго-западные поля Трои','Southwestern Fields of Troy','Campos del suroeste de Troya');
+const capitalReceiver=(id,region,x,y,ru,en,es)=>Object.freeze({...receiver(id,region,x,y,ru,en,es),capitalOnly:true});
+export const CAPITAL_LOCAL_RECEIVERS=Object.freeze([
+ capitalReceiver('receiver-forest-sunmeadow','forest',2645,2545,'Солнечная поляна','Sun meadow','Prado del sol'),
+ capitalReceiver('receiver-forest-western-pine-edge','forest',1610,8725,'Западная опушка бора','Western Pinewood Edge','Linde occidental del pinar'),
+ capitalReceiver('receiver-north-troy-fields','north',1825,15085,TROY_FIELDS_NAMES.ru,TROY_FIELDS_NAMES.en,TROY_FIELDS_NAMES.es),
+ capitalReceiver('receiver-north-frostfields','north',3685,3165,'Поля инея','Rime fields','Campos de escarcha'),
+ capitalReceiver('receiver-ancient-stone-silence','ancient',11235,8340,'Каменное безмолвие','Stone silence','Silencio de piedra'),
+ capitalReceiver('receiver-ancient-ancestral-forest','ancient',3025,2875,'Лес предков','Ancestral forest','Bosque ancestral'),
+ capitalReceiver('receiver-desert-ancient-towers','desert',5955,4180,'У древних башен','Near the Ancient Towers','Junto a las torres antiguas'),
+ capitalReceiver('receiver-desert-beastia-approach','desert',17130,4785,'Подступы к катакомбам Бестии','Approach to Beastia’s Catacombs','Acceso a las catacumbas de Bestia')
+]);
+const retiredDestinations=new Set(['receiver-forest-city-south','receiver-north-ash-south']);
+export const visibleLocalReceiver=(r,inCapital)=>!r.home&&(inCapital||!r.capitalOnly);
+export const NPC_TRAVEL_RECEIVERS=Object.freeze([...PRE_RELOCATION_RECEIVERS.filter(r=>!retiredDestinations.has(r.id)).map(relocatedCapitalReceiver),...CAPITAL_LOCAL_RECEIVERS]);
 export const regionTravelReceivers=region=>NPC_TRAVEL_RECEIVERS.filter(r=>r.region===region);

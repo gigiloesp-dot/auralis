@@ -1,7 +1,7 @@
 import {dungeonExitPortalState} from './dungeonSession.js';
 import {catacombFloorActions} from './catacombSystem.js';
 import {paintCatacombPortal} from './catacombPortals.js';
-import {paintPortalMotion} from '../world/render/PortalMotion.js';
+import {paintPortalPulseTarget} from '../world/render/PortalMotion.js';
 const NAMES={ru:'Портал к выходу',en:'Exit portal',es:'Portal de salida'};
 
 // A voluntary world-space interaction. Completion and rewards belong to the
@@ -32,16 +32,17 @@ export class DungeonExitPortal{
    this.zone.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();s.withWorldLoading(s.hero.returnLocation?.region,()=>this.tryUse());});
    this.root.add([this.label,this.zone]);this.state=state;return;
   }
-  const glow=this.glow=s.add.graphics(),core=this.core=s.add.graphics();
+  const glow=this.glow=s.add.graphics(),core=this.core=s.add.graphics(),energy=s.add.graphics();
   glow.fillStyle(0x79e5d4,.10).fillEllipse(0,-35,112,142).fillStyle(0x8ef9e5,.16).fillEllipse(0,-35,88,120);
   glow.fillStyle(0x96e6d4,.20).fillEllipse(0,16,104,35);
-  core.fillStyle(0x235d6c,.7).fillEllipse(0,-35,63,94).lineStyle(7,0xd8c79a,.9).strokeEllipse(0,-35,69,100);
-  core.lineStyle(3,0x8bffe4,.95).strokeEllipse(0,-35,59,88).lineStyle(1.5,0xd7fff4,.8).strokeEllipse(0,-35,45,74);
-  core.fillStyle(0xaaffec,.8);for(let i=0;i<8;i++){const a=i*Math.PI/4;core.fillCircle(Math.cos(a)*40,-35+Math.sin(a)*54,2);}
+  core.lineStyle(7,0xd8c79a,.9).strokeEllipse(0,-35,69,100);
+  energy.fillStyle(0x235d6c,.7).fillEllipse(0,-35,63,94);
+  energy.lineStyle(3,0x8bffe4,.95).strokeEllipse(0,-35,59,88).lineStyle(1.5,0xd7fff4,.8).strokeEllipse(0,-35,45,74);
+  energy.fillStyle(0xaaffec,.8);for(let i=0;i<8;i++){const a=i*Math.PI/4;energy.fillCircle(Math.cos(a)*40,-35+Math.sin(a)*54,2);}
   const label=this.label=s.add.text(0,-105,NAMES[s.language]||NAMES.ru,{fontFamily:'Arial',fontSize:'12px',color:'#c8fff1',stroke:'#102c30',strokeThickness:3}).setOrigin(.5);
   const zone=this.zone=s.add.zone(0,-35,100,135).setInteractive({useHandCursor:true});
   zone.on('pointerdown',(pointer,x,y,event)=>{event?.stopPropagation?.();this.scene.withWorldLoading(this.scene.hero.returnLocation?.region,()=>this.tryUse());});
-  this.root.add([glow,core]);paintPortalMotion(s,this.root,{y:-35,rx:23,ry:36,tone:'mint',reverse:true});
+  this.root.add([glow,energy,core]);paintPortalPulseTarget(s,energy,energy,{tone:'mint'});
   this.root.add([label,zone]);this.state=state;
  }
  tryUse(){

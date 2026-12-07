@@ -7,7 +7,7 @@ import {npcTravelOptions,npcTravelDestination} from '../js/world/npcTravel.js';
 import {worldWalkable} from '../js/world/chunkGeometry.js';
 import {openSettlementPortal,paintSettlementPortal,senderForSettlementArch,usesSettlementArch} from '../js/world/render/SettlementPortalArt.js';
 
-test('physical gold portals replace only the four capital NPC bodies; all eight services still have four routes',()=>{
+test('physical gold portals replace only the four capital NPC bodies; all eight services retain their approved routes',()=>{
  const senders=NPCS.filter(n=>n.roles.includes('teleporter'));
  assert.equal(senders.length,8);
  assert.deepEqual(senders.filter(n=>n.portalStructure).map(n=>n.townId).sort(),Object.values(CAPITAL_LOCATIONS).map(c=>c.townId).sort());
@@ -18,7 +18,7 @@ test('physical gold portals replace only the four capital NPC bodies; all eight 
   assert.ok(worldWalkable(c,n.x,n.y,15),n.id+' interaction anchor');
   const h={region:n.region,x:n.x,y:n.y,hp:100};
   const destinations=npcTravelOptions(h,n);
-  assert.equal(destinations.length,4,n.id);
+  assert.equal(destinations.length,n.portalStructure?(['forest','north'].includes(n.region)?5:6):(['forest','north'].includes(n.region)?3:4),n.id);
   for(const d of destinations)assert.ok(npcTravelDestination(h,n.id,d.id).ok,n.id);
  }
 });

@@ -1,5 +1,5 @@
 import {approvedDungeonPortalImage} from './ApprovedDungeonPortalArt.js';
-import {paintPortalMotion,paintSpritePortalMotion} from './PortalMotion.js';
+import {paintSpritePortalMotion} from './PortalMotion.js';
 
 // Decorative only. A cave shares the former gateway's ground anchor and uses
 // the same interaction point, depth, and streaming lifetime. Paint once per
@@ -187,10 +187,8 @@ export function paintDungeonEntrance(scene,region,{arena=false}={}){
 }
 
 // Keep the base image as the marker's first child for existing art readers.
-export function paintDungeonEntranceMotion(scene,owner,image,region,{arena=false}={}){
+export function paintDungeonEntranceMotion(scene,owner,image,region){
  const key=image?.getData?.('dungeonPortalSprite');
  if(typeof key==='string')return paintSpritePortalMotion(scene,owner,image,key);
- const ancient=region==='ancient',desert=region==='desert';
- return paintPortalMotion(scene,owner,{y:ancient?-36:-34,rx:ancient?22:desert?28:20,ry:ancient?29:27,
-  tone:arena?'violet':desert?'ember':region==='north'?'ice':'cyan'});
+ return paintSpritePortalMotion(scene,owner,image,'auralis-dungeon-cave-'+region,{originY:anchorY/height,tone:region==='north'?'ice':'cyan'});
 }
