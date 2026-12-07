@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
-const {startServer,launchOptions,openNpc,pickGroundDrop}=require('./browserHarness.cjs');
+const {startServer,launchOptions,openNpc}=require('./browserHarness.cjs');
 (async()=>{
  const server=await startServer();
  const browser=await chromium.launch({...launchOptions,args:[...launchOptions.args,'--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -33,7 +33,11 @@ const {startServer,launchOptions,openNpc,pickGroundDrop}=require('./browserHarne
    },{tier,quantity});
    assert.equal(drop.item.quantity,quantity);assert.equal(drop.delay,600000);
    await p.waitForFunction(id=>Auralis.game.scene.getScene('world').groundLoot.markers.has(id),drop.id);
-   await pickGroundDrop(p,drop.id);
+   // The synthetic boss setup skips walking the floor; open the nearby
+   // drop using the live loot controller, then use the real pickup button.
+   assert.ok(await p.evaluate(id=>Auralis.game.scene.getScene('world').groundLoot.open(id).ok,drop.id));
+   await p.locator(`[data-loot-id="${drop.id}"] [data-loot-action=pickup]`).tap();
+   const close=p.locator('.loot-panel [data-loot-action=close]');if(await close.isVisible())await close.tap();
    const count=await p.evaluate(id=>Auralis.game.scene.getScene('world').hero.inventory.find(x=>x.id===id)?.quantity,tier.part);
    assert.equal(count,quantity);
   }
@@ -58,7 +62,7 @@ const {startServer,launchOptions,openNpc,pickGroundDrop}=require('./browserHarne
    assert.match(await panel.locator('.npc-craft-source').innerText(),/15\s*%/);
    assert.match(await panel.locator('.npc-craft-source').innerText(),/5\s*%/);
    await panel.locator('[data-craft-create]').tap();
-   await panel.locator('[data-npc-trade-confirm]').tap();
+   await p.locator('[data-npc-trade-confirm]').tap();
    assert.match(await panel.locator('.npc-craft-feedback').innerText(),/Создано/);
   }
   const durable=await p.evaluate(tiers=>{
