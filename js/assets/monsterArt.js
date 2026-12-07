@@ -238,6 +238,7 @@ export function monsterArt(type,kind,descriptor={}){
  const baseArt=type==='forestWolf'?ACTOR_ART.forestWolf:MONSTER_ART[type]||null;
  // Arena aliases are generated per level, not individually painted boss IDs.
  // They retain their combat type and boss scaling but share its painted anatomy.
+ if(descriptor.id==='gala-ember-dragon'&&kind?.boss)return task10MonsterArt('desert-species-077')||baseArt;
  if(kind?.boss)return TASK10_OUTDOOR_BOSS_ART[artId]||TASK10_DUNGEON_BOSS_ART[artId]||BOSS_ART[artId]||(descriptor.bossType==='arena'?(task10MonsterArt(ARENA_PAINTED_SPECIES[type])||baseArt):null);
  return task10MonsterArt(descriptor.speciesId||descriptor.plannedSpeciesId||kind?.speciesId)||baseArt;
 }

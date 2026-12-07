@@ -23,6 +23,11 @@ export const DUNGEON_INTERIORS=Object.freeze({
 
 // Optional farming wings use separate palettes without altering any of the
 // existing story dungeon art keys or difficulty variants.
+export const GALA_INTERIORS=Object.freeze({
+ galaStone:kit('gala-stone','marble','heart','#4c4a59','#34313a','#c8b991','#736a73','#eaaa69'),
+ galaDeep:kit('gala-deep','ashlar','heart','#423950','#352d41','#ac9bbc','#715873','#dc9568'),
+ galaEmber:kit('gala-ember','obsidian','heart','#493639','#322b33','#bf9188','#83524c','#fca162')
+});
 export const VIPER_INTERIORS=Object.freeze({
  viperGreen:kit('viper-green','ashlar','venom','#344337','#2c352e','#a6c88b','#686f51','#83f69a'),
  viperYellow:kit('viper-yellow','sandstone','venom','#504632','#3f3629','#e3c18a','#856941','#ffde77'),

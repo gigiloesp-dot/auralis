@@ -71,6 +71,7 @@ export function monsterKind(descriptor){
   xp:descriptor.xp||Math.round((base.xp*downscale+delta*12)*(boss?3:1)),gold:descriptor.gold||Math.round((base.gold*downscale+delta)*(boss?7:1)),
   respawnMs:boss?(descriptor.respawnMs||2400000):Math.max(ORDINARY_RESPAWN_MS,Number.isFinite(descriptor.respawnMs)?descriptor.respawnMs:ORDINARY_RESPAWN_MS)};
  for(const key of ['encounter','leashRadius','abilityConfig','movementProfile','speed','projectileOriginHeight','bodyTint'])if(descriptor[key]!==undefined)kind[key]=descriptor[key];
+ if(descriptor.id==='gala-ember-dragon'&&Number.isFinite(descriptor.defense)){kind.defense=descriptor.defense;kind.magicDefense=Math.round(descriptor.defense*.75);}
  const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
  if(tuned.bossType==='mini'&&!descriptor.dungeonId)tuned.respawnMs=MINI_BOSS_RESPAWN_MS;
  if(descriptor.farmCatacomb===true){

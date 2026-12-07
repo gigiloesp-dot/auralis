@@ -1,3 +1,5 @@
+import {tripleGalaLoot} from '../dungeons/galaSanctum.js';
+import {rollGalaJewelryDrop} from '../loot/galaJewelryDrops.js';
 import {viperLoot} from '../dungeons/viperKeep.js';
 import {heroAttackRange,skillDamageTick,rollAttack} from '../combat/heroAttackRange.js';
 import {CANNONBALL_IRON,CANNONBALL_VISUAL_SCALE,drawIronCannonball} from '../characters/CannonballArt.js';
@@ -341,8 +343,8 @@ export class MonsterSystem{
    m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+monsterDeathDuration(m);
    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
-   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,m.kind.xp,{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep?3:1);
-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,this.content?.viperKeep?viperLoot(drops,m.kind.boss):drops,deathAt);this.onChange();
+   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,m.kind.xp*(this.content?.galaSanctum?3:1),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1);
+   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);this.scene.groundLoot?.dropMonster(m,this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops,deathAt);this.onChange();
   }
   return true;
  }

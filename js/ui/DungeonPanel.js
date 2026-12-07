@@ -1,3 +1,5 @@
+import {GALA_SANCTUM,GALA_MODES,galaKeyCount} from '../dungeons/galaSanctum.js';
+import {itemName} from '../equipment/items.js';
 import {CATACOMB_MINION_RESPAWN_MS,CATACOMB_BOSS_RESPAWN_MS} from '../dungeons/catacombData.js';
 import {VIPER_KEEP,VIPER_MODES,VIPER_RUN_LIMIT,viperRunsLeft} from '../dungeons/viperKeep.js';
 import {DUNGEONS,DIFFICULTIES,dungeonDefinition,canEnterDungeon} from '../dungeons/dungeonSystem.js';
@@ -19,7 +21,12 @@ const VIPER_TEXT={
  en:{left:'Entries left today',limit:'The three tiers share one limit. It resets at midnight Madrid time.',hint:'Clear the halls and defeat the serpent. Triple loot and bonus XP.',time:'Target: 20–25 min to clear the halls, then 10–15 min for the boss.',daily:'No entries left today.'},
  es:{left:'Entradas restantes hoy',limit:'Las tres versiones comparten el límite. Se renueva a medianoche, hora de Madrid.',hint:'Limpia los salones y derrota a la serpiente. Botín triple y experiencia adicional.',time:'Objetivo: 20–25 min para limpiar los salones y 10–15 min para el jefe.',daily:'No quedan entradas hoy.'}
 };
-const ENTRANCES=[...DUNGEONS,...CATACOMB_ENTRANCES,VIPER_KEEP];
+const GALA_TEXT={
+ ru:{hint:'Добыча и опыт ×3. Пеплогривый дракон может оставить особое кольцо или ожерелье.',price:'Вход расходует один ключ выбранного уровня. Уровень персонажа не ограничен.',time:'Ориентир: 15–20 мин до дракона, бой до 10 мин.',key:'Нет ключа для этой сложности.',storage:'Не удалось сохранить вход. Ключ остался в рюкзаке.'},
+ en:{hint:'Triple loot and XP. The Cindercrest Dragon may drop a special ring or necklace.',price:'One key of the selected tier is consumed per entry. There is no character level gate.',time:'Target: 15–20 min to reach the dragon, up to 10 min for the fight.',key:'You do not have a key for this tier.',storage:'Could not save your entry. The key is still in your bag.'},
+ es:{hint:'Botín y experiencia triples. El dragón puede soltar un anillo o collar especial.',price:'Cada entrada consume una llave del nivel elegido. No hay requisito de nivel de personaje.',time:'Objetivo: 15–20 min hasta el dragón y hasta 10 min de combate.',key:'No tienes una llave para este nivel.',storage:'No se pudo guardar la entrada. La llave sigue en tu bolsa.'}
+};
+const ENTRANCES=[...DUNGEONS,...CATACOMB_ENTRANCES,VIPER_KEEP,GALA_SANCTUM];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 export class DungeonPanel{
  constructor(scene){
@@ -57,7 +64,26 @@ export class DungeonPanel{
  show(){const d=this.nearest();if(!d)return;for(const name of ['inventoryPanel','characterPanel','skillsPanel','npcPanel','storagePanel','savePanel','mapPanel','travelPanel'])this.scene[name]?.close();this.scene.controls?.reset();this.selected=d.id;this.opened=true;this.button.hidden=true;this.root.hidden=false;this.render();}
  close(){this.opened=false;this.root.hidden=true;}
  render(message=''){
-  const farm=catacombDefinition(this.selected),d=farm||dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head,el('p',`${t.level}: ${d.level}`));
+  const farm=catacombDefinition(this.selected),d=farm||dungeonDefinition(this.selected),t=this.text;if(!d){this.close();return;}this.root.replaceChildren();const head=el('header');head.append(el('h2',dungeonName(d,this.language)));const close=el('button',t.close);close.type='button';close.onclick=()=>this.close();head.append(close);this.root.append(head);if(d!==GALA_SANCTUM)this.root.append(el('p',`${t.level}: ${d.level}`));
+  if(d===GALA_SANCTUM){
+   const ui=GALA_TEXT[this.language]||GALA_TEXT.ru,hero=this.scene.hero,choices=el('div','','dungeon-difficulties');
+   this.root.append(el('p',ui.hint),el('p',ui.time),el('p',ui.price));
+   let hasPass=false;
+   for(const mode of Object.values(GALA_MODES)){
+    const count=galaKeyCount(hero,mode.key),b=el('button',itemName({id:mode.key},this.language)+' ×'+count);
+    b.type='button';b.dataset.galaDifficulty=mode.id;b.style.color=mode.color;b.disabled=count<1;
+    hasPass ||= !b.disabled;
+    b.onclick=async()=>{
+     for(const choice of choices.children)choice.disabled=true;
+     const result=await this.scene.withWorldLoading(d.region,()=>this.scene.enterDungeon?.(d.id,mode.id));
+     if(result?.ok===false){this.render(ui[result.reason]||t[result.reason==='level'?'levelError':result.reason]||t.invalid);return;}
+     this.close();
+    };
+    choices.append(b);
+   }
+   const status=el('p',message||(!hasPass?ui.key:''),'dungeon-status');status.setAttribute('role','status');
+   this.root.append(choices,status);return;
+  }
   if(d===VIPER_KEEP){
    const ui=VIPER_TEXT[this.language]||VIPER_TEXT.ru,hero=this.scene.hero,left=viperRunsLeft(hero),choices=el('div','','dungeon-difficulties');
    this.root.append(el('p',ui.hint),el('p',ui.time),el('p',ui.left+': '+left+'/'+VIPER_RUN_LIMIT),el('p',ui.limit));

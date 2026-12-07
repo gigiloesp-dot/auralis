@@ -302,10 +302,10 @@ export class ChunkWorld{
     label.catacombPortalNames=labels;b.add(label);
     objects.push(b);continue;
    }
-   if(marker.id==='viper-keep'){
+   if(marker.id==='viper-keep'||marker.id==='gala-sanctum'){
     // The keep facade already paints the door. Only its wayfinding label is additional.
-    b.setDepth(surfaceDepth(c,marker.x,marker.y)+100).setData('viperKeepEntrance',marker.id);
-    b.add(worldLabel(s,0,-103,named(marker,s.language)+' · 35+', {color:'#f9e9bd',stroke:'#18232d'}));
+    b.setDepth(surfaceDepth(c,marker.x,marker.y)+100).setData(marker.id==='viper-keep'?'viperKeepEntrance':'galaEntrance',marker.id);
+    b.add(worldLabel(s,0,-103,named(marker,s.language)+(marker.id==='viper-keep'?' · 35+':''), {color:'#f9e9bd',stroke:'#18232d'}));
     const door=s.add.zone(0,-39,70,102).setInteractive({useHandCursor:true});
     door.on('pointerdown',(_pointer,_x,_y,event)=>{
      if(s.hero.hp<=0||s.panelsOpen?.()||s.dungeonPanel?.nearest()?.id!==marker.id)return;

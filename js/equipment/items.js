@@ -6,6 +6,7 @@ import {MONSTER_MATERIALS} from './monsterMaterials.js';
 import {ENDGAME_MATERIALS} from './endgameMaterials.js';
 import {QUEST_MATERIALS} from './questMaterials.js';
 import {GALA_KEY_ITEMS} from './galaKeys.js';
+import {GALA_JEWELRY_ITEMS,GALA_JEWELRY_EFFECTS} from './galaJewelry.js';
 import {CRAFTING_MATERIALS} from './craftingMaterials.js';
 import {localizedItemName} from '../i18n/entityNames.js';
 import {GENERATED_ITEMS} from './catalog.js';
@@ -35,7 +36,9 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
  ...REFINEMENT_SCROLL_ITEMS,
  ...VIP_REFINEMENT_ITEMS
 });
-export const itemDefinition=item=>(Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:null);
+// Dungeon exclusives can be owned, equipped and saved, but never enter the
+// catalogue enumerated by merchants and crafting.
+export const itemDefinition=item=>Object.hasOwn(ITEM_DEFS,item?.id)?ITEM_DEFS[item.id]:Object.hasOwn(GALA_JEWELRY_ITEMS,item?.id)?GALA_JEWELRY_ITEMS[item.id]:null;
 export const isRetiredHeadgear=item=>itemDefinition(item)?.slot==='helmet';
 // Keep old ownership only in save metadata; legacy helmets no longer appear
 // as inventory items or equipment, even when there is backpack space.
@@ -87,7 +90,7 @@ const rounded=n=>Math.round(n*10000)/10000;
 export function equipmentItemStats(item,heroOrClass){
  const def=itemDefinition(item),base={...ZERO_STATS};
  if(!def?.slot||def.slot==='helmet')return base;
- if(isJewelry(def.slot))return {...base,attack:def.attack||0};
+ if(isJewelry(def.slot))return {...base,attack:def.attack||0,...GALA_JEWELRY_EFFECTS[def.galaJewelryEffect]};
  const weapon=def.slot==='weapon',requested=typeof heroOrClass==='string'?heroOrClass:heroOrClass?.classId;
  const classId=def.allowedClasses?.length&&!def.allowedClasses.includes(requested)?def.allowedClasses[0]:requested;
  const rarity=equipmentRarity(item),power=gearPowerMultiplier(rarity,def),protection=DEFENSE_PROFILE[classId]??1;
