@@ -1,3 +1,4 @@
+import {paintStillSurface} from './render/WaterSurfaceDetail.js';
 import {TROY_FIELDS_NAMES} from './npcTravelData.js';
 import {cityPaths} from './climateRoads.js';
 import {climateAt,climateLabels,paintClimate,lavaPool,protectedTerrain} from './climate.js';
@@ -68,7 +69,7 @@ export function paintBiomes(graphics,content,chunk){
   if(z.x+z.rx<chunk.x||z.y+z.ry<chunk.y||z.x-z.rx>chunk.x+chunk.width||z.y-z.ry>chunk.y+chunk.height)continue;
   const x=z.x-chunk.x,y=z.y-chunk.y;
   graphics.fillStyle(z.color,.87).fillEllipse(x,y,z.rx*2,z.ry*2);
-  if(z.type==='oasis')paintOasisPool(graphics,z,x,y);
+  if(z.type==='oasis')paintOasisPool(graphics,z,chunk);
   else if(z.type==='dunes'){for(let i=0;i<6;i++)graphics.fillStyle(i%2?0xf0d49a:0xa88551,.18).fillEllipse(x-z.rx*.3+i*z.rx*.13,y-z.ry*.2+i*z.ry*.08,z.rx*(1.5-i*.13),z.ry*(.9-i*.08));}
   else if(z.type==='hills'){
    // Nested contour shading suggests a low, traversable ridge; it has no hidden wall.
@@ -88,14 +89,20 @@ export function paintLavaPools(graphics,content,chunk){
  if(content.climateRevision&&content.id==='north')for(let cy=Math.floor(chunk.y/420)-1;cy<=Math.ceil((chunk.y+chunk.height)/420);cy++)for(let cx=Math.floor(chunk.x/420)-1;cx<=Math.ceil((chunk.x+chunk.width)/420);cx++){const p=lavaPool(content,cx,cy);if(!p||protectedTerrain(content,p.x,p.y,content.terrainRoads||content.roads))continue;graphics.fillStyle(0xb9471b,.45).fillEllipse(p.x-chunk.x,p.y-chunk.y,p.rx*2+18,p.ry*2+18);graphics.fillStyle(0xf57422).fillEllipse(p.x-chunk.x,p.y-chunk.y,p.rx*2,p.ry*2);graphics.fillStyle(0xffd368,.75).fillEllipse(p.x-chunk.x-10,p.y-chunk.y-6,p.rx*1.15,p.ry*.8);}
 }
 
-function paintOasisPool(graphics,z,x,y){
- graphics.fillStyle(0x4eacb0,.85).fillEllipse(x+z.rx*.55,y-z.ry*.4,z.rx*.42,z.ry*.35);
- graphics.fillStyle(0xb6d3bb,.3).fillEllipse(x+z.rx*.53,y-z.ry*.41,z.rx*.32,z.ry*.23);
+function paintOasisPool(graphics,z,chunk){
+ const x=z.x+z.rx*.55,y=z.y-z.ry*.4,rx=z.rx*.21,ry=z.ry*.175,px=x-chunk.x,py=y-chunk.y;
+ graphics.fillStyle(0x739674,.42).fillEllipse(px,py,rx*2.15,ry*2.15);
+ graphics.fillStyle(0x57ae98,.96).fillEllipse(px,py,rx*2,ry*2);
+ for(let i=1;i<9;i++){
+  const width=1-i*.045,shift=i*.016;
+  graphics.fillStyle(i<4?0x459997:0x257780,.42).fillEllipse(px-rx*shift,py+ry*shift,2*rx*width,2*ry*width);
+ }
+ paintStillSurface(graphics,chunk,{x,y,rx,ry,tone:'desert',contains:(a,b)=>((a-x)/(rx-3))**2+((b-y)/(ry-3))**2<1});
 }
 export function paintOasisPools(graphics,content,chunk){
  if(content.id!=='desert'||content.dungeon)return;
  for(const z of biomeZones(content)){
   if(z.type!=='oasis'||z.x+z.rx<chunk.x||z.y+z.ry<chunk.y||z.x-z.rx>chunk.x+chunk.width||z.y-z.ry>chunk.y+chunk.height)continue;
-  paintOasisPool(graphics,z,z.x-chunk.x,z.y-chunk.y);
+  paintOasisPool(graphics,z,chunk);
  }
 }

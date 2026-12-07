@@ -51,33 +51,26 @@ const TILE=Object.freeze({
  marble:[67,56,'brick'],bands:[86,32,'brick'],basalt:[48,42,'shard'],geode:[75,65,'shard'],
  bricks:[36,27,'brick'],sand:[96,59,'ripple'],polished:[69,69,'diamond'],sandstone:[82,45,'brick'],obsidian:[63,63,'diamond']
 });
-function tile(ctx,x,y,w,h,kind,t,i,j){
- const a=hash(i,j,7),b=hash(i,j,8),top=color(t.light,.055+a*.13),base=color(a<.53?t.wall:t.trim,.13+a*.27);
- const pts=kind==='diamond'?[[x+w/2,y+1],[x+w-1,y+h/2],[x+w/2,y+h-1],[x+1,y+h/2]]:
-  kind==='organic'||kind==='shard'?[[x+2,y+h*.18],[x+w*(.18+a*.18),y+1],[x+w-4,y+h*.1],[x+w-2,y+h*(.6+b*.18)],[x+w*.78,y+h-2],[x+w*.16,y+h-1],[x+2,y+h*.69]]:
-  [[x+2,y+1],[x+w-2,y+1],[x+w-2,y+h-2],[x+2,y+h-2]];
- fill(ctx,pts,base);stroke(ctx,pts.slice(0,3),top,1);
- if(kind==='shard'){
-  const cx=x+w*(.4+a*.25),cy=y+h*(.35+b*.22);
-  fill(ctx,[pts[1],pts[2],[cx,cy],pts[0]],color(t.light,.045+b*.10));
-  stroke(ctx,[[x+w*.17,y+h*.2],[cx,cy],[x+w*.7,y+h*.43],pts[4]],color(t.light,.11+a*.13),1);
- }else if(kind==='ripple'){
-  for(let k=0;k<4;k++){const y0=y+h*.25+k*h*.15;stroke(ctx,[[x+w*.16,y0+3],[x+w*.42,y0],[x+w*.69,y0-2],[x+w*.87,y0+2]],color(t.light,.08+a*.08),1.2);}
- }else if(kind==='board'){
-  stroke(ctx,[[x+6,y+h*.53],[x+w*.48,y+h*.41],[x+w-7,y+h*.58]],color(t.light,.13),1);
-  ellipse(ctx,x+w*.79,y+h/2,1.3,1.3,color(t.light,.25));
- }else if(kind==='diamond'){
-  const cx=x+w/2,cy=y+h/2;fill(ctx,[[cx,y+4],[cx+w*.32,cy],[cx,cy+h*.21],[cx-w*.32,cy]],color(t.light,.05+a*.14));
-  if(a>.72)stroke(ctx,[[cx-5,cy+4],[cx+6,cy-5]],color(t.aura,.38),1.3);
- }else if(a>.46){
-  const u=x+w*.43,v=y+h*.59;stroke(ctx,[[u-11,v+6],[u-2,v],[u+11,v-1]],color(t.light,.12),1.35);
- }
-}
 function material(ctx,c,t){
  const [w,h,kind]=TILE[t.material];
  rect(ctx,c.x,c.y,c.width,c.height,t.ground);
- for(let j=Math.floor(c.y/h)-1;j<=Math.ceil((c.y+c.height)/h);j++)for(let i=Math.floor(c.x/w)-1;i<=Math.ceil((c.x+c.width)/w);i++){
-  tile(ctx,i*w+(j%2?w*.5:0),j*h,w,h,kind,t,i,j);
+ const loose=kind==='organic'||kind==='shard'||kind==='ripple';
+ for(let j=Math.floor(c.y/h)-2;j<=Math.ceil((c.y+c.height)/h)+1;j++)for(let i=Math.floor(c.x/w)-2;i<=Math.ceil((c.x+c.width)/w)+1;i++){
+  const a=hash(i,j,7),b=hash(i,j,8),q=hash(i,j,28);
+  const x=i*w+(a-.5)*w*1.16,y=j*h+(b-.5)*h*1.18,d=w*(.46+q*.5),e=h*(.38+a*.45);
+  const a0=[x-d*.75,y-e*.19],a1=[x-d*.26,y-e*.68],a2=[x+d*.32,y-e*.58],a3=[x+d*.80,y-e*.26],
+   a4=[x+d*.55,y+e*.26],a5=[x-d*.21,y+e*.57],fold=[x+d*(a-.5)*.49,y+e*(.11-b*.55)];
+  const grain=loose?.34:.24;
+  fill(ctx,[a0,a1,a2,a3,a4,a5],color(q>.53?t.wall:t.trim,grain+q*.19));
+  fill(ctx,[a1,a2,a3,fold],color(t.light,.034+b*.12));
+  if(q>.37)fill(ctx,[a0,fold,a3,a4,a5],color('#15101a',.11+q*.10));
+  if(q>.57)stroke(ctx,[a1,fold,a4],color(t.light,loose?.19:.14),1.25);
+  if(kind==='ripple'){
+   const v=y+e*.18;
+   stroke(ctx,[[x-d*.5,v+2],[x-d*.2,v-3],[x+d*.18,v-5],[x+d*.58,v-2]],color(t.light,.15),1);
+  }else if(kind==='shard'&&q>.84){
+   fill(ctx,[[x-5,y+3],[x+5,y-9],[x+9,y+1],[x+3,y+8]],color(t.aura,.24));
+  }
  }
  // Globally anchored grain: no repeated 512-unit tile and no seams at chunks.
  for(let j=Math.floor(c.y/13)-1;j<=Math.ceil((c.y+c.height)/13);j++)for(let i=Math.floor(c.x/13)-1;i<=Math.ceil((c.x+c.width)/13);i++){
@@ -85,23 +78,20 @@ function material(ctx,c,t){
   rect(ctx,x,y,.75+n*1.65,n+.75,color(n>.77?t.light:'#131019',.12+n*.14));
  }
 }
-function masonryEdge(ctx,e,t){
- const [x,y,u,v,nx,ny]=e,dx=u===x?0:1,dy=v===y?0:1,length=u-x+v-y,origin=dx?x:y,back=nx<0||ny<0,step=t.material==='ice'||t.material==='geode'?42:32;
- const p=(s,d)=>[x+dx*s+nx*d,y+dy*s+ny*d];
- // Tall far-side facets, low broken near-side curbs. Everything is baked below
- // sprites; facade paint never becomes a wall, LOS blocker, or prop occluder.
- const w=back?37:16,h=back?17:8;
- fill(ctx,[p(0,-2),p(length,-2),p(length,w+19),p(0,w+19)],color(t.wall,.35));
+function bedrockEdge(ctx,e,t){
+ const [x,y,u,v,nx,ny]=e,dx=u===x?0:1,dy=v===y?0:1,length=u-x+v-y,back=nx<0||ny<0,step=64;
+ const origin=dx?x:y,p=(s,d)=>[x+dx*s+nx*d,y+dy*s+ny*d],band=back?33:12;
+ const gradient=ctx.createLinearGradient(x,y,x+nx*(band+25),y+ny*(band+25));
+ gradient.addColorStop(0,color(t.wall,.72));gradient.addColorStop(.58,color(t.wall,.32));gradient.addColorStop(1,color(t.wall,0));
+ fill(ctx,[p(0,0),p(length,0),p(length,band+25),p(0,band+25)],gradient);
  for(let grid=Math.floor(origin/step);grid*step<origin+length;grid++){
-  const a=Math.max(0,grid*step-origin),b=Math.min(length,(grid+1)*step-origin);
-  const k=hash(grid,nx?x:y,ny+3),d=w+4+k*(back?15:5),mid=(a+b)*.5;
-  fill(ctx,[p(a,0),p(b,0),p(b,h+k*7),p(mid,h+4+k*5),p(a,h+k*6)],color('#11101a',.67));
-  fill(ctx,[p(a,h+k*6),p(mid,h+4+k*5),p(b,h+k*7),p(b-1,d-8),p(mid,d+4),p(a+1,d-4)],color(t.wall,.93));
-  stroke(ctx,[p(a+1,d-4),p(mid,d+4),p(b-1,d-8)],color(t.light,.30+k*.16),1.3);
-  if(back&&k>.56&&b-a>15){
-   stroke(ctx,[p(mid+3,h+3),p(mid-3,h+9),p(mid+5,d-3)],color(t.light,.22),1.2);
-   if(t.motif==='frost'||t.motif==='heart'||t.motif==='mine')fill(ctx,[p(mid-6,h+7),p(mid+1,d+6),p(mid+8,h+9)],color(t.aura,.40));
-  }
+  const a=Math.max(0,grid*step-origin),b=Math.min(length,(grid+1)*step-origin),m=(a+b)*.5;
+  const n=hash(grid,nx?x:y,37),k=hash(grid,nx?x:y,40),d=band*(.68+n*.61);
+  if(b-a<8)continue;
+  const crown=p(m+(k-.5)*(b-a)*.53,d),tip=p(m-(k-.5)*(b-a)*.29,d*.32);
+  fill(ctx,[p(a,0),p(b,d*.23),p(b-3,d*.58),crown,tip,p(a+3,d*.49)],color(t.wall,.40+n*.21));
+  stroke(ctx,[p(a+3,d*.49),crown,p(b-3,d*.58)],color(t.light,.10+n*.15),1.2);
+  if(back&&n>.66)stroke(ctx,[crown,tip,p(b-5,4)],color('#0c0b10',.62),1.7);
  }
 }
 function wearEdge(ctx,e,t){
@@ -348,7 +338,7 @@ export function paintDungeonInterior(ctx,content,chunk){
   const a=u-x+v-y,n=Math.ceil(a/81);
   for(let i=0;i<=n;i++){const f=n?i/n:0;circleLight(ctx,x+(u-x)*f,y+(v-y)*f,80,t.wall,.24);}
  }
- for(const e of envelope)masonryEdge(ctx,e,t);
+ for(const e of envelope)bedrockEdge(ctx,e,t);
  ctx.save();ctx.beginPath();
  for(const r of rects)if(hits(chunk,r.x,r.y,r.width,r.height))ctx.rect(r.x,r.y,r.width,r.height);
  ctx.clip();material(ctx,chunk,t);

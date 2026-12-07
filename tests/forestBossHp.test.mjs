@@ -2,19 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {monsterKind} from '../js/monsters/monsters.js';
 import {getRegionContent} from '../js/world/regionContent.js';
+import {DUNGEONS,createDungeonContent} from '../js/dungeons/dungeonData.js';
+import {generateArenaContent} from '../js/world/arena.js';
+import {restoredLivingHp} from '../js/monsters/health.js';
 
-test('forest overworld minibosses and world bosses receive only a 35% HP reduction',()=>{
+test('forest boss HP alone drops by 60% from the previous live value at levels 10–25 inclusive',()=>{
  const forest=getRegionContent('forest');
- const prior={ 'forest-mini-0':7500,'forest-mini-1':6900,'forest-mini-2':13690,'forest-mini-3':19860,'forest-world-4':40850,'forest-world-5':57820 };
- assert.equal(forest.bosses.length,Object.keys(prior).length);
+ let affected=0;
  for(const d of forest.bosses){
-  const before=monsterKind({...d,dungeonId:'balance-test'});
-  assert.equal(before.hp,prior[d.id]);
-  assert.deepEqual(monsterKind(d),{...before,hp:Math.round(before.hp*.65)},d.id);
+  // Non-forest host isolates the new level reduction without removing the
+  // pre-existing overworld Forest reduction.
+  const before=monsterKind(d,'north'),now=monsterKind(d);
+  const target=d.level>=10&&d.level<=25;
+  assert.deepEqual(now,{...before,hp:target?Math.round(before.hp*.40):before.hp},d.id);
+  if(target)affected++;
  }
- for(const r of ['north','ancient','desert'])
-  for(const d of getRegionContent(r).bosses)assert.deepEqual(monsterKind(d),monsterKind({...d,dungeonId:'balance-test'}),d.id);
- for(const d of forest.camps.flatMap(c=>c.spawns))assert.deepEqual(monsterKind(d),monsterKind({...d,dungeonId:'balance-test'}),d.id);
- const sample={region:'forest',type:'forestWolf',level:4};
- for(const bossType of ['arena','dungeon'])assert.deepEqual(monsterKind({...sample,bossType}),monsterKind({...sample,bossType,dungeonId:'balance-test'}));
+ assert.ok(affected>0);
+ for(const child of DUNGEONS)for(const mode of ['easy','medium','hard']){
+  const content=createDungeonContent(child.id,mode);
+  for(const d of content.bosses){
+   const before=monsterKind(d,'north'),actual=monsterKind(d,content.region);
+   assert.deepEqual(actual,{...before,hp:content.region==='forest'&&d.level>=10&&d.level<=25?Math.round(before.hp*.40):before.hp},d.id+' '+mode);
+  }
+  for(const d of content.camps.flatMap(c=>c.spawns))assert.deepEqual(monsterKind(d,content.region),monsterKind(d,'north'),d.id);
+ }
+ for(const level of [9,10,20,25,26,56]){
+  const content=generateArenaContent({level}),[boss]=content.bosses;
+  const before=monsterKind(boss,'north');
+  assert.deepEqual(monsterKind(boss,content.region),{...before,hp:level>=10&&level<=25?Math.round(before.hp*.40):before.hp});
+ }
+ for(const mode of ['easy','medium','hard']){
+  const c=createDungeonContent('viper-keep',mode),[d]=c.bosses;
+  assert.deepEqual(monsterKind(d,c.region),monsterKind(d,'north'));
+ }
+});
+
+test('saved wounded early boss keeps the same health percentage and death state is not reset',()=>{
+ const content=createDungeonContent('dungeon3','hard'),[d]=content.bosses;
+ const before=monsterKind(d,'north'),after=monsterKind(d,content.region);
+ assert.ok(after.hp<before.hp);
+ assert.equal(restoredLivingHp({hp:before.hp/2,maxHp:before.hp,healthAt:1000,recoverAfter:6000},after.hp,6000),after.hp/2);
 });

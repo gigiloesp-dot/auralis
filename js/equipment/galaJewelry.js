@@ -1,5 +1,6 @@
 import {ARMOR_TIERS,GENERATED_ITEMS} from './catalog.js';
 import {GALA_KEY_TIERS} from './galaKeys.js';
+import {ordinaryJewelryType,SPECIAL_AFFIX_CHANCE} from './rarity.js';
 
 export const GALA_JEWELRY_SLOTS=Object.freeze(['ring','amulet']);
 export const GALA_JEWELRY_EFFECTS=Object.freeze({
@@ -39,7 +40,8 @@ export const GALA_JEWELRY_ITEMS=Object.freeze(Object.fromEntries(GALA_KEY_TIERS.
  }));
 })));
 
+const ordinaryEffects=Object.freeze({attack:'attacking',defense:'guarding',speed:'swift',plain:'plain'});
 export function rollGalaJewelryEffect(value){
- const ordinary=['attacking','guarding','swift'];
- return value<.70?ordinary[Math.min(2,Math.max(0,Math.floor(value/.70*3)))]:value<.85?'draining':'sundering';
+ const ordinary=1-SPECIAL_AFFIX_CHANCE;
+ return value<ordinary?ordinaryEffects[ordinaryJewelryType(value/ordinary)]:value<.85?'draining':'sundering';
 }

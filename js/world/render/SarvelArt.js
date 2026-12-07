@@ -1,6 +1,7 @@
+import {paintStillSurface} from './WaterSurfaceDetail.js';
 import {capitalSpriteKey} from '../../assets/capitalSpriteArt.js';
 import {projectSurface} from '../surface.js';
-import {SARVEL_CISTERNS,sarvelPoint,sarvelWaterPolygons} from '../sarvelTown.js';
+import {SARVEL_CISTERNS,sarvelPoint,sarvelRippleBasins,sarvelWaterPolygons} from '../sarvelTown.js';
 
 const TAU=Math.PI*2;
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
@@ -51,21 +52,7 @@ export function paintSarvelWater(g,content,chunk){
   trace([a,b],5,i%3===0?0xaf8b5e:0xd9b98a,.92);
   trace([a,b],1.3,0xffe6b5,.9);
  }
- for(let i=0;i<176;i++){
-  const angle=i*2.39996323,ratio=Math.sqrt(hash(i,17))*.91,x=-116+Math.cos(angle)*198*ratio,y=-294+Math.sin(angle)*229*ratio;
-  const w=4+hash(i,8)*17,h=hash(i,19)*7-3;
-  const l=hash(i,3);
-  trace([at(x-w,y),at(x-w*.27,y+h),at(x+w*.35,y+h-l*3),at(x+w,y+2-l*4)],i%4===0?1.8:1,i%3?0xabffe0:0x175c65,.17+hash(i,1)*.39);
-  if(i%11===0){const v=at(x,y);g.fillStyle(0x67d3a0,.7).fillEllipse(v.x,v.y,8,7);}
- }
- for(let i=0;i<50;i++){
-  const a=95+i*7.9,b=-274+(hash(i,10)-.5)*50,l=4+hash(i,73)*8;
-  trace([at(a-l,b+2),at(a,b-3),at(a+l,b+2)],1,0x90ffd8,.18+hash(i,37)*.3);
- }
- for(let i=0;i<26;i++){
-  const a=-146+(hash(i,55)-.5)*42,b=-64+i*10.8;
-  trace([at(a-8,b+2),at(a,b-4),at(a+8,b)],1.3,0x90ffd8,.16+hash(i,67)*.32);
- }
+ for(const basin of sarvelRippleBasins(content))paintStillSurface(g,chunk,{...basin,tone:'desert',detail:1.26});
 }
 function gradient(c,a,b,colors){
  const g=c.createLinearGradient(a.x,a.y,b.x,b.y);

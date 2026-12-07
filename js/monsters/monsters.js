@@ -58,7 +58,7 @@ export const encounterHpFactor = (boss,level) => boss?10:level>=10?3:1;
 export const encounterAttackFactor = boss => boss?3:1;
 export const applyEncounterBalance = kind => ({...kind,hp:kind.hp*encounterHpFactor(kind.boss,kind.level),attack:kind.attack*encounterAttackFactor(kind.boss)});
 
-export function monsterKind(descriptor){
+export function monsterKind(descriptor,homeRegion=descriptor.region){
  const base=MONSTER_TYPES[descriptor.type]||MONSTER_TYPES.forestWolf;
  const level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.floor(descriptor.level||base.level)));
  const delta=Math.max(0,level-base.level),downscale=Math.min(1,(level+5)/(base.level+5)),boss=!!descriptor.bossType||base.boss;
@@ -91,5 +91,7 @@ export function monsterKind(descriptor){
   balanced.attack=Math.round(balanced.attack*.65);
  }
  if(descriptor.region==='forest'&&!descriptor.dungeonId&&(descriptor.bossType==='mini'||descriptor.bossType==='world')) balanced.hp=Math.round(balanced.hp*.65);
+ // A dungeon descriptor stores its instance ID, so use the host map for this adjustment.
+ if(homeRegion==='forest'&&balanced.boss&&level>=10&&level<=25)balanced.hp=Math.max(1,Math.round(balanced.hp*.40));
  return balanced;
 }

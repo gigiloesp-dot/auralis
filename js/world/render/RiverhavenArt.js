@@ -1,3 +1,4 @@
+import {paintStillSurface} from './WaterSurfaceDetail.js';
 import {project} from '../projection.js';
 import {CITADEL as A,citadelFor} from '../riverhavenCitadel.js';
 import {paintReferenceBridge} from './ReferenceBridgeArt.js';
@@ -18,9 +19,21 @@ export function paintCitadelWater(g,content,chunk){
  const polygon=(rx,ry)=>[[-rx,-ry*.84],[-rx*.84,-ry],[rx*.84,-ry],[rx,-ry*.84],[rx,ry*.84],[rx*.84,ry],[-rx*.84,ry],[-rx,ry*.84]].map(([u,v])=>at(u,v));
  fill(g,polygon(A.outerX+12,A.outerY+12),0x526755,.76);
  fill(g,polygon(A.outerX,A.outerY),0x326963);
- fill(g,polygon(A.outerX-7,A.outerY-7),0x45827a);
- fill(g,polygon(A.outerX-18,A.outerY-17),0x2d6466);
- fill(g,polygon(A.outerX-34,A.outerY-33),0x254e59);
+ for(let i=1;i<=9;i++){
+  const inset=i*4;
+  fill(g,polygon(A.outerX-inset,A.outerY-inset),i<3?0x5c9884:i<7?0x296369:0x254e59,.46);
+ }
+ const wet=(u,v)=>Math.abs(u)<A.outerX-5&&Math.abs(v)<A.outerY-6&&Math.abs(u)/A.outerX+Math.abs(v)/A.outerY<1.835
+   &&(u<A.left-17||u>A.right+17||v<A.top-17||v>A.bottom+17);
+ paintStillSurface(g,chunk,{x:c.x,y:c.y,rx:A.outerX,ry:A.outerY,contains:(x,y)=>wet(x-c.x,y-c.y)});
+ // Eroded foundations and their diffuse, broken reflections follow the
+ // perimeter, while the land and bridge continue to occlude the water.
+ for(const side of [-1,1])for(let i=0;i<42;i++){
+  const x=-A.right+i*A.right/21,y=side*(A.bottom+23),h=10+hash(i,side,32)*31;
+  const p=[at(x-9,y),at(x+10,y),at(x+13,y+side*h),at(x-3,y+side*(h*.8))];
+  fill(g,p,0x243b3b,.19+hash(i,side,19)*.13);
+  if(i%3===0)line(g,[at(x-7,y+side*11),at(x-1,y+side*13),at(x+7,y+side*14)],.86,0xd4e7bb,.20);
+ }
  // The inner shore is edged in dark layered stone, like a low foundation.
  g.fillStyle(0x415b4c).fillRect(c.x+A.left-13-chunk.x,c.y+A.top-13-chunk.y,A.right-A.left+26,A.bottom-A.top+26);
  g.fillStyle(0x7d7b62).fillRect(c.x+A.left-chunk.x,c.y+A.top-chunk.y,A.right-A.left,A.bottom-A.top);
@@ -47,15 +60,7 @@ export function paintCitadelWater(g,content,chunk){
   }
   line(g,pts([[-.92,.65],[-.46,.75],[.48,.76],[.91,.54]]),1,0xa5d4c2,.52);
  }
- const l=Math.max(-A.outerX,chunk.x-c.x-32),r=Math.min(A.outerX,chunk.x+chunk.width-c.x+32),t=Math.max(-A.outerY,chunk.y-c.y-24),b=Math.min(A.outerY,chunk.y+chunk.height-c.y+24);
- const water=(u,v)=>Math.abs(u)<A.outerX-6&&Math.abs(v)<A.outerY-7&&Math.abs(u)/A.outerX+Math.abs(v)/A.outerY<1.78&&(u<A.left-17||u>A.right+17||v<A.top-17||v>A.bottom+17);
- for(let j=Math.floor(t/12);j<=Math.floor(b/12);j++)for(let i=Math.floor(l/30);i<=Math.floor(r/30);i++){
-  const u=i*30+hash(i,j)*18,v=j*12+hash(i,j,7)*11,w=5+hash(i,j,2)*19;
-  if(!water(u-w,v)||!water(u+w,v))continue;
-  const col=(i+j)%3===0?0xc0ebe1:(i+j)%2?0x73c1b5:0x183f4e;
-  line(g,[at(u-w,v+.9),at(u-w*.37,v-1),at(u+w*.61,v+.9),at(u+w,v)],1.5,col,.20+hash(j,i,3)*.33);
-  if((i+j)%7===0)line(g,[at(u-w*.43,v+3),at(u+w*.48,v+3.1)],.85,0xf2fbe1,.53);
- }
+
 }
 export function paintCitadelFloors(scene,content,chunk,key,textureKeys=[]){
  const c=citadelFor(content);

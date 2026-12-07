@@ -8,7 +8,7 @@ import {worldWalkable} from '../js/world/chunkGeometry.js';
 import {generateArenaContent} from '../js/world/arena.js';
 import {createCharacter} from '../js/characters/Character.js';
 const cases=[...DUNGEONS.map(d=>createDungeonContent(d.id)),...['viper-keep','gala-sanctum'].map(id=>createDungeonContent(id)),...CATACOMBS.flatMap(d=>Array.from({length:5},(_,i)=>createCatacombContent(d.id,i+1)))];
-test('all cavern families have physical stair courses on walkable paths with stable height and inverse projection',()=>{
+test('all cavern families have physical hills and crossings on walkable paths with stable height and inverse projection',()=>{
  for(const content of cases){
   const courses=dungeonReliefPlan(content);assert.ok(courses.length>=2,content.id);
   for(const p of courses){
@@ -21,7 +21,7 @@ test('all cavern families have physical stair courses on walkable paths with sta
     const x=foot.x+p.ux*p.half*i/12,y=foot.y+p.uy*p.half*i/12;
     assert.ok(worldWalkable(content,x,y,12),content.id);
     const v=projectSurface(x,y,content),r=unprojectSurface(v.x,v.y,content);
-    assert.ok(Math.hypot(r.x-x,r.y-y)<2.1,content.id+' inverse at stair');
+    assert.ok(Math.hypot(r.x-x,r.y-y)<2.1,content.id+' inverse on raised course');
    }
    const chunk={x:Math.floor(p.cx/512)*512,y:Math.floor(p.cy/512)*512,width:512,height:512};
    assert.ok(chunkHasRelief(content,chunk),content.id);

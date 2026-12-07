@@ -23,7 +23,11 @@ const RETURN_SCROLL_TEXT={
  es:{type:'Consumible',destination:'Destino',success:'Regreso: ',rules:'De un solo uso. Funciona en el mundo abierto fuera de combate.',use:'Usar',combat:'No puedes usar un pergamino de regreso en combate.',blocked:'No puedes regresar a este poblado ahora.',invalid:'No puedes usar este pergamino aquí.',instance:'Sal primero de la mazmorra o de la arena.'}
 };
 const GOLD_LABEL={ru:'Золото',en:'Gold',es:'Oro'};
-const PAID_ROWS_PER_PAGE=5,BAG_PAGES=1+Math.ceil(BAG_EXTRA_ROWS/PAID_ROWS_PER_PAGE);
+// The grid now has two larger rows per leaf. Only presentation changes:
+// the actual inventory indices and ten-slot purchase steps remain fixed.
+const BAG_ROWS_PER_PAGE=2,BAG_SLOTS_PER_PAGE=BAG_ROWS_PER_PAGE*BAG_ROW_SLOTS;
+const FREE_BAG_PAGES=Math.ceil(INVENTORY_CAPACITY/BAG_SLOTS_PER_PAGE);
+const BAG_PAGES=FREE_BAG_PAGES+Math.ceil(BAG_EXTRA_ROWS/BAG_ROWS_PER_PAGE);
 const SORT_MODES=['type','rarity','level'];
 const rarityRank={common:0,uncommon:1,rare:2,epic:3,legendary:4};
 // Return the same item objects in a stable order; sorting never merges stacks.
@@ -238,7 +242,7 @@ export class InventoryPanel{
   const prev=btn('‹',()=>this.turnBagPage(-1),'bag-page-arrow'),next=btn('›',()=>this.turnBagPage(1),'bag-page-arrow');
   prev.setAttribute('aria-label',t.prev);next.setAttribute('aria-label',t.next);prev.dataset.bagTurn='previous';next.dataset.bagTurn='next';
   prev.disabled=this.bagPage===0;next.disabled=this.bagPage===BAG_PAGES-1;
-  const position=el('div',undefined,'bag-page-label');position.append(el('strong',this.bagPage?t.extra:t.first),el('small',t.page+' '+(this.bagPage+1)+' / '+BAG_PAGES));position.setAttribute('aria-live','polite');
+  const position=el('div',undefined,'bag-page-label');position.append(el('strong',this.bagPage>=FREE_BAG_PAGES?t.extra:t.first),el('small',t.page+' '+(this.bagPage+1)+' / '+BAG_PAGES));position.setAttribute('aria-live','polite');
   footer.append(prev,position,next);r.append(footer);
   const message=el('p',undefined,'inventory-message');message.setAttribute('role','status');r.append(message);
   this.refinement.render();
@@ -257,9 +261,12 @@ export class InventoryPanel{
    if(item){b.append(itemArt(item,undefined,h.classId));if(!itemDefinition(item)?.slot&&itemCount(item)>1)b.append(el('span',String(itemCount(item)),'stack-count'));b.title=itemName(item,this.language);b.style.borderColor=RARITY_COLORS[item.rarity]||'#fff';this.refinement.decorate(b,item);}
    else b.append(el('span',undefined,'empty-cell'));grid.append(b);
   }};
-  if(this.bagPage===0){addCells(0,INVENTORY_CAPACITY);return;}
-  const t=bagExpansionText(this.language),unlocked=bagExtraRows(h),start=1+(this.bagPage-1)*PAID_ROWS_PER_PAGE;
-  for(let row=start;row<start+PAID_ROWS_PER_PAGE&&row<=BAG_EXTRA_ROWS;row++){
+  if(this.bagPage<FREE_BAG_PAGES){
+   const start=this.bagPage*BAG_SLOTS_PER_PAGE;
+   addCells(start,Math.min(BAG_SLOTS_PER_PAGE,INVENTORY_CAPACITY-start));return;
+  }
+  const t=bagExpansionText(this.language),unlocked=bagExtraRows(h),start=1+(this.bagPage-FREE_BAG_PAGES)*BAG_ROWS_PER_PAGE;
+  for(let row=start;row<start+BAG_ROWS_PER_PAGE&&row<=BAG_EXTRA_ROWS;row++){
    if(row<=unlocked){addCells(INVENTORY_CAPACITY+(row-1)*BAG_ROW_SLOTS,BAG_ROW_SLOTS);continue;}
    const b=btn('',()=>this.confirmBagRow(row),'bag-locked-row');
    b.dataset.bagRow=String(row);b.disabled=row!==unlocked+1;
@@ -286,8 +293,7 @@ export class InventoryPanel{
    if(this.scene.hero!==h){this.closeBagPurchase();return;}
    const result=buyBagRow(h,row,()=>this.scene.save());
    if(!result.ok){status.textContent=t[result.reason]||t.order;return;}
-   const before=this.root.querySelector('.inventory-page').scrollTop;
-   this.render();const page=this.root.querySelector('.inventory-page');page.scrollTop=before;
+   this.render();
    const next=this.root.querySelector('[data-bag-row]:enabled');if(next)next.focus({preventScroll:true});else this.root.querySelector('[data-bag-turn]:enabled')?.focus();
    this.notice(bagExtraRows(h)===BAG_EXTRA_ROWS?t.complete:t.success);
   },'active');

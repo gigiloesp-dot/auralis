@@ -6,7 +6,7 @@ import {projectTerrain} from '../surface.js';
 import {capitalArchitectureShapes} from './CapitalArchitecture.js';
 import {dungeonWaterBasins} from './DungeonInteriorArt.js';
 
-const PHASES=3, STEP_MS=42, CYCLE_MS=1650, SLIDE=8;
+const PHASES=3, STEP_MS=42, CYCLE_MS=2750, SLIDE=8;
 const GROUND_WATER_DEPTH=-99500;
 const TINT={forest:0xa7e3cc,north:0xc2edff,ancient:0xb8e0cb,desert:0xb3ffe0};
 const SQRT2=Math.SQRT2;
@@ -43,7 +43,20 @@ function channelRipples(content,chunk,out) {
     const ty=y+dy;
     return ty>=0&&ty<=content.height&&Math.abs(x-channelX(content,ty))<channelHalfWidth(content,ty)-4;
    }));
-   if(safe)out.push({kind:'flow',phase:(i+j)%PHASES,color:TINT[content.id],points:curve,width:1+noise(k,11)*1.5});
+   if(safe)out.push({kind:'flow',phase:(i+j)%PHASES,color:TINT[content.id],points:curve,width:.75+noise(k,11)*1.1});
+  }
+  // Bank eddies are short, broken and less frequent than the main current.
+  // Keep the entire stroke inside the bank for every interpolated position.
+  if(i%3===0&&half>=38){
+   const side=i%2?-1:1,span=9+noise(i,9)*14;
+   const points=Array.from({length:6},(_,j)=>{
+    const t=j/5,yy=y+t*span,ratio=side*(.83+.07*Math.sin(Math.PI*t)+.014*Math.sin(t*7));
+    return {x:channelX(content,yy)+ratio*channelHalfWidth(content,yy),y:yy};
+   });
+   if(inChunk(chunk,points[2].x,points[2].y)&&points.every(({x,y})=>[-SLIDE,0,SLIDE].every(dy=>{
+    const yy=y+dy;
+    return yy>=0&&yy<=content.height&&Math.abs(x-channelX(content,yy))<channelHalfWidth(content,yy)-3;
+   })))out.push({kind:'flow',foam:true,phase:i/3%PHASES,color:0xe9f9e9,points,width:1.04});
   }
  }
 }
@@ -57,7 +70,7 @@ function poolRipples(chunk,out,{x,y,rx,ry,contains,color,step=36}) {
    const len=8+noise(i+j,i)*16;
    // In isometric projection a world (dx,-dx) line runs horizontally.
    const curve=Array.from({length:5},(_,v)=>{const u=(v/4-.5)*len,w=2.5*Math.sin(Math.PI*v/4);return {x:px+u+w,y:py-u+w};});
-   if(!curve.every(({x,y})=>contains(x,y)))continue;
+   if(!curve.every(({x,y})=>[-2.2,0,2.2].every(dx=>contains(x+dx,y-dx))))continue;
    out.push({kind:'pool',phase:Math.abs(i*13+j*7)%PHASES,color,points:curve,width:1.2+noise(i,j+1)*1.2});
   }
  }
@@ -138,15 +151,22 @@ export class SurfaceWaterMotion {
     groups.set(id,node);this.paintMotion(node,this.scene.time?.now??0);
    }
    const points=ripple.screen?ripple.points:ripple.points.map(p=>projectTerrain(p.x,p.y,this.content));
-   node.graphics.lineStyle(ripple.width*2,ripple.color,.19).strokePoints(points,false);
-   node.graphics.lineStyle(ripple.width,ripple.color,.78).strokePoints(points,false);
+   const g=node.graphics;
+   if(ripple.kind==='jet'){
+    g.lineStyle(ripple.width*2,ripple.color,.17).strokePoints(points,false);
+    g.lineStyle(ripple.width,ripple.color,.72).strokePoints(points,false);
+    continue;
+   }
+   g.lineStyle(ripple.width*2.7,ripple.color,ripple.foam?.17:.12).strokePoints(points,false);
+   g.lineStyle(ripple.width,ripple.color,ripple.foam?.77:.50).strokePoints(points.slice(1,-1),false);
+   if(ripple.foam)g.lineStyle(ripple.width*.58,ripple.color,.86).strokePoints(points.slice(2,4),false);
   }
   this.chunks.set(key,[...groups.values()]);
  }
  paintMotion({graphics,kind,phase},now){
   if(this.reduced){graphics.setAlpha(.36).setPosition(0,0);return;}
   const t=(now/CYCLE_MS+phase/PHASES)%1;
-  graphics.setAlpha(.075+.74*Math.sin(Math.PI*t)**2);
+  graphics.setAlpha(.08+.68*Math.sin(Math.PI*t)**2);
   if(kind==='flow'){
    const dy=(2*t-1)*SLIDE;
    graphics.setPosition(-dy/SQRT2,dy/(2*SQRT2));

@@ -41,7 +41,7 @@ test('one separate seeded event produces 5% two, 20% one, 75% none and distinct 
  assert.deepEqual(rollGalaJewelryDrop({...boss,kind:{boss:false}},987,40,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,987,41,makeRoll(0)),[]);
  assert.deepEqual(rollGalaJewelryDrop(boss,NaN,40,makeRoll(0)),[]);
- for(const [effect,value] of [['attacking',0],['attacking',.23332],['guarding',.234],['guarding',.46666],['swift',.467],['swift',.69999],['draining',.70],['draining',.84999],['sundering',.85],['sundering',.99999]]){
+ for(const [effect,value] of [['attacking',0],['attacking',.17499],['guarding',.17501],['guarding',.34999],['swift',.35001],['swift',.52499],['plain',.52501],['plain',.69999],['draining',.70],['draining',.84999],['sundering',.85],['sundering',.99999]]){
   const [drop]=rollGalaJewelryDrop(boss,987,40,(_key,_when,salt)=>salt.includes('effect-')?value:.1);
   assert.equal(drop.id,galaJewelryId(40,'ring',effect));
  }
@@ -53,8 +53,7 @@ test('one separate seeded event produces 5% two, 20% one, 75% none and distinct 
  }
  assert.ok(Math.abs(counts[1]/10000-.20)<.015);
  assert.ok(Math.abs(counts[2]/10000-.05)<.009);
- assert.equal(outcomes.plain,0);
- for(const [effect,chance] of [['attacking',.70/3],['guarding',.70/3],['swift',.70/3],['draining',.15],['sundering',.15]])assert.ok(Math.abs(outcomes[effect]/(counts[1]+2*counts[2])-chance)<.03);
+ for(const [effect,chance] of [['plain',.175],['attacking',.175],['guarding',.175],['swift',.175],['draining',.15],['sundering',.15]])assert.ok(Math.abs(outcomes[effect]/(counts[1]+2*counts[2])-chance)<.03);
 });
 
 test('Gala drops remain different through ground save, pickup, equip and another save',()=>{

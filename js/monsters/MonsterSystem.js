@@ -86,7 +86,7 @@ export class MonsterSystem{
  get diagnostics(){return this.stream?.diagnostics||{totalDescriptors:spawnPoints.length,loadedMonsters:this.monsters.length};}
  stateKey(d){return `${this.content?.id||'legacy'}:${d.id}`;}
  spawn(d){
-  const {x,y,type}=d,kind=this.content?monsterKind(d):applyEncounterBalance(MONSTER_TYPES[type]),key=this.stateKey(d);
+  const {x,y,type}=d,kind=this.content?monsterKind(d,this.content.region||d.region):applyEncounterBalance(MONSTER_TYPES[type]),key=this.stateKey(d);
   let saved=this.content?.dungeon&&!this.content.farmCatacomb?dungeonMonsterState(this.hero,this.content,d):this.hero.worldState.monsters[key];
   // Old eleven-second deaths remain the same encounter, but obey the new
   // thirty-second interval when restored. World boss timestamps are untouched.

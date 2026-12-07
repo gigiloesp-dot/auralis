@@ -29,11 +29,20 @@ export function rollLegendaryAffix(def,raw){
  return scaled<.5?pick(WEAPON_ATTACK_AFFIXES,scaled*2):pick(SPEED_AFFIXES,(scaled-.5)*2);
 }
 export const isJewelry=slot=>slot==='ring'||slot==='amulet';
-const JEWELRY_ORDINARY=Object.freeze(['jewelAttack','jewelDefense','speed3','speed5']);
+const JEWELRY_ORDINARY=Object.freeze(['attack','defense','speed','plain']);
+// The ordinary 70% pool has four equally likely results, including no extra
+// stat. Its 'plain' result is not an affix stored on the normal item.
+export const ordinaryJewelryType=unit=>JEWELRY_ORDINARY[drawIndex(JEWELRY_ORDINARY.length,unit)];
 export function rollJewelryAffix(raw){
  const unit=Math.min(1,Math.max(0,Number(raw)||0));
  if(unit<SPECIAL_AFFIX_CHANCE)return AFFIX_KEYS[drawIndex(AFFIX_KEYS.length,unit/SPECIAL_AFFIX_CHANCE)];
- return JEWELRY_ORDINARY[drawIndex(JEWELRY_ORDINARY.length,(unit-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE))];
+ const ordinary=(unit-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE);
+ switch(ordinaryJewelryType(ordinary)){
+  case 'attack':return 'jewelAttack';
+  case 'defense':return 'jewelDefense';
+  case 'speed':return ordinary<.625?'speed3':'speed5';
+  default:return null;
+ }
 }
 export function regularJewelryAffixStats(id,def){
  if(!isJewelry(def?.slot)||def.galaJewelryEffect)return null;
@@ -75,7 +84,8 @@ export function normalizeItemRarity(item,def,{rng}={}){
  const rarity=normalizedRarity(item?.rarity,def),result={...item,rarity};
  if(isJewelry(def?.slot)&&!def.galaJewelryEffect){
   if(!regularJewelryAffixStats(item?.affix,def)){
-   if(rng)result.affix=rollJewelryAffix(rng());else delete result.affix;
+   const affix=rng&&rollJewelryAffix(rng());
+   if(affix)result.affix=affix;else delete result.affix;
   }
  }else if(def?.slot&&def.slot!=='helmet'&&rarity==='legendary'){
   result.affix=legendaryAffixStats(item?.affix,def)?item.affix:(rng?rollLegendaryAffix(def,rng()):legacyAffix(item?.id));

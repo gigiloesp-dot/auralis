@@ -135,16 +135,20 @@ export function paintRegionalWater(g,c,chunk){
  const noise=(i,j=0)=>{const n=Math.sin(i*12.9898+j*27.173)*43758.5453;return n-Math.floor(n);};
  const wave=(ratio,y,phase)=>bank(ratio+Math.sin(y*.049+phase)*.046+Math.sin(y*.017+phase*2)*.034,y);
  const line=(points,w,color,alpha)=>g.lineStyle(w,color,alpha).strokePoints(points,false);
- // Two transparent shore washes soften the wet rim; subordinate translucent
- // ribbons meander across the channel bottom rather than reading as stripes.
- strip(y=>bank(-1.22,y),y=>bank(1.22,y),theme.bank,.24);
- strip(y=>bank(-1.11,y),y=>bank(1.11,y),theme.bank,.57);
+ // The highlighted shallows fade into deep water in many fine translucent
+ // steps. The darker near bank suggests reflected trees and tall terrain.
+ strip(y=>bank(-1.18,y),y=>bank(1.18,y),theme.bank,.24);
+ strip(y=>bank(-1.075,y),y=>bank(1.075,y),theme.bank,.49);
  strip(y=>bank(-1,y),y=>bank(1,y),theme.edge);
- strip(y=>wave(-.90,y,1),y=>wave(.91,y,3),theme.mid,.9);
- strip(y=>wave(-.57,y,3),y=>wave(.68,y,4),theme.deep,.65);
- strip(y=>wave(-.42,y,5),y=>wave(.39,y,6),theme.deep,.63);
- strip(y=>wave(-.32,y,2),y=>wave(-.18,y,3),theme.edge,.15);
- strip(y=>wave(.43,y,7),y=>wave(.54,y,4),theme.edge,.23);
+ for(let i=0;i<8;i++){
+  const h=i/8,left=-.965+h*.074*8,right=.973-h*.075*8;
+  strip(y=>wave(left,y,.5+i*.15),y=>wave(right,y,1.2+i*.13),i<3?theme.mid:theme.deep,.26+i*.022);
+ }
+ strip(y=>wave(-.90,y,9),y=>wave(-.67,y,10),theme.deep,.36);
+ strip(y=>wave(.76,y,8),y=>wave(.94,y,6),theme.edge,.36);
+ const reflection=c.id==='north'?0xb8deea:c.id==='desert'?0xc2eac8:c.id==='ancient'?0xb7ccb0:0xaed8c2;
+ strip(y=>wave(.09,y,12),y=>wave(.42,y,14),reflection,.09);
+ strip(y=>wave(.18,y,13),y=>wave(.34,y,15),reflection,.055);
  const sweep=(y,r,len,k,n=5)=>Array.from({length:n},(_,j)=>{
   const t=j/(n-1),yy=y+t*len,offset=Math.sin(t*Math.PI)*k+((t-.5)*k*.8);
   return xLocal(bank(Math.max(-.99,Math.min(.99,r+offset)),yy),yy);
@@ -157,14 +161,23 @@ export function paintRegionalWater(g,c,chunk){
   const r=noise(i,1)*1.78-.89,len=10+noise(i,3)*27,k=(noise(i,6)-.5)*.8;
   const tint=c.id==='north'?0xb3dfeb:c.id==='desert'?0xc1f0ce:0xaedcbd;
   const wash=xLocal(bank(r,y),y);
-  g.fillStyle(i%2?theme.edge:theme.deep,.19).fillEllipse(wash.x,wash.y,Math.min(w*.37,5+noise(i,9)*18),len*.54);
-  line(sweep(y,r,len,k),2.3,i%3===0?theme.deep:theme.edge,.51);
-  line(sweep(y+3,r+.035,len*.86,k*.93),.9,tint,.19+noise(i,8)*.26);
-  if(i%3===0)line(sweep(y+5,r+.054,len*.38,k*.8),.9,0xe3f4db,.38);
-  if(i%4===0){
-   const side=i%8===0?-1:1;
-   line(sweep(y,side*.94,len*.72,-side*.1),1.2,tint,.38);
+  g.fillStyle(i%2?theme.edge:theme.deep,.15).fillEllipse(wash.x,wash.y,Math.min(w*.37,5+noise(i,9)*18),len*.54);
+  // Tapered bands read as a soft image in the surface. Dark reflectance
+  // follows the wet bank; thin discontinuities catch only the high points.
+  if(i%3===0){
+   const side=i%2?-1:1,yy=y+3,r0=side*(.66+noise(i,3)*.255),span=side*(.065+noise(i,5)*.24);
+   const upper=[xLocal(bank(r0,yy-3),yy-3),xLocal(bank(r0+span,yy-1),yy-1),xLocal(bank(r0+span*.85,yy+11),yy+11),xLocal(bank(r0,yy+7),yy+7)];
+   g.fillStyle(side>0?tint:theme.deep,.08+noise(i,1)*.16).fillPoints(upper,true);
   }
+  line(sweep(y,r,len,k),1.6,i%3===0?theme.deep:theme.edge,.35);
+  line(sweep(y+3,r+.035,len*.86,k*.93),.8,tint,.13+noise(i,8)*.21);
+  if(i%4===0)line(sweep(y+5,r+.054,len*.38,k*.8),.9,0xe3f4db,.24);
+  if(i%3===0){
+   const side=i%6===0?-1:1,t0=noise(i,13);
+   line(sweep(y,side*.943,len*.50,-side*.061),.85,tint,.19+t0*.31);
+   if(t0>.62)line(sweep(y+9,side*.914,5+t0*9,-side*.065),.65,0xeafae9,.42);
+  }
+
  }
  // Small partially submerged stones, shore sparkle, and broken foam curls
  // around stones/abutments. They are decorative and never become obstacles.

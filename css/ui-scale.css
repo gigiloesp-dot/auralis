@@ -170,7 +170,7 @@
 
 /* Fit a complete leaf between the header and the pager, even in a short
    mobile browser window. The supplies and gift share one compact strip. */
-#inventory-panel .inventory-page{container-type:size;padding-bottom:4px;--bag-strip:0px}
+#inventory-panel .inventory-page{container-type:size;padding-bottom:4px;overflow:hidden;--bag-strip:0px}
 #inventory-panel .inventory-page:has(>.inventory-potions){--bag-strip:34px}
 #inventory-panel .inventory-page>.inventory-potions{min-height:30px;height:30px;gap:6px;align-items:center;margin:0 0 4px;flex-wrap:nowrap}
 #inventory-panel .inventory-page>.inventory-potions .inventory-potion{height:30px;min-height:30px;padding:1px 5px;font-size:12px;gap:4px}
@@ -178,14 +178,13 @@
 #inventory-panel .inventory-potion[data-starter-gift] svg{width:26px;height:23px}
 #inventory-panel .inventory-potion img{width:23px;height:23px}
 #inventory-panel .bag-row-grid{
- --bag-rows:5;--bag-gap:3px;
- --bag-slot:max(21px,min(var(--ui-item-cell),calc((100cqw - 28px)/10),calc((100cqh - var(--bag-strip) - 16px)/var(--bag-rows))));
+ --bag-gap:5px;
+ --bag-slot:max(18px,min(84px,calc((100cqw - 9 * var(--bag-gap) - 2px)/10),calc((100cqh - var(--bag-strip) - var(--bag-gap) - 4px)/2)));
  grid-template-columns:repeat(10,minmax(0,var(--bag-slot)));grid-auto-rows:var(--bag-slot);gap:var(--bag-gap);
- width:max-content;max-width:100%;margin-inline:auto
+ width:max-content;max-width:100%;margin-inline:auto;margin-top:3px
 }
-#inventory-panel .bag-row-grid:has([data-bag-slot="59"]){--bag-rows:6}
 #inventory-panel .bag-row-grid .inventory-cell{width:100%;height:100%;min-width:0;min-height:0}
-#inventory-panel .bag-row-grid .inventory-cell .item-art-wrap{width:min(36px,100%);height:auto}
+#inventory-panel .bag-row-grid .inventory-cell .item-art-wrap{width:min(72px,88%);height:auto}
 #inventory-panel .bag-locked-row{grid-column:1/-1;min-width:0;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:start;gap:8px;color:#ffe4a8;border-color:#ab8349;background:linear-gradient(100deg,#392819,#594024 50%,#382819)!important}
 #inventory-panel .bag-locked-row:disabled{opacity:.66;color:#ded0b8;background:repeating-linear-gradient(130deg,#30251d 0 7px,#292119 7px 14px)!important}
 #inventory-panel .bag-locked-row strong{text-align:end}
@@ -194,7 +193,7 @@
 #inventory-panel .bag-pagination{display:flex;flex:none;align-items:center;justify-content:center;gap:12px;padding:3px 8px max(3px,env(safe-area-inset-bottom));border-top:1px solid #987343;background:linear-gradient(#372516,#20170f);box-shadow:0 -4px 14px #0005}
 #inventory-panel .bag-page-label{min-width:132px;text-align:center;display:grid;line-height:1.15;color:#f5dc9c}
 #inventory-panel .bag-page-label small{color:#cdbb94}
-#inventory-panel .bag-page-arrow{min-width:44px;min-height:40px;padding:0 10px;font-size:23px;line-height:1;color:#f5dc9c}
+#inventory-panel .bag-page-arrow{min-width:64px;min-height:40px;padding:0 12px;font-size:26px;line-height:1;color:#f5dc9c}
 #inventory-panel .bag-page-arrow:disabled{opacity:.35}
 #inventory-panel .bag-pagination button:after,#inventory-panel .bag-locked-row:after{content:none}
 #inventory-panel .inventory-message:not(:empty){bottom:55px;left:8px;max-width:calc(100% - 16px);pointer-events:none}
@@ -210,7 +209,7 @@
  #inventory-panel .inventory-page:has(>.inventory-potions){--bag-strip:31px}
  #inventory-panel .inventory-page>.inventory-potions{min-height:28px;height:28px;margin-bottom:3px}
  #inventory-panel .inventory-page>.inventory-potions .inventory-potion{height:28px;min-height:28px}
- #inventory-panel .bag-row-grid{--bag-gap:2px;--bag-slot:max(20px,min(var(--ui-item-cell),calc((100cqw - 19px)/10),calc((100cqh - var(--bag-strip) - 12px)/var(--bag-rows))))}
+ #inventory-panel .bag-row-grid{--bag-gap:4px;margin-top:2px}
  #inventory-panel .bag-pagination{padding-block:2px max(2px,env(safe-area-inset-bottom))}
  #inventory-panel .bag-page-arrow{min-height:36px}
 }
