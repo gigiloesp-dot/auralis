@@ -1,5 +1,7 @@
 import {questTurnInNpcId,questReturnDescription} from './questReturnNpc.js';
 import {legacyQuestDescription,serviceQuestTitle} from './legacyQuestDescription.js';
+import {questGearReward} from './questGearRewards.js';
+export {questGearReward} from './questGearRewards.js';
 export {questTurnInNpcId} from './questReturnNpc.js';
 import {REGIONS} from '../world/worldData.js';
 import {getRegionContent} from '../world/regionContent.js';
@@ -139,6 +141,8 @@ export function claimQuest(hero,id='forestWolves',npcId){
   for(let i=preview.inventory.length-1;i>=0&&left;i--){const item=preview.inventory[i];if(item.id!==q.itemId)continue;const count=itemCount(item),used=Math.min(count,left);left-=used;if(used===count)preview.inventory.splice(i,1);else item.quantity=count-used;}
  }
  if(q.reward&&!addItem(preview,q.reward))return {ok:false,reason:'full'};
+ const gear=questGearReward(hero,q);
+ if(gear&&!addItem(preview,gear))return {ok:false,reason:'full'};
  const gold=Math.max(0,Number(hero.gold)||0)+(q.gold||0);if(!Number.isSafeInteger(gold))return {ok:false,reason:'invalid'};
  const potions={...hero.potions};if(q.potionRewards)for(const resource of ['hp','mp']){const amount=q.potionRewards[resource]||0,count=Number.isSafeInteger(potions[resource])?Math.max(0,potions[resource]):0;if(count+amount>99)return {ok:false,reason:'potionCapacity'};potions[resource]=count+amount;}
  hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,TASK10_DAILY_QUESTS,required(q));else if(q.repeat==='unlimited')delete hero.quests[id];else hero.quests[id]={state:'claimed',progress:required(q)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
