@@ -26,7 +26,7 @@ function finish(hero,q){
  assert.ok(claimQuest(hero,q.id,questTurnInNpcId(q)).ok,q.id);
  assert.equal(questProgress(hero,q.id).state,'claimed',q.id);
 }
-test('real level-1 start unlocks first dungeon naturally; local marker follows the moved wolves, not the original camp anchor',()=>{
+test('real level-1 start unlocks first dungeon naturally; local marker follows the full relocated wolf pack',()=>{
  const h=createCharacter({name:'Tester',classId:'archer',level:1});
  assert.match(accordJournal(h,'ru').body,/Орен.*Веларон/);
  const intro=questDefinition('accord-prologue');finish(h,intro);assert.equal(h.level,1);
@@ -36,8 +36,8 @@ test('real level-1 start unlocks first dungeon naturally; local marker follows t
  assert.deepEqual([at.x,at.y],[9200,13225]);
  const c=getRegionContent('forest'),camp=c.camps.find(a=>a.id===wolves.targetCampId);
  assert.ok(worldWalkable(c,at.x,at.y));assert.ok(worldWalkable(c,h.x,h.y));
- assert.ok(Math.hypot(camp.x-at.x,camp.y-at.y)>2000,'authored camp was not moved');
- for(const m of camp.spawns.filter(s=>s.patrolHome).slice(0,5))assert.equal(recordKill(h,m.type,{campId:camp.id,id:m.id,speciesId:m.speciesId}),true);
+ assert.deepEqual([camp.x,camp.y],[at.x,at.y]);
+ for(const m of camp.spawns.slice(0,5))assert.equal(recordKill(h,m.type,{campId:camp.id,id:m.id,speciesId:m.speciesId}),true);
  h.x=at.x;h.y=at.y;h.xp+=75; // the five level-one wolves grant 15 each
  assert.ok(claimQuest(h,wolves.id,'oren').ok);assert.equal(h.level,3);
  finish(h,questDefinition('accord-ledger'));assert.equal(h.level,4);

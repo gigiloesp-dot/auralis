@@ -13,7 +13,8 @@ function outdoorCampSpawns(content,camp){
  if(!offsets)return camp.spawns;
  const {type,level,speciesId,plannedSpeciesId}=camp.spawns[0],reinforcements=[];
  for(let i=0;i<offsets.length;i+=2){
-  reinforcements.push({id:camp.id+'-outdoor-reinforcement-'+i/2,type,level,speciesId,plannedSpeciesId,outdoorReinforcement:true,x:camp.x+offsets[i],y:camp.y+offsets[i+1]});
+  const post=camp.reinforcementPositions?.[i/2]||{x:camp.x+offsets[i],y:camp.y+offsets[i+1]};
+  reinforcements.push({id:camp.id+'-outdoor-reinforcement-'+i/2,type,level,speciesId,plannedSpeciesId,outdoorReinforcement:true,...post});
  }
  return [...camp.spawns,...reinforcements];
 }
@@ -22,7 +23,7 @@ export class MonsterStream{
   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(content.farmCatacomb?CATACOMB_RANGED_LEASH:MONSTER_LEASH_RADIUS,...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
   this.project=options.project||((x,y)=>project(x,y,content.height||0));
   const outdoor=!content.dungeon&&!content.arena;
-  this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:s.patrolHome?.x??c.x,campY:s.patrolHome?.y??c.y,campRadius:s.patrolHome?.radius??c.radius,...(content.farmCatacomb?{farmCatacomb:true}:{}),...(outdoor?{expandedPatrol:true}:{})}))),...(content.farmCatacomb?(content.bosses||[]).map(d=>({...d,farmCatacomb:true})):(content.bosses||[]))];
+  this.descriptors=[...content.camps.flatMap(c=>(outdoor?outdoorCampSpawns(content,c):c.spawns).map(s=>({...s,campId:c.id,campX:c.x,campY:c.y,campRadius:c.radius,...(content.farmCatacomb?{farmCatacomb:true}:{}),...(outdoor?{expandedPatrol:true}:{})}))),...(content.farmCatacomb?(content.bosses||[]).map(d=>({...d,farmCatacomb:true})):(content.bosses||[]))];
   this.created=0;this.removed=0;
   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
  }

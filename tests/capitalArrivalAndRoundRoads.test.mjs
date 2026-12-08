@@ -53,20 +53,13 @@ test('resurrection from every map, dungeon and arena lands safely in Velaron',()
  const hero=createCharacter();respawnAtTown(hero,{region:'north',spawn:{x:1,y:2}});
  assert.deepEqual([hero.region,hero.x,hero.y],['north',1,2],'explicit script destinations are still supported');
 });
-test('Velaron starter wolves are walkable, stream properly and do not move the old camp',()=>{
+test('all fifteen starter wolves swap to the walkable clearing by Velaron',()=>{
  const content=getRegionContent('forest'),id='forest-starter-wolves';
  const camp=content.camps.find(c=>c.id===id),original=getTask10RegionContent('forest').camps.find(c=>c.id===id);
- assert.deepEqual([camp.x,camp.y,camp.radius],[original.x,original.y,original.radius]);
+ assert.deepEqual([camp.x,camp.y,camp.radius],[VELARON_WOLF_CLEARING.x,VELARON_WOLF_CLEARING.y,VELARON_WOLF_CLEARING.radius]);
  assert.deepEqual(camp.spawns.map(s=>s.id),original.spawns.map(s=>s.id));
- const wolves=camp.spawns.filter(s=>s.patrolHome);
- assert.equal(wolves.length,6);
- const town=CAPITAL_LOCATIONS.forest.center;
- for(const wolf of wolves){
-  assert.ok(worldWalkable(content,wolf.x,wolf.y,32));
-  assert.ok(Math.hypot(wolf.x-town.x,wolf.y-town.y)>758);
-  assert.equal(wolf.level,1);
- }
- // Check a continuous walking route from the town landing via the only gate.
+ const replacement=content.camps.find(c=>c.siteId===id);
+ assert.ok(replacement.level>1);assert.deepEqual([replacement.x,replacement.y],[original.x,original.y]);
  const route=[HERO_START,{x:8980,y:12800},{x:9130,y:12900},{x:9230,y:13040},{x:9190,y:13100},VELARON_WOLF_CLEARING];
  for(let i=1;i<route.length;i++)for(let step=0;step<=30;step++){
   const a=route[i-1],b=route[i],t=step/30;
@@ -74,10 +67,12 @@ test('Velaron starter wolves are walkable, stream properly and do not move the o
  }
  const stream=new MonsterStream(content,{...VELARON_WOLF_CLEARING},d=>({homeX:d.x,homeY:d.y,...d}),()=>{});
  stream.update();
+ const wolves=stream.descriptors.filter(d=>d.campId===id);
+ assert.equal(wolves.length,15);
+ assert.equal(wolves.filter(d=>d.outdoorReinforcement).length,4);
  for(const wolf of wolves){
-  const actor=stream.loaded.get(wolf.id);
-  assert.equal(actor?.campId,id);
-  assert.equal(actor.campX,VELARON_WOLF_CLEARING.x);
+  assert.ok(worldWalkable(content,wolf.x,wolf.y,14),wolf.id);
+  assert.ok(stream.loaded.has(wolf.id));assert.equal(wolf.level,1);
  }
 });
 

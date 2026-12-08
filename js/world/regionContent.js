@@ -135,7 +135,7 @@ export function getRegionContent(id='forest'){
   const npcs=getRegionNpcs(id),npcLayoutAnchors=NPC_LAYOUT_ANCHORS.filter(npc=>npc.region===id);
   const capital=addCapital(relocateCapital({...original,aur203Revision:1,camps:[...original.camps,...added],aur205Revision:1,wideRiverRevision:1,accessPaths:[...(access?.paths||[]).filter(p=>p.goalKind!=='dungeon'),...approvedCrossingPaths(id)],accessApproaches:(access?.approaches||[]).filter(a=>!dungeonApproachIds.has(a.goalId))},npcLayoutAnchors.filter(npc=>!isVipMerchant(npc)),regionTravelReceivers(id)),LIVE_DUNGEONS);
   // Keep the original reserved lots and geometry; only the service posts move.
-  expandedActiveCache.set(id,appendCatacombRoad({...capital,camps:arrangeCapitalMonsters(capital),npcs:npcs.map(n=>riverhavenResident(capital,n)),npcLayoutAnchors:npcLayoutAnchors.map(n=>atCapitalPost(riverhavenResident(capital,n))),outdoorCampReinforcements:true}));
+  expandedActiveCache.set(id,appendCatacombRoad({...arrangeCapitalMonsters(capital),npcs:npcs.map(n=>riverhavenResident(capital,n)),npcLayoutAnchors:npcLayoutAnchors.map(n=>atCapitalPost(riverhavenResident(capital,n))),outdoorCampReinforcements:true}));
  }
  return expandedActiveCache.get(id);
 }

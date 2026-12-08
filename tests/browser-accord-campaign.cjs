@@ -50,7 +50,7 @@ const {resumeGame}=require('./panelNavigation.cjs');
    const at=s.project(h.x,h.y);s.body.setPosition(at.x,at.y);s.cameras.main.centerOn(at.x,at.y);
    s.world.chunkWorld.update(h,undefined,true);s.monsters.stream.update();
    const pack=s.monsters.monsters.filter(m=>m.campId==='forest-starter-wolves'&&m.alive&&Math.hypot(m.x-h.x,m.y-h.y)<220);
-   if(pack.length<5)throw Error('Starter wolves not streamed');
+   if(pack.length!==15)throw Error('Expected the entire live 15-wolf pack, found '+pack.length);
    for(const wolf of pack.slice(0,5))s.monsters.hit(wolf,1000,s.playNow);
   });
   offer=await talk('oren','accord-wolves');await offer.locator('[data-quest-claim]').tap();
