@@ -6,6 +6,7 @@ import {questTurnInNpcId} from '../quests/questReturnNpc.js';
 import {itemArt,itemSummary} from './itemPresentation.js';
 import {itemRarityLabel} from './gearLabels.js';
 import {text as message} from '../i18n/messages.js';
+import {questStoryRewards,questMilestoneGearRewards,questPotionRewards} from '../quests/questStoryRewards.js';
 import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,questGearRewards,recordEvent,dailyQuestViewKey} from '../quests/quests.js';
 import {buyPotion,sellItem,materialPrice,equipmentPrice,merchantStock,buyEquipment,commitTrade,POTION_PRICE,POTION_LIMIT,CONSUMABLE_ORDER_LIMIT,merchantSellsPotions,merchantReturnScroll,buyReturnScroll,vipShopStock,buyVipItem,merchantRefinementScrolls,buyRefinementScroll,merchantWindPotion,buyWindPotion} from '../systems/trading.js';
 import {refinementRank} from '../equipment/refinement.js';
@@ -155,8 +156,13 @@ export class NpcPanel{
    card.append(details);
    details.append(element('p',questDescription(quest,this.language)),element('p',`${t.level}: ${quest.level||1}${quest.repeat==='unlimited'&&quest.maxLevel&&quest.maxLevel!==quest.level?`–${quest.maxLevel}`:''} · ${p.progress}/${p.required}`));
    if(quest.location){const region=REGIONS[quest.location.region];details.append(element('p',`${t.target}: ${region?.names?.[this.language]||quest.location.region} · X ${Math.round(quest.location.x)} / Y ${Math.round(quest.location.y)}`,'npc-target'));}
-   const reward=[`${quest.xp||0} ${t.xp}`,`${quest.gold||0} ${t.gold}`];if(quest.daily&&!quest.dailyIndependent)reward.push(extra.potionReward);else if(quest.potionRewards)for(const kind of ['hp','mp']){const quantity=quest.potionRewards[kind]||0;if(quantity)reward.push(`${this.text[kind+'Potion']} ×${quantity}`);}if(quest.reward)reward.push(`${itemName(quest.reward,this.language)} ×${quest.reward.quantity||1}`);details.append(element('p',t.reward+': '+reward.join(' · ')));
-   for(const gearReward of questGearRewards(h,quest)){const summary=itemSummary(gearReward,{language:this.language,classId:h.classId});summary.dataset.questGearReward=gearReward.id;details.append(summary);}
+   const reward=[`${quest.xp||0} ${t.xp}`,`${quest.gold||0} ${t.gold}`];
+   const potions=questPotionRewards(quest);
+   if(quest.daily&&!quest.dailyIndependent)reward.push(extra.potionReward);
+   else if(potions)for(const kind of ['hp','mp']){const quantity=potions[kind]||0;if(quantity)reward.push(`${this.text[kind+'Potion']} ×${quantity}`);}
+   for(const item of [quest.reward,...questStoryRewards(quest)])if(item)reward.push(`${itemName(item,this.language)} ×${item.quantity||1}`);
+   details.append(element('p',t.reward+': '+reward.join(' · ')));
+   for(const gearReward of [...questGearRewards(h,quest),...questMilestoneGearRewards(h,quest)]){const summary=itemSummary(gearReward,{language:this.language,classId:h.classId});summary.dataset.questGearReward=gearReward.id;details.append(summary);}
    if(p.state==='available'&&quest.npcId===npc.id){const button=this.action(this.text.accept,()=>{const result=commitQuestChange(h,()=>acceptQuestResult(h,quest.id,npc.id),()=>this.scene.save());if(result.ok){this.scene.questTracker?.update(true);this.render();}else this.render(result.reason==='storage'?t.storageFailure:result.reason==='activeLimit'?extra.activeLimit:t.invalid);});button.dataset.questAccept='';if(quest.id!=='forestWolves')button.setAttribute('aria-label',this.text.accept+': '+questTitle(quest,this.language));details.append(button);}
    else if(p.state==='completed'&&questTurnInNpcId(quest)===npc.id){const button=this.action(this.text.claim,()=>{const result=commitQuestChange(h,()=>claimQuest(h,quest.id,npc.id),()=>this.scene.save());this.scene.refreshHud();if(result.ok){this.scene.onQuestAward?.(quest,result.xpAwarded);this.scene.refreshPotions?.();this.scene.questTracker?.update(true);this.render();}else this.render(result.reason==='storage'?t.storageFailure:result.reason==='potionCapacity'?extra.potionCapacity:t.full);});button.dataset.questClaim='';if(quest.id!=='forestWolves')button.setAttribute('aria-label',this.text.claim+': '+questTitle(quest,this.language));details.append(button);}
    else{details.append(element('p',p.state==='queued'?extra.queued:quest.daily&&p.state==='claimed'?extra.todayClaimed:t[p.state]||t.active));if(p.state==='locked'&&quest.requires?.length)details.append(element('p',t.requires+': '+quest.requires.map(id=>questTitle(QUESTS.find(q=>q.id===id)||{id},this.language)).join(', ')));if(['active','completed'].includes(p.state)){const target=NPCS.find(n=>n.id===questTurnInNpcId(quest));if(target)details.append(element('p',`${t.returnTo}: ${this.name(target)} · X ${target.x} / Y ${target.y}`));}}

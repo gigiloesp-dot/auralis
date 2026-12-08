@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAPITAL_LOCATIONS,CAPITAL_ARRIVAL_VERSION} from '../js/world/capitalLocations.js';
 import {Save} from '../js/systems/save.js';
+import {HERO_START,capitalTown,respawnAtTown} from '../js/world/towns.js';
+import {WorldRuntime} from '../js/world/WorldRuntime.js';
+import {MonsterStream} from '../js/monsters/MonsterStream.js';
+import {VELARON_WOLF_CLEARING} from '../js/world/capitalMonsterSpawns.js';
 import {createCharacter} from '../js/characters/Character.js';
-import {getRegionContent} from '../js/world/regionContent.js';
+import {getRegionContent,getTask10RegionContent} from '../js/world/regionContent.js';
 import {biomeZones} from '../js/world/biomes.js';
 import {regionRoads,worldWalkable} from '../js/world/chunkGeometry.js';
 import {buildRoadRoundPlan,paintedRoadPlan} from '../js/world/render/RoadCurves.js';
@@ -21,9 +25,60 @@ for(const [region,c] of Object.entries(CAPITAL_LOCATIONS))test(region+' migrates
  const away={...old,x:c.old.x+506,y:c.old.y};assert.deepEqual(point(Save.normalize(away)),point(away));
  const dungeon={...old,region:'dungeon1',dungeonSession:{dungeonId:'dungeon1'}};assert.deepEqual(point(Save.normalize(dungeon)),point(dungeon));
 });
-test('new characters still start in the first quest village',()=>{
- const fresh=Save.normalize(createCharacter({x:1030,y:1140}));
- assert.deepEqual([fresh.region,fresh.x,fresh.y],['forest',1030,1140]);
+test('new characters start at Velaron; existing characters retain their coordinates',()=>{
+ const fresh=Save.normalize(createCharacter());
+ assert.deepEqual([fresh.region,fresh.x,fresh.y],['forest',HERO_START.x,HERO_START.y]);
+ assert.deepEqual([fresh.x,fresh.y],[8367,12800]);
+ const legacy=createCharacter(Save.normalize(createCharacter({x:1030,y:1140})));
+ assert.deepEqual([legacy.region,legacy.x,legacy.y],['forest',1030,1140]);
+});
+test('resurrection from every map, dungeon and arena lands safely in Velaron',()=>{
+ const content=getRegionContent('forest'),city=content.towns.find(t=>t.id===CAPITAL_LOCATIONS.forest.townId);
+ assert.ok(worldWalkable(content,HERO_START.x,HERO_START.y,22));
+ assert.ok(Math.hypot(HERO_START.x-city.x,HERO_START.y-city.y)<city.safeRadius);
+ for(const region of ['forest','north','ancient','desert','arena','dungeon1-easy','catacombs-north:5']){
+  const hero=createCharacter({region,level:25,x:5000,y:4000});
+  hero.hp=0;hero.mp=0;hero.returnLocation={region:'north',x:2000,y:1800};
+  if(region.includes('dungeon')||region.includes('catacombs'))hero.dungeonSession={dungeonId:region,floor:5};
+  hero.worldState={monsters:{sample:{deadUntil:999}}};
+  let loads=0,resets=0;
+  WorldRuntime.prototype.respawn.call({scene:{hero,controls:{reset(){resets++;}}},content:{arena:region==='arena'},load(){loads++;}});
+  assert.deepEqual([hero.region,hero.x,hero.y],['forest',city.spawn.x,city.spawn.y]);
+  assert.equal(hero.hp,Math.round(hero.maxHp*.4));assert.equal(hero.mp,Math.round(hero.maxMp*.4));
+  assert.equal(hero.dungeonSession,null);assert.equal(hero.returnLocation,null);
+  assert.equal(loads,1);assert.equal(resets,1);
+  assert.equal(hero.worldState.monsters.sample.deadUntil,999);
+ }
+ assert.equal(capitalTown('unknown').id,'riverhaven');
+ const hero=createCharacter();respawnAtTown(hero,{region:'north',spawn:{x:1,y:2}});
+ assert.deepEqual([hero.region,hero.x,hero.y],['north',1,2],'explicit script destinations are still supported');
+});
+test('Velaron starter wolves are walkable, stream properly and do not move the old camp',()=>{
+ const content=getRegionContent('forest'),id='forest-starter-wolves';
+ const camp=content.camps.find(c=>c.id===id),original=getTask10RegionContent('forest').camps.find(c=>c.id===id);
+ assert.deepEqual([camp.x,camp.y,camp.radius],[original.x,original.y,original.radius]);
+ assert.deepEqual(camp.spawns.map(s=>s.id),original.spawns.map(s=>s.id));
+ const wolves=camp.spawns.filter(s=>s.patrolHome);
+ assert.equal(wolves.length,6);
+ const town=CAPITAL_LOCATIONS.forest.center;
+ for(const wolf of wolves){
+  assert.ok(worldWalkable(content,wolf.x,wolf.y,32));
+  assert.ok(Math.hypot(wolf.x-town.x,wolf.y-town.y)>758);
+  assert.equal(wolf.level,1);
+ }
+ // Check a continuous walking route from the town landing via the only gate.
+ const route=[HERO_START,{x:8980,y:12800},{x:9130,y:12900},{x:9230,y:13040},{x:9190,y:13100},VELARON_WOLF_CLEARING];
+ for(let i=1;i<route.length;i++)for(let step=0;step<=30;step++){
+  const a=route[i-1],b=route[i],t=step/30;
+  assert.ok(worldWalkable(content,a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,16),'clear walking route to the wolves');
+ }
+ const stream=new MonsterStream(content,{...VELARON_WOLF_CLEARING},d=>({homeX:d.x,homeY:d.y,...d}),()=>{});
+ stream.update();
+ for(const wolf of wolves){
+  const actor=stream.loaded.get(wolf.id);
+  assert.equal(actor?.campId,id);
+  assert.equal(actor.campX,VELARON_WOLF_CLEARING.x);
+ }
 });
 
 test('same-material road joins, nonvertex crossings and trail shoulders round without moving any route',()=>{

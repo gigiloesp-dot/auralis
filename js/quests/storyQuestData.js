@@ -94,7 +94,9 @@ const languageKey=lang=>(['ru','en','es'].includes(lang)?lang:'ru');
 const readPage=(page,lang)=>page?.[lang]??'';
 export function getStoryQuestPages(quest, language='ru'){
  if(!quest||quest.daily||quest.repeat==='daily'||['repeatable','unlimited'].includes(quest.repeat)||quest.repeatable||['daily','repeat','repeatable'].includes(quest.category))return [];
- const lang=languageKey(language),curated=Object.hasOwn(chapters,quest.id)?chapters[quest.id]:null;
+ const lang=languageKey(language);
+ if(quest.storyPages?.length)return quest.storyPages.map(page=>readPage(page,lang)).filter(Boolean);
+ const curated=Object.hasOwn(chapters,quest.id)?chapters[quest.id]:null;
  if(curated)return curated.map(page=>readPage(page,lang));
  return [readPage(context[quest.region],lang)+' '+readPage(motives[quest.type],lang)].map(text=>text.trim()).filter(Boolean);
 }

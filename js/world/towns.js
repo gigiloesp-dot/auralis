@@ -30,9 +30,14 @@ export function nearestTown(hero){
  const c=CAPITAL_LOCATIONS[hero.region],available=getRegionTowns(hero.region).map(t=>t.id===c?.townId?{...t,...c.center,spawn:capitalLanding(c)}:t);const towns=available.length?available:[TOWNS.forestVillage];
  return towns.reduce((nearest,town)=>Math.hypot(hero.x-town.x,hero.y-town.y)<Math.hypot(hero.x-nearest.x,hero.y-nearest.y)?town:nearest);
 }
-// Explicit anchors remain available to scripted encounters; ordinary deaths choose
-// the nearest settlement in the current region instead of silently changing maps.
-export function respawnAtTown(hero,town=nearestTown(hero)){
+export function capitalTown(region='forest'){
+ const c=Object.hasOwn(CAPITAL_LOCATIONS,region)?CAPITAL_LOCATIONS[region]:CAPITAL_LOCATIONS.forest,town=TOWNS[c.townId];
+ return {...town,...c.center,spawn:capitalLanding(c)};
+}
+export const HERO_START=Object.freeze({region:'forest',...capitalTown('forest').spawn});
+// Explicit scripted anchors are still allowed. Ordinary overworld deaths
+// return to Velaron from anywhere, not a remote village.
+export function respawnAtTown(hero,town=capitalTown()){
  hero.region=town.region;hero.x=town.spawn.x;hero.y=town.spawn.y;
  hero.hp=Math.max(1,Math.round(hero.maxHp*.4));hero.mp=Math.max(0,Math.round(hero.maxMp*.4));return hero;
 }

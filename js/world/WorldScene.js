@@ -57,6 +57,7 @@ import {BattleHud} from '../ui/BattleHud.js';
 import {AttackCycle} from '../combat/attackTiming.js';
 import {Save} from '../systems/save.js';
 import {HeroRig} from '../characters/HeroRig.js';
+import {HERO_START} from './towns.js';
 import {createCharacter} from '../characters/Character.js';
 import {updateHud} from '../ui/hud.js';
 import {TouchControls} from '../input/TouchControls.js';
@@ -89,7 +90,7 @@ export class WorldScene extends Phaser.Scene{
  create(){
   registerSwordsmanTierSword(this);
   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
-  SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||{x:1030,y:1140});
+  SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||undefined);
   this.cameras.main.setBackgroundColor('#263b39');this.shadow=this.add.ellipse(0,0,32,13,0x071d13,.4);this.body=this.add.container(0,0);this.rig=new HeroRig(this,this.body);
   this.targetState=new TargetState();this.controls=new TouchControls();this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.cameraPinch=new CameraPinch(this.game.canvas,this.cameras.main,{enabled:()=>!this.closed&&this.hero.hp>0&&!document.hidden&&window.innerWidth>=window.innerHeight&&!window.Auralis?.pauseInterface?.active&&!this.panelsOpen()&&!worldLoadingActive()});this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
   this.equipmentPanel=new EquipmentPanel(this);this.inventoryPanel=new InventoryPanel(this);this.characterPanel=new CharacterPanel(this);this.skillsPanel=new SkillsPanel(this);this.npcPanel=new NpcPanel(this);this.storagePanel=new StoragePanel(this);this.dungeonPanel=new DungeonPanel(this);this.mapPanel=new MapPanel(this);this.questTracker=new QuestTracker(this);this.gameChat=new GameChat(this);
@@ -157,7 +158,7 @@ export class WorldScene extends Phaser.Scene{
    this.shadow.setPosition(p.x+fall.x+Math.sin(fall.rotation)*20,p.y+7+Math.max(0,fall.y)*.45)
     .setScale(1+.82*Math.abs(Math.sin(fall.rotation)),1-.34*Math.abs(Math.sin(fall.rotation))).setAlpha(.4*fall.alpha);
    if(fall.elapsed>=fall.duration){
-    this.withWorldLoading(loadingRegion(h),()=>{delete h.deathStartedAt;this.world.respawn();this.attackCycle=new AttackCycle();this.save();});
+    this.withWorldLoading(HERO_START.region,()=>{delete h.deathStartedAt;this.world.respawn();this.attackCycle=new AttackCycle();this.save();});
    }
   }else if(this.shadow.scaleX!==1||this.shadow.alpha!==.4)this.shadow.setScale(1).setAlpha(.4);
   if(now-this.lastHud>100){this.lastHud=now;this.refreshHud();this.battleHud.update();this.minimap.update();}

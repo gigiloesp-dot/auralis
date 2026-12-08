@@ -1,5 +1,7 @@
 import {questTurnInNpcId,questReturnDescription} from './questReturnNpc.js';
 import {legacyQuestDescription,serviceQuestTitle} from './legacyQuestDescription.js';
+import {ACCORD_STEPS} from './accordCampaign.js';
+import {questStoryRewards,questMilestoneGearRewards,questPotionRewards} from './questStoryRewards.js';
 import {questGearClaimMetadata,questGearRewards} from './questGearRewards.js';
 export {questGearRewards} from './questGearRewards.js';
 export {questTurnInNpcId} from './questReturnNpc.js';
@@ -43,7 +45,7 @@ export const QUEST_GOLD_MULTIPLIER=100;
 const withLiveQuestGold=q=>Number.isSafeInteger(q.gold)&&q.gold>0
  ?Object.freeze({...q,gold:q.gold*QUEST_GOLD_MULTIPLIER}):q;
 export const REPEAT_QUESTS=Object.freeze(makeRepeatQuests(regions,ordinaryQuests).map(withLiveQuestGold));
-export const QUESTS=Object.freeze([...ordinaryQuests.map(withLiveQuestGold),...REPEAT_QUESTS,...VIPER_BOUNTIES]);
+export const QUESTS=Object.freeze([...ACCORD_STEPS.map(withLiveQuestGold),...ordinaryQuests.map(withLiveQuestGold),...REPEAT_QUESTS,...VIPER_BOUNTIES]);
 export const MAX_ACTIVE_QUESTS=6;
 const DAILY_CYCLES=Object.freeze([...TASK10_DAILY_QUESTS,...VIPER_BOUNTIES]);
 export const dailyQuestViewKey=hero=>dailyEpoch(hero,DAILY_CYCLES)+':'+hero.level;
@@ -144,9 +146,10 @@ export function claimQuest(hero,id='forestWolves',npcId){
  }
  if(q.reward&&!addItem(preview,q.reward))return {ok:false,reason:'full'};
  const gear=questGearRewards(hero,q);
- for(const item of gear)if(!addItem(preview,item))return {ok:false,reason:'full'};
+ for(const item of [...gear,...questMilestoneGearRewards(hero,q),...questStoryRewards(q)])if(!addItem(preview,item))return {ok:false,reason:'full'};
  const gold=Math.max(0,Number(hero.gold)||0)+(q.gold||0);if(!Number.isSafeInteger(gold))return {ok:false,reason:'invalid'};
- const potions={...hero.potions};if(q.potionRewards)for(const resource of ['hp','mp']){const amount=q.potionRewards[resource]||0,count=Number.isSafeInteger(potions[resource])?Math.max(0,potions[resource]):0;if(count+amount>99)return {ok:false,reason:'potionCapacity'};potions[resource]=count+amount;}
- hero.inventory=preview.inventory;hero.gold=gold;if(q.potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,DAILY_CYCLES,required(q));else if(q.repeat==='unlimited')delete hero.quests[id];else hero.quests[id]={state:'claimed',progress:required(q),...questGearClaimMetadata(q,gear)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
+ const potionRewards=questPotionRewards(q);
+ const potions={...hero.potions};if(potionRewards)for(const resource of ['hp','mp']){const amount=potionRewards[resource]||0,count=Number.isSafeInteger(potions[resource])?Math.max(0,potions[resource]):0;if(count+amount>99)return {ok:false,reason:'potionCapacity'};potions[resource]=count+amount;}
+ hero.inventory=preview.inventory;hero.gold=gold;if(potionRewards)hero.potions=potions;if(q.daily)claimDailyQuest(hero,q,DAILY_CYCLES,required(q));else if(q.repeat==='unlimited')delete hero.quests[id];else hero.quests[id]={state:'claimed',progress:required(q),...questGearClaimMetadata(q,gear)};syncQuestQueue(hero);let xpAwarded=0;grantXp(hero,q.xp,{onAward:amount=>{xpAwarded=amount;}});
  return {ok:true,xpAwarded};
 }

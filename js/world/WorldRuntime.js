@@ -10,7 +10,7 @@ import {screenDirection} from './projection.js';
 import {moveHeroWithObstacleSlide} from './heroTreeSlide.js';
 import {projectSurface,unprojectSurface,surfaceDepth} from './surface.js';
 import {MonsterSystem} from '../monsters/MonsterSystem.js';
-import {respawnAtTown} from './towns.js';
+import {HERO_START,respawnAtTown} from './towns.js';
 import {GALA_SANCTUM} from '../dungeons/galaSanctum.js';
 import {VIPER_KEEP} from '../dungeons/viperKeep.js';
 import {DUNGEONS,dungeonContentForHero,enterDungeon,leaveDungeon,recordDungeonBossKill} from '../dungeons/dungeonSystem.js';
@@ -27,7 +27,7 @@ export class WorldRuntime{
  load(destination,provided){
   const s=this.scene,h=s.hero;cancelMonsterStun(h);this.gathering?.clear();s.clearTarget?.();s.groundLoot?.clearVisuals();s.exitPortal?.clear();if(destination)Object.assign(h,destination);
   if(s.monsters?.hero===h)s.monsters.persistCooldowns?.(s.playNow);this.chunkWorld?.destroy();s.monsters?.destroy();s.closePanels?.();
-  const inside=provided||(h.region==='arena'?generateArenaContent(h):(isCatacombVisit(h.dungeonSession)?restoredCatacombContent(h):dungeonContentForHero(h)));if(!inside&&h.dungeonSession){h.dungeonSession=null;h.returnLocation=null;}if(!inside&&!Object.hasOwn(REGIONS,h.region)){h.region='forest';h.x=1030;h.y=1140;h.dungeonSession=null;}
+  const inside=provided||(h.region==='arena'?generateArenaContent(h):(isCatacombVisit(h.dungeonSession)?restoredCatacombContent(h):dungeonContentForHero(h)));if(!inside&&h.dungeonSession){h.dungeonSession=null;h.returnLocation=null;}if(!inside&&!Object.hasOwn(REGIONS,h.region)){Object.assign(h,HERO_START);h.dungeonSession=null;}
   this.terrainEffects.reset();this.content=inside?{...inside}: {...getRegionContent(h.region),dungeons:[...DUNGEONS,VIPER_KEEP,GALA_SANCTUM].filter(d=>d.region===h.region),catacombEntrances:CATACOMB_ENTRANCES.filter(d=>d.region===h.region)};
   if(this.content.arena){h.dungeonSession=null;const back=validReturn(h.returnLocation)?h.returnLocation:{region:'forest',x:2280,y:1220};this.content.portals=[{id:'arena-exit',...this.content.exit,toRegion:back.region,toX:back.x,toY:back.y,names:{ru:'Выход с арены',en:'Leave arena',es:'Salir de la arena'}}];}
   else if(h.region==='forest')this.content.portals=[...this.content.portals,{id:'arena-entry',x:2280,y:1140,toRegion:'arena',toX:250,toY:600,names:{ru:'Круг испытаний',en:'Circle of trials',es:'Círculo de pruebas'}}];
@@ -42,7 +42,7 @@ export class WorldRuntime{
   this.chunkWorld=new ChunkWorld(s,c);
   this.chunkWorld.update(h,undefined,true);
   if(!this.isWalkable(h.x,h.y)){
-   const spawn=c.entry||c.spawn||{x:1030,y:1140},origin={x:h.x,y:h.y};
+   const spawn=c.entry||c.spawn||HERO_START,origin={x:h.x,y:h.y};
    const recovered=recoverPosition(origin,(x,y)=>Math.hypot(x-origin.x,y-origin.y)<=420?this.isWalkable(x,y):worldWalkable(c,x,y),spawn);
    h.x=recovered.x;h.y=recovered.y;
   }
@@ -83,7 +83,14 @@ export class WorldRuntime{
  useCatacombAction(direction){const result=useCatacombAction(this.scene.hero,this.content,direction);if(result.ok)this.load(result.destination,result.content);return result;}
  leaveDungeon(){const h=this.scene.hero,result=isCatacombVisit(h.dungeonSession)?leaveCatacomb(h):leaveDungeon(h);if(result.ok)this.load(result.destination);return result;}
  onKill(m){const h=this.scene.hero,session=h.dungeonSession;if(!session||!m.kind?.boss)return;if(this.content.farmCatacomb){openCatacombQuickExit(h,this.content,m);return;}const at=m.deathAt??Date.now(),result=recordDungeonBossKill(h,session.dungeonId,session.difficulty,m.id,at,{deathRecordedAt:at});if(result.completed)recordEvent(h,'dungeon',{id:session.dungeonId,region:this.content.region,difficulty:session.difficulty});if(result.xpAwarded)this.scene.onDungeonAward?.(this.content,result.xpAwarded);}
- respawn(){const h=this.scene.hero;cancelMonsterStun(h);if(this.content.arena){const back=validReturn(h.returnLocation)?h.returnLocation:{region:'forest',x:2280,y:1220};Object.assign(h,back);h.returnLocation=null;respawnAtTown(h);this.load();}else if(h.dungeonSession){this.leaveDungeon();h.hp=Math.round(h.maxHp*.4);h.mp=Math.round(h.maxMp*.4);}else{respawnAtTown(h);this.load();}this.scene.controls?.reset();}
+ respawn(){
+  const h=this.scene.hero;
+  cancelMonsterStun(h);
+  // A death ends the current visit, without touching access quotas, monster
+  // cooldowns, or completed runs. Only voluntary exits return to entrances.
+  h.dungeonSession=null;h.returnLocation=null;
+  respawnAtTown(h);this.load();this.scene.controls?.reset();
+ }
  get diagnostics(){return {...this.chunkWorld.diagnostics,...this.scene.monsters?.diagnostics,region:this.content.id};}
  destroy(){this.gathering?.destroy();this.chunkWorld.destroy();this.button.remove();}
 }

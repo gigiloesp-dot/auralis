@@ -6,14 +6,16 @@ import {bagExtraRows} from '../equipment/bagExpansion.js';
 import {normalizeInventory,retireEquippedHeadgear} from '../equipment/items.js';
 import {maxResources} from '../systems/attributes.js';
 import {getClass,CLASSES} from './classes.js';
+import {HERO_START,capitalTown} from '../world/towns.js';
 import {GAME_CONFIG} from '../config/gameConfig.js';
 const DEFAULT_STATS=Object.freeze({strength:5,endurance:5,agility:5,luck:5,intelligence:5});
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function createCharacter(data={}){
  const number=(value,fallback)=>Number.isFinite(value)?value:fallback;
- const {id='hero',region='forest'}=data;
+ const {id='hero',region=HERO_START.region}=data;
+ const landing=region===HERO_START.region?HERO_START:capitalTown(region).spawn;
  const classId=Object.hasOwn(CLASSES,data.classId)?data.classId:'warrior';
- const x=number(data.x,1200),y=number(data.y,1200),level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.floor(number(data.level,1))));
+ const x=number(data.x,landing.x),y=number(data.y,landing.y),level=Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.floor(number(data.level,1))));
  const stats=Object.fromEntries(Object.entries(DEFAULT_STATS).map(([key,value])=>[key,Math.max(0,number(data.stats?.[key],value))]));
  const gear=retireEquippedHeadgear(data.equipment,data.inventory,data.retiredHeadgear);
  const resources=maxResources({level,stats,classId,equipment:gear.equipment});

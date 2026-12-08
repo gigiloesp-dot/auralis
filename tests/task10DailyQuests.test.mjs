@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
 import {QUESTS,LEGACY_QUESTS,LEGACY_RUNTIME_QUESTS,questProgress,questDefinition,acceptQuest,acceptQuestResult,activeQuestCount,recordKill,claimQuest,updateQuestProgress,questsForNpc} from '../js/quests/quests.js';
+import {ACCORD_STEPS} from '../js/quests/accordCampaign.js';
 import {TASK10_DAILY_QUESTS} from '../js/quests/task10QuestData.js';
 import {npcQuestIndicator} from '../js/quests/npcQuestIndicator.js';
 import {activeJournalEntries} from '../js/quests/journal.js';
@@ -10,7 +11,7 @@ const day=86400000,base=Date.UTC(2026,10,16,12),daily=TASK10_DAILY_QUESTS[0];
 const clock=fn=>{const real=Date.now;let now=base;Date.now=()=>now;try{return fn(v=>now=v);}finally{Date.now=real;}};
 const finish=(hero,q)=>{for(let i=0;i<q.required;i++)recordKill(hero,q.target,{region:q.region,campId:q.targetCampId,speciesId:q.targetSpeciesId});assert.equal(questProgress(hero,q.id).state,'completed');};
 test('all104 original identities, XP, item rewards and claimed prerequisite records survive later quest additions',()=>{
- assert.equal(QUESTS.filter(q=>q.repeat!=='unlimited').length,152);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,QUESTS.length);
+ assert.equal(QUESTS.filter(q=>q.repeat!=='unlimited').length,152+ACCORD_STEPS.length);assert.equal(LEGACY_RUNTIME_QUESTS.length,104);assert.equal(new Set(QUESTS.map(q=>q.id)).size,QUESTS.length);
  // Four shop quest desks deliberately moved offers without changing hand-in or rewards.
  const approvedOfferDesks={north_message:'frostford-weaponsmith',north_dispatch_1:'frostford-armorsmith',ancient_message:'dawncamp-weaponsmith',ancient_dispatch_1:'dawncamp-armorsmith'};
  for(const old of LEGACY_QUESTS){
@@ -22,7 +23,7 @@ test('all104 original identities, XP, item rewards and claimed prerequisite reco
  const hero=createCharacter({level:42,quests:{forestWolves:{state:'claimed',progress:5}}});assert.equal(questProgress(hero,'forestWolves').state,'claimed');assert.equal(questProgress(hero,'forestFangs').state,'available');assert.equal(acceptQuest(hero,'forestWolves'),false);
 });
 test('six accepted contracts include ready rewards;the seventh cannot mutate the save and claiming frees one slot',()=>{
- const hero=createCharacter({level:56}),available=QUESTS.filter(q=>!q.daily&&questProgress(hero,q.id).state==='available');assert.ok(available.length>6);
+ const hero=createCharacter({level:56}),available=QUESTS.filter(q=>!q.act&&!q.daily&&questProgress(hero,q.id).state==='available');assert.ok(available.length>6);
  for(const q of available.slice(0,6))assert.equal(acceptQuest(hero,q.id,q.npcId),true);
  const q=available[0];hero.quests[q.id]={state:'completed',progress:q.required||1};assert.equal(activeQuestCount(hero),6);
  const before=structuredClone(hero);assert.deepEqual(acceptQuestResult(hero,available[6].id,available[6].npcId),{ok:false,reason:'activeLimit'});assert.deepEqual(hero,before);
