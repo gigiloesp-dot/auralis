@@ -36,7 +36,7 @@ export const isOrdinaryForestEnemy = (kind,content) =>
 export const ordinaryForestAttackMultiplier = (kind,content) =>
  isOrdinaryForestEnemy(kind,content)?0.75:1;
 export const ordinaryForestHealthMultiplier = (kind,content) =>
- isOrdinaryForestEnemy(kind,content)&&kind.level>=10&&kind.level<=25?0.7:1;
+ isOrdinaryForestEnemy(kind,content)?0.75*(kind.level>=10&&kind.level<=25?0.7:1):1;
 export const armorCurveForLevel = level => byLevel(ARMOR_CURVE,level);
 
 export function ordinaryEnemyAttack(kind,legacyAttack=kind?.attack){

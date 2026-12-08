@@ -105,12 +105,12 @@ test('an expired streamed death reloads hidden and respawns safely when the play
  }finally{Date.now=original;}
 });
 
-test('forest mobs at levels 10–25 spawn at 70% HP; other levels, bosses and maps keep their HP',()=>{
+test('ordinary Forest mobs lose another 25% HP at all levels; instances and other maps are unchanged',()=>{
  const {system}=setup({content:{id:'forest',camps:[],bosses:[],towns:[]}});
  for(const [content,level,bossType,scale,retaliation] of [
-  [{id:'forest'},9,null,1,true],[{id:'forest'},10,null,.7,true],
-  [{id:'forest'},17,null,.7,true],[{id:'forest'},25,null,.7,true],
-  [{id:'forest'},26,null,1,true],[{id:'forest'},17,'mini',1,false],[{id:'forest'},17,'world',1,false],
+  [{id:'forest'},1,null,.75,true],[{id:'forest'},9,null,.75,true],[{id:'forest'},10,null,.75*.7,true],
+  [{id:'forest'},17,null,.75*.7,true],[{id:'forest'},25,null,.75*.7,true],
+  [{id:'forest'},26,null,.75,true],[{id:'forest'},17,'mini',1,false],[{id:'forest'},17,'world',1,false],
   [{id:'north'},17,null,1,false],[{id:'ancient'},17,null,1,false],[{id:'desert'},17,null,1,false],
   [{id:'forest',dungeon:true},17,null,1,false],[{id:'forest',farmCatacomb:true},17,null,1,false],
   [{id:'forest',arena:true},17,null,1,false]

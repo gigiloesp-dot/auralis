@@ -92,6 +92,11 @@ export function monsterKind(descriptor,homeRegion=descriptor.region){
  }
  if(descriptor.region==='forest'&&!descriptor.dungeonId&&(descriptor.bossType==='mini'||descriptor.bossType==='world')) balanced.hp=Math.round(balanced.hp*.65);
  // A dungeon descriptor stores its instance ID, so use the host map for this adjustment.
- if(homeRegion==='forest'&&balanced.boss&&level>=10&&level<=25)balanced.hp=Math.max(1,Math.round(balanced.hp*.40));
+ if(homeRegion==='forest'&&balanced.boss){
+  if(level>=10&&level<=25)balanced.hp=Math.max(1,Math.round(balanced.hp*.40));
+  // Auralis currently runs solo. Apply after dungeon and encounter tuning so
+  // all attacks, including scripted abilities, inherit the same base attack.
+  balanced.attack/=2.5;
+ }
  return balanced;
 }
