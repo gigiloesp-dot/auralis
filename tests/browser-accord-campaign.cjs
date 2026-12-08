@@ -30,14 +30,14 @@ const {resumeGame}=require('./panelNavigation.cjs');
    await p.locator('.npc-interact.active-interaction').tap();
    await p.waitForFunction(id=>Auralis.game.scene.getScene('world').npcPanel.npc?.id===id,id);
    const services=p.locator('[data-npc-quests]');if(await services.count()&&await services.isVisible())await services.tap();
-   await p.locator('[data-quest-id="'+quest+'"]').waitFor({state:'visible'});
-   return p.locator('[data-quest-id="'+quest+'"]');
+   await p.locator('article.npc-quest[data-quest-id="'+quest+'"]').waitFor({state:'visible'});
+   return p.locator('article.npc-quest[data-quest-id="'+quest+'"]');
   }
   let offer=await talk('oren','accord-prologue');
   assert.match(await offer.locator('.npc-story-dialogue').innerText(),/В полночь Веларон поднялся от звона/);
   await offer.locator('[data-quest-accept]').tap();await close();
   offer=await talk('sella','accord-prologue');await offer.locator('[data-quest-claim]').tap();
-  await p.locator('[data-quest-id="accord-wolves"] [data-quest-accept]').tap();await close();
+  await p.locator('article.npc-quest[data-quest-id="accord-wolves"] [data-quest-accept]').tap();await close();
   const nav=await p.evaluate(async()=>{
    const s=Auralis.game.scene.getScene('world'),{questNavigation}=await import('/js/quests/questNavigation.js');
    return questNavigation(s.hero,{content:s.regionContent,liveMonsters:[]}).objective;
@@ -54,7 +54,7 @@ const {resumeGame}=require('./panelNavigation.cjs');
    for(const wolf of pack.slice(0,5))s.monsters.hit(wolf,1000,s.playNow);
   });
   offer=await talk('oren','accord-wolves');await offer.locator('[data-quest-claim]').tap();
-  await p.locator('[data-quest-id="accord-ledger"] [data-quest-accept]').tap();await close();
+  await p.locator('article.npc-quest[data-quest-id="accord-ledger"] [data-quest-accept]').tap();await close();
   offer=await talk('forest-weaponsmith','accord-ledger');await offer.locator('[data-quest-claim]').tap();await close();
   assert.equal((await state()).level,4);
   offer=await talk('oren','accord-gatewatch');await offer.locator('[data-quest-accept]').tap();await close();
