@@ -75,7 +75,7 @@ export function legacyQuestDescription(q,lang){
   const target=quoted(creature,lang);
   return say(lang,`Победи ${q.required} противников вида ${target} в отмеченном лагере. После охоты вернись к персонажу ${quoted(giver,lang)}.`,`Defeat ${q.required} enemies of the species ${target} at the marked camp, then return to ${giver}.`,`Derrota a ${q.required} enemigos de la especie ${target} en el campamento marcado y vuelve con ${giver}.`);
  }
- if(family==='survey'){
+ if(family==='survey'&&q.type==='explore'){
   const town=localized(TOWNS[q.target],lang),named=town?': '+quoted(town,lang):'';
   return say(lang,`Проверь отмеченное место${named}, затем вернись с донесением.`,`Visit the marked location${named}, then return with your report.`,`Visita el lugar marcado${named} y regresa con tu informe.`);
  }

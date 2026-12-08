@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ACCORD_ACTS,ACCORD_ORDER,ACCORD_STEPS} from '../js/quests/accordCampaign.js';
 import {getStoryQuestPages} from '../js/quests/storyQuestData.js';
 import {accordJournal} from '../js/quests/journal.js';
-import {acceptQuest,claimQuest,recordEvent,recordKill,questProgress,questDefinition,questTurnInNpcId} from '../js/quests/quests.js';
+import {acceptQuest,claimQuest,recordEvent,recordKill,updateQuestProgress,questProgress,questDefinition,questDescription,questTurnInNpcId} from '../js/quests/quests.js';
 import {resolveQuestObjective,questNavigation} from '../js/quests/questNavigation.js';
 import {createCharacter} from '../js/characters/Character.js';
 import {Save} from '../js/systems/save.js';
@@ -41,7 +41,20 @@ test('real level-1 start unlocks first dungeon naturally; local marker follows t
  h.x=at.x;h.y=at.y;h.xp+=75; // the five level-one wolves grant 15 each
  assert.ok(claimQuest(h,wolves.id,'oren').ok);assert.equal(h.level,3);
  finish(h,questDefinition('accord-ledger'));assert.equal(h.level,4);
- finish(h,questDefinition('accord-gatewatch'));assert.equal(h.level,5);
+ const gate=questDefinition('accord-gatewatch'),lyra=NPCS.find(n=>n.id==='lyra');
+ assert.equal(gate.target,lyra.id);
+ assert.ok(Math.hypot(gate.location.x-8367,gate.location.y-12800)>3000);
+ assert.ok(worldWalkable(c,gate.location.x,gate.location.y));
+ assert.ok(acceptQuest(h,gate.id,'oren'));
+ Object.assign(h,{x:gate.location.x,y:gate.location.y});
+ updateQuestProgress({hero:h});
+ assert.equal(questProgress(h,gate.id).state,'active','arriving alone cannot complete the quest');
+ assert.equal(recordEvent(h,'talk',{npcId:'oren',region:'forest'}),false);
+ assert.ok(recordEvent(h,'talk',{npcId:lyra.id,region:'forest'}));
+ assert.ok(claimQuest(h,gate.id,lyra.id).ok);assert.equal(h.level,5);
+ const report=questDefinition('accord-lantern-report');
+ assert.equal(report.npcId,lyra.id);assert.equal(report.turnInNpcId,'oren');
+ finish(h,report);
  assert.match(accordJournal(h,'ru').body,/мельницей/);
 });
 test('four linked acts and epilogue use real quests, NPCs, targets and translations; later dispatches must be accepted in Velaron',()=>{
@@ -74,4 +87,32 @@ test('unopened checkpoints cannot be skipped, and old claimed quest IDs still co
  for(const q of ACCORD_STEPS.slice(1))assert.equal(acceptQuest(h,q.id,q.npcId),false,q.id);
  assert.equal(questProgress(h,'forestWolves').state,'claimed');
  assert.match(accordJournal(h,'es').count,/^1 \/ /);
+});
+
+test('old gatewatch saves preserve completion and unlock the Lyra handoff without repeating the old objective',()=>{
+ for(const state of ['active','completed','claimed']){
+  const h=createCharacter(Save.normalize({level:5,x:8367,y:12800,quests:{'accord-gatewatch':{state,progress:state==='active'?0:1}}}));
+  const q=questDefinition('accord-gatewatch');
+  assert.equal(questProgress(h,q.id).state,state);
+  assert.equal(questProgress(h,'accord-lantern-report').state,state==='claimed'?'available':'locked');
+  if(state==='completed')assert.ok(claimQuest(h,q.id,'lyra').ok);
+ }
+});
+
+test('two legacy Forest surveys require the intended witness and preserve their one-time credit',()=>{
+ for(const [id,giver,target] of [['forest_survey_1','mira','elia'],['forest_survey_2','oren','bram']]){
+  const h=createCharacter({level:6}),q=questDefinition(id);
+  assert.equal(q.target,target);
+  assert.ok(acceptQuest(h,id,giver));
+  Object.assign(h,{x:q.location.x,y:q.location.y});
+  updateQuestProgress({hero:h});
+  assert.equal(questProgress(h,id).state,'active');
+  assert.equal(recordEvent(h,'talk',{npcId:giver,region:'forest'}),false);
+  assert.equal(recordEvent(h,'talk',{npcId:target,region:'forest'}),true);
+  assert.ok(claimQuest(h,id,giver).ok);
+  assert.equal(questProgress(h,id).state,'claimed');
+  assert.ok(questDescription(q,'ru').includes(target==='elia'?'Эли':'Брам'));
+  assert.ok(questDescription(q,'en').includes(target==='elia'?'Elia':'Bram'));
+  assert.ok(questDescription(q,'es').includes(target==='elia'?'Elia':'Bram'));
+ }
 });

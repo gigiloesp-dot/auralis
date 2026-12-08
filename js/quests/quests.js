@@ -35,9 +35,26 @@ const SETTLEMENT_QUEST_OFFER_DESKS=Object.freeze({
  ancient_dispatch_1:'dawncamp-armorsmith'
 });
 export const LEGACY_RUNTIME_QUESTS=Object.freeze(remapWorldObjectives(LEGACY_QUESTS,regions));
-const currentLegacyOffers=LEGACY_RUNTIME_QUESTS.map(q=>
- Object.hasOwn(SETTLEMENT_QUEST_OFFER_DESKS,q.id)&&q.turnInNpcId?{...q,npcId:SETTLEMENT_QUEST_OFFER_DESKS[q.id]}:q
-);
+const FOREST_SURVEY_INTERVIEWS=Object.freeze({
+ forest_survey_1:{target:'elia',description:{
+  ru:'Поговори с Элией в Ривеноре: она видела, кто вышел на тракт перед рассветом. Потом доложи Мире.',
+  en:'Speak with Elia in Rivenor. She saw who took the road before dawn; then report back to Mira.',
+  es:'Habla con Elia en Rivenor. Vio quién tomó el camino antes del alba; después informa a Mira.'
+ }},
+ forest_survey_2:{target:'bram',description:{
+  ru:'Дойди по тракту из Веларона до Тальмерона и расспроси Брама о проезжавших обозах. Потом доложи Орену.',
+  en:'Follow the road from Velaron to Talmeron and ask Bram which convoys passed. Report back to Oren.',
+  es:'Sigue el camino de Velaron a Talmeron y pregunta a Bram qué convoyes pasaron. Informa luego a Oren.'
+ }}
+});
+const currentLegacyOffers=LEGACY_RUNTIME_QUESTS.map(q=>{
+ const interview=FOREST_SURVEY_INTERVIEWS[q.id];
+ if(interview){
+  const n=regions.forest.npcs.find(n=>n.id===interview.target);
+  return {...q,...interview,type:'talk',location:{region:n.region,x:n.x,y:n.y,radius:120}};
+ }
+ return Object.hasOwn(SETTLEMENT_QUEST_OFFER_DESKS,q.id)&&q.turnInNpcId?{...q,npcId:SETTLEMENT_QUEST_OFFER_DESKS[q.id]}:q;
+});
 const ordinaryQuests=[...currentLegacyOffers,...TASK10_QUESTS,...TASK10_DAILY_QUESTS,...GATHERING_QUESTS];
 // Apply the economy change to quest payouts only, once, after comparisons
 // used to author daily and repeatable rewards. Saves still store quest IDs.
