@@ -175,6 +175,18 @@ async function run(){
   let stop=false;
   for(const mode of (opts.modes??['clustered','dispersed'])){
    if(fixture.beforeStage)await fixture.beforeStage(clients.slice(0,n),mode,opts,request);
+   if(process.env.AURALIS_PREOPEN_HTTP_TEST==='1'){
+    // Keep the ordinary account logins and world entry. Warm only the same
+    // loopback HTTP agent with valid, synthetic read-only session requests.
+    const begin=performance.now();
+    const warmed=await Promise.all(clients.slice(0,n).map(c=>request(c,fixture.health())));
+    if(warmed.some(r=>r.code!==200))throw Error('Local pre-open failed authenticated session check');
+    await sleep(20);
+    const free=Object.values(agent.freeSockets).reduce((sum,list)=>sum+list.length,0);
+    if(free<n)throw Error('Local pre-open did not establish the entire socket pool: '+free+'/'+n);
+    console.log(JSON.stringify({kind:'preopen-http',free,requested:n,ms:performance.now()-begin}));
+   }
+
    const pid=Number(process.env.AURALIS_CPU_SAMPLE_PID||0);
    if(pid){if(!Number.isSafeInteger(pid)||pid<=1||!opts.ephemeral)throw Error('invalid fixture PID');process.kill(pid,'SIGUSR2');}
    const r=await stage(clients.slice(0,n),mode);
