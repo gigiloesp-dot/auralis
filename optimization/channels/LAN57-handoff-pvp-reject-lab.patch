@@ -1,0 +1,161 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -784,7 +784,7 @@
+     const [drop]=from.drops??[];
+     if((second.fieldVersions?.[r]??0)!==lossTicket.revision||!item||fieldItemKey(item)!==loss.key||
+       itemCount(item)!==lossTicket.count||from.drops.length!==1||drop.quantity!==1||fieldItemKey(drop)!==loss.key)
+-     return false;
++     return lossTicket.reportConflict===true?{ok:false,reason:'inventoryConflict'}:false;
+     applyFieldProgress(hero,[{pvp:{loss}}]);
+     incoming[1][2]={...to,pvp:{...to.pvp,lossMaterialized:true}};
+    }
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -95,7 +95,7 @@
+ const pvpSkillsLab=pvpLab&&bossGroup&&process.env.AURALIS_CHANNEL_PVP_SKILL_LAB==='1';
+ const pvpSkills=pvpSkillsLab?await load('game/js/skills/pvpSkillCatalog.js'):{};
+ let pvpGuildKeys=new Set();
+-let pvpPending=null;
++let pvpPending=null,pvpUndo=null,pvpBefore=null,pvpDeferredCast=null;
+ const pvpLossLab=pvpLab&&process.env.AURALIS_CHANNEL_PVP_LOSS_LAB==='1';
+ const pvp=pvpLab?createFieldPvp({
+  ...(pvpLossLab?{bagChance:Number(process.env.AURALIS_PK_BAG_CHANCE??.1),equipChance:Number(process.env.AURALIS_PK_GEAR_CHANCE??.05)}:{}),
+@@ -125,6 +125,9 @@
+    const loss=to.pvp?.loss;
+    const item=loss?.slot?peer.hero.equipment?.[loss.slot]:loss?peer.hero.inventory?.[loss.index]:null;
+    const inventoryTicket=loss?{revision:peer.fieldRevision,count:itemCount(item)}:null;
++   if(inventoryTicket){
++    pvpUndo=pvpBefore?.actor===actor?pvpBefore:{actor,action:pvp.checkpoint(a,s),limit:field.checkpointPvpLimit(a,s)};
++   }
+    pvpPending={from:{...identity(actor),reward:from},to:{...identity(peer),reward:to,inventoryTicket}};
+    applyFieldProgress(actor.hero,[from]);
+    applyFieldProgress(peer.hero,[to]);
+@@ -181,7 +184,32 @@
+   case 'pvpPending':return {ok:true,pair:pvpPending};
+   case 'pvpAck':
+    if(pvpPending?.from.reward.id!==m.receiptId)return fail('stale');
+-   pvpPending=null;return {ok:true};
++   if(pvpDeferredCast){
++    const {actor,cast}=pvpDeferredCast;
++    world.applySkillPose(actor.account,actor.slot,actor.visit,cast);
++   }
++   pvpDeferredCast=null;pvpPending=null;pvpUndo=null;return {ok:true};
++  case 'pvpReject':{
++   if(!pvpUndo||pvpPending?.from.reward.id!==m.receiptId||!pvpPending.to||
++      !Array.isArray(m.frames)||m.frames.length!==2)return fail('stale');
++   const targets=[pvpPending.from,pvpPending.to];
++   const restored=targets.map((claim,i)=>{
++    const a=actors.get(claim.key),frame=m.frames[i],pose=a&&world.pose(a.account,a.slot,a.visit);
++    if(!a?.active||!pose||claim.epoch!==a.epoch||frame.key!==claim.key||frame.epoch!==claim.epoch||
++      frame.slot!==a.slot||frame.hero?.region!==pose.area||!Number.isSafeInteger(frame.revision))return null;
++    const known=new Set(frame.receipts??[]);
++    const hero=frame.hero;
++    applyFieldProgress(hero,receiptList(a).filter(r=>!r.nativeDungeonKill&&!known.has(r.id)));
++    return {a,hero,revision:frame.revision};
++   });
++   if(restored.some(x=>!x))return fail('unsettled');
++   for(const {a,hero,revision} of restored){
++    a.hero=hero;a.fieldRevision=revision;
++    world.applyPvpState(a.account,a.slot,a.visit,hero.hp,hero.pkRating,hero.pkOrangeUntil??0);
++   }
++   pvp.restore(pvpUndo.action);field.restorePvpLimit(pvpUndo.limit);
++   pvpDeferredCast=null;pvpPending=null;pvpUndo=null;return {ok:true};
++  }
+   case 'partyPause':
+    if(!bossGroup||!Number.isSafeInteger(m.revision)||m.revision<=partyRevision)return fail('stale');
+    partyPause=m.revision;return {ok:true};
+@@ -192,6 +220,7 @@
+   case 'bossPending':return bossSolo?{ok:true,records:monsters.pendingBossRewards()}:fail('unsupported');
+   case 'bossAck':return bossSolo?{ok:monsters.acknowledgeBossReward(m.key,m.receiptId)}:fail('unsupported');
+   case 'resetTeam':{
++   if(pvpPending)return fail('busy');
+    if(!Array.isArray(m.members)||!m.members.length||m.members.length>4||new Set(m.members.map(p=>p.key)).size!==m.members.length)return fail('invalid');
+    if(!m.members.every(next=>canReset(actors.get(next.key),next,m.operation)))return fail('unsettled');
+    for(const next of m.members)applyMap(actors.get(next.key),next,m.operation);
+@@ -271,13 +300,17 @@
+  let pvpStatus;
+  try{
+   pvpGuildKeys=new Set(m.authority?.pvpGuild??[]);
++  if(pvpLossLab&&cmd.pvp?.attack)pvpBefore={actor:a,action:pvp.checkpoint(a.account,a.slot),limit:field.checkpointPvpLimit(a.account,a.slot)};
+   pvpStatus=pvp?pvp.handle(a.account,a.slot,h,pose,cmd.pvp,pvpSkillsLab):null;
+- }finally{pvpGuildKeys.clear();}
+- if(pvpStatus?.attack?.ok&&pvpStatus.attack.cast)
+-  world.applySkillPose(a.account,a.slot,a.visit,{...pvpStatus.attack.cast,seq:'pvp-'+pvpStatus.attack.seq});
++ }finally{pvpGuildKeys.clear();pvpBefore=null;}
++ if(pvpStatus?.attack?.ok&&pvpStatus.attack.cast){
++  const cast={...pvpStatus.attack.cast,seq:'pvp-'+pvpStatus.attack.seq};
++  if(pvpPending)pvpDeferredCast={actor:a,cast};
++  else world.applySkillPose(a.account,a.slot,a.visit,cast);
++ }
+  const pvpUsed=pvpStatus?.attack?.ok&&pvpStatus.attack.seq===cmd.pvp?.attack?.seq;
+- const skill=field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
+- const combat=cmd.strike&&!pvpUsed?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
++ const skill=pvpPending?null:field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
++ const combat=cmd.strike&&!pvpUsed&&!pvpPending?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
+  if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit);
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -52,7 +52,7 @@
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+  if(bossSolo&&!bossDirectory)throw Error('Solo boss lab needs its own synthetic timer directory');
+- const restarting=new Set(),bossDrains=new Map(),entering=new Map(),pvpDrains=new Map(),pvpConfirmed=new Map();
++ const restarting=new Set(),bossDrains=new Map(),entering=new Map(),pvpDrains=new Map(),pvpConfirmed=new Map(),pvpRejected=new Map();
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map();
+  let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+  const startWorker=(ch,crash=false)=>worldProcess(fixture,bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{bossSolo,bossCrash:crash,bossGroup,pvpBasic,pvpSkills,pvpLoss});
+@@ -99,6 +99,10 @@
+  }
+  catch(error){await Promise.all([...workers.values()].map(w=>w.stop()));throw error;}
+ 
++ const remember=(book,channel,id)=>{
++  let ids=book.get(channel);if(!ids)book.set(channel,ids=new Set());
++  ids.add(id);if(ids.size>128)ids.delete(ids.values().next().value);
++ };
+  function settlePvp(channel,w){
+   if(!pvpBasic)return Promise.resolve(true);
+   if(pvpDrains.has(channel))return pvpDrains.get(channel);
+@@ -115,14 +119,22 @@
+    if(!peers[0]||to&&(!peers[1]||peers[0]===peers[1]))return false;
+    const source={...from.reward,channelId:channel};
+    if(to?.reward?.pvp?.loss&&(!pvpLoss||!to.inventoryTicket))return false;
+-   const stored=to?accounts.commitPvpReceipts(peers[0],from.slot,source,peers[1],to.slot,{...to.reward,channelId:channel},to.inventoryTicket):
++   const stored=to?accounts.commitPvpReceipts(peers[0],from.slot,source,peers[1],to.slot,{...to.reward,channelId:channel},to.inventoryTicket?{...to.inventoryTicket,reportConflict:true}:null):
+     accounts.commitLabPvpSolo(peers[0],from.slot,source);
+-   if(!stored)return false;
++   if(stored?.reason==='inventoryConflict'){
++    const frames=[from,to].map((claim,i)=>{
++     const frame=accounts.presenceSlot(peers[i],claim.slot),hero=structuredClone(frame.character);
++     applyFieldProgress(hero,frame.pending);
++     return {key:claim.key,epoch:claim.epoch,slot:claim.slot,hero,revision:frame.revision,
++      receipts:accounts.fieldRewards(peers[i],claim.slot).map(r=>r.id)};
++    });
++    if(!(await w.rpc('pvpReject',{receiptId:from.reward.id,frames})).ok)return false;
++    remember(pvpRejected,channel,from.reward.id);return true;
++   }
++   if(stored!==true)return false;
+    await phase('pvp-durable',{world:w});
+    if(!(await w.rpc('pvpAck',{receiptId:from.reward.id})).ok)return false;
+-   let ids=pvpConfirmed.get(channel);
+-   if(!ids)pvpConfirmed.set(channel,ids=new Set());
+-   ids.add(from.reward.id);if(ids.size>128)ids.delete(ids.values().next().value);
++   remember(pvpConfirmed,channel,from.reward.id);
+    return true;
+   })().catch(()=>false).finally(()=>{if(pvpDrains.get(channel)===task)pvpDrains.delete(channel);});
+   pvpDrains.set(channel,task);return task;
+@@ -206,9 +218,11 @@
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
++     const completed=book=>book.get(owner.channel)?.has(response.pvpPending);
+      if(!await settlePvp(owner.channel,w))return fail('unavailable');
+-     if(!pvpConfirmed.get(owner.channel)?.has(response.pvpPending)&&!await settlePvp(owner.channel,w))return fail('unavailable');
+-     if(!pvpConfirmed.get(owner.channel)?.has(response.pvpPending))return fail('unavailable');
++     if(!completed(pvpConfirmed)&&!completed(pvpRejected)&&!await settlePvp(owner.channel,w))return fail('unavailable');
++     if(completed(pvpRejected))return fail('inventoryConflict');
++     if(!completed(pvpConfirmed))return fail('unavailable');
+     }
+     if(response.identity.key!==owner.account||response.identity.epoch!==owner.token||response.identity.slot!==owner.slot)return fail('staleBinding');
+     queue(c.handle,owner.slot,response.receipts);
