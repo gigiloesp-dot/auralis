@@ -1,0 +1,43 @@
+--- a/server/fieldClock.mjs
++++ b/server/fieldClock.mjs
+@@ -6,8 +6,13 @@
+  if(!Number.isInteger(phases)||phases<1||phases>4)throw RangeError('Invalid simulation phase count');
+  const slice=interval/phases,lanes=new Map();
+  let slot=0,nextLane=0,last=-Infinity,running=false;
++ const meter=process.env.AURALIS_CLOCK_TIMING_TEST==='1'&&process.env.HOST==='127.0.0.1'&&/^0$/.test(process.env.PORT??'');
++ let windowBegin=Date.now(),slow=0,steps=0,maxMs=0,maxPrepare=0,maxSkills=0,maxMonsters=0,ignore=0;
++ const nowMs=()=>performance.now();
+  function step(){
+-  const time=now();if(running||time-last<slice-3)return;
++  const time=now();if(running||time-last<slice-3){if(meter)ignore++;return;}
++  const measured=meter?nowMs():0;
++  let prepareMs=0, skillsMs=0, monstersMs=0;
+   last=time;running=true;
+   try{
+    const all=visits(),areas=new Map(),active=new Set(all.map(p=>p.scope));
+@@ -30,13 +35,24 @@
+      group.players.push(participant);
+     }catch(error){if(!failed(error))onError(error);}
+    }
++   if(meter)prepareMs=nowMs()-measured;
+    for(const {content,players} of areas.values()){
+     try{
++     let began=meter?nowMs():0;
+      tickSkills(content,time,players);
++     if(meter){skillsMs+=nowMs()-began;began=nowMs();}
+      tickMonsters(content,players,time);
++     if(meter)monstersMs+=nowMs()-began;
+     }catch(error){if(!failed(error))onError(error);}
+    }
+-  }finally{running=false;}
++  }finally{
++   running=false;
++   if(meter){
++    const ms=nowMs()-measured;steps++;if(ms>slice)slow++;
++    maxMs=Math.max(maxMs,ms);maxPrepare=Math.max(maxPrepare,prepareMs);maxSkills=Math.max(maxSkills,skillsMs);maxMonsters=Math.max(maxMonsters,monstersMs);
++    if(time-windowBegin>=1000){console.log('CLOCK_DIAG '+JSON.stringify({t:time,steps,slow,maxMs,maxPrepare,maxSkills,maxMonsters,ignore}));windowBegin=time;slow=steps=maxMs=maxPrepare=maxSkills=maxMonsters=ignore=0;}
++   }
++  }
+  }
+  return {step,start(){const timer=setInterval(step,slice);timer.unref();return ()=>clearInterval(timer);}};
+ }

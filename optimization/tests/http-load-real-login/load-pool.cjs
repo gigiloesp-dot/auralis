@@ -87,7 +87,11 @@ async function run(){
  if(!pre.code)throw Error('Server not reachable on the diagnostic listener');
  const clients=[], loginErrors={};let k=0;
  const t0=Date.now();
+ const localLoginBatch=15,localLoginWindow=61000;
  for(let i=0;i<max;i++){
+  // Keep the real login limiter unchanged; stagger the shared loopback
+  // fixture outside the measured interval instead of opening extra sessions.
+  if(i&&i%localLoginBatch===0){console.log(JSON.stringify({kind:'login-pacing',completed:i,total:max,waitMs:localLoginWindow}));await sleep(localLoginWindow);}
   const c=fixture.player(i,opts); let okay=true;
   for(const p of fixture.initialize(c,i,opts)){
    const r=await request(c,p);if(r.code>=400||r.code===0||fixture.checkInitialize?.(c,p,r)===false){
