@@ -25,3 +25,22 @@ Test browser asset/state readiness including cancelled load, missing/slow resour
 Apply `patches/entry-shape-harness.patch` inside a disposable copy of the normal HTTP harness (not on the soak harness). Existing tuple/normal warmup and the same public APIs. Set `AURALIS_SYNTHETIC_HTTP_LOAD=1 AURALIS_LATE_JOIN_WAVE_TEST=1 AURALIS_ENTRY_SHAPE_TEST=1`, then compare `AURALIS_ENTRY_SPREAD_MS=0` and `4500`; both use the same readiness checks. Keep measurement intervals fixed; print p99 of already-playable players and explicit counts/first usable snapshots for newcomers (their scheduled denominator will differ in the 5-second wave window).
 
 12 synthetic clients (9 residents + 3 newcomers), corrected runner, spread first then burst: zero skips in both arms. Resident p99 burst→spread **6.46→7.12 ms**, newcomer p99 **12.04→14.35 ms**, time from entrance demand to last first valid snapshot **7.32→4506.56 ms**. Earlier smoke had a different order with mixed tails. No demonstrated improvement at this small size. This is a trajectory check, not a representative large burst. `tests/entry-stabilization-test.mjs` separately passes no timer-only completion, both readiness signals, fresh snapshot continuity, stale epoch and cancellation; real browser wiring is not done.
+
+## Controlled entrance: 100 across four maps, 65 s
+
+75 residents, 25 newcomers at t+15 s, burst first then 4500 ms distributed. Exact ordinary authentication, same CPU budget (server 4,6; client 5) and four public maps; no FIFO, no new loading UI/gate in either arm. Both fixtures authenticate before the timing phase; the idle second service still exists during the first phase. Measured phases did not overlap. This was one A/B order.
+
+| Measure | Burst | 4500 ms spread |
+|---|---:|---:|
+| Residents: p99 in the 5 s entry window | 68.72 ms | 48.44 ms |
+| Residents: p95, max in that window | 30.56 / 99.84 ms | 28.93 / 65.98 ms |
+| Resident schedule in that window | 1500/1500 | 1500/1500 |
+| Newcomers: p99 in that window | 66.03 ms | 54.28 ms |
+| Newcomers: p95, max in that window | 31.97 / 68.74 ms | 32.41 / 68.29 ms |
+| Newcomer schedule in that window | 500/500 | 284/284 |
+| First snapshot acknowledged from initial demand, p95 / max | 71.60 / 72.06 ms | 4344.34 / 4511.03 ms |
+| Whole-stage p99 of completed requests | 61.57 ms | 45.43 ms |
+| Initial resident-wave skips before newcomers | 27 | 49 |
+| Fully after the late wave: 44 complete windows each | 0 skips; 0 >250 ms; max 106.71 ms | 0 skips; 0 >250 ms; max 103.62 ms |
+
+All 25 got genuine first snapshots in each arm. Their request denominator differed because distributed arrivals can't perform active polls before their first admission; do not read this as an optimized identical workload. The delayed cohort shows a potential reduction in interference for residents (~30% lower p99 in that five-second window), but has no late-wave skip advantage and the initial 75-person startup issue remains outside the tested change. Confirm with reverse order before integrating into the test build. Then explicitly test start of all 100 on four maps only if qualifying. The independent Chromium/HTTP readiness fixture is recorded separately in LAB_ENTRY_FIXTURE.md and was not part of this A/B.

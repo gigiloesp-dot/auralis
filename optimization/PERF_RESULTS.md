@@ -244,3 +244,5 @@ Relay уменьшил стартовый максимум, но весь сеа
 [Dispersed 100 storage/HTTP investigation](STORAGE_PROFILE.md): 90 s, 35,693/36,000, 307 skipped (296 first three seconds), completed p99 49.48 ms, max 1606.51 ms. No stability claim. See optional diagnostic loss caveat and preserved 15-player attribution.
 
 [Full four-map 100-player repeat](STORAGE_PROFILE.md): 175/36,000 skips, all first three seconds; completed p99 34.40 ms. Worst 1.176 s request waited ~1.174 s before HTTP callback; client connect ~0.61 ms and Node connection callback ~1.15 s. No causality assumed; no live changes.
+
+[75+25 pacing comparison](MANAGED_ENTRY_PLAN.md): residents' late-wave p99 68.72→48.44 ms, zero wave skips both ways; last newcomer snapshot 72→4511 ms. Initial wave 27→49 misses before paced arrivals. One order only; confirm before integrating.
