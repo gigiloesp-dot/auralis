@@ -1,0 +1,23 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -56,10 +56,12 @@
+ import {partyDungeonSession} from '../game/js/dungeons/partyDungeon.js';
+ import {makeFieldReward} from './fieldRewards.mjs';
+ import {updateQuestProgress} from '../game/js/quests/quests.js';
++import {makeLocalShadow} from './localShadow.mjs';
+ import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
+ const root=fileURLToPath(new URL('../game/',import.meta.url)).replace(/[/\\]$/,'');
+ const dataDir=process.env.AURALIS_DATA_DIR||fileURLToPath(new URL('../data/',import.meta.url));
+ const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT??8787);
++const localShadow=makeLocalShadow({host,port,dataDir});
+ function localSetting(file){
+  try{return readFileSync(new URL('../'+file,import.meta.url),'utf8').trim();}
+  catch(e){if(e.code==='ENOENT')return '';throw e;}
+@@ -794,6 +796,7 @@
+     if(presence.pvp?.changed){const fresh=accounts.pendingFieldRewards(a,slot);if(fresh.length){effective={...structuredClone(player),...maxResources(player)};applyFieldProgress(effective,fresh);}}
+     const pvpUsed=presence.pvp?.attack?.ok&&presence.pvp.attack.seq===cmd.pvp?.attack?.seq;
+     let skill=null;
++    localShadow?.({account:a,slot,pose,cmd,skillEligible:enableSkills&&pose&&!god&&!pvpUsed&&!presence.pvp?.stun,strikeEligible:field&&pose&&!god&&!pvpUsed&&!presence.pvp?.stun});
+     if(enableSkills&&pose&&!god){
+      skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill,autonomous);
+      if(skill?.ok){world.applySkillPose(a,slot,cmd.visit,{...skill.cast,seq:skill.seq},skill.position);}
