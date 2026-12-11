@@ -1,0 +1,219 @@
+--- a/server/fieldSkills.mjs
++++ b/server/fieldSkills.mjs
+@@ -28,13 +28,14 @@
+   if(!row||row.visit!==pose.visit||encounterKey(row.area)!==encounterKey(area)){
+    row={key:id,account,slot,area,visit:pose.visit,started:t,actor:fresh,region:player.region,emit,kill,relocate,last:0,seq:0,lastCast:null};
+    const deal=(m,damage,at,{critical=false,magic=false}={})=>{
+-    const a=row.actor,r=monsters.resolveStrike(area,{id:m.id,life:m.life,attacker:id,damage,nearbyParty:partyCount(row.account,row.slot,m,area.id),pose:{id:row.pose.id,x:a.x,y:a.y}});
++    const a=row.actor,r=monsters.resolveStrike(area,{id:m.id,life:m.life,attacker:id,damage,nearbyParty:partyCount(row.account,row.slot,m,area.id),pose:{id:row.pose.id,x:a.x,y:a.y},
++     ...(events?.prepareBossReward?{prepareBossReward:kill=>events.prepareBossReward(row,kill,a)}:{})});
+     if(r.dealt>0){
+      const hits=row.hits??(row.hits=[]),point=r.monster??m;
+      hits.push({id:++battleHitSerial,x:point.x,y:point.y,amount:r.displayDamage??damage,critical,magic,at:now()});
+      if(hits.length>32)hits.shift();
+     }
+-    if(r.kill){const killed={...r.kill,receipt:randomUUID(),area,x:r.monster.x,y:r.monster.y};if(events)events.kill(row,killed,a);else row.kill(killed,a);}
++    if(r.kill){const killed={...r.kill,receipt:r.kill.receipt??randomUUID(),area,x:r.monster.x,y:r.monster.y};if(events)events.kill(row,killed,a);else row.kill(killed,a);}
+     return r;
+    };
+    row.runtime=createFieldSkillRuntime({content:area,actor:row.actor,monsters:a=>monsters.actors(area,a),
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -66,6 +66,8 @@
+   return ({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  };
+  return {
++  pendingBossRewards:()=>worldBosses.pending(),
++  acknowledgeBossReward:(key,id)=>worldBosses.acknowledge(key,id),
+   step(content,players,melee=()=>{},enableAbilities=false){
+    const t=now(),key=encounterKey(content),prior=lastStep.get(key)??t-100;
+    if(t-prior<95)return;
+@@ -121,7 +123,7 @@
+    Object.assign(m,{hp:0,alive:false,respawnAt:deadline,windup:null,melee:null,bossProjectiles:[],specialState:null,abilityVisuals:null,fieldPoison:null,poison:null});
+    m.contributors.clear();m.damageThreat?.clear();return true;
+   },
+-  resolveStrike(content,{id,life,attacker,damage,nearbyParty=1,pose=null}){
++  resolveStrike(content,{id,life,attacker,damage,nearbyParty=1,pose=null,prepareBossReward}){
+    const t=now(),m=mapFor(content).get(id);
+    if(!m)return {ok:false,reason:'unknown'};
+    refresh(m,t);
+@@ -129,14 +131,24 @@
+    if(typeof attacker!=='string'||!attacker||!Number.isFinite(damage)||damage<=0||!Number.isInteger(nearbyParty)||nearbyParty<1)throw new TypeError('Invalid resolved strike');
+    const before=m.contributors.size?m.hp:Math.round(m.baseHp*(1+.25*(content.partyRoom?0:nearbyParty-1)));
+    const deadline=Math.min(8640000000000000,t+m.respawnMs);
+-   if(m.worldBossKey&&damage>=before)worldBosses.record(m.worldBossKey,deadline,m.life);
++   let kill=null;
++   if(damage>=before){
++    kill={id:m.post.id,life:m.life,post:m.post,kind:m.kind,contributors:[...new Set([...m.contributors,attacker])],at:t};
++    if(m.worldBossKey){
++     const prepared=prepareBossReward?.({...kill,area:content,x:m.x,y:m.y});
++     // If preparation or the durable replacement fails, HP and threat have
++     // not changed, so retry is safe. Events after this point can be replayed.
++     worldBosses.record(m.worldBossKey,deadline,m.life,prepared);
++     if(prepared)kill={...kill,receipt:prepared.id,bossRewardPrepared:true};
++    }
++   }
+    if(!m.contributors.size)m.hp=m.maxHp=before;
+    m.contributors.add(attacker);
+    const dealt=Math.min(m.hp,damage);
+    m.hp-=dealt;
+    if(m.hp){markFieldThreat(m,pose,t,dealt);return {ok:true,dealt,displayDamage:damage,monster:serialize(m),kill:null};}
+    m.alive=false;m.respawnAt=deadline;m.damageThreat?.clear();
+-   return {ok:true,dealt,displayDamage:damage,monster:serialize(m),kill:{id:m.post.id,life:m.life,post:m.post,kind:m.kind,contributors:[...m.contributors],at:t}};
++   return {ok:true,dealt,displayDamage:damage,monster:serialize(m),kill};
+   }
+  };
+ }
+--- a/server/worldBossRespawns.mjs
++++ b/server/worldBossRespawns.mjs
+@@ -5,6 +5,11 @@
+ const validKey=value=>typeof value==='string'&&/^[a-z0-9-]{1,48}:[a-z0-9-]{1,100}$/.test(value);
+ const validState=value=>Number.isSafeInteger(value?.deadline)&&value.deadline>0&&value.deadline<=8640000000000000
+  &&Number.isSafeInteger(value?.killedLife)&&value.killedLife>0&&value.killedLife<Number.MAX_SAFE_INTEGER;
++// A channel worker stores the respawn and its prepared reward envelope in
++// the same atomic replacement. Legacy timer-only records remain valid.
++const validReceipt=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
++ &&typeof value.id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id)
++ &&Number.isSafeInteger(value.at)&&value.at>0&&Buffer.byteLength(JSON.stringify(value),'utf8')<=16384;
+ export function openWorldBossRespawns(file){
+  let state=new Map();
+  if(file){
+@@ -14,17 +19,14 @@
+    const data=JSON.parse(raw);
+    if(data?.version!==1||!Array.isArray(data.records)||data.records.length>256)throw Error('Invalid world boss respawn data');
+    for(const record of data.records){
+-    if(!validKey(record?.key)||!validState(record)||state.has(record.key))throw Error('Invalid world boss respawn data');
+-    state.set(record.key,{deadline:record.deadline,killedLife:record.killedLife});
++    if(!validKey(record?.key)||!validState(record)||state.has(record.key)||
++      record.receipt!==undefined&&!validReceipt(record.receipt))throw Error('Invalid world boss respawn data');
++    state.set(record.key,{deadline:record.deadline,killedLife:record.killedLife,...(record.receipt===undefined?{}:{receipt:record.receipt})});
+    }
+   }
+  }
+- return {
+-  read:(key)=>state.get(key),
+-  record(key,deadline,killedLife){
+-   const entry={deadline,killedLife};
+-   if(!validKey(key)||!validState(entry))throw Error('Invalid world boss respawn update');
+-   const next=new Map(state).set(key,entry);
++ function publish(next){
++   if(next.size>256)throw Error('Too many world boss respawn records');
+    if(file){
+     mkdirSync(dirname(file),{recursive:true,mode:0o700});
+     const temp=file+'.'+randomUUID()+'.tmp';
+@@ -34,6 +36,21 @@
+     }finally{rmSync(temp,{force:true});}
+    }
+    state=next;
++ }
++ return {
++  read:key=>{const entry=state.get(key);return entry&&{deadline:entry.deadline,killedLife:entry.killedLife};},
++  pending(){return [...state].flatMap(([key,{receipt}])=>receipt?[{key,receipt:structuredClone(receipt)}]:[]);},
++  acknowledge(key,id){
++   const previous=state.get(key);
++   if(typeof id!=='string'||previous?.receipt?.id!==id)return false;
++   const {receipt,...entry}=previous;
++   publish(new Map(state).set(key,entry));return true;
++  },
++  record(key,deadline,killedLife,receipt){
++   const entry={deadline,killedLife};
++   if(!validKey(key)||!validState(entry)||receipt!==undefined&&(!file||!validReceipt(receipt)))throw Error('Invalid world boss respawn update');
++   if(state.get(key)?.receipt)throw Error('Previous world boss reward is pending');
++   publish(new Map(state).set(key,receipt===undefined?entry:{...entry,receipt:structuredClone(receipt)}));
+   }
+  };
+ }
+--- /dev/null
++++ b/server/boss-reward-outbox.test.mjs
+@@ -0,0 +1,91 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,basename,dirname} from 'node:path';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {syncBuiltinESMExports} from 'node:module';
++import {createSharedMonsters} from './sharedMonsters.mjs';
++import {openWorldBossRespawns} from './worldBossRespawns.mjs';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++
++const target='forest-world-5',key='forest:'+target;
++const now=1_900_000_000_000;
++const receipt={id:'a83cbef8-092b-4889-904e-e8f8e561696d',at:now,recipients:[{key:'synthetic-alpha',slot:1}]};
++const area=getRegionContent('forest');
++const spawns=file=>createSharedMonsters({now:()=>now,worldBossFile:file});
++const attack=(world,prepareBossReward)=>{
++ const before=world.inspect(area,target);
++ return world.resolveStrike(area,{id:target,life:before.life,attacker:'synthetic-alpha',damage:before.hp+1,prepareBossReward});
++};
++
++if(process.argv[2]==='isolated-fault'){
++ const [file,phase]=process.argv.slice(3);
++ if(basename(file)!=='bosses.json'||!file.startsWith(tmpdir()+'/')||!basename(dirname(file)).startsWith('auralis-boss-outbox-'))throw Error('Requires synthetic lab file');
++ const original=fs.renameSync;
++ fs.renameSync=(src,dst)=>{
++  if(dst===file&&phase==='before')process.kill(process.pid,'SIGKILL');
++  original(src,dst);
++  if(dst===file&&phase==='after')process.kill(process.pid,'SIGKILL');
++ };
++ syncBuiltinESMExports();
++ attack(spawns(file),()=>receipt);
++ throw Error('Crash injection did not occur');
++}else{
++ async function path(t){
++  const dir=await mkdtemp(join(tmpdir(),'auralis-boss-outbox-'));t.after(()=>rm(dir,{recursive:true,force:true}));
++  return join(dir,'bosses.json');
++ }
++ test('existing v1 deadlines and reward-bearing deaths share one atomic record',async t=>{
++  const file=await path(t);
++  const old=openWorldBossRespawns(file);
++  old.record('forest:old-timer',now+10_000,8);
++  const world=spawns(file);
++  const accepted=attack(world,kill=>{
++   assert.equal(kill.id,target);assert.equal(kill.life,1);assert.equal(kill.area.id,'forest');
++   assert.deepEqual(kill.contributors,['synthetic-alpha']);
++   return receipt;
++  });
++  assert.equal(accepted.kill.bossRewardPrepared,true);
++  assert.equal(accepted.kill.receipt,receipt.id);
++  const store=openWorldBossRespawns(file);
++  assert.deepEqual(store.pending(),[{key,receipt}]);
++  assert.deepEqual(store.read('forest:old-timer'),{deadline:now+10_000,killedLife:8});
++  const deadline=store.read(key);
++  assert.throws(()=>store.record(key,deadline.deadline+1,2),/pending/);
++  assert.equal(store.acknowledge(key,'wrong-id'),false);
++  assert.equal(store.acknowledge(key,receipt.id),true);
++  assert.equal(store.acknowledge(key,receipt.id),false);
++  const reload=openWorldBossRespawns(file);
++  assert.deepEqual(reload.read(key),deadline);
++  assert.deepEqual(reload.pending(),[]);
++ });
++ test('reward preparation failure does not consume the life or drop HP',async t=>{
++  const file=await path(t),world=spawns(file),before=world.inspect(area,target);
++  assert.throws(()=>attack(world,()=>{throw Error('prepare failed');}),/prepare failed/);
++  assert.equal(world.inspect(area,target).hp,before.hp);
++  assert.equal(world.inspect(area,target).life,before.life);
++  assert.deepEqual(world.pendingBossRewards(),[]);
++  assert.equal(attack(world,()=>receipt).kill.receipt,receipt.id);
++ });
++ for(const phase of ['before','after'])test('OS death '+phase+' boss record replacement preserves the atomic boundary',async t=>{
++  const file=await path(t);
++  const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'isolated-fault',file,phase],{stdio:['ignore','ignore','inherit']});
++  assert.deepEqual(await once(child,'exit'),[null,'SIGKILL']);
++  const world=spawns(file),boss=world.inspect(area,target);
++  assert.equal(boss.life,1);
++  if(phase==='before'){
++   assert.ok(boss.hp>0);
++   assert.deepEqual(world.pendingBossRewards(),[]);
++  }else{
++   assert.equal(boss.hp,0);
++   assert.ok(boss.respawnAt>now);
++   assert.deepEqual(world.pendingBossRewards(),[{key,receipt}]);
++   assert.equal(world.acknowledgeBossReward(key,receipt.id),true);
++   assert.equal(spawns(file).inspect(area,target).hp,0);
++  }
++ });
++}
