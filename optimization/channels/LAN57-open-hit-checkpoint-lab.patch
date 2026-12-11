@@ -1,0 +1,191 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -1,3 +1,5 @@
++import {captureOpenHit,restoreOpenHit} from './pveCheckpointLab.mjs';
++import {fieldWalkable} from './fieldNavigation.mjs';
+ import {openWorldBossRespawns} from './worldBossRespawns.mjs';
+ import {fieldAbilitySnapshot} from './fieldWorldAbilities.mjs';
+ import {monsterDescriptors} from '../game/js/monsters/MonsterStream.js';
+@@ -29,7 +31,7 @@
+ 
+ // Server-side state only. The caller supplies resolved server damage, never a
+ // damage number or a party size supplied by a browser.
+-export function createSharedMonsters({now=Date.now,worldBossFile}={}){
++export function createSharedMonsters({now=Date.now,worldBossFile,pveCheckpointLab=false}={}){
+  const worldBosses=openWorldBossRespawns(worldBossFile);
+  const maps=new Map(),lastStep=new Map(),privateUse=new Map(),stepIndex=new WeakMap(),reserveCampStrike=campStrikeGate();
+  function mapFor(content){
+@@ -66,6 +68,10 @@
+   return ({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  };
+  return {
++  ...(pveCheckpointLab&&process.env.AURALIS_PVE_CHECKPOINT_LAB==='1'?{
++   captureOpenHit:(scope,area,id)=>captureOpenHit(scope,area,maps.get(encounterKey(area))?.get(id),now()),
++   restoreOpenHit:(scope,area,record,actor,consume)=>restoreOpenHit(scope,area,mapFor(area).get(record?.id),record,now(),actor,fieldWalkable,consume)
++  }:{}),
+   pendingBossRewards:()=>worldBosses.pending(),
+   acknowledgeBossReward:(key,id)=>worldBosses.acknowledge(key,id),
+   step(content,players,melee=()=>{},enableAbilities=false){
+--- /dev/null
++++ b/server/pveCheckpointLab.mjs
+@@ -0,0 +1,57 @@
++import {openSync,closeSync,fsyncSync,readFileSync,writeFileSync,fstatSync} from 'node:fs';
++import {dirname} from 'node:path';
++const VERSION=1, MAX_AGE_MS=3000, MAX_BYTES=8192;
++const scopeKeys=['build','channel','epoch','seq'];
++const sameScope=(p,s)=>scopeKeys.every(k=>p?.[k]===s?.[k]);
++const validScope=s=>typeof s?.build==='string'&&/^[a-f0-9]{64}$/.test(s.build)&&
++ /^CH-[1-9][0-9]{0,5}$/.test(s.channel)&&/^[a-z0-9-]{8,64}$/i.test(s.epoch)&&
++ Number.isSafeInteger(s.seq)&&s.seq>0;
++const point=(area,x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0&&x<=area.width&&y<=area.height;
++const publicArea=a=>!!a&&!a.instanceKey&&!a.arena&&!a.dungeon&&!a.partyHunt&&!a.partyCaravan&&['forest','north','ancient','desert'].includes(a.id);
++const ordinary=m=>!!m&&!m.kind.boss&&!m.worldBossKey&&m.alive&&m.life===1&&m.maxHp===m.baseHp;
++const unsupported=m=>m.returning||m.route||m.patrolTarget||m.windup||m.melee||m.bossProjectiles?.length||
++ m.nextMeleeAt!==undefined||m.abilityVisuals||m.giantEncounter||m.specialState||m.fieldPoison||m.poison||
++ m.lastAbilityAt!==undefined||m.abilityStep>0||['rootUntil','stunUntil','slowUntil','armorBreakUntil'].some(k=>m[k]>0);
++
++export function captureOpenHit(scope,area,m,at){
++ if(!validScope(scope)||!publicArea(area)||!ordinary(m)||unsupported(m)||m.hp<=0||m.hp>=m.maxHp||
++    m.behaviorState!=='chase'||!m.directHitPursuit||m.aggroUntil<=at||
++    !point(area,m.x,m.y)||!point(area,m.targetX,m.targetY))return null;
++ const [actor]=m.contributors,[threat]=m.damageThreat??[];
++ if(m.contributors.size!==1||m.damageThreat?.size!==1||actor!==m.aggroPlayer||threat?.[0]!==actor||threat[1]!==m.maxHp-m.hp)return null;
++ return {version:VERSION,scope:{...scope},at,area:area.id,id:m.post.id,life:m.life,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,
++  actor,damage:threat[1],aggroUntil:m.aggroUntil,lastSeenAt:m.lastSeenAt,tx:m.targetX,ty:m.targetY};
++}
++export function restoreOpenHit(scope,area,m,p,at,actor,canOccupy,consume){
++ if(!validScope(scope)||!sameScope(p?.scope,scope)||p.version!==VERSION||!publicArea(area)||p.area!==area.id||
++    !ordinary(m)||unsupported(m)||p.id!==m.post.id||p.life!==m.life||p.maxHp!==m.maxHp||m.hp!==m.maxHp||m.contributors.size||
++    !Number.isSafeInteger(p.at)||p.at>at||at-p.at>MAX_AGE_MS||p.actor!==actor||typeof actor!=='string'||actor.length>200||
++    !Number.isSafeInteger(p.hp)||p.hp<=0||p.hp>=p.maxHp||p.damage!==p.maxHp-p.hp||
++    !Number.isSafeInteger(p.lastSeenAt)||p.lastSeenAt>p.at||p.aggroUntil!==p.lastSeenAt+8000||p.aggroUntil<=at||
++    !point(area,p.x,p.y)||!point(area,p.tx,p.ty)||!canOccupy(area,p.x,p.y))return false;
++ if(typeof consume!=='function'||consume()!==true)return false;
++ Object.assign(m,{x:p.x,y:p.y,hp:p.hp,behaviorState:'chase',directHitPursuit:true,aggroPlayer:actor,
++  aggroUntil:p.aggroUntil,lastSeenAt:p.lastSeenAt,targetX:p.tx,targetY:p.ty,
++  contributors:new Set([actor]),damageThreat:new Map([[actor,p.damage]])});
++ return true;
++}
++// Write-once, test-owned record; a truncated/oversized file cannot be used.
++export function writeLabCheckpoint(file,p){
++ const data=JSON.stringify(p)+'\n';
++ if(Buffer.byteLength(data)>MAX_BYTES)throw Error('checkpoint too large');
++ const f=openSync(file,'wx',0o600);try{writeFileSync(f,data);fsyncSync(f);}finally{closeSync(f);}
++ const d=openSync(dirname(file),'r');try{fsyncSync(d);}finally{closeSync(d);}
++}
++export function readLabCheckpoint(file){
++ const f=openSync(file,'r');
++ try{
++  const s=fstatSync(f);if(!s.isFile()||s.size<2||s.size>MAX_BYTES)throw Error('invalid checkpoint extent');
++  return JSON.parse(readFileSync(f,'utf8'));
++ }finally{closeSync(f);}
++}
++
++export function consumeLabCheckpoint(file,p){
++ // A crash after this write demands human reconciliation; no replay onto blank state.
++ try{writeLabCheckpoint(file+'.consumed',{version:VERSION,scope:p.scope,id:p.id,life:p.life});return true;}
++ catch(e){if(e.code==='EEXIST')return false;throw e;}
++}
+--- /dev/null
++++ b/server/pveCheckpointLab.driver.mjs
+@@ -0,0 +1,57 @@
++import {createSharedMonsters} from './sharedMonsters.mjs';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {consumeLabCheckpoint,readLabCheckpoint,writeLabCheckpoint} from './pveCheckpointLab.mjs';
++const [mode,file]=process.argv.slice(2);
++const scope={build:'a'.repeat(64),channel:'CH-1',epoch:'isolation-lab-1',seq:7};
++const at=1_900_000_000_000;
++const area=getRegionContent('forest'),id='forest-spot-006-hunt-1-mob-1',actor='synthetic-A';
++const monsters=createSharedMonsters({now:()=>mode==='record'?at:at+250,pveCheckpointLab:true});
++const pose={id:actor,x:8848,y:4114,hp:100};
++const strike=(p,damage)=>monsters.resolveStrike(area,{id,life:1,attacker:p.id,damage,pose:p});
++const inspect=()=>monsters.inspect(area,id);
++const live=()=>{const {x,y,hp,life}=inspect();return {x,y,hp,life}};
++const finish=()=>{
++ const hit=strike({...pose,id:'synthetic-B'},1e5),again=strike({...pose,id:'synthetic-B'},1e5);
++ return {kill:hit.kill?{id:hit.kill.id,life:hit.kill.life,contributors:hit.kill.contributors}:null,repeat:{ok:again.ok,reason:again.reason},state:live()};
++};
++switch(mode){
++ case 'record':{
++  const hp=live().hp,hit=strike(pose,80);
++  const rec=monsters.captureOpenHit(scope,area,id);
++  if(!rec||!hit.ok||hit.kill)throw Error('narrow checkpoint precondition failed');
++  writeLabCheckpoint(file,rec);
++  process.send({hp,wounded:live()});
++  setInterval(()=>{},1000);
++  break;
++ }
++ case 'restore':{
++  const rec=readLabCheckpoint(file);
++  const applied=(s,r,who=actor)=>monsters.restoreOpenHit(s,area,r,who,()=>consumeLabCheckpoint(file,r));
++  const reject={
++   scope:applied({...scope,seq:scope.seq-1},rec,actor),
++   build:applied({...scope,build:'b'.repeat(64)},rec,actor),
++   epoch:applied({...scope,epoch:'different-test'},rec,actor),
++   channel:applied({...scope,channel:'CH-2'},rec,actor),
++   actor:applied(scope,rec,'synthetic-other'),
++   expired:applied(scope,{...rec,at:at-5000},actor),
++   invalid:applied(scope,{...rec,x:-10},actor),
++   dead:applied(scope,{...rec,hp:0},actor)
++  };
++  const clean=live(),result=applied(scope,rec,actor),wounded=live();
++  const resumed=monsters.captureOpenHit(scope,area,id);
++  const again=applied(scope,rec,actor);
++  process.send({reject,clean,result,again,wounded,resumed:resumed?.damage,finish:finish()},()=>process.disconnect());
++  break;
++ }
++ case 'replay':{
++  const rec=readLabCheckpoint(file);
++  const result=monsters.restoreOpenHit(scope,area,rec,actor,()=>consumeLabCheckpoint(file,rec));
++  process.send({result,hp:live().hp},()=>process.disconnect());
++  break;
++ }
++ case 'control':{
++  strike(pose,80);process.send(finish(),()=>process.disconnect());
++  break;
++ }
++ default:throw Error('unknown mode');
++}
+--- /dev/null
++++ b/server/pveCheckpointLab.test.mjs
+@@ -0,0 +1,40 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,stat,rm,writeFile} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {fork} from 'node:child_process';
++import {once} from 'node:events';
++import {readLabCheckpoint} from './pveCheckpointLab.mjs';
++
++test('server-side open monster state survives process exit; fresh instances reject wrong records',{skip:process.platform!=='linux',timeout:20000},async t=>{
++ const root=await mkdtemp(join(tmpdir(),'auralis-pve-sample-'));
++ t.after(()=>rm(root,{recursive:true,force:true}));
++ const file=join(root,'checkpoint');
++ const run=mode=>{
++  const p=fork(new URL('./pveCheckpointLab.driver.mjs',import.meta.url),[mode,file],{execArgv:[],stdio:['ignore','ignore','inherit','ipc'],env:{PATH:process.env.PATH,AURALIS_PVE_CHECKPOINT_LAB:'1'}});
++  const result=new Promise((res,rej)=>{p.once('message',res);p.once('error',rej);p.once('exit',code=>rej(Error('worker exited '+code)));});
++  t.after(()=>{if(p.exitCode===null&&p.signalCode===null)p.kill('SIGKILL');});
++  return {p,result};
++ };
++ const a=run('record'),saved=await a.result;
++ assert.equal(saved.wounded.hp,saved.hp-80);
++ const exited=once(a.p,'exit');a.p.kill('SIGKILL');await exited;
++ const b=run('restore'),result=await b.result;
++ const normal=await run('control').result;
++ const secondRestore=await run('replay').result;
++ assert.deepEqual(secondRestore,{result:false,hp:saved.hp});
++ assert.equal((await stat(file)).size<1000,true);
++ assert.equal(result.clean.hp,saved.hp);
++ assert.equal(result.result,true);
++ assert.equal(result.again,false);
++ assert.equal(result.resumed,80);
++ assert.deepEqual(result.wounded,saved.wounded);
++ assert.deepEqual(Object.values(result.reject),Array(8).fill(false));
++ assert.deepEqual(result.finish,normal);
++ assert.deepEqual(result.finish.kill.contributors,['synthetic-A','synthetic-B']);
++ assert.deepEqual(result.finish.repeat,{ok:false,reason:'stale'});
++ const broken=join(root,'truncated');await writeFile(broken,'{"hp":');
++ assert.throws(()=>readLabCheckpoint(broken),SyntaxError);
++ t.diagnostic(JSON.stringify({initial:saved.hp,restored:result.wounded.hp,bytes:(await stat(file)).size,checks:Object.keys(result.reject),kill:result.finish.kill}));
++});
