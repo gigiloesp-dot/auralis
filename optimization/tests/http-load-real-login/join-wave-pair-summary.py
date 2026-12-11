@@ -35,7 +35,12 @@ def summarize(path, candidate):
 
 left, candidate = summarize(sys.argv[1], True)
 right, control = summarize(sys.argv[2], False)
-assert left["t1"] <= right["t0"]
+if len(sys.argv)==4 and sys.argv[3]=="--direct-first":
+    assert right["t1"] <= left["t0"]
+elif len(sys.argv)==3:
+    assert left["t1"] <= right["t0"]
+else:
+    raise SystemExit("usage: parser FIFO_LOG DIRECT_LOG [--direct-first]")
 assert left["n"] == right["n"] and left["period"] == right["period"]
 assert abs(left["elapsedMs"] - right["elapsedMs"]) < 2000
 print(json.dumps(candidate, ensure_ascii=False))

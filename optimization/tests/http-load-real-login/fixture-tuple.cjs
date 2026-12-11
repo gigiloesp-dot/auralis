@@ -4,6 +4,8 @@ const game=join(process.env.AURALIS_TEST_SOURCE,'game/js');
 const {unpackFieldTuples}=require(join(game,'fieldTupleWire.js'));
 const appearanceEnabled=process.env.S6_TEST_WIRE==='1',entityOn=false,createEntity=null;
 const decode=appearanceEnabled&&require(join(game,'peerAppearanceWire.js')).decodePeerAppearance;
+const peerMotionLab=process.env.AURALIS_PEER_MOTION_CLIENT_TEST==='1';
+const {makePeerMotionDecoder,decodePeerMotion,peerMotionAck}=peerMotionLab?require(join(game,'peerMotionWire.js')):{};
 let data;
 function ensure(opts){return data??=JSON.parse(fs.readFileSync(opts.accounts,'utf8'));}
 exports.health=()=>({route:'/api/session',method:'GET',tag:'health'});
@@ -18,6 +20,7 @@ exports.beforeStage=async(clients,mode,opts,req)=>{
   Object.assign(c,src,{seq:0,swingID:0,lastSwing:-Infinity,skillSeq:0,lastSkill:-Infinity,target:null,visit:t+'-'+(c.id+1).toString(36),rxRegion:null,pos:src.point,rev:1,chatAck:null,feedbackAck:null,prevStable:null,appearance:{seq:0,peers:new Map(),self:null},entity:entityOn?createEntity():null});
   const p={route:'/api/account',method:'GET',tag:'account-stage'};
   const r=await req(c,p);if(r.code!==200||!r.body?.slots?.[0])throw Error('fixture metadata failed: '+JSON.stringify(r.body));
+  if(peerMotionLab){c.peerMotion=makePeerMotionDecoder();c.acks=0;c.deltaFrames=0;c.legacyFrames=0;c.deltaPlayers=0;c.negotiatorHttpBytes=0;c.legacyHttpBytes=0;c.deliberateDrops=0;c.recovered=0;}
   c.rev=r.body.fieldVersions?.[0]??1;
   c.character=r.body.slots[0];
   c.point={x:c.character.x,y:c.character.y};c.pos=c.point;
@@ -50,7 +53,7 @@ exports.tick=(c,i,n,j,mode,opts)=>{
  }
  const a=j*.21+i*.12,radius=22;
  let x=c.point.x+Math.round(Math.cos(a)*radius),y=c.point.y+Math.round(Math.sin(a)*radius);
- const payload={slot:1,seq:++c.seq,area:c.region,visit:c.visit,motionWire:1,fieldTupleWire:1,...(entityOn?{entityWire:1,entityAck:c.entity.ack()}:{}),...(appearanceEnabled?{appearanceWire:1,appearanceAck:c.appearance.seq}:{}),x,y,screenFacing:a%(2*Math.PI)-Math.PI,chatAck:c.chatAck,feedbackAck:c.feedbackAck};
+ const payload={slot:1,seq:++c.seq,area:c.region,visit:c.visit,motionWire:1,fieldTupleWire:1,...(peerMotionLab&&i%2===0?{peerMotionWire:1,peerMotionAck:peerMotionAck(c.peerMotion)}:{}),...(entityOn?{entityWire:1,entityAck:c.entity.ack()}:{}),...(appearanceEnabled?{appearanceWire:1,appearanceAck:c.appearance.seq}:{}),x,y,screenFacing:a%(2*Math.PI)-Math.PI,chatAck:c.chatAck,feedbackAck:c.feedbackAck};
  let tag='presence';
  if(c.target&&opts.movesOnly!==true){
   const target=c.target,facing=Math.atan2(target.y-c.pos.y,target.x-c.pos.x);
@@ -78,6 +81,22 @@ exports.observe=(c,p,r)=>{
  if(p.tag==='chat')return d?.ok?'sent':r.code;
  if(!d)return 'no-body';
  if(d?.wrongArea)return 'wrong-area';
+ if(peerMotionLab&&d.self){
+  if(c.id%2===0)c.negotiatorHttpBytes+=r.rx;else c.legacyHttpBytes+=r.rx;
+  if(c.id%2===1&&d.peerMotion!==undefined)throw Error('Legacy client received an experimental packet');
+  if(c.id%2===0&&process.env.AURALIS_PEER_MOTION_WIRE_TEST==='1'&&!Array.isArray(d.peerMotion))throw Error('Missing negotiated motion packet');
+  if(d.peerMotion!==undefined){
+   if(d.players.some(p=>Object.hasOwn(p,'motion')))throw Error('Motion sent twice');
+   if(++c.acks%31===5){c.deliberateDrops++;c.expectFull=true;return 'lab-dropped-frame';}
+   if(c.expectFull){if(d.peerMotion[0]!==0)throw Error('No full refresh after unacked frame');c.recovered++;c.expectFull=false;}
+   const decoded=decodePeerMotion(c.peerMotion,d,d.players);
+   if(!decoded)throw Error('Test client could not decode motion');
+   d.players=decoded;c.deltaFrames++;c.deltaPlayers+=decoded.length;
+  }else{
+   if(d.players.some(p=>!Array.isArray(p.motion)))throw Error('Legacy motion missing');
+   c.legacyFrames++;
+  }
+ }
  if(appearanceEnabled&&d?.self){
   if(c.appearance.self!==d.self)c.appearance={seq:0,peers:new Map(),self:d.self};
   const peers=decode(c.appearance,d);if(!peers)throw Error('test client lost appearance state');d.players=peers;
@@ -109,6 +128,7 @@ exports.observe=(c,p,r)=>{
 exports.snapshot=clients=>{
  const a=clients.map(c=>c.counts).filter(Boolean);
  const result=a.reduce((n,x)=>{Object.entries(x).forEach(([k,v])=>n[k]=(n[k]??0)+v);return n;},{});
+ if(peerMotionLab)for(const c of clients)for(const k of ['deltaFrames','deltaPlayers','negotiatorHttpBytes','legacyHttpBytes','legacyFrames','deliberateDrops','recovered'])result[k]=(result[k]??0)+c[k];
  for(const c of clients)c.counts=null;
  return result;
 };
