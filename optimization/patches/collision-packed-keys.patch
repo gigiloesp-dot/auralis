@@ -1,0 +1,40 @@
+--- a/server/fieldNavigation.mjs
++++ b/server/fieldNavigation.mjs
+@@ -3,6 +3,12 @@
+ import {blocksPoint} from '../game/js/combat/geometry.js';
+ 
+ const cache=new WeakMap(),MAX_CHUNKS=1024,BUCKET=96,INDEX_PADDING=64;
++// Integer bucket and chunk coordinates in this range pack losslessly; retain
++// the original string lane for all other numbers (including unusual inputs).
++const packedKeys=process.env.AURALIS_COLLISION_PACKED_KEYS==='1';
++function gridKey(x,y){
++ return packedKeys&&(x<<16>>16)===x&&(y<<16>>16)===y ? (x<<16)|(y&65535) : x+','+y;
++}
+ function obstacleBuckets(obstacles){
+  const bins=new Map();
+  for(const o of obstacles){
+@@ -11,7 +17,7 @@
+   if(![xmin,xmax,ymin,ymax].every(Number.isFinite))return null;
+   for(let ix=Math.floor((xmin-INDEX_PADDING)/BUCKET);ix<=Math.floor((xmax+INDEX_PADDING)/BUCKET);ix++)
+   for(let iy=Math.floor((ymin-INDEX_PADDING)/BUCKET);iy<=Math.floor((ymax+INDEX_PADDING)/BUCKET);iy++){
+-   const k=ix+','+iy;if(!bins.has(k))bins.set(k,{obstacles:[]});bins.get(k).obstacles.push(o);
++   const k=gridKey(ix,iy);if(!bins.has(k))bins.set(k,{obstacles:[]});bins.get(k).obstacles.push(o);
+   }
+  }
+  return bins;
+@@ -19,13 +25,13 @@
+ const NO_OBSTACLES=Object.freeze({obstacles:Object.freeze([])});
+ function localObstacles(chunk,x,y,radius){
+  if(!chunk.bins||x===undefined||!(radius<=INDEX_PADDING))return chunk;
+- const id=Math.floor(x/BUCKET)+','+Math.floor(y/BUCKET);
++ const id=gridKey(Math.floor(x/BUCKET),Math.floor(y/BUCKET));
+  return chunk.bins.get(id)||NO_OBSTACLES;
+ }
+ function readChunk(area,x,y,px,py,radius){
+  let chunks=cache.get(area);
+  if(!chunks){chunks=new Map();cache.set(area,chunks);}
+- const key=x+','+y;
++ const key=gridKey(x,y);
+  let chunk=chunks.get(key);
+  if(chunk){chunks.delete(key);}
+  else{
