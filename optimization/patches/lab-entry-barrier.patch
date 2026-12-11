@@ -1,0 +1,120 @@
+--- /dev/null
++++ b/server/labEntryBarrier.mjs
+@@ -0,0 +1,30 @@
++import {randomUUID} from 'node:crypto';
++import {performance} from 'node:perf_hooks';
++const present=(id,re=/^[0-9]{1,15}-[a-z0-9]{1,14}$/)=>typeof id==='string'&&re.test(id);
++export function createLabEntryBarrier({now=()=>performance.now()}={}){
++ const byAccount=new WeakMap(),ttl=20000,minGap=100,maxGap=550;
++ function remove(a){byAccount.delete(a);}
++ function prepare(a,current,visit){
++  if(!present(visit))return null;
++  const r={...current,visit,epoch:randomUUID(),seq:1,issued:now(),from:null,last:null,acks:0};
++  byAccount.set(a,r);return {epoch:r.epoch,seq:r.seq,visit};
++ }
++ function row(a,c,cmd){
++  const r=byAccount.get(a),t=now();
++  return r&&t>=r.issued&&t-r.issued<=ttl&&r.visit===cmd.visit&&r.epoch===cmd.epoch&&r.slot===c.slot&&
++   r.area===c.area&&r.x===c.x&&r.y===c.y&&r.version===c.version?r:null;
++ }
++ function status(a,c,cmd){
++  const r=row(a,c,cmd),t=now();
++  if(!r||cmd.sceneReady!==true||cmd.ack!==r.seq)return null;
++  if(r.last!==null&&t-r.last<minGap)return {wait:true};
++  if(r.last===null||t-r.last>maxGap||t<r.last){r.from=t;r.acks=0;}
++  r.last=t;r.acks++;r.seq++;
++  return {epoch:r.epoch,seq:r.seq,visit:r.visit,ready:r.acks>=4&&t-r.from>=1000};
++ }
++ function usable(a,c,cmd){
++  const r=row(a,c,cmd),t=now();
++  return !!(r&&cmd.ack===r.seq&&r.acks>=4&&r.from!==null&&r.last!==null&&t-r.from>=1000&&t-r.last<=maxGap);
++ }
++ return {prepare,status,usable,remove};
++}
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -162,6 +162,7 @@
+    return {entries};
+   },
+   activate(content){mapFor(content);},
++  publicIsActivated(content){return !!(publicIds.has(content?.id)&&!content.instanceKey&&maps.has(content.id));},
+   invalidateView(content){
+    if(snapshotGrid){const entries=maps.get(encounterKey(content));if(entries)viewIndex.delete(entries);}
+   },
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -40,6 +40,7 @@
+ import {createAccounts} from './accounts.mjs';
+ import {createAdminMfa} from './adminMfa.mjs';
+ import {createPresence} from './presence.mjs';
++import {createLabEntryBarrier} from './labEntryBarrier.mjs';
+ import {createAntiCheat,isPrivilegedCharacterCommand,legacyDirectOnly} from './antiCheat.mjs';
+ import {adminCatalog} from './adminCatalog.mjs';
+ import {createAdminJournal} from './adminJournal.mjs';
+@@ -296,6 +297,15 @@
+   return [[key,{id:item.id,rarity:['common','uncommon','rare','epic','legendary'].includes(item.rarity)?item.rarity:'common',refinement:Math.max(0,Math.min(13,Math.floor(Number(item.refinement)||0))),quantity:1}]];
+  }));
+ }
++const labEntry=process.env.AURALIS_ENTRY_PORTAL_TEST==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(dataDir)?createLabEntryBarrier():null;
++const labWarming=new Map();
++function labEntryState(a,slot){
++ const h=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot)?.character:null;
++ if(!h||h.hp<=0||h.dungeonSession||h.partyCaravanSession||h.partyHuntSession||!Object.hasOwn(REGIONS,h.region))return null;
++ const content=fieldPlayerArea(h),version=accounts.fieldFrameVersion(a);
++ if(!content||!Number.isSafeInteger(version)||!Number.isFinite(h.x)||!Number.isFinite(h.y)||!fieldWalkable(content,h.x,h.y))return null;
++ return {content,current:{slot,version,area:content.id,x:h.x,y:h.y}};
++}
+ const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
+ const reuseFieldView=process.env.AURALIS_REUSE_PRESENCE_FRAME==='1';
+ const labAcceptTimes=labHttpPath?new WeakMap():null;
+@@ -722,8 +732,49 @@
+     const {replayed,partyGuests:movedGuests,...client}=result;
+     return reply(res,200,client);
+    }
++   if(labEntry&&sharedMonsters&&method==='POST'&&path==='/api/lab/world-entry'){
++    const cmd=await read(req,1200),slot=cmd?.slot;
++    if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++    if(cmd?.op==='cancel'){labEntry.remove(a);return reply(res,200,{ok:true});}
++    let frame=labEntryState(a,slot);
++    if(!frame)throw fail(409,'Данные входа устарели');
++    if(cmd?.op==='prepare'){
++     if(!sharedMonsters.publicIsActivated(frame.content)){
++      let work=labWarming.get(frame.current.area);
++      if(!work){
++       const {current,content}=frame;
++       work=(async()=>{
++        await sharedMonsters.prewarmPublicAreas([content]);
++        sharedMonsters.activate(content);
++       })().finally(()=>labWarming.delete(current.area));
++       labWarming.set(current.area,work);
++      }
++      const before=JSON.stringify(frame.current);
++      await work;
++      if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++      frame=labEntryState(a,slot);
++      if(!frame||JSON.stringify(frame.current)!==before)throw fail(409,'Данные входа устарели');
++     }
++     const challenge=labEntry.prepare(a,frame.current,cmd.visit);
++     if(!challenge)throw fail(400,'Некорректный вход');
++     const {current}=frame;
++     return reply(res,200,{...challenge,area:current.area,point:{x:current.x,y:current.y},field:sharedMonsters.peekView(frame.content,current,true)});
++    }
++    if(cmd?.op!=='poll')throw fail(400,'Некорректный вход');
++    if(!sharedMonsters.publicIsActivated(frame.content))throw fail(409,'Данные входа устарели');
++    const next=labEntry.status(a,frame.current,cmd);
++    if(!next)throw fail(409,'Данные входа устарели');
++    if(next.wait)return reply(res,202,{wait:true});
++    return reply(res,200,{...next,area:frame.current.area,field:sharedMonsters.peekView(frame.content,frame.current,true)});
++   }
+    if(method==='POST'&&path==='/api/world/presence'){
+-    const cmd=await read(req,2500),slot=cmd?.slot;
++    let cmd=await read(req,2500);const slot=cmd?.slot;
++    if(labEntry&&cmd?.labEntry===1&&!world.pose(a,slot,cmd.visit)){
++     const proof=labEntryState(a,slot);
++     if(!proof||cmd.area!==proof.current.area||!labEntry.usable(a,proof.current,cmd))throw fail(409,'Синхронизация ещё не готова');
++     const {x,y}=proof.current;
++     cmd={...cmd,x,y,skill:null,strike:null,pvp:null,swing:null,moveTrail:null};
++    }
+     const frame=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot,{reuseFieldView}):null,player=frame?.character;
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войдите в аккаунт');
+     if(!player)throw fail(409,'Сначала создай персонажа');

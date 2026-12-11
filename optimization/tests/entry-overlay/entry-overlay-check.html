@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auralis</title><link rel="stylesheet" href="./entry-overlay.css">
+<main class="entry-loading" id="fixture">
+ <div class="entry-meter">
+  <div class="entry-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Загрузка"><i class="entry-fill"></i></div>
+  <output class="entry-number">0%</output>
+ </div>
+</main>
+<script type="module">
+import {paintEntry} from './entry-overlay.mjs';
+const root=document.querySelector('#fixture'),clamped=paintEntry(root,100);
+if(clamped===99&&root.innerText.trim()==='99%'&&!root.hidden&&root.querySelector('[role=progressbar]').getAttribute('aria-valuenow')==='99')document.body.dataset.check='passed';
+</script>
+</html>

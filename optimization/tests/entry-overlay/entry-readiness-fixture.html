@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auralis</title><link rel="stylesheet" href="./entry-overlay.css">
+<canvas id="scene" width="160" height="90" hidden></canvas>
+<main class="entry-loading" id="fixture">
+ <div class="entry-meter">
+  <div class="entry-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Загрузка"><i class="entry-fill"></i></div>
+  <output class="entry-number">0%</output>
+ </div>
+</main>
+<script type="module">
+import {inspectAndEnter} from './entry-overlay.js';
+const root=document.querySelector('#fixture'),canvas=document.querySelector('#scene');
+let started=false;
+window.startEntryFixture=async({username,password,visit})=>{
+ if(started)throw Error('Fixture runs once');started=true;
+ function post(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(async r=>{
+  if(!r.ok)throw Error('HTTP '+r.status);return await r.json();
+ });}
+ const meta={wasInputBlocked:false,percentOnlyWhileBlocked:false,previewFrames:0,activation:null};
+ try{
+  await post('/api/login',{username,password});
+  const ready=await inspectAndEnter({root,visit,slot:1,
+   request:cmd=>post(cmd.op==='activate'?'/api/world/presence':'/api/lab/world-entry',cmd),
+   async loadScene({onProgress}){
+    onProgress(0,2);
+    const img=new Image();img.src='./entry-test-tile.svg';await img.decode();onProgress(1,2);
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Local renderer not ready');
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);onProgress(2,2);
+   },
+   async installPreview(snap){if(!Array.isArray(snap.field))return false;meta.previewFrames++;return true;},
+   setInput(enabled){
+    canvas.hidden=!enabled;canvas.dataset.input=String(enabled);
+    if(!enabled)meta.wasInputBlocked=true;
+   },
+   async nextFrame(){
+    meta.percentOnlyWhileBlocked=root.innerText.trim()==='100%'&&canvas.dataset.input==='false';
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+   },
+   wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
+  });
+  meta.activation=!!ready?.self&&!canvas.hidden&&root.hidden;
+  window.entryFixtureResult=meta;
+ }catch(e){window.entryFixtureResult={failed:e.message,meta};}
+};
+</script>
+</html>
