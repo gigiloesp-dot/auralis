@@ -1,0 +1,60 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -45,7 +45,13 @@
+  const readScope=createAccountReadScope();
+  const wp=workerCommitPilot;
+  if(wp&&process.env.AURALIS_WORKER_ACCOUNTSTORE_TEST!=='1')throw Error('disabled unless opt in');
+- const cursorFile=join(dataDir,'.worker-commit-cursor.json');
++ const cursorFile=join(dataDir,'.worker-commit-cursor.json'),partyWorkerFile=join(dataDir,'.worker-party-v1.json');
++ const partyWorkerEnabled=()=>!!wp&&process.env.AURALIS_WORKER_PARTY_TEST==='1';
++ function workerPartyState(){
++  if(!partyWorkerEnabled())throw Error('disabled');
++  flushTrade();
++  try{return JSON.parse(readFileSync(partyWorkerFile,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;return {last:null,world:{rows:[],kills:[]}};}
++ }
+  const syncDir=()=>{const fd=openSync(dataDir,'r');try{fsyncSync(fd);}finally{closeSync(fd);}};
+  const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const getCursor=()=>{
+@@ -74,6 +80,11 @@
+  try{pendingTrade=JSON.parse(readFileSync(tradeJournal,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  function flushTrade(){
+   if(!pendingTrade)return;
++  if(pendingTrade.version===11){
++   if(!partyWorkerEnabled()||!Array.isArray(pendingTrade.records)||pendingTrade.records.length>4||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!pendingTrade.state?.last)throw Error('invalid or disabled party recovery');
++   for(const [i,r] of pendingTrade.records.entries()){writeAccount(r,true);if(i===0)wp.fault?.('partial');}
++   atomicWrite(partyWorkerFile,pendingTrade.state,true);syncDir();rmSync(tradeJournal);syncDir();pendingTrade=null;return;
++  }
+   if(pendingTrade.version===9){
+    if(!wp||!Array.isArray(pendingTrade.records)||pendingTrade.records.length>8||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!Array.isArray(pendingTrade.cursor?.ids))throw Error('invalid or disabled worker commit recovery');
+    for(const [i,record] of pendingTrade.records.entries()){writeAccount(record,true);if(i===0)wp.fault?.('partial');}
+@@ -211,6 +222,30 @@
+  }
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+  return {
++  workerPartyState,
++  workerPartyCommit(rows,world){
++   if(!partyWorkerEnabled()||!Array.isArray(rows)||rows.length<1||rows.length>4||!Array.isArray(world?.rows)||world.rows.length>64||!Array.isArray(world?.kills)||world.kills.length>64)throw Error('invalid party commit');
++   const prior=workerPartyState(),records=new Map(),keys=new Set();
++   const id=rows[0].receipt?.id;
++   if(typeof id!=='string')throw Error('invalid kill id');
++   const fingerprint=digest([rows.map(x=>[handles.get(x.account),x.slot,x.receipt]),world]);
++   if(prior.last?.id===id){if(prior.last.fingerprint!==fingerprint)throw Error('conflicting party retry');return false;}
++   for(const {account,slot,receipt} of rows){
++    const who=handles.get(account),i=index(slot),key=who+'\0'+slot;
++    if(!who||keys.has(key)||receipt?.id!==id)throw Error('duplicate or invalid party recipient');
++    keys.add(key);
++    const r=records.get(who)??resolve(account);
++    if(!r.slots[i]||r.slots[i].region!==receipt.region)throw Error('invalid party slot or region');
++    r.fieldRewards??=[[],[],[]];
++    if(r.fieldRewards[i].some(e=>e.id===id))throw Error('previously committed party receipt');
++    r.fieldRewards[i].push(receipt);records.set(who,r);
++   }
++   const state={last:{id,fingerprint},world};
++   const j={version:11,state,records:[...records.values()]};
++   if(Buffer.byteLength(JSON.stringify(j))>1024*1024)throw Error('journal limit');
++   wp.fault?.('before');atomicWrite(tradeJournal,j,true);syncDir();pendingTrade=j;wp.fault?.('journal');flushTrade();
++   return true;
++  },
+   workerCursor(){if(!wp)throw Error('disabled');return getCursor();},
+   workerFence(){if(!wp)throw Error('disabled');const c=getCursor();c.epoch++;atomicWrite(cursorFile,c,true);syncDir();return c;},
+   workerCommit(batch,handleFor,apply){

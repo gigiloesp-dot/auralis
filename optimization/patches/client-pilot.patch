@@ -1,0 +1,29 @@
+--- a/game/js/world/render/DungeonInteriorArt.js
++++ b/game/js/world/render/DungeonInteriorArt.js
+@@ -1,3 +1,4 @@
++import {registerStaticCanvas} from '../../assets/bakeTexture.js';
+ import {EVENT_BASALT,partyHuntArtKey} from '../../assets/partyHuntArt.js';
+ import {paintPartyHuntGround} from './PartyHuntPlatformArt.js';
+ import {paintArenaInterior} from './ArenaInteriorArt.js';
+@@ -419,8 +420,17 @@
+  ctx.restore();paintBackdrops(ctx,content,chunk,t);ctx.restore();return true;
+ }
+ export function bakeDungeonInterior(scene,content,chunk,key){
+- const t=scene.textures.createCanvas(key,chunk.width,chunk.height);
+- if(!t)return false;
+- if(!paintDungeonInterior(t.context,content,chunk,scene.textures)){scene.textures.remove(key);return false;}
+- t.refresh();return true;
++ const textures=scene.textures;
++ if(typeof textures.addImage!=='function'||typeof document==='undefined'){
++  const t=textures.createCanvas(key,chunk.width,chunk.height);
++  if(!t)return false;
++  if(!paintDungeonInterior(t.context,content,chunk,textures)){textures.remove(key);return false;}
++  t.refresh();return true;
++ }
++ // Render all pixels once, then publish an immutable texture. Until then
++ // neither GPU allocation nor Phaser CanvasTexture CPU readback is needed.
++ const canvas=document.createElement('canvas');canvas.width=chunk.width;canvas.height=chunk.height;
++ const context=canvas.getContext('2d',{willReadFrequently:true});
++ if(!context||!paintDungeonInterior(context,content,chunk,textures))return false;
++ return Boolean(registerStaticCanvas(textures,key,canvas));
+ }

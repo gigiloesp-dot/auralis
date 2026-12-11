@@ -1,0 +1,50 @@
+--- a/game/js/assets/bakeTexture.js
++++ b/game/js/assets/bakeTexture.js
+@@ -9,3 +9,10 @@
+   graphics.destroy();
+  }
+ }
++
++// These canvases are complete and immutable. Phaser 3.90's plain
++// TextureSource retains the canvas for Canvas rendering and WebGL restores
++// without CanvasTexture's synchronous CPU pixel-access cache.
++export function registerStaticCanvas(textures,key,canvas){
++ return typeof textures.addImage==='function'?textures.addImage(key,canvas):textures.addCanvas(key,canvas);
++}
+--- a/game/js/world/render/TerrainSurfaceArt.js
++++ b/game/js/world/render/TerrainSurfaceArt.js
+@@ -1,3 +1,4 @@
++import {registerStaticCanvas} from '../../assets/bakeTexture.js';
+ import {paintApprovedRoads} from './RoadAppearance.js';
+ import {biomeZones} from '../biomes.js';
+ import {climateAt,climateBoundary} from '../climate.js';
+@@ -194,5 +195,5 @@
+  paintApprovedRoads(ctx,scene,c,chunk,roads);
+  ctx.drawImage(decalsCanvas,0,0);
+  // Register once after all pixels are ready; no blank upload or refresh.
+- scene.textures.addCanvas(key,canvas);
++ registerStaticCanvas(scene.textures,key,canvas);
+ }
+--- a/game/js/world/surface.js
++++ b/game/js/world/surface.js
+@@ -1,3 +1,4 @@
++import {registerStaticCanvas} from '../assets/bakeTexture.js';
+ import {dungeonHeight,dungeonChunkRelief} from '../dungeons/dungeonRelief.js';
+ import {eldorasHeight,eldorasChunkRelief} from './eldorasTown.js';
+ import {brastokHeight,brastokChunkRelief} from './brastokTown.js';
+@@ -62,7 +63,13 @@
+  ctx.save();ctx.beginPath();points.forEach((p,i)=>{const x=p.x-left,y=p.y-top,dx=x-mx,dy=y-my,l=Math.hypot(dx,dy)||1;ctx[i?'lineTo':'moveTo'](x+dx/l*2,y+dy/l*2);});ctx.closePath();ctx.clip();ctx.setTransform(tx[0],ty[0],tx[1],ty[1],tx[2],ty[2]);ctx.drawImage(source,-4,-4);ctx.restore();
+ }
+ export function createSurfaceGround(scene,content,chunk,sourceKey,key){
+- const mesh=surfaceMesh(content,chunk,content.dungeon?40:content.brastok||content.eldoras?32:64),original=scene.textures.get(sourceKey).getSourceImage(),source=document.createElement('canvas');source.width=original.width+8;source.height=original.height+8;const padding=source.getContext('2d');padding.drawImage(original,4,4);padding.drawImage(original,0,0,original.width,1,4,0,original.width,4);padding.drawImage(original,0,original.height-1,original.width,1,4,original.height+4,original.width,4);padding.drawImage(source,4,0,1,source.height,0,0,4,source.height);padding.drawImage(source,original.width+3,0,1,source.height,original.width+4,0,4,source.height);const texture=scene.textures.createCanvas(key,mesh.width,mesh.height),ctx=texture.context;
++ const mesh=surfaceMesh(content,chunk,content.dungeon?40:content.brastok||content.eldoras?32:64),original=scene.textures.get(sourceKey).getSourceImage(),source=document.createElement('canvas');source.width=original.width+8;source.height=original.height+8;const padding=source.getContext('2d');padding.drawImage(original,4,4);padding.drawImage(original,0,0,original.width,1,4,0,original.width,4);padding.drawImage(original,0,original.height-1,original.width,1,4,original.height+4,original.width,4);padding.drawImage(source,4,0,1,source.height,0,0,4,source.height);padding.drawImage(source,original.width+3,0,1,source.height,original.width+4,0,4,source.height);
++ const textures=scene.textures,canRegisterStatic=typeof textures.addImage==='function';
++ const texture=canRegisterStatic?null:textures.createCanvas(key,mesh.width,mesh.height);
++ const canvas=texture?.canvas??document.createElement('canvas');
++ if(!texture){canvas.width=mesh.width;canvas.height=mesh.height;}
++ const ctx=texture?.context??canvas.getContext('2d',{willReadFrequently:true});
+  for(const triangle of mesh.triangles)drawTriangle(ctx,source,triangle.map(i=>mesh.vertices[i]),mesh.left,mesh.top);
+- texture.refresh();scene.textures.remove(sourceKey);return scene.add.image(mesh.left,mesh.top,key).setOrigin(0).setDepth(-100000);
++ if(texture)texture.refresh();else registerStaticCanvas(textures,key,canvas);
++ textures.remove(sourceKey);return scene.add.image(mesh.left,mesh.top,key).setOrigin(0).setDepth(-100000);
+ }

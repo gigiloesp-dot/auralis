@@ -1,0 +1,204 @@
+diff --git a/server/fieldCombat.mjs b/server/fieldCombat.mjs
+index b91aa20..cbe1bb8 100644
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -25,9 +25,9 @@ const safe=(content,p)=>!content.dungeon?isPkSafe(content,p):(dungeonEntryProtec
+ // Transport receives action identity and a monster ID, never a damage amount.
+ // This slice handles only ordinary attacks; skills and enemy AI use separate
+ // authoritative rules before the LAN release can be considered complete.
+-export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null}={}){
++export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null,events={receipt(){},kill(){},relocate(){}}}={}){
+  const areaFor=(hero,account,slot)=>partyHuntArea(hero,account,slot)||combatAreaFor(hero,account,slot);
+- const limits=new Map(),afflictions=createFieldAfflictions(),skills=createFieldSkills({now,monsters,authoredBasics,partyCount});
++ const limits=new Map(),afflictions=createFieldAfflictions(),skills=createFieldSkills({now,monsters,authoredBasics,partyCount,events});
+  function basic(account,slot,hero,pose,cmd){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area||hero.hp<=0||!account?.username)return {ok:false,reason:'inactive'};
+@@ -63,11 +63,11 @@ export function createFieldCombat({now=Date.now,random=Math.random,monsters=crea
+  },inCombat(account,slot){const last=limits.get(account.username+'\0'+slot);return !!last&&now()-last.at<4000||skills.inCombat(account,slot);},occupied(point,r=54){
+   if(!Object.hasOwn(REGIONS,point?.region))return false;
+   return monsters.view(getRegionContent(point.region),{x:point.x,y:point.y,radius:r}).some(m=>m.hp>0);
+- },skill(account,slot,hero,pose,cmd,callbacks){
++ },skill(account,slot,hero,pose,cmd){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return null;
+   const stunned=enableAbilities&&afflictions.speed(account,slot,hero.hp,now())===0;
+-  const result=skills.poll(account,slot,hero,pose,area,stunned?null:cmd,callbacks);
++  const result=skills.poll(account,slot,hero,pose,area,stunned?null:cmd);
+   return stunned&&cmd?{ok:false,reason:'stunned'}:result;
+  },leave(account){skills.leave(account);},
+  hits(account,slot){return skills.hits(account,slot);},
+@@ -84,18 +84,23 @@ export function createFieldCombat({now=Date.now,random=Math.random,monsters=crea
+  tickAfflictions(account,slot,hero,emit){
+   if(enableAbilities)afflictions.tick(account,slot,hero.hp,now(),damage=>emit({id:randomUUID(),at:now(),damage,drops:[],region:hero.region}));
+  },
+- view(hero,pose,participants,onHit,useClassMitigation=false,account=null,slot=null){
++ stepMonsters(hero,pose,participants,useClassMitigation=false,account=null,slot=null){
+   const area=areaFor(hero,account,slot);
+-  if(!area||area.id!==pose?.area)return [];
++  if(!area||area.id!==pose?.area)return;
+   if(participants)monsters.step(area,participants,(p,m,at,status)=>{
+    const response=useClassMitigation?skills.hurt(p,m,at):null;
+    const damage=response?0:fieldIncomingDamage(area,m.kind,p.combatant,random);
+-   if(damage>0)onHit?.(p,{id:randomUUID(),at,region:area.id,monster:m.id,source:m.kind?.names||m.kind?.name,damage,drops:[]});
++   if(damage>0)events.receipt({account:p.account,slot:p.slot,region:area.id},{id:randomUUID(),at,region:area.id,monster:m.id,source:m.kind?.names||m.kind?.name,damage,drops:[]});
+    if(status&&(response?.landed||damage>0)){
+     const scale=enemyPoisonScale(m.kind,area,m.kind.attackBaseline??m.kind.attack);
+     afflictions.apply({...p,hp:response?.hp??Math.max(0,p.hp-damage)},status.type==='poison'?{...status,damage:status.damage*scale}:status,at);
+    }
+   },enableAbilities);
+-  return monsters.view(area,pose);
++ },prepareSnapshot(hero,pose,account,slot){
++  const area=areaFor(hero,account,slot);
++  if(!area||area.id!==pose?.area)return null;
++  return monsters.prepareView(area,pose);
++ },snapshot(prepared){
++  return prepared?monsters.snapshotView(prepared):[];
+  }};
+ }
+diff --git a/server/fieldSkills.mjs b/server/fieldSkills.mjs
+index 6888faf..d0640d1 100644
+--- a/server/fieldSkills.mjs
++++ b/server/fieldSkills.mjs
+@@ -5,7 +5,7 @@ import {createFieldSkillRuntime} from './fieldSkillRuntime.mjs';
+ 
+ const key=(a,slot)=>a.username+'\0'+slot;
+ const difference=(a,b)=>a-b;
+-export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,partyCount=()=>1}){
++export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,partyCount=()=>1,events}){
+  const sessions=new Map();let battleHitSerial=0,basicMissSerial=0;
+  function capture(row,op,source){
+   const before={hp:row.actor.hp,mp:row.actor.mp,x:row.actor.x,y:row.actor.y},p=new Map(row.runtime.context.monsters.map(m=>[m,m.poison]));
+@@ -17,16 +17,16 @@ export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,pa
+   const dhp=difference(a.hp,before.hp),dmp=difference(a.mp,before.mp);
+   if(dhp||dmp||result?.ok){
+    const animation=result?.ok?a.castAnimation:null,id=animation?.skillId;
+-   row.emit({id:randomUUID(),at:now(),deltaHp:dhp,deltaMp:dmp,source:dhp<0?source:null,displayDamage:dhp<0?row.hurtDisplay||undefined:undefined,skill:id??null,cooldownUntil:id?row.runtime.context.cooldowns.get(id):null,drops:[]});
++   events.receipt(row,{id:randomUUID(),at:now(),deltaHp:dhp,deltaMp:dmp,source:dhp<0?source:null,displayDamage:dhp<0?row.hurtDisplay||undefined:undefined,skill:id??null,cooldownUntil:id?row.runtime.context.cooldowns.get(id):null,drops:[]});
+   }
+-  if(a.x!==before.x||a.y!==before.y)row.relocate?.({x:a.x,y:a.y});
++  if(a.x!==before.x||a.y!==before.y)events.relocate(row,{x:a.x,y:a.y});
+   return result;
+  }
+- function sync(account,slot,player,pose,area,emit,kill,relocate){
++ function sync(account,slot,player,pose,area){
+   const id=key(account,slot);let row=sessions.get(id);
+   const t=now(),fresh=createCharacter({...player,x:pose.x,y:pose.y});
+   if(!row||row.visit!==pose.visit||encounterKey(row.area)!==encounterKey(area)){
+-   row={key:id,account,slot,area,visit:pose.visit,started:t,actor:fresh,emit,kill,relocate,last:0,seq:0,lastCast:null};
++   row={key:id,account,slot,area,visit:pose.visit,started:t,actor:fresh,region:player.region,last:0,seq:0,lastCast:null};
+    const deal=(m,damage,at,{critical=false,magic=false}={})=>{
+     const a=row.actor,r=monsters.resolveStrike(area,{id:m.id,life:m.life,attacker:id,damage,nearbyParty:partyCount(row.account,row.slot,m,area.id),pose:{id:row.pose.id,x:a.x,y:a.y}});
+     if(r.dealt>0){
+@@ -34,7 +34,7 @@ export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,pa
+      hits.push({id:++battleHitSerial,x:point.x,y:point.y,amount:r.displayDamage??damage,critical,magic,at:now()});
+      if(hits.length>32)hits.shift();
+     }
+-    if(r.kill)row.kill({...r.kill,receipt:randomUUID(),area,x:r.monster.x,y:r.monster.y},a);
++    if(r.kill)events.kill(row,{...r.kill,receipt:randomUUID(),area,x:r.monster.x,y:r.monster.y},a);
+     return r;
+    };
+    row.runtime=createFieldSkillRuntime({content:area,actor:row.actor,monsters:a=>monsters.actors(area,a),
+@@ -49,7 +49,7 @@ export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,pa
+    Object.assign(row.actor,{x:fresh.x,y:fresh.y,hp:fresh.hp,mp:fresh.mp,maxHp:fresh.maxHp,maxMp:fresh.maxMp,
+     equipment:fresh.equipment,stats:fresh.stats,level:fresh.level,learnedSkills:fresh.learnedSkills});
+    for(const [id,until] of Object.entries(fresh.combatCooldowns??{}))if(Number.isFinite(until)&&until>(row.runtime.context.cooldowns.get(id)||0))row.runtime.context.cooldowns.set(id,until);
+-   Object.assign(row,{emit,kill,relocate});
++   row.region=player.region;
+   }
+   row.moving=!!row.pose&&Math.hypot(pose.x-row.pose.x,pose.y-row.pose.y)>1.2;
+   row.pose=pose;row.last=t;return row;
+@@ -73,8 +73,8 @@ export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,pa
+   }
+  }
+  return {
+-  poll(account,slot,player,pose,area,cmd,{emit,kill,relocate}){
+-   const t=now(),row=sync(account,slot,player,pose,area,emit,kill,relocate);
++  poll(account,slot,player,pose,area,cmd){
++   const t=now(),row=sync(account,slot,player,pose,area);
+    stepArea(area,t);
+    if(!cmd)return null;
+    if(!Number.isSafeInteger(cmd.seq)||cmd.seq<1||typeof cmd.id!=='string'||cmd.id.length>60||
+diff --git a/server/sharedMonsters.mjs b/server/sharedMonsters.mjs
+index 0e0a926..d11360e 100644
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -134,11 +134,16 @@ export function createSharedMonsters({now=Date.now,worldBossFile}={}){
+     const target=tickFieldMonster(m,content,players,t,dt,melee,enableAbilities,reserveCampStrike,safety);if(target)melee(target,m,t);
+    }
+   },
+-  view(content,{x,y,radius=950}){
+-   const t=now();
+-   const result=[];
+-   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(refresh(m,t)));
+-   return result;
++  view(content,pose){
++   return this.snapshotView(this.prepareView(content,pose));
++  },
++  prepareView(content,{x,y,radius=950}){
++   const t=now(),entries=[];
++   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))entries.push(refresh(m,t));
++   return {entries};
++  },
++  snapshotView({entries}){
++   return entries.map(m=>serialize(m));
+   },
+   actors(content,pose,radius=720){
+    const t=now();
+diff --git a/server/start.mjs b/server/start.mjs
+index fe22d50..13f814c 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -69,7 +69,7 @@ const allowAccountCheck=createLoginLimiter({limit:15,burst:600,windowMs:300000})
+ let authInFlight=0;
+ let partyHuntRuntime=null,partyCaravanRuntime=null;
+ const sharedMonsters=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}):null;
+-const field=sharedMonsters?createFieldCombat({monsters:sharedMonsters,partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
++const field=sharedMonsters?createFieldCombat({events:{receipt:combatReceipt,kill:combatKill,relocate:combatRelocate},monsters:sharedMonsters,partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
+ const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
+ const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
+ const enableInstances=enableActions&&process.env.AURALIS_PRIVATE_INSTANCES==='1';
+@@ -171,6 +171,18 @@ const pkGuards=pvp&&createFieldPkGuards();
+ const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
+ if(playerTrade)setInterval(()=>{try{playerTrade.sweep();}catch(e){console.error('Trade cleanup unavailable:',e.code||'storage error');}},2000).unref();
++// These sinks belong to the simulation, not to an HTTP request. A retained
++// skill session stores gameplay identity, never an old response or callback.
++function combatReceipt({account,slot,region},receipt){
++ try{if(!adminGameplay.god(account,slot,region))return accounts.queueFieldReward(account,slot,receipt);}
++ catch(e){if(e.status!==401)throw e;}
++}
++function combatKill({account,slot},kill,actor){
++ try{queueKill(account,slot,kill,actor);}catch(e){if(e.status!==401)throw e;}
++}
++function combatRelocate({account,slot,visit},position){
++ return world.applySkillPose(account,slot,visit,null,position);
++}
+ function queueKill(a,slot,kill,hero){
+  if(adminGameplay.god(a,slot,hero.region))return;
+  if(kill.area?.noEncounterRewards){
+@@ -717,11 +729,7 @@ const server=http.createServer(async(req,res)=>{
+     const pvpUsed=presence.pvp?.attack?.ok&&presence.pvp.attack.seq===cmd.pvp?.attack?.seq;
+     let skill=null;
+     if(enableSkills&&pose&&!god){
+-     skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill,{
+-      emit:r=>{try{if(!adminGameplay.god(a,slot,effective.region))accounts.queueFieldReward(a,slot,r);}catch(e){if(e.status!==401)throw e;}},
+-      kill:(k,actor)=>{try{queueKill(a,slot,k,actor);}catch(e){if(e.status!==401)throw e;}},
+-      relocate:position=>world.applySkillPose(a,slot,cmd.visit,null,position)
+-     });
++     skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill);
+      if(skill?.ok){world.applySkillPose(a,slot,cmd.visit,{...skill.cast,seq:skill.seq},skill.position);}
+     }
+     const combat=field&&pose&&!god&&cmd.strike&&!pvpUsed&&!presence.pvp?.stun?field.basic(a,slot,effective,pose,cmd.strike):null;
+@@ -732,7 +740,10 @@ const server=http.createServer(async(req,res)=>{
+     if(combat?.ok||skill?.ok||presence.pvp?.changed&&presence.pvp.attack?.ok)combatLock.mark(a,slot);
+     if(presence.self)presence.combatLock=combatLock.remaining(a,slot);
+     const viewPose=pose&&watched?.region===pose.area?{...pose,x:watched.x,y:watched.y}:pose;
+-    const fieldSnapshot=field&&pose?field.view(effective,viewPose,!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'?world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)):null,(p,r)=>{try{if(!adminGameplay.god(p.account,p.slot,pose.area))accounts.queueFieldReward(p.account,p.slot,r);}catch(e){if(e.status!==401)throw e;}},enableSkills,a,slot):null;
++    if(field&&pose&&!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'){
++     field.stepMonsters(effective,viewPose,world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)),enableSkills,a,slot);
++    }
++    const fieldSnapshot=field&&pose?field.snapshot(field.prepareSnapshot(effective,viewPose,a,slot)):null;
+     const fieldState=field&&pose?accounts.fieldState(a,slot,pose):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
+     return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);

@@ -1,0 +1,32 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -234,6 +234,29 @@
+    if(travelFrozen.has(handles.get(account)+"\0"+i)||!lease||lease.region!==current.region||lease.epoch!==current.epoch||reward?.region!==current.region)throw Error('worker lease fenced');
+    return this.queueFieldReward(account,i,reward);
+   },
++  workerPostTravelCombat(account,i,lease,workerResult,apply){
++   if(!wp||process.env.AURALIS_WORKER_POSTTRAVEL_TEST!=='1')throw Error('disabled');
++   const r=resolve(account),slot=index(i),current=this.workerTravelOwner(account,i);
++   const {receipt,pose,revision}=workerResult;
++   if(!lease||lease.region!==current.region||lease.epoch!==current.epoch||pose?.area!==current.region||
++      receipt?.region!==current.region||typeof receipt.id!=='string'||travelFrozen.has(handles.get(account)+"\0"+i))throw Error('worker lease fenced');
++   const signature=digest(workerResult);
++   const last=r.workerLastCombat?.[slot];
++   if(last?.id===receipt.id){if(last.signature!==signature)throw Error('conflicting combat retry');return {...last.result,replayed:true};}
++   if(r.fieldVersions?.[slot]!==revision)throw Error('combat revision mismatch');
++   r.fieldRewards??=[[],[],[]];
++   if(r.fieldRewards[slot].some(e=>e.id===receipt.id))throw Error('older combat receipt');
++   const hero=structuredClone(r.slots[slot]);
++   hero.x=pose.x;hero.y=pose.y;apply(hero,[receipt]);
++   r.fieldRewards[slot].push({...receipt,credited:true});
++   r.slots[slot]=hero;r.fieldVersions[slot]++;
++   r.workerLastCombat??=[null,null,null];
++   const result={revision:r.fieldVersions[slot],hero};
++   r.workerLastCombat[slot]={id:receipt.id,signature,result};
++   wp.fault?.('combat-before');
++   writeAccount(r,true);syncDir();wp.fault?.('combat-durable');
++   return result;
++  },
+   workerCursor(){if(!wp)throw Error('disabled');return getCursor();},
+   workerFence(){if(!wp)throw Error('disabled');const c=getCursor();c.epoch++;atomicWrite(cursorFile,c,true);syncDir();return c;},
+   workerCommit(batch,handleFor,apply){

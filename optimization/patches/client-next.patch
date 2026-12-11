@@ -1,0 +1,61 @@
+--- a/game/js/world/render/TerrainSurfaceArt.js
++++ b/game/js/world/render/TerrainSurfaceArt.js
+@@ -136,11 +136,23 @@
+  // Up to 256x256 pixels per 512x512 chunk, at normal gameplay density.
+  // Reuse a single scratch raster. It is not uploaded and is not retained
+  // per region. The persistent allocation is the existing chunk texture.
+- let scratch=tempByScene.get(scene);
+- if(!scratch){scratch=document.createElement('canvas');tempByScene.set(scene,scratch);}
++ let work=tempByScene.get(scene);
++ if(!work){
++  work={canvas:document.createElement('canvas'),pixels:null,px:[],py:[]};
++  tempByScene.set(scene,work);
++  scene.events?.once?.('shutdown',()=>tempByScene.delete(scene));
++ }
+  const w=Math.ceil(chunk.width/2),h=Math.ceil(chunk.height/2);
++ // Fixed maximum for ordinary 512x512 chunks; a larger custom chunk is
++ // handled for this bake without turning it into retained scratch memory.
++ const reusable=w<=256&&h<=256,px=reusable?work.px:[],py=reusable?work.py:[];
++ const scratch=reusable?work.canvas:document.createElement('canvas');
+  if(scratch.width!==w)scratch.width=w;if(scratch.height!==h)scratch.height=h;
+- const ctx=scratch.getContext('2d'),buf=ctx.createImageData(w,h),pixels=buf.data;
++ const ctx=scratch.getContext('2d');
++ // putImageData copies synchronously. All RGBA positions are overwritten.
++ // Only the filled rectangle is copied, so edge chunks can reuse it too.
++ const buf=reusable?(work.pixels??=ctx.createImageData(256,256)):ctx.createImageData(w,h);
++ const pixels=buf.data,pitch=buf.width*4;
+  const nx=Math.ceil(chunk.width/16),ny=Math.ceil(chunk.height/16),grid=[];
+  for(let y=0;y<=ny;y++){
+   const row=[];
+@@ -149,18 +161,18 @@
+    row.push([...m.weights,m.light,m.moist,...(m.cast||[])]);
+   }grid.push(row);
+  }
+- const px=[],py=[],span=SAMPLE_SPAN[c.id],size=atlas.size,source=atlas.data,base=tint[c.id],casts=c.id==='ancient';
++ const span=SAMPLE_SPAN[c.id],size=atlas.size,source=atlas.data,base=tint[c.id],casts=c.id==='ancient';
+  for(let i=0;i<4;i++){
+-  const ux=new Int32Array(w),vy=new Int32Array(h),f=size/span[i];
++  const ux=reusable?(px[i]??=new Int32Array(256)):new Int32Array(w),vy=reusable?(py[i]??=new Int32Array(256)):new Int32Array(h),f=size/span[i];
++  if(!reusable){px[i]=ux;py[i]=vy;}
+   for(let x=0;x<w;x++)ux[x]=(nearestMirrored(chunk.x+x*2+1+i*29,f,size)+(i%2)*size)*4;
+   for(let y=0;y<h;y++)vy[y]=(nearestMirrored(chunk.y+y*2+1+i*61,f,size)+(i>>1)*size)*atlas.width*4;
+-  px.push(ux);py.push(vy);
+  }
+  const [px0,px1,px2,px3]=px,[py0,py1,py2,py3]=py,usesMoisture=c.id==='desert';
+  for(let y=0;y<h;y++){
+   const gy=y>>3,rowA=grid[gy],rowB=grid[gy+1],phases=bilinearPhases[y&7];
+   const oy0=py0[y],oy1=py1[y],oy2=py2[y],oy3=py3[y];
+-  for(let x=0,dst=y*w*4;x<w;x++,dst+=4){
++  for(let x=0,dst=y*pitch;x<w;x++,dst+=4){
+    const gx=x>>3,a=rowA[gx],b=rowA[gx+1],e=rowB[gx],f=rowB[gx+1];
+    const phase=phases[x&7],aa=phase[0],bb=phase[1],ee=phase[2],ff=phase[3];
+    const j0=px0[x]+oy0,j1=px1[x]+oy1,j2=px2[x]+oy2,j3=px3[x]+oy3;
+@@ -183,7 +195,7 @@
+    pixels[dst+3]=255;
+   }
+  }
+- ctx.putImageData(buf,0,0);return scratch;
++ ctx.putImageData(buf,0,0,0,0,w,h);return scratch;
+ }
+ export function composeTerrainChunk(scene,c,chunk,key,decalsCanvas,roads){
+  const {key:artKey}=GROUND_ATLASES[c.id],image=scene.textures.get(artKey).getSourceImage();

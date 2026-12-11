@@ -1,0 +1,127 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -1,3 +1,5 @@
++import {performance} from 'node:perf_hooks';
++import {setImmediate as yieldTurn} from 'node:timers/promises';
+ import {openWorldBossRespawns} from './worldBossRespawns.mjs';
+ import {fieldAbilitySnapshot} from './fieldWorldAbilities.mjs';
+ import {monsterDescriptors} from '../game/js/monsters/MonsterStream.js';
+@@ -32,6 +34,32 @@
+ export function createSharedMonsters({now=Date.now,worldBossFile}={}){
+  const worldBosses=openWorldBossRespawns(worldBossFile);
+  const maps=new Map(),lastStep=new Map(),privateUse=new Map(),stepIndex=new WeakMap(),reserveCampStrike=campStrikeGate();
++ const prepared=new Map(),publicIds=new Set(['forest','north','ancient','desert']);
++ function makeEntry(content,post,lane,t,deferWorldBoss=false){
++  const kind=monsterKind(post,content.region||post.region),baseHp=monsterMaxHp(kind,content);
++  const respawnMs=kind.boss?(kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,kind.respawnMs||ORDINARY_RESPAWN_MS);
++  const privateState=encounterActorState(content,post,kind,t);
++  const worldBossKey=kind.bossType==='world'&&!content.dungeon&&!content.instanceKey?content.id+':'+post.id:null;
++  const worldState=!deferWorldBoss&&worldBossKey&&worldBosses.read(worldBossKey),worldDead=worldState&&worldState.deadline>t;
++  const deadUntil=privateState?.deadUntil??(worldDead?worldState.deadline:0),life=worldState?worldState.killedLife+(worldDead?0:1):1;
++  const home=prepareFieldMonsterHome(content,post,kind);
++  return {...post,...home,post,baseHp,kind,worldBossKey,idleLane:lane%3,attack:kind.attack,respawnMs:privateState?.respawnMs??respawnMs,hp:deadUntil?0:baseHp,maxHp:baseHp,life,respawnAt:deadUntil,contributors:new Set(),homeX:home.x,homeY:home.y,alive:!deadUntil,retaliationOnly:isOrdinaryForestEnemy(kind,content)};
++ }
++ function checkUnique(entries,content,post){
++  if(entries.has(post.id))throw Error('Duplicate monster ID in '+content.id+': '+post.id);
++ }
++ function activatePrepared(staged,t){
++  for(const entry of staged.bosses){
++   const state=worldBosses.read(entry.worldBossKey);
++   if(!state)continue;
++   const dead=state.deadline>t;
++   entry.life=state.killedLife+(dead?0:1);
++   entry.hp=dead?0:entry.baseHp;
++   entry.respawnAt=dead?state.deadline:0;
++   entry.alive=!dead;
++  }
++  return staged.entries;
++ }
+  function mapFor(content){
+   if(!content?.id||isPrivateEncounter(content)&&!content.instanceKey)throw new RangeError('Not an authorized monster area');
+   const key=encounterKey(content),t=now();
+@@ -40,18 +68,16 @@
+    privateUse.set(key,t);
+   }
+   if(!maps.has(key)){
+-   const entries=new Map();
+-   let lane=0; for(const post of monsterDescriptors(content)){
+-    if(entries.has(post.id))throw Error('Duplicate monster ID in '+content.id+': '+post.id);
+-    const kind=monsterKind(post,content.region||post.region),baseHp=monsterMaxHp(kind,content);
+-    const respawnMs=kind.boss?(kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,kind.respawnMs||ORDINARY_RESPAWN_MS);
+-    const privateState=encounterActorState(content,post,kind,t);
+-    const worldBossKey=kind.bossType==='world'&&!content.dungeon&&!content.instanceKey?content.id+':'+post.id:null;
+-    const worldState=worldBossKey&&worldBosses.read(worldBossKey),worldDead=worldState&&worldState.deadline>t;
+-    const deadUntil=privateState?.deadUntil??(worldDead?worldState.deadline:0),life=worldState?worldState.killedLife+(worldDead?0:1):1;
+-    const home=prepareFieldMonsterHome(content,post,kind);entries.set(post.id,{...post,...home,post,baseHp,kind,worldBossKey,idleLane:lane++%3,attack:kind.attack,respawnMs:privateState?.respawnMs??respawnMs,hp:deadUntil?0:baseHp,maxHp:baseHp,life,respawnAt:deadUntil,contributors:new Set(),homeX:home.x,homeY:home.y,alive:!deadUntil,retaliationOnly:isOrdinaryForestEnemy(kind,content)});
++   const staged=prepared.get(content);
++   if(staged){maps.set(key,activatePrepared(staged,t));prepared.delete(content);}
++   else{
++    const entries=new Map();
++    let lane=0; for(const post of monsterDescriptors(content)){
++     checkUnique(entries,content,post);
++     entries.set(post.id,makeEntry(content,post,lane++,t));
++    }
++    maps.set(key,entries);
+    }
+-   maps.set(key,entries);
+   }
+   return maps.get(key);
+  }
+@@ -61,6 +87,32 @@
+  }
+  const serialize=(m,t=now())=>({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  return {
++  async prewarmPublicAreas(contents){
++   const pending=new Map(),ids=new Set(),details=[];
++   for(const content of contents){
++    if(!publicIds.has(content?.id)||content.instanceKey||content.dungeon||isPrivateEncounter(content)||ids.has(content.id)||maps.has(content.id)||prepared.has(content))throw RangeError('Not a new public overworld area');
++    ids.add(content.id);
++    const entries=new Map(),bosses=[];
++    const began=performance.now();
++    let lane=0,sliceAt=began,maxSliceMs=0,slices=0;
++    for(const post of monsterDescriptors(content)){
++     checkUnique(entries,content,post);
++     const entry=makeEntry(content,post,lane++,0,true);
++     entries.set(post.id,entry);if(entry.worldBossKey)bosses.push(entry);
++     const slice=performance.now()-sliceAt;
++     if(slice>=8){
++      maxSliceMs=Math.max(maxSliceMs,slice);slices++;
++      await yieldTurn();sliceAt=performance.now();
++     }
++    }
++    maxSliceMs=Math.max(maxSliceMs,performance.now()-sliceAt);slices++;
++    pending.set(content,{entries,bosses});
++    details.push({area:content.id,actors:entries.size,ms:Math.round(performance.now()-began),slices,maxSliceMs:Math.round(maxSliceMs)});
++   }
++   // Publish all prepared maps together. No player, clocks or AI are advanced.
++   for(const [content,row] of pending)prepared.set(content,row);
++   return details;
++  },
+   step(content,players,melee=()=>{},enableAbilities=false){
+    const t=now(),key=encounterKey(content),prior=lastStep.get(key)??t-100;
+    if(t-prior<95)return;
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -68,7 +68,8 @@
+ const allowAccountCheck=createLoginLimiter({limit:15,burst:600,windowMs:300000});
+ let authInFlight=0;
+ let partyHuntRuntime=null,partyCaravanRuntime=null;
+-const field=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createFieldCombat({monsters:createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}),partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
++const sharedMonsters=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}):null;
++const field=sharedMonsters?createFieldCombat({monsters:sharedMonsters,partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
+ const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
+ const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
+ const enableInstances=enableActions&&process.env.AURALIS_PRIVATE_INSTANCES==='1';
+@@ -748,6 +749,12 @@
+   const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
+  }catch(e){if(req.aborted&&e.code==='ECONNRESET')return;if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{...(e.reason?.startsWith('adminMfa')?{reason:e.reason}:{}),error:e.status?e.message:'Ошибка сервера'});if(!e.status)console.error(e.message);}
+ });
++if(sharedMonsters&&process.env.AURALIS_PREWARM_PUBLIC_AREAS==='1'){
++ try{
++  const warmed=await sharedMonsters.prewarmPublicAreas(Object.keys(REGIONS).map(getRegionContent));
++  console.log('Auralis public area prewarm: '+JSON.stringify(warmed));
++ }catch(e){throw new Error('Public prewarm failed; server not listening (disable AURALIS_PREWARM_PUBLIC_AREAS to roll back)',{cause:e});}
++}
+ server.listen(port,host,()=>{
+  const actual=server.address().port;
+  console.log('Auralis LAN: http://127.0.0.1:'+actual);

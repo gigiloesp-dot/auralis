@@ -1,0 +1,163 @@
+diff --git a/game/js/world/chunkGeometry.js b/game/js/world/chunkGeometry.js
+index 0ed22a6..c819e21 100644
+--- a/game/js/world/chunkGeometry.js
++++ b/game/js/world/chunkGeometry.js
+@@ -39,7 +39,12 @@ export function riverBlocked(content,x,y,radius=12){
+  if(citadelBlocks(content,x,y,radius))return true;
+  const oasis=oasisBridge(content);
+  if(!oasis&&content.river===false)return false;
+- const half=channelHalfWidth(content,y),distance=Math.abs(x-channelX(content,y));
++ const distance=Math.abs(x-channelX(content,y)),base=content.river?.halfWidth??24;
++ // All authored channel profiles are at most (3+.49+.21) times the
++ // positive base width. Far-bank queries skip exact width/deck work;
++ // the padded upper bound is deliberately looser than any actual shore.
++ if(Number.isFinite(base)&&base>=0&&Number.isFinite(radius)&&radius>=0&&distance>=4*base+radius)return false;
++ const half=channelHalfWidth(content,y);
+  if(half<=0||distance>=half+radius)return false;
+  // The visible deck, not the underlying road, carries feet over water.
+  if(oasis||content.wideRiverRevision===1&&distance<half)return !inBridgePassage(content,x,y,radius);
+diff --git a/game/js/world/pkSafety.js b/game/js/world/pkSafety.js
+index 9b004f6..16d1cb6 100644
+--- a/game/js/world/pkSafety.js
++++ b/game/js/world/pkSafety.js
+@@ -11,7 +11,26 @@ const polygon=(x,y,vertices)=>{
+  }
+  return inside;
+ };
+-const worldPolygon=(point,vertices)=>polygon(point.x,point.y,vertices.map(p=>[p.x,p.y]));
++function contains(x,y,b){return x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY;}
++function bounds(vertices){
++ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
++ for(const [x,y] of vertices){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
++ return {minX:minX-1,minY:minY-1,maxX:maxX+1,maxY:maxY+1};
++}
++const capitalPolygon=(vertices)=>{
++ const b=bounds(vertices);
++ return (x,y)=>contains(x,y,b)&&polygon(x,y,vertices);
++};
++const worldPolygon=(point,vertices)=>{
++ // Keep the winding arithmetic and half-open boundary test of polygon.
++ // Using the world coordinates directly avoids building vertex tuples.
++ let inside=false;
++ for(let i=0,j=vertices.length-1;i<vertices.length;j=i++){
++  const {x:a,y:b}=vertices[i],{x:u,y:v}=vertices[j];
++  if((point.y>b)!==(point.y>v)&&point.x<(u-a)*(point.y-b)/(v-b)+a)inside=!inside;
++ }
++ return inside;
++};
+ const northFence=[...BRASTOK_FENCE_RUNS.flat()];
+ const ancientFence=[...ELDORAS_WALL_RUNS.flat()];
+ // Sarvel had no enclosing wall; this traced perimeter follows the outside
+@@ -19,15 +38,16 @@ const ancientFence=[...ELDORAS_WALL_RUNS.flat()];
+ // shoulder out of town rather than the old circle centered in the plaza.
+ const desertFence=[[-622,-891],[260,-895],[585,-850],[705,-787],[694,-545],[678,-305],[659,-98],[625,145],[573,307],
+  SARVEL_WALKS.approach[1],[452,445],[232,445],[-136,434],[-471,406],[-607,270],[-646,36],[-637,-427]];
++const northInterior=capitalPolygon(northFence),ancientInterior=capitalPolygon(ancientFence),desertInterior=capitalPolygon(desertFence);
+ export function isPkCapitalInterior(content,point){
+  const {x,y}=point;
+  if(content?.riverhavenCitadel){
+   const pos=content.riverhavenCitadel,u=x-pos.x,v=y-pos.y;
+   return u>=CITADEL.left&&u<CITADEL.right&&v>=CITADEL.top&&v<=CITADEL.bottom;
+  }
+- if(content?.brastok)return polygon(...brastokLocal(content.brastok,x,y),northFence);
+- if(content?.eldoras)return polygon(...eldorasLocal(content.eldoras,x,y),ancientFence);
+- if(content?.sarvel)return polygon(...sarvelLocal(content.sarvel,x,y),desertFence);
++ if(content?.brastok)return northInterior(...brastokLocal(content.brastok,x,y));
++ if(content?.eldoras)return ancientInterior(...eldorasLocal(content.eldoras,x,y));
++ if(content?.sarvel)return desertInterior(...sarvelLocal(content.sarvel,x,y));
+  return false;
+ }
+ function isBridgeDeck(content,point){
+@@ -42,7 +62,13 @@ function isBridgeDeck(content,point){
+   const {u,v}=bridgeCoordinates(b,point.x,point.y);return Math.abs(u)<=b.halfLength&&Math.abs(v)<=b.halfDeck;
+  });
+ }
+-const circle=(p,t)=>t?.safeRadius>0&&Math.hypot(p.x-(t.spawn||t).x,p.y-(t.spawn||t).y)<t.safeRadius;
++function circle(p,t){
++ const r=t?.safeRadius;
++ if(!(r>0))return false;
++ const center=t.spawn||t,dx=p.x-center.x,dy=p.y-center.y;
++ // Keep hypot (and its last-bit boundary rounding) for actual candidates.
++ return Math.abs(dx)<=2*r&&Math.abs(dy)<=2*r&&Math.hypot(dx,dy)<r;
++}
+ export function isPkSafe(content,point){
+  if(!content||content.dungeon||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return false;
+  // A bridge is open combat ground even where a legacy town circle overlaps.
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index db825fd..9bf05a6 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -260,9 +260,16 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    // Failed journal materialization invalidates every cached frame until recovered.
+    return !marker||clock()>=marker.expires?null:pendingTrade?undefined:marker.version;
+   },
+-  presenceSlot(account,i){
+-   const record=resolve(account),slot=index(i);
+-   return {character:record.slots[slot],pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
++  presenceSlot(account,i,{reuseFieldView=false}={}){
++   const record=resolve(account),slot=index(i),rewards=record.fieldRewards?.[slot]??[];
++   // Only the authorized HTTP turn gets this lease. Its reward rows were
++   // already parsed. A write invalidates it, including journal materialization.
++   const version=reuseFieldView?this.fieldFrameVersion(account):null;
++   const fieldView=Number.isSafeInteger(version)?(pose,now=Date.now())=>
++    this.fieldFrameVersion(account)===version
++     ?{rewardPending:rewards.some(e=>!e.credited),loot:fieldDrops(rewards,pose,now)}
++     :this.fieldState(account,i,pose,now):null;
++   return {character:record.slots[slot],pending:rewards.filter(e=>!e.credited),fieldView};
+   },
+   isOperator(account){return !!actor(account)||!!account&&testers.has(handles.get(account));},
+   isAdmin(account){return !!actor(account);},
+diff --git a/server/fieldNavigation.mjs b/server/fieldNavigation.mjs
+index b909700..a71354a 100644
+--- a/server/fieldNavigation.mjs
++++ b/server/fieldNavigation.mjs
+@@ -11,16 +11,16 @@ function obstacleBuckets(obstacles){
+   if(![xmin,xmax,ymin,ymax].every(Number.isFinite))return null;
+   for(let ix=Math.floor((xmin-INDEX_PADDING)/BUCKET);ix<=Math.floor((xmax+INDEX_PADDING)/BUCKET);ix++)
+   for(let iy=Math.floor((ymin-INDEX_PADDING)/BUCKET);iy<=Math.floor((ymax+INDEX_PADDING)/BUCKET);iy++){
+-   const k=ix+','+iy;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(o);
++   const k=ix+','+iy;if(!bins.has(k))bins.set(k,{obstacles:[]});bins.get(k).obstacles.push(o);
+   }
+  }
+  return bins;
+ }
+-const NONE=Object.freeze([]);
++const NO_OBSTACLES=Object.freeze({obstacles:Object.freeze([])});
+ function localObstacles(chunk,x,y,radius){
+  if(!chunk.bins||x===undefined||!(radius<=INDEX_PADDING))return chunk;
+  const id=Math.floor(x/BUCKET)+','+Math.floor(y/BUCKET);
+- return {obstacles:chunk.bins.get(id)||NONE};
++ return chunk.bins.get(id)||NO_OBSTACLES;
+ }
+ function readChunk(area,x,y,px,py,radius){
+  let chunks=cache.get(area);
+diff --git a/server/start.mjs b/server/start.mjs
+index 445ac0c..236ff92 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -294,6 +294,7 @@ function visualGear(gear){
+  }));
+ }
+ const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
++const reuseFieldView=process.env.AURALIS_REUSE_PRESENCE_FRAME==='1';
+ const server=http.createServer((req,res)=>{
+  if(presenceReadCache&&req.method==='POST'&&req.url==='/api/world/presence')
+   return accounts.withReadScope(()=>handleRequest(req,res));
+@@ -713,7 +714,7 @@ async function handleRequest(req,res){
+    }
+    if(method==='POST'&&path==='/api/world/presence'){
+     const cmd=await read(req,2500),slot=cmd?.slot;
+-    const frame=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot):null,player=frame?.character;
++    const frame=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot,{reuseFieldView}):null,player=frame?.character;
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войдите в аккаунт');
+     if(!player)throw fail(409,'Сначала создай персонажа');
+     const partyArrival=partyDungeonSession(player.dungeonSession);
+@@ -809,7 +810,7 @@ async function handleRequest(req,res){
+      field.stepMonsters(effective,viewPose,world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)),enableSkills,a,slot);
+     }
+     const fieldSnapshot=field&&pose?(autonomous?field.autonomousView(effective,viewPose,a,slot):field.snapshot(field.prepareSnapshot(effective,viewPose,a,slot))):null;
+-    const fieldState=field&&pose?accounts.fieldState(a,slot,pose):null;
++    const fieldState=field&&pose?(frame.fieldView?.(pose)??accounts.fieldState(a,slot,pose)):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
+     return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
+    }

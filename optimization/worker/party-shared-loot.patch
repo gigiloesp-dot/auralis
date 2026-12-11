@@ -1,0 +1,32 @@
+--- a/server/sharedFieldLoot.mjs
++++ b/server/sharedFieldLoot.mjs
+@@ -3,8 +3,17 @@
+ export const LOOT_KILLER_ONLY_MS=60_000, LOOT_WITNESS_RADIUS=500, LOOT_VIEW_RADIUS=950;
+ const identity=(account,slot)=>account?.username&&Number.isInteger(slot)?account.username+'\0'+slot:null;
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+-export function createSharedFieldLoot({clock=Date.now,walkable=()=>true}={}){
++export function createSharedFieldLoot({clock=Date.now,walkable=()=>true,workerCheckpoint=null}={}){
+  const byId=new Map(),byRegion=new Map(),kills=new Map();
++ if(workerCheckpoint){
++  if(process.env.AURALIS_WORKER_PARTY_TEST!=='1'||workerCheckpoint.rows.length>64||workerCheckpoint.kills.length>64)throw Error('disabled or invalid worker loot checkpoint');
++  for(const [id,at] of workerCheckpoint.kills)kills.set(id,at);
++  for(const saved of workerCheckpoint.rows){
++   const row={...structuredClone(saved),witnesses:new Set(saved.witnesses),partyPickup:saved.partyPickup?new Set(saved.partyPickup):null};
++   const local=byRegion.get(row.drop.region)??new Set();
++   local.add(row);byId.set(row.drop.id,row);byRegion.set(row.drop.region,local);
++  }
++ }
+  function remove(row){
+   byId.delete(row.drop.id);
+   const local=byRegion.get(row.drop.region);local?.delete(row);
+@@ -19,6 +28,10 @@
+  const allowed=(row,who,now)=>row.partyPickup?row.partyPickup.has(who):row.owner===who||now-row.drop.createdAt>=LOOT_KILLER_ONLY_MS&&row.witnesses.has(who);
+  return {
+   sweep,
++  workerCheckpoint(){
++   if(process.env.AURALIS_WORKER_PARTY_TEST!=='1')throw Error('disabled');
++   return structuredClone({kills:[...kills],rows:[...byId.values()].map(row=>({...row,witnesses:[...row.witnesses],partyPickup:row.partyPickup?[...row.partyPickup]:null}))});
++  },
+   publish(reward,owner,slot,{privateLoot=false,participants=[],area,partyPickup}={}){
+    const who=identity(owner,slot),now=clock();
+    if(!who||!reward?.drops?.length||!Number.isFinite(reward.at)||now-reward.at>=GROUND_LOOT_LIFETIME_MS||kills.has(reward.id))return [];

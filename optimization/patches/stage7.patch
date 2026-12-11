@@ -1,0 +1,105 @@
+diff --git a/server/accountReadScope.mjs b/server/accountReadScope.mjs
+new file mode 100644
+index 0000000..1a6a9cf
+--- /dev/null
++++ b/server/accountReadScope.mjs
+@@ -0,0 +1,28 @@
++import {AsyncLocalStorage} from 'node:async_hooks';
++
++export function createAccountReadScope({limit=16}={}){
++ const local=new AsyncLocalStorage();
++ let generation=0;
++ function active(){
++  const state=local.getStore();
++  if(!state||state.closed)return null;
++  if(state.generation!==generation){state.data.clear();state.generation=generation;}
++  return state;
++ }
++ return {
++  run(fn){
++   const state={data:new Map(),generation,closed:false};
++   return local.run(state,async()=>{try{return await fn();}finally{state.closed=true;state.data.clear();}});
++  },
++  invalidate(){generation++;},
++  json(key,read){
++   const state=active();
++   if(!state)return JSON.parse(read());
++   const found=state.data.get(key);
++   if(found!==undefined)return JSON.parse(found);
++   const raw=read(),decoded=JSON.parse(raw);
++   if(state.data.size<limit)state.data.set(key,raw);
++   return decoded;
++  }
++ };
++}
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index a8b0624..db825fd 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,3 +1,4 @@
++import {createAccountReadScope} from './accountReadScope.mjs';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+ import {marketName} from '../game/js/equipment/marketRules.js';
+@@ -41,6 +42,7 @@ function fieldDrops(rewards,pose,now){
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.x,y:r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null}){
++ const readScope=createAccountReadScope();
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -53,7 +55,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+  const activeEpochs=new Map();
+  const file=id=>join(dataDir,createHash('sha256').update(id).digest('hex')+'.json');
+  const marketFile=join(dataDir,'.consignment-v1.json'),mailFile=join(dataDir,'.player-mail-v1.json');let cachedMail=null,cachedGuild=null;const guildFile=join(dataDir,'.guilds-v1.json');const tradeJournal=join(dataDir,'.pending-player-trade.json');let pendingTrade=null;
+- function atomicWrite(target,value,durable=false){const temp=target+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:durable});renameSync(temp,target)}finally{rmSync(temp,{force:true})}}
++ function atomicWrite(target,value,durable=false){const temp=target+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:durable});renameSync(temp,target);readScope.invalidate();}finally{rmSync(temp,{force:true})}}
+  function writeAccount(record,durable=false){
+   atomicWrite(file(record.canonical),record,durable);
+   const marker=activeEpochs.get(record.canonical);if(marker)marker.version++;
+@@ -75,7 +77,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   rmSync(tradeJournal);pendingTrade=null;
+  }
+  flushTrade();
+- function read(id){flushTrade();try{return JSON.parse(readFileSync(file(id),'utf8'))}catch(e){if(e.code==='ENOENT')return null;throw e;}}
++ function read(id){flushTrade();try{return readScope.json(id,()=>readFileSync(file(id),'utf8'))}catch(e){if(e.code==='ENOENT')return null;throw e;}}
+  function revoke(token){const s=sessions.get(token);if(s){sessions.delete(token);handles.delete(s.handle);activeEpochs.delete(s.canonical)}}
+  const ACTIVE_SESSION_MS=60_000;
+  function start(record,priorToken){
+@@ -194,6 +196,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+  return {
+   supportsTemporaryBans:true,
++  withReadScope:fn=>readScope.run(fn),
+   async register(input){const {canonical,display,password}=credentials(input);if(read(canonical))throw fail(409,'Логин уже занят');const salt=randomBytes(16),digest=await hash(password,salt);if(read(canonical))throw fail(409,'Логин уже занят');const r={canonical,username:display,salt:salt.toString('hex'),hash:digest.toString('hex'),slots:[null,null,null]};write(r);return start(r)},
+   async registerEmail(input={}){
+    const email=normalizedEmail(input.email),password=passwordOf(input.password),age=input.age;
+diff --git a/server/start.mjs b/server/start.mjs
+index f992120..1e51fbe 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -293,7 +293,13 @@ function visualGear(gear){
+   return [[key,{id:item.id,rarity:['common','uncommon','rare','epic','legendary'].includes(item.rarity)?item.rarity:'common',refinement:Math.max(0,Math.min(13,Math.floor(Number(item.refinement)||0))),quantity:1}]];
+  }));
+ }
+-const server=http.createServer(async(req,res)=>{
++const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
++const server=http.createServer((req,res)=>{
++ if(presenceReadCache&&req.method==='POST'&&req.url==='/api/world/presence')
++  return accounts.withReadScope(()=>handleRequest(req,res));
++ return handleRequest(req,res);
++});
++async function handleRequest(req,res){
+  let incidentTrace=null,incidentCause='',diagnosticAllowed=false;
+  if(req.url?.startsWith('/api/')){
+   const began=healthMonitor.start();
+@@ -818,7 +824,7 @@ const server=http.createServer(async(req,res)=>{
+   if(method==='HEAD')return res.end();
+   const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
+  }catch(e){if(req.aborted&&e.code==='ECONNRESET')return;if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{...(e.reason?.startsWith('adminMfa')?{reason:e.reason}:{}),error:e.status?e.message:'Ошибка сервера'});if(!e.status)console.error(e.message);}
+-});
++}
+ if(sharedMonsters&&process.env.AURALIS_PREWARM_PUBLIC_AREAS==='1'){
+  try{
+   const warmed=await sharedMonsters.prewarmPublicAreas(Object.keys(REGIONS).map(getRegionContent));

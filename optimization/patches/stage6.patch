@@ -1,0 +1,164 @@
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index b7d4dc7..0e0c38c 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {decodePeerAppearance} from './peerAppearanceWire.js';
+ import {AdminObserver} from './ui/AdminObserver.js';
+ import {withAdminMfa} from './ui/AdminMfaDialog.js?rev=pin2';
+ import {attachAdminGameplay} from './ui/AdminGameplayPanel.js?rev=adminzoom1';
+@@ -475,8 +476,12 @@ function tickWorld(){
+   const pvpAttack=v.pvpAttack;
+   const ackHit=v.lastBattleHit??0,ackMiss=v.lastBasicMissId??0;
+   const feedbackAck=ackHit!==(v.sentHitAck??0)||ackMiss!==(v.sentMissAck??0)?[ackHit,ackMiss]:undefined;
+-  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,feedbackAck,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
++  const appearance=v.appearance??(v.appearance={seq:0,peers:new Map(),self:null});
++  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,appearanceWire:1,appearanceAck:appearance.seq,feedbackAck,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
+   if(current!==v||scene.regionContent!==v.content||travelWork)return;
++  if(appearance.self!==data.self){appearance.self=data.self;appearance.seq=0;appearance.peers=new Map();}
++  const decoded=Array.isArray(data.players)?decodePeerAppearance(appearance,data):null;
++  if(decoded)data.players=decoded;
+   pollSucceeded=true;
+   if(feedbackAck){[v.sentHitAck,v.sentMissAck]=feedbackAck;}
+   diagnostics.presenceMs=Math.round(performance.now()-packetStarted);
+@@ -595,11 +600,11 @@ function tickWorld(){
+   }
+   if(data.mailFull===true&&!v.mailFull)scene.gameChat?.notice(mailFullLine(scene.language));
+   if(typeof data.mailFull==='boolean')v.mailFull=data.mailFull;
+-  v.actors.receive(data,diagnostics.presenceMs);
++  if(decoded)v.actors.receive(data,diagnostics.presenceMs);
+   scene.world?.receiveGuards?.(data.guards);
+   if((v.playerExchange?.epoch||0)===playerEpoch&&v.playerExchange?.pending&&data.party!==undefined)v.partyHud?.syncMap(data.party);
+   if((v.playerExchange?.epoch||0)===playerEpoch&&!v.playerExchange?.pending){
+-   v.playerExchange?.sync(data.exchange,data.players,data.friendRequest,data.party?.request??null,data.guildRequest,data.guildCanInvite);
++   if(decoded)v.playerExchange?.sync(data.exchange,data.players,data.friendRequest,data.party?.request??null,data.guildRequest,data.guildCanInvite);
+    if(scene.gameChat)scene.gameChat.guildCanInvite=data.guildCanInvite===true;
+    if(data.party!==undefined)v.partyHud?.sync(data.party);
+   }
+@@ -615,8 +620,8 @@ function tickWorld(){
+   }else scene.onlineField=null;
+   if(data.self)onlineBackground?.mark();
+   diagnostics.area=data.area||'';
+-  diagnostics.nearby=data.players.length;
+-  worldText=data.area?'Рядом игроков: '+data.players.length:'Личное подземелье';
++  diagnostics.nearby=(decoded?.length??diagnostics.nearby??0);
++  worldText=data.area?'Рядом игроков: '+(decoded?.length??diagnostics.nearby??0):'Личное подземелье';
+   label();
+  })().catch(e=>{if(current===v){const code=incident.code();if(code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
+ }
+diff --git a/game/js/peerAppearanceWire.js b/game/js/peerAppearanceWire.js
+new file mode 100644
+index 0000000..741f264
+--- /dev/null
++++ b/game/js/peerAppearanceWire.js
+@@ -0,0 +1,29 @@
++const fields=['name','classId','equipment'];
++// Per observer and per server pose. Only data in a fully acknowledged
++// response is eligible for omission; no actor is added by the codec.
++export function encodePeerAppearance(state,message,ack,signatures){
++ const prior=Number.isSafeInteger(ack)&&ack===state.serial?state.peers:null;
++ const peers=new Map(),seq=++state.serial;
++ const players=message.players.map(p=>{
++  const signature=signatures?.get(p.id)??JSON.stringify(Object.fromEntries(fields.map(k=>[k,p[k]])));
++  peers.set(p.id,signature);
++  if(prior?.get(p.id)!==signature)return p;
++  const {name,classId,equipment,...motion}=p;return motion;
++ });
++ state.peers=peers;
++ return {...message,players,appearanceSeq:seq};
++}
++export function decodePeerAppearance(state,message){
++ if(!Number.isSafeInteger(message.appearanceSeq)){state.seq=0;state.peers=new Map();return message.players;}
++ if(message.appearanceSeq<=state.seq)return null;
++ const peers=new Map(),players=[];
++ for(const p of message.players){
++  const visible=typeof p.name==='string'&&typeof p.classId==='string'&&p.equipment&&typeof p.equipment==='object'
++   ?Object.fromEntries(fields.map(k=>[k,p[k]])):state.peers.get(p.id);
++  if(!visible){state.seq=0;state.peers=new Map();return null;}
++  peers.set(p.id,visible);
++  players.push({...p,...visible});
++ }
++ state.seq=message.appearanceSeq;state.peers=peers;
++ return players;
++}
+diff --git a/server/presence.mjs b/server/presence.mjs
+index b86bb1a..900dfee 100644
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -1,3 +1,4 @@
++import {encodePeerAppearance} from '../game/js/peerAppearanceWire.js';
+ import {partyDungeonScope} from './fieldInstances.mjs';
+ import {observeImpossibleMotion} from './antiCheat.mjs';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+@@ -23,7 +24,7 @@ export function sharedArea(character){
+  return castleSiegeArea(id)||restoredCatacombContent(character);
+ }
+ 
+-export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false}={}){
++export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false,appearanceWire=false}={}){
+  const byAccount=new Map(), byArea=new Map();
+  function remove(username){
+   const row=byAccount.get(username);if(!row)return;
+@@ -37,15 +38,21 @@ export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea
+   q.push({id:(row.motionId=(row.motionId??0)+1),at,x:row.x,y:row.y});
+   if(q.length>4)q.shift();
+  }
+- function snapshot(row,t,view,motionWire=false){
++ function snapshot(row,t,view,cmd){
++  const motionWire=cmd.motionWire===1,wire=appearanceWire&&cmd.appearanceWire===1,signatures=wire?new Map():null;
+   const center=view?.region===row.area?view:row,players=[];
+   for(const p of byArea.get(row.scope)?.values()||[]){
+    const invisible=isInvisible(p.account,p.slot);
+    if(p===row||invisible&&!canSeeInvisible(row.account)||p.id!==view?.id&&Math.hypot(p.x-center.x,p.y-center.y)>VIEW_RADIUS)continue;
++   if(wire)signatures.set(p.id,p.appearanceKey);
+    players.push({id:p.id,name:p.name,...(invisible?{invisible:true}:{}),hp:p.hp,maxHp:p.maxHp,rating:p.rating,orange:p.rating>=0&&p.orangeUntil>t,level:p.combatant?.level,canInviteGuild:false,x:p.x,y:p.y,...(motionWire?{motion:(p.motionSamples??[]).filter(s=>t-s.at<=620||s.id===p.motionId).map(s=>[s.id,Math.max(0,Math.min(9000,t-s.at)),Math.round(s.x*10)/10,Math.round(s.y*10)/10])}:{}),screenFacing:p.screenFacing,classId:p.classId,equipment:p.equipment,special:p.special&&t-p.special.at<p.special.duration?{...p.special,age:Math.max(0,t-p.special.at)}:null,
+     swing:p.swing&&t-p.swing.at<p.swing.duration?{...p.swing,age:Math.max(0,t-p.swing.at)}:null});
+   }
+-  return {area:row.publicArea?row.area:null,self:row.id,players,...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
++  const message={area:row.publicArea?row.area:null,self:row.id,players,...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
++  if(!wire)return message;
++  const state=row.appearanceWire??(row.appearanceWire={serial:0,peers:new Map()});
++  return encodePeerAppearance(state,message,cmd.appearanceAck,signatures);
++
+  }
+  return {
+   input(account,slot,character,gear,cmd,movement=1,view=null){
+@@ -75,7 +82,7 @@ export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea
+     let list=byArea.get(scope);if(!list)byArea.set(scope,list=new Map());
+     list.set(username,row);
+    }
+-   if(cmd.seq<=row.seq)return snapshot(row,t,view,cmd.motionWire===1);
++   if(cmd.seq<=row.seq)return snapshot(row,t,view,cmd);
+    if(authority&&observeImpossibleMotion(row,area,cmd,t)&&onImpossibleMotion(account))return {kicked:true};
+    const frozen=authority&&area.eventWaiting===true;
+    // Authoritative movement is governed by elapsed server time, not packet
+@@ -90,6 +97,7 @@ export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea
+    row.credit=credit;
+    row.seq=cmd.seq;row.seen=t;row.name=character.name.trim().slice(0,24)||'Герой';
+    row.classId=CLASSES.has(character.classId)?character.classId:'warrior';row.equipment=gear;row.hp=Math.max(0,Number(character.hp)||0);row.maxHp=Math.max(row.hp,Number(character.maxHp)||1);row.mp=Math.max(0,Number(character.mp)||0);row.maxMp=Math.max(1,row.mp,Number(character.maxMp)||0);row.rating=character.pkRating??0;row.orangeUntil=character.pkOrangeUntil??0;row.account=account;row.combatant={level:character.level,classId:row.classId,stats:character.stats??{},equipment:character.equipment??{},hp:row.hp,learnedSkills:character.learnedSkills??{}};
++   if(appearanceWire)row.appearanceKey=JSON.stringify([row.name,row.classId,row.equipment]);
+    const dx=clamp(cmd.x,20,area.width-20)-row.x,dy=clamp(cmd.y,20,area.height-20)-row.y,distance=Math.hypot(dx,dy);
+    // A saved in-map teleport can also reset the remote pose without simulating traversal.
+    if(authority){
+@@ -106,7 +114,7 @@ export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea
+     row.swing={id:swing.id,facing:clamp(swing.facing,-10,10),duration:clamp(swing.duration,220,1500),
+      index:clamp(Math.trunc(Number(swing.index)||0),0,3),impactAt:clamp(Number(swing.impactAt)||.64,.3,.85),at:t-clamp(swing.age,0,1200),received:t};
+    }
+-   return snapshot(row,t,view,cmd.motionWire===1);
++   return snapshot(row,t,view,cmd);
+   },
+   moderationPlayers(){
+    const t=now();
+diff --git a/server/start.mjs b/server/start.mjs
+index 367104b..f992120 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -95,7 +95,7 @@ const mailDelivery=createMailDelivery();
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+ const observer=createAdminObserver(a=>adminGameplay.allowed(a));
+-const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
++const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,appearanceWire:process.env.AURALIS_PEER_APPEARANCE_WIRE==='1',isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
+ const adminPinKey=localSetting('.auralis-admin-pin-key');
+ const mfaByActor=new Map();
+ function adminMfaFor(a){

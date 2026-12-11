@@ -1,0 +1,81 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -43,7 +43,7 @@
+ }
+ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,workerCommitPilot=null}){
+  const readScope=createAccountReadScope();
+- const wp=workerCommitPilot;
++ const wp=workerCommitPilot, travelFrozen=new Set();
+  if(wp&&process.env.AURALIS_WORKER_ACCOUNTSTORE_TEST!=='1')throw Error('disabled unless opt in');
+  const cursorFile=join(dataDir,'.worker-commit-cursor.json');
+  const syncDir=()=>{const fd=openSync(dataDir,'r');try{fsyncSync(fd);}finally{closeSync(fd);}};
+@@ -211,6 +211,29 @@
+  }
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+  return {
++  workerTravelOwner(account,i){
++   if(!wp||process.env.AURALIS_WORKER_TRAVEL_TEST!=='1')throw Error('disabled');
++   const r=resolve(account),slot=index(i),hero=r.slots[slot],lease=r.workerTravelOwners?.[slot];
++   if(!hero||!lease||lease.region!==hero.region)throw Error('missing or inconsistent lease');
++   return lease;
++  },
++  workerTravelAdmit(account,i,region){
++   if(!wp||process.env.AURALIS_WORKER_TRAVEL_TEST!=='1')throw Error('disabled');
++   const r=resolve(account),slot=index(i);
++   if(r.slots[slot]?.region!==region||!['forest','north'].includes(region)||r.workerTravelOwners?.[slot])throw Error('invalid admission');
++   r.workerTravelOwners??=[null,null,null];
++   r.workerTravelOwners[slot]={region,epoch:1};writeAccount(r,true);syncDir();return r.workerTravelOwners[slot];
++  },
++  workerTravelFreeze(account,i,lease){
++   const current=this.workerTravelOwner(account,i),key=handles.get(account)+"\0"+i;
++   if(!lease||lease.region!==current.region||lease.epoch!==current.epoch||travelFrozen.has(key))throw Error('worker lease fenced');
++   travelFrozen.add(key);return true;
++  },
++  workerTravelReward(account,i,lease,reward){
++   const current=this.workerTravelOwner(account,i);
++   if(travelFrozen.has(handles.get(account)+"\0"+i)||!lease||lease.region!==current.region||lease.epoch!==current.epoch||reward?.region!==current.region)throw Error('worker lease fenced');
++   return this.queueFieldReward(account,i,reward);
++  },
+   workerCursor(){if(!wp)throw Error('disabled');return getCursor();},
+   workerFence(){if(!wp)throw Error('disabled');const c=getCursor();c.epoch++;atomicWrite(cursorFile,c,true);syncDir();return c;},
+   workerCommit(batch,handleFor,apply){
+@@ -695,7 +718,16 @@
+    const r=resolve(account),slot=index(i);
+    r.fieldVersions??=[0,0,0];r.fieldTravels??=[null,null,null];
+    const stored=r.fieldVersions[slot],last=r.fieldTravels[slot];
+-   if(last?.id===transaction&&last.from===revision&&last.to===stored)return {ok:true,revision:stored,character:r.slots[slot],destination:last.destination,replayed:true};
++   const handoff=options?.workerHandoff;
++   if(handoff&&(!wp||process.env.AURALIS_WORKER_TRAVEL_TEST!=='1'))throw Error('disabled');
++   if(last?.id===transaction&&last.from===revision&&last.to===stored){
++    if(handoff&&last.workerCommandHash!==digest(command))throw Error('travel transaction conflict');
++    return {ok:true,revision:stored,character:r.slots[slot],destination:last.destination,replayed:true};
++   }
++   if(handoff){
++    const current=this.workerTravelOwner(account,i);
++    if(!travelFrozen.has(handles.get(account)+"\0"+i)||current.region!==handoff.from||current.epoch!==handoff.epoch||pose?.area!==current.region||!['forest','north'].includes(handoff.to)||handoff.from===handoff.to||command?.type!=='npc')throw Error('worker lease fenced');
++   }
+    if(revision!==stored)throw fail(409,'Сохранение устарело: войди заново');
+    const original=r.slots[slot];
+    if(!original||!pose)return {ok:false,reason:'invalid'};
+@@ -704,6 +736,7 @@
+    apply(candidate,receipts);
+    const travel=resolveTravel(candidate,pose,command,options);
+    if(!travel.ok)return travel;
++   if(handoff&&(travel.destination.region!==handoff.to||travel.character.region!==handoff.to||handoff.stage(travel)!==true))return {ok:false,reason:'worker admission'};
+    const guests=[];
+    if(command.type==='enter_dungeon'&&command.partyEntry==='party'&&travel.character.dungeonSession){
+     for(const peer of options.partyGuests??[]){
+@@ -740,6 +773,13 @@
+     const journal={version:8,records:[r,...guests.map(g=>g.record)]};
+     atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
+     try{flushTrade();}catch(e){console.error('Party dungeon travel committed; recovery will retry:',e.code||'storage error');}
++   }else if(handoff){
++    r.workerTravelOwners[slot]={region:travel.destination.region,epoch:handoff.epoch+1};
++    r.fieldTravels[slot].workerCommandHash=digest(command);
++    wp.fault?.('travel-before');
++    writeAccount(r,true);syncDir();
++    wp.fault?.('travel-durable');
++    travelFrozen.delete(handles.get(account)+"\0"+i);
+    }else write(r);
+    return {ok:true,revision:r.fieldVersions[slot],character:travel.character,destination:travel.destination,partyGuests:guests.map(g=>g.peer)};
+   },
