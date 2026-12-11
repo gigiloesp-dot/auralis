@@ -1,0 +1,62 @@
+--- a/game/js/quests/quests.js
++++ b/game/js/quests/quests.js
+@@ -142,7 +142,7 @@
+   if(q.npcId===npcId||turnIn&&['active','completed','queued'].includes(state))
+    rows.push({q,ready:turnIn&&state==='completed'});
+  }
+- return rows.sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.q.id===main)-Number(a.q.id===main)).map(row=>row.q);
++ return rows.sort((a,b)=>Number(b.ready)-Number(a.ready)||(a.q.level||1)-(b.q.level||1)||Number(b.q.id===main)-Number(a.q.id===main)).map(row=>row.q);
+ }
+ export const activeQuestCount=hero=>QUESTS.filter(q=>['active','completed'].includes(questProgress(hero,q.id)?.state)).length;
+ export function acceptQuestResult(hero,id='forestWolves',npcId){
+--- a/game/js/quests/accordCampaign.js
++++ b/game/js/quests/accordCampaign.js
+@@ -44,7 +44,7 @@
+   tr('Дорога под фонарём','The Road Below the Lantern','El camino bajo el farol'),
+   tr('По тракту доберись до дозора в Тальмероне и поговори с Лирой. Она выдаст награду и передаст поручение для возвращения в Веларон.','Follow the road to the watch post in Talmeron and speak to Lyra. She has your reward and a task for your return to Velaron.','Sigue el camino hasta el puesto de guardia de Talmeron y habla con Lyra. Te dará la recompensa y un encargo para tu regreso a Velaron.'),
+   [tr('После пропажи телеги Орен послал двух дозорных расставить фонари. Один вернулся без сапога: в глине у обочины нащупал что-то металлическое. Второй отнёс находку в дозор Тальмерона. «До моста они могли дойти по тракту, но спрятались от городского караула. Поговори с Лирой: она дежурила в ту ночь».','Oren sent two scouts to mark the road. One returned without a boot after striking metal in the ditch. The other took the find to the Talmeron watch. “They could have taken the road to the bridge, but chose to hide from the city guards. Speak to Lyra; she was on watch that night.”','Oren envió a dos vigías a marcar el camino. Uno volvió sin una bota tras pisar metal en la cuneta. El otro llevó el hallazgo a la guardia de Talmeron. «Podían haber ido al puente por el camino, pero se escondieron de la guardia de la ciudad. Habla con Lyra: ella estaba de guardia esa noche».')]),
+- talk('accord-lantern-report','forest',4,'lyra','oren',['accord-gatewatch'],0,0,
++ talk('accord-lantern-report','forest',4,'lyra','oren',['accord-gatewatch'],350,100,
+   tr('Дозорный жетон','The Watch Token','La ficha de la guardia'),
+   tr('Возьми у Лиры показания дозора и передай их Орену в Велароне.','Take Lyra’s watch report back to Oren in Velaron.','Lleva el informe de guardia de Lyra a Oren en Velaron.'),
+   [tr('Лира достала из фонаря погнутый жетон городского караула. «Дозорный нашёл его рядом с телегой. Он обошёл мост по старому мельничному тракту, чтобы никто не видел, что он несёт. Отнеси жетон Орену и скажи, какой дорогой шёл наш человек».','Lyra lifted a bent city-watch token from the lantern. “A scout found it beside the cart. He walked round the bridge on the old mill road so nobody could see what he carried. Bring the token to Oren and tell him which way our scout came.”','Lyra sacó del farol una ficha doblada de la guardia de la ciudad. «Un vigía la encontró junto al carro. Rodeó el puente por el camino del molino para que nadie viera lo que llevaba. Entrega la ficha a Oren y dile por dónde vino nuestro vigía».')]),
+@@ -90,7 +90,7 @@
+    tr('На кольце обсерватории нашли отметки четырёх городов. Если совместить их, видно: общий колодец не пересох. Его течение отвели в закрытую цистерну под частным складом. Рашид разложил на столе счета, карту водоводов и выписку суда. Свидетелем оказался человек, который все эти недели водил ночные караваны вместо погибших возчиков.', 'Aligning the four marks on the observatory ring showed that the public well hadn’t dried up. It was diverted into a locked cistern beneath a private storehouse. Rashid laid out the bills, the waterways and the testimony. Your witness had spent those weeks driving at night for the carters who never came home.', 'Al alinear las cuatro marcas del observatorio se vio que el pozo común no se secó: lo desviaron a un aljibe cerrado bajo un almacén privado. Rashid puso sobre la mesa las cuentas, los conductos y el testimonio. El testigo había guiado de noche a las caravanas de los carreteros que nunca regresaron.'),
+    tr('Советника отстранили, но Рашид не дал поставить на колодце новую королевскую печать. Вместо этого он достал четыре старые чаши. Три подписал именами общин. Четвёртую поставил на краю, где пьющий не обязан объяснять, из какого он города. «Отвези решение Орену. А первыми через мост пройдут не стражники. Пойдёт мучная телега».', 'The adviser was removed, but Rashid refused to put another royal seal on the well. He brought out four old cups, marked three for the towns and left the last on the edge for anyone who needed it. “Tell Oren. And send no guards across the bridge first. Let it be the flour cart.”', 'Destituyeron al consejero, pero Rashid no quiso otro sello real en el pozo. Sacó cuatro copas antiguas: marcó tres para los pueblos y dejó la última al alcance de cualquiera. «Díselo a Oren. Que no crucen primero los guardias, sino el carro de harina».')
+   ]),
+- talk('accord-the-fifth-road','desert',56,'desert-guide','desert-daily',['accord-epilogue'],0,0,
++ talk('accord-the-fifth-road','desert',56,'desert-guide','desert-daily',['accord-epilogue'],25000,1000,
+   tr('Письмо с пятой дороги','A Letter from the Fifth Road','Una carta de la quinta ruta'),
+   tr('В Сарвеле поговори с Надирой и передай ей запечатанное письмо Рашида.','In Sarvel, speak with Nadira and give her Rashid’s sealed letter.','En Sarvel, habla con Nadira y entrégale la carta sellada de Rashid.'),
+   [
+--- /dev/null
++++ b/server/npc-quest-levels.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,questsForNpc,questProgress,claimQuest} from '../game/js/quests/quests.js';
++import {questTurnInNpcId} from '../game/js/quests/questReturnNpc.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('all NPCs order levels inside ready and non-ready tasks separately',()=>{
++ const h={level:56,quests:{'accord-wolves':{state:'completed',progress:1000},'accord-lantern-report':{state:'completed',progress:1}},inventory:[]};
++ for(const n of new Set(QUESTS.flatMap(q=>[q.npcId,questTurnInNpcId(q)]))){
++  const rows=questsForNpc(h,n);
++  const ready=q=>questProgress(h,q.id).state==='completed'&&questTurnInNpcId(q)===n;
++  for(let i=1;i<rows.length;i++){
++   const a=rows[i-1],b=rows[i];assert.ok(Number(ready(a))>=Number(ready(b)),n);
++   if(ready(a)===ready(b))assert.ok((a.level||1)<=(b.level||1),n);
++  }
++ }
++});
++test('catalog has no quest missing both XP and gold and both repaired quests award once',()=>{
++ assert.deepEqual(QUESTS.filter(q=>!(q.xp>0)&&!(q.gold>0)).map(q=>q.id),[]);
++ for(const id of ['accord-lantern-report','accord-the-fifth-road']){
++  const q=QUESTS.find(x=>x.id===id),h=createCharacter({name:'Quest',classId:'warrior',level:q.level,gold:100,quests:{[id]:{state:'completed',progress:q.required||1}}});
++  const npc=questTurnInNpcId(q),gold=h.gold;
++  assert.ok(q.xp>0&&q.gold>0);
++  assert.equal(claimQuest(h,id,npc).ok,true);
++  assert.equal(h.gold,gold+q.gold);
++  assert.equal(claimQuest(h,id,npc).ok,false);
++  assert.equal(h.gold,gold+q.gold);
++ }
++});
