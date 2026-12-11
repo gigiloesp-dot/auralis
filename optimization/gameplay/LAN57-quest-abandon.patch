@@ -1,0 +1,173 @@
+--- a/game/js/quests/quests.js
++++ b/game/js/quests/quests.js
+@@ -150,6 +150,16 @@
+  if(activeQuestCount(hero)>=MAX_ACTIVE_QUESTS)return {ok:false,reason:'activeLimit'};
+  hero.quests??={};if(q.daily)acceptDailyQuest(hero,q,DAILY_CYCLES);else hero.quests[id]={state:'active',progress:0};syncQuestQueue(hero);return {ok:true};
+ }
++export function cancelQuest(hero,id){
++ const q=questDefinition(id),record=hero.quests?.[id];
++ const state=q&&record&&questProgress(hero,id)?.state;
++ if(!['active','completed','queued'].includes(state))return {ok:false,reason:'state'};
++ if(q.daily)syncDailyQuests(hero,DAILY_CYCLES);
++ if(q.daily&&Number.isSafeInteger(record.lastClaimDay))hero.quests[id]={lastClaimDay:record.lastClaimDay};
++ else delete hero.quests[id];
++ syncQuestQueue(hero);
++ return {ok:true};
++}
+ export function acceptQuest(hero,id='forestWolves',npcId){
+  return acceptQuestResult(hero,id,npcId).ok;
+ }
+--- a/game/js/ui/PauseInterface.js
++++ b/game/js/ui/PauseInterface.js
+@@ -1,13 +1,19 @@
+ import {isGearTestHost} from '../systems/testGear.js';
+ import {buildTestGearSettings} from './TestGearSettings.js';
+ import {PAUSE_ACTIONS,pauseText} from './pauseText.js';
+-import {QUEST_TEXT,questTitle,questDescription} from '../quests/quests.js';
++import {QUEST_TEXT,questTitle,questDescription,cancelQuest} from '../quests/quests.js';
+ import {accordJournal,activeJournalEntries,queuedJournalEntries} from '../quests/journal.js';
++import {commitQuestChange} from './NpcPanel.js';
+ import {TASK10_QUEST_TEXT} from '../quests/task10QuestStrings.js';
+ const combatSwitchCopy={
+  ru:n=>'Нельзя менять персонажа во время боя. Повтори через '+n+' сек.',
+  en:n=>'You can’t switch characters in combat. Try again in '+n+' sec.',
+  es:n=>'No puedes cambiar de personaje en combate. Inténtalo en '+n+' s.'
++};
++const cancelCopy={
++ ru:['Отмена','Отменить задание?','Не удалось отменить задание.'],
++ en:['Abandon','Abandon this quest?','Could not abandon the quest.'],
++ es:['Abandonar','¿Abandonar la misión?','No se pudo abandonar la misión.']
+ };
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ export class PauseInterface{
+@@ -78,6 +84,24 @@
+  open(action){if(this.exitInFlight||!this.active||!PAUSE_ACTIONS.includes(action))return;if(action==='fullscreen')return this.toggleFullscreen();const s=this.scene();if(action==='main'){this.exit();return;}if(action==='settings'){this.menu.settingsReturn='pause';this.menu.show('settings');return;}
+   this.menu.hide();if(action==='guild'&&s.guildPanel){void s.guildPanel.show();return;}const target={inventory:'inventoryPanel',equipment:'equipmentPanel',skills:'skillsPanel',character:'characterPanel',backups:'savePanel'}[action];if(target){s[target].show();return;}this.showReadOnly(action);
+  }
++ questCancelButton(quest,body){
++  const copy=cancelCopy[this.menu.lang]||cancelCopy.ru,button=el('button',copy[0]),scene=this.scene();
++  button.type='button';button.className='quest-journal-cancel';button.dataset.questCancel=quest.id;
++  button.setAttribute('aria-label',copy[0]+': '+questTitle(quest,this.menu.lang));
++  let confirming=false;
++  button.onclick=async()=>{
++   if(!confirming){confirming=true;button.textContent=copy[1];button.setAttribute('aria-label',copy[1]+' '+questTitle(quest,this.menu.lang));return;}
++   button.disabled=true;
++   let result;
++   try{
++    result=window.AuralisCharacterAction?await window.AuralisCharacterAction(scene,{type:'quest_cancel',quest:quest.id}):
++     window.AuralisOnline?null:commitQuestChange(scene.hero,()=>cancelQuest(scene.hero,quest.id),()=>scene.save());
++   }catch{}
++   if(result?.ok){scene.questTracker?.update(true);if(body.isConnected)this.showReadOnly('quests');return;}
++   if(body.isConnected){const warning=el('p',copy[2]);warning.setAttribute('role','status');button.after(warning);button.disabled=false;confirming=false;button.textContent=copy[0];}
++  };
++  return button;
++ }
+  showReadOnly(action){this.panelOpened=true;this.root.replaceChildren();const head=el('header'),close=el('button',this.t('close'));close.type='button';close.onclick=()=>this.back();head.append(el('h2',this.t(action)),close);const body=el('div');body.className='pause-panel-body';this.root.append(head,body);this.root.setAttribute('aria-label',this.t(action));
+   if(action==='guild'){/* Reserved for future guild content. */}
+   else if(action==='friends'){
+@@ -94,7 +118,7 @@
+    const guide=accordJournal(hero,this.menu.lang),summary=el('aside');summary.className='quest-journal-entry';summary.dataset.campaignJournal='accord';
+    const guideText=el('div');guideText.className='quest-journal-content';guideText.append(el('h3',guide.title+' · '+guide.count));
+    if(guide.act)guideText.append(el('strong',guide.act));guideText.append(el('p',guide.body));summary.append(guideText);body.append(summary);
+-   if(!list.length)body.append(el('p',this.t('empty')));for(const {quest:q,progress:p} of list){const card=el('article');card.className='quest-journal-entry';card.dataset.questId=q.id;const content=el('div');content.className='quest-journal-content';content.append(el('h3',questTitle(q,this.menu.lang)),el('p',questDescription(q,this.menu.lang,p.required)),el('p',(p.state==='completed'?(QUEST_TEXT[this.menu.lang]||QUEST_TEXT.ru).claim:this.t(p.state))+' · '+p.progress+' / '+p.required));const track=this.scene().questTracker?.createButton(q.id,()=>this.showReadOnly('quests'));if(track)card.append(track);card.append(content);body.append(card);}if(queued.length){const queue=el('section');queue.dataset.questQueue='legacy';queue.append(el('h3',extra.queueTitle),el('p',extra.queueBody));for(const {quest:q,progress:p}of queued){const card=el('article');card.dataset.queuedQuestId=q.id;card.append(el('h4',questTitle(q,this.menu.lang)),el('p',extra.queued+' · '+p.progress+' / '+p.required));queue.append(card);}body.append(queue);}body.append(el('p',this.t('return')));}
++   if(!list.length)body.append(el('p',this.t('empty')));for(const {quest:q,progress:p} of list){const card=el('article');card.className='quest-journal-entry';card.dataset.questId=q.id;const content=el('div');content.className='quest-journal-content';content.append(el('h3',questTitle(q,this.menu.lang)),el('p',questDescription(q,this.menu.lang,p.required)),el('p',(p.state==='completed'?(QUEST_TEXT[this.menu.lang]||QUEST_TEXT.ru).claim:this.t(p.state))+' · '+p.progress+' / '+p.required));const track=this.scene().questTracker?.createButton(q.id,()=>this.showReadOnly('quests'));if(track)card.append(track);card.append(content,this.questCancelButton(q,body));body.append(card);}if(queued.length){const queue=el('section');queue.dataset.questQueue='legacy';queue.append(el('h3',extra.queueTitle),el('p',extra.queueBody));for(const {quest:q,progress:p}of queued){const card=el('article');card.dataset.queuedQuestId=q.id;card.append(el('h4',questTitle(q,this.menu.lang)),el('p',extra.queued+' · '+p.progress+' / '+p.required),this.questCancelButton(q,body));queue.append(card);}body.append(queue);}body.append(el('p',this.t('return')));}
+   else for(const [heading,description]of [['movement','movementBody'],['skills','skillsBody'],['loot','lootBody'],['saves','savesBody']])body.append(el('h3',this.t(heading)),el('p',this.t(description)));
+   this.root.hidden=false;
+  }
+--- a/server/fieldCharacterActions.mjs
++++ b/server/fieldCharacterActions.mjs
+@@ -14,7 +14,7 @@
+ import {insertStack} from '../game/js/equipment/stacking.js';
+ import {STORAGE_CAPACITY} from '../game/js/systems/storage.js';
+ import {claimStarterGift} from '../game/js/systems/starterGift.js';
+-import {acceptQuestResult,claimQuest,recordEvent,updateQuestProgress} from '../game/js/quests/quests.js';
++import {acceptQuestResult,cancelQuest,claimQuest,recordEvent,updateQuestProgress} from '../game/js/quests/quests.js';
+ import {npcShopCategory} from '../game/js/npc/shopCategories.js';
+ import {isVipMerchant} from '../game/js/npc/settlementVipMerchants.js';
+ import {buyPotion,buyWindPotion,buyBluePotion,buyReturnScroll,merchantReturnScroll,buyRefinementScroll,buyVipItem,buyEquipment,sellItem} from '../game/js/systems/trading.js';
+@@ -133,6 +133,7 @@
+    if(!item||itemKey(item)!==command.itemKey)return refusal('stale');
+    return sellItem(hero,command.index,command.amount,{expectedItem:item,confirmedRank:command.confirmedRank});
+   }
++  case 'quest_cancel':return smallId(command.quest)?cancelQuest(hero,command.quest):refusal('invalid');
+   case 'quest_talk':
+   case 'quest_accept':
+   case 'quest_claim': {
+--- /dev/null
++++ b/server/npc-quest-cancel.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,acceptQuestResult,cancelQuest,claimQuest,questProgress} from '../game/js/quests/quests.js';
++import {resolveFieldCharacterAction} from './fieldCharacterActions.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++const hero=()=>createCharacter({name:'Quest',classId:'warrior',level:10,gold:100});
++test('server-side journal cancels a ready quest with no inventory or XP changes',()=>{
++ const h=hero(),id='forestWolves',q=QUESTS.find(r=>r.id===id);
++ h.quests[id]={state:'completed',progress:q.required};
++ const before=structuredClone({inventory:h.inventory,level:h.level,xp:h.xp,gold:h.gold});
++ assert.equal(resolveFieldCharacterAction(h,{type:'quest_cancel',quest:id},{}).ok,true);
++ assert.equal(questProgress(h,id).state,'available');
++ assert.equal(claimQuest(h,id).ok,false);
++ assert.equal(cancelQuest(h,id).ok,false);
++ assert.deepEqual({inventory:h.inventory,level:h.level,xp:h.xp,gold:h.gold},before);
++ assert.equal(acceptQuestResult(h,id,q.npcId).ok,true);
++ assert.equal(questProgress(h,id).progress,0);
++});
++test('claimed dailies and old claim metadata cannot reopen through cancel',()=>{
++ const q=QUESTS.find(q=>q.daily),h=hero(),day=Math.floor(Date.now()/86400000);
++ h.quests[q.id]={state:'claimed',progress:q.required,day,lastClaimDay:day};
++ assert.equal(cancelQuest(h,q.id).ok,false);
++ assert.equal(questProgress(h,q.id).state,'claimed');
++ h.quests[q.id]={state:'active',progress:0,day,lastClaimDay:day-1};
++ assert.equal(cancelQuest(h,q.id).ok,true);
++ assert.equal(h.quests[q.id]?.lastClaimDay,day-1);
++ assert.equal(h.quests.__dailyV1.epochDay,day);
++});
+--- /dev/null
++++ b/server/npc-quest-cancel.browser.mjs
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ const results=await page.evaluate(async()=>{
++  const {PauseInterface}=await import('/quest-cancel/game/js/ui/PauseInterface.js');
++  const {createCharacter}=await import('/quest-cancel/game/js/characters/Character.js');
++  const out=[];
++  for(const lang of ['ru','en','es']){
++   const hero=createCharacter({name:'Tester',classId:'warrior',level:10,quests:{forestWolves:{state:'completed',progress:99}}});
++   const scene={hero,save:()=>true};
++   const menu={root:document.createElement('div'),lang};
++   const ui=new PauseInterface({scene:{getScene:()=>scene}},menu);
++   ui.showReadOnly('quests');
++   const button=ui.root.querySelector('[data-quest-cancel="forestWolves"]');
++   const first=button?.textContent;await button.onclick();
++   if(!hero.quests.forestWolves)throw Error('cancelled before confirmation');
++   const second=button.textContent;await button.onclick();
++   out.push({first,second,vanished:!ui.root.querySelector('[data-quest-cancel="forestWolves"]'),saved:!hero.quests.forestWolves});
++   ui.destroy();
++  }
++  return out;
++ });
++ assert.deepEqual(results.map(x=>x.first),['Отмена','Abandon','Abandonar']);
++ assert.ok(results.every(x=>x.first!==x.second&&x.vanished&&x.saved));
++ console.log(results);
++}finally{await browser?.close();server.close();}
