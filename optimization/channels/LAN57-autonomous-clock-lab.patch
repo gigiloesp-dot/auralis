@@ -1,0 +1,472 @@
+--- /dev/null
++++ b/server/fieldClock.mjs
+@@ -0,0 +1,42 @@
++import {encounterKey} from './fieldInstances.mjs';
++
++// One synchronous authority turn. No HTTP objects or queued client input
++// are retained here. The underlying per-area throttle stays in SharedMonsters.
++export function createFieldClock({visits,frame,eligible,prepare,tickSkills,tickMonsters,failed,onError,now=Date.now,interval=100,phases=1}){
++ if(!Number.isInteger(phases)||phases<1||phases>4)throw RangeError('Invalid simulation phase count');
++ const slice=interval/phases,lanes=new Map();
++ let slot=0,nextLane=0,last=-Infinity,running=false;
++ function step(){
++  const time=now();if(running||time-last<slice-3)return;
++  last=time;running=true;
++  try{
++   const all=visits(),areas=new Map(),active=new Set(all.map(p=>p.scope));
++   for(const scope of lanes.keys())if(!active.has(scope))lanes.delete(scope);
++   const lane=slot++%phases;
++   for(const p of all){
++    if(phases>1){
++     if(!lanes.has(p.scope))lanes.set(p.scope,nextLane++%phases);
++     if(lanes.get(p.scope)!==lane)continue;
++    }
++    try{
++     if(!eligible(p))continue;
++     const state=frame(p);
++     if(state==null)continue;
++     const participant=prepare(p,state,time);
++     if(!participant)continue;
++     const key=encounterKey(participant.content);
++     let group=areas.get(key);
++     if(!group)areas.set(key,group={content:participant.content,players:[]});
++     group.players.push(participant);
++    }catch(error){if(!failed(error))onError(error);}
++   }
++   for(const {content,players} of areas.values()){
++    try{
++     tickSkills(content,time,players);
++     tickMonsters(content,players,time);
++    }catch(error){if(!failed(error))onError(error);}
++   }
++  }finally{running=false;}
++ }
++ return {step,start(){const timer=setInterval(step,slice);timer.unref();return ()=>clearInterval(timer);}};
++}
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -25,9 +25,9 @@
+ // Transport receives action identity and a monster ID, never a damage amount.
+ // This slice handles only ordinary attacks; skills and enemy AI use separate
+ // authoritative rules before the LAN release can be considered complete.
+-export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null}={}){
++export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null,events}={}){
+  const areaFor=(hero,account,slot)=>partyHuntArea(hero,account,slot)||combatAreaFor(hero,account,slot);
+- const limits=new Map(),afflictions=createFieldAfflictions(),skills=createFieldSkills({now,monsters,authoredBasics,partyCount});
++ const limits=new Map(),afflictions=createFieldAfflictions(),skills=createFieldSkills({now,monsters,authoredBasics,partyCount,events});
+  function basic(account,slot,hero,pose,cmd){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area||hero.hp<=0||!account?.username)return {ok:false,reason:'inactive'};
+@@ -55,6 +55,17 @@
+   if(result.kill)Object.assign(result.kill,{receipt:randomUUID(),area,x:result.monster.x,y:result.monster.y});
+   return result;
+  }
++ function advanceMonsters(area,participants,useClassMitigation=false){
++  if(participants)monsters.step(area,participants,(p,m,at,status)=>{
++   const response=useClassMitigation?skills.hurt(p,m,at):null;
++   const damage=response?0:fieldIncomingDamage(area,m.kind,p.combatant,random);
++   if(damage>0)events.receipt({account:p.account,slot:p.slot,region:area.id},{id:randomUUID(),at,region:area.id,monster:m.id,source:m.kind?.names||m.kind?.name,damage,drops:[]});
++   if(status&&(response?.landed||damage>0)){
++    const scale=enemyPoisonScale(m.kind,area,m.kind.attackBaseline??m.kind.attack);
++    afflictions.apply({...p,hp:response?.hp??Math.max(0,p.hp-damage)},status.type==='poison'?{...status,damage:status.damage*scale}:status,at);
++   }
++  },enableAbilities);
++ }
+  return {basic,guardMonsterPool(area,point,radius){return monsters.actors(area,point,radius);},guardKillMonster(area,m){return monsters.guardKill(area,m);},reservePvpBasic(account,slot,hero,pose){
+   const t=now(),key=account.username+'\0'+slot,prev=limits.get(key);
+   if(prev&&t-prev.at<prev.interval-70)return {ok:false,reason:'cooldown',retryAfter:prev.at+prev.interval-70-t};
+@@ -84,6 +95,18 @@
+  tickAfflictions(account,slot,hero,emit){
+   if(enableAbilities)afflictions.tick(account,slot,hero.hp,now(),damage=>emit({id:randomUUID(),at:now(),damage,drops:[],region:hero.region}));
+  },
++ simulationArea:areaFor,
++ updateSimulationActor:(p,hero)=>skills.updateAuthority(p,hero),
++ advanceSkills:(area,time,players)=>skills.stepArea(area,time,new Set(players.map(p=>p.id))),
++ advanceMonsters,
++ autonomousView(hero,pose,account,slot,tuple=false){
++  const area=areaFor(hero,account,slot);
++  if(!area||area.id!==pose?.area)return [];
++  // A read never advances melee, cooldowns or respawn. The initial local
++  // construction uses the same legacy spawn materialization until prewarm.
++  monsters.activate(area);
++  return monsters.peekView(area,pose,tuple);
++ },
+  view(hero,pose,participants,onHit,useClassMitigation=false,account=null,slot=null,tuple=false){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return [];
+--- a/server/fieldPkGuards.mjs
++++ b/server/fieldPkGuards.mjs
+@@ -62,7 +62,12 @@
+    shot:shot&&t<shot.lands+420?{id:shot.id,fromX:shot.fromX,fromY:shot.fromY,toX:shot.toX,toY:shot.toY,age:t-shot.at,duration:shot.lands-shot.at,impact:shot.impact===true}:null};
+  }
+  return {
+-  tick(area,viewer,players,{monsterPool=()=>[],killMonster=()=>false,hitPlayer=()=>false}={}){
++  view(area,viewer){
++   if(!viewer||viewer.privateArea||viewer.area!==area?.id||!area.pkGateGuards?.length)return [];
++   const t=now();
++   return [...(byArea.get(area.id)?.rows.values()??[])].filter(r=>distance(r,viewer)<=1130||r.shot&&Math.hypot(r.shot.toX-viewer.x,r.shot.toY-viewer.y)<=1000).map(r=>serial(r,t));
++  },
++  tick(area,viewer,players,{monsterPool=()=>[],killMonster=()=>false,hitPlayer=()=>false,sendView=true}={}){
+    if(!viewer||viewer.privateArea||viewer.area!==area?.id||!area.pkGateGuards?.length)return [];
+    const t=now(),map=mapFor(area),elapsed=t-map.at;
+    if(elapsed>=75){
+@@ -116,7 +121,7 @@
+      row.windup={target,ready:t+WINDUP};row.mode='cast';row.facing=look(row,target);
+     }
+    }
+-   return [...map.rows.values()].filter(r=>distance(r,viewer)<=1130||r.shot&&Math.hypot(r.shot.toX-viewer.x,r.shot.toY-viewer.y)<=1000).map(r=>serial(r,t));
++   return sendView?[...map.rows.values()].filter(r=>distance(r,viewer)<=1130||r.shot&&Math.hypot(r.shot.toX-viewer.x,r.shot.toY-viewer.y)<=1000).map(r=>serial(r,t)):[];
+   }
+  };
+ }
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -162,12 +162,15 @@
+   return finish({...outcome(a,s,hero,pose,area,peer,Math.max(1,damage),source,targetStatus,critical),critical,...buff});
+  }
+  return {status,
+-  handle(a,s,hero,pose,cmd){
++  advancePoison(a,s,hero,pose){
++   if(hero.pkPoison?.next<=now())tickPoison(a,s,structuredClone(hero),pose,areaFor(hero,a,s));
++  },
++  handle(a,s,hero,pose,cmd,autonomous=false){
+    if(!hero||!pose)return null;
+    const area=areaFor(hero,a,s),row=rowFor(a,s,pose),t=now();
+    if(!row.initialized){row.initialized=true;row.enabled=(hero.pkOrangeUntil||0)>t;}
+    let changed=false;
+-   if(hero.pkPoison?.next<=t){hero=structuredClone(hero);tickPoison(a,s,hero,pose,area);hero=current(a,s)??hero;changed=true;}
++   if(!autonomous&&hero.pkPoison?.next<=t){hero=structuredClone(hero);tickPoison(a,s,hero,pose,area);hero=current(a,s)??hero;changed=true;}
+    if(cmd?.attack)hero=structuredClone(hero);
+    const match=area?.siege?siegeMode(a,s,null,null):null;
+    const allowed=eligible(hero,pose,area)&&(!area?.siege||match?.active),locked=(hero.pkOrangeUntil||0)>t;
+--- a/server/fieldSkills.mjs
++++ b/server/fieldSkills.mjs
+@@ -5,7 +5,7 @@
+ 
+ const key=(a,slot)=>a.username+'\0'+slot;
+ const difference=(a,b)=>a-b;
+-export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,partyCount=()=>1}){
++export function createFieldSkills({now=Date.now,monsters,authoredBasics=false,partyCount=()=>1,events}){
+  const sessions=new Map();let battleHitSerial=0,basicMissSerial=0;
+  function capture(row,op,source){
+   const before={hp:row.actor.hp,mp:row.actor.mp,x:row.actor.x,y:row.actor.y},p=new Map(row.runtime.context.monsters.map(m=>[m,m.poison]));
+@@ -17,16 +17,16 @@
+   const dhp=difference(a.hp,before.hp),dmp=difference(a.mp,before.mp);
+   if(dhp||dmp||result?.ok){
+    const animation=result?.ok?a.castAnimation:null,id=animation?.skillId;
+-   row.emit({id:randomUUID(),at:now(),deltaHp:dhp,deltaMp:dmp,source:dhp<0?source:null,displayDamage:dhp<0?row.hurtDisplay||undefined:undefined,skill:id??null,cooldownUntil:id?row.runtime.context.cooldowns.get(id):null,drops:[]});
++   (events?receipt=>events.receipt(row,receipt):row.emit)({id:randomUUID(),at:now(),deltaHp:dhp,deltaMp:dmp,source:dhp<0?source:null,displayDamage:dhp<0?row.hurtDisplay||undefined:undefined,skill:id??null,cooldownUntil:id?row.runtime.context.cooldowns.get(id):null,drops:[]});
+   }
+-  if(a.x!==before.x||a.y!==before.y)row.relocate?.({x:a.x,y:a.y});
++  if(a.x!==before.x||a.y!==before.y){const position={x:a.x,y:a.y};if(events)events.relocate(row,position);else row.relocate?.(position);}
+   return result;
+  }
+  function sync(account,slot,player,pose,area,emit,kill,relocate){
+   const id=key(account,slot);let row=sessions.get(id);
+   const t=now(),fresh=createCharacter({...player,x:pose.x,y:pose.y});
+   if(!row||row.visit!==pose.visit||encounterKey(row.area)!==encounterKey(area)){
+-   row={key:id,account,slot,area,visit:pose.visit,started:t,actor:fresh,emit,kill,relocate,last:0,seq:0,lastCast:null};
++   row={key:id,account,slot,area,visit:pose.visit,started:t,actor:fresh,region:player.region,emit,kill,relocate,last:0,seq:0,lastCast:null};
+    const deal=(m,damage,at,{critical=false,magic=false}={})=>{
+     const a=row.actor,r=monsters.resolveStrike(area,{id:m.id,life:m.life,attacker:id,damage,nearbyParty:partyCount(row.account,row.slot,m,area.id),pose:{id:row.pose.id,x:a.x,y:a.y}});
+     if(r.dealt>0){
+@@ -34,7 +34,7 @@
+      hits.push({id:++battleHitSerial,x:point.x,y:point.y,amount:r.displayDamage??damage,critical,magic,at:now()});
+      if(hits.length>32)hits.shift();
+     }
+-    if(r.kill)row.kill({...r.kill,receipt:randomUUID(),area,x:r.monster.x,y:r.monster.y},a);
++    if(r.kill){const killed={...r.kill,receipt:randomUUID(),area,x:r.monster.x,y:r.monster.y};if(events)events.kill(row,killed,a);else row.kill(killed,a);}
+     return r;
+    };
+    row.runtime=createFieldSkillRuntime({content:area,actor:row.actor,monsters:a=>monsters.actors(area,a),
+@@ -49,15 +49,15 @@
+    Object.assign(row.actor,{x:fresh.x,y:fresh.y,hp:fresh.hp,mp:fresh.mp,maxHp:fresh.maxHp,maxMp:fresh.maxMp,
+     equipment:fresh.equipment,stats:fresh.stats,level:fresh.level,learnedSkills:fresh.learnedSkills});
+    for(const [id,until] of Object.entries(fresh.combatCooldowns??{}))if(Number.isFinite(until)&&until>(row.runtime.context.cooldowns.get(id)||0))row.runtime.context.cooldowns.set(id,until);
+-   Object.assign(row,{emit,kill,relocate});
++   Object.assign(row,{region:player.region,emit,kill,relocate});
+   }
+   row.moving=!!row.pose&&Math.hypot(pose.x-row.pose.x,pose.y-row.pose.y)>1.2;
+   row.pose=pose;row.last=t;return row;
+  }
+- function stepArea(area,t){
++ function stepArea(area,t,active=null){
+   for(const [id,row] of sessions){
+    if(t-row.last>9000){sessions.delete(id);continue;}
+-   if(encounterKey(row.area)!==encounterKey(area)||t-(row.stepped??-Infinity)<60)continue;
++   if(encounterKey(row.area)!==encounterKey(area)||active&&!active.has(row.pose.id)||t-(row.stepped??-Infinity)<60)continue;
+    row.stepped=t;
+    capture(row,()=>row.runtime.step(t));
+    // Ownership follows the cast, not the last hitter on the mob. The
+@@ -73,9 +73,9 @@
+   }
+  }
+  return {
+-  poll(account,slot,player,pose,area,cmd,{emit,kill,relocate}){
++  poll(account,slot,player,pose,area,cmd,{emit,kill,relocate,autonomous=false}={}){
+    const t=now(),row=sync(account,slot,player,pose,area,emit,kill,relocate);
+-   stepArea(area,t);
++   if(!autonomous)stepArea(area,t);
+    if(!cmd)return null;
+    if(!Number.isSafeInteger(cmd.seq)||cmd.seq<1||typeof cmd.id!=='string'||cmd.id.length>60||
+     (cmd.targetId!=null&&(typeof cmd.targetId!=='string'||cmd.targetId.length>128)))return {ok:false,reason:'invalid'};
+@@ -89,6 +89,12 @@
+    return row.lastCast=result.ok?{ok:true,seq:cmd.seq,id:cmd.id,cast:{id:cmd.id,index:a.index,facing:a.facing,duration:a.until-a.startedAt},
+     cooldownUntil:row.runtime.context.cooldowns.get(cmd.id),position:{x:row.actor.x,y:row.actor.y}}:{ok:false,seq:cmd.seq,reason:result.reason};
+   },
++  stepArea,
++  updateAuthority(p,hero){
++   const row=sessions.get(key(p.account,p.slot));if(!row||row.pose.id!==p.id)return;
++   Object.assign(row.actor,{x:p.x,y:p.y,hp:hero.hp,mp:hero.mp,maxHp:hero.maxHp,maxMp:hero.maxMp,
++    equipment:hero.equipment,stats:hero.stats,level:hero.level,learnedSkills:hero.learnedSkills});
++  },
+   basic(account,slot,pose,cmd,at){
+    const row=sessions.get(key(account,slot));
+    if(!row||row.visit!==pose.visit)return false;
+--- a/server/isolatedGameHttp.mjs
++++ b/server/isolatedGameHttp.mjs
+@@ -10,10 +10,10 @@
+ 
+ export const fieldFlags=['SHARED_FIELD_COMBAT','SHARED_FIELD_AUTHORITY','SHARED_FIELD_ACTIONS','PRIVATE_INSTANCES','SHARED_FIELD_SKILLS','SHARED_FIELD_AI','AUTHORED_BASIC','ENEMY_ABILITIES'];
+ const workerFile=fileURLToPath(new URL('./isolatedGameWorker.mjs',import.meta.url));
+-export async function startIsolatedGame({flags={},privateOrigin='',port=0,prepare=async()=>{}}={}){
++export async function startIsolatedGame({flags={},privateOrigin='',port=0,clock=false,prepare=async()=>{}}={}){
+  const policy=createConnectionPolicy(privateOrigin),unified=fieldFlags.every(n=>flags[n]);
+  const data=await mkdtemp(join(tmpdir(),'auralis-single-'));
+- const env={PATH:process.env.PATH,AURALIS_ISOLATED_IPC:'1',AURALIS_DATA_DIR:data,AURALIS_PRIVATE_ORIGIN:privateOrigin,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(fieldFlags.map(name=>['AURALIS_'+name,flags[name]?'1':'0']))};
++ const env={PATH:process.env.PATH,AURALIS_ISOLATED_IPC:'1',AURALIS_ISOLATED_CLOCK:clock?'1':'0',AURALIS_DATA_DIR:data,AURALIS_PRIVATE_ORIGIN:privateOrigin,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(fieldFlags.map(name=>['AURALIS_'+name,flags[name]?'1':'0']))};
+  for(const n of ['SystemRoot','TEMP','TMP'])if(process.env[n])env[n]=process.env[n];
+  let child,serial=0,bytes=0,closing=false;
+  const active=new Map();
+--- a/server/isolatedGameHttp.test.mjs
++++ b/server/isolatedGameHttp.test.mjs
+@@ -94,7 +94,7 @@
+  accounts.acceptRules(a,{version:accounts.rulesStatus(a).version,accept:true});
+  accounts.putSlot(a,1,createCharacter({name:fighter.name,classId:'warrior',level:56,stats:{strength:500},...spot}));
+ }
+-async function fight(url){
++async function fight(url,{silent=false}={}){
+  const req=client(url),{cookie}=await auth(req,fighter);
+  let seq=0;
+  const action=async(extra={})=>{
+@@ -109,6 +109,14 @@
+  assert.ok(find(before).hp>0);
+  const strike={id:1,target,life:find(before).life,facing:0};
+  const accepted=await action({strike});assert.equal(accepted.combat?.ok,true,JSON.stringify(accepted.combat));
++ let revision=0;
++ if(silent){
++  await delay(800); // no presence calls during the pending authored hit
++  const checkpoint=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision,transaction:'no-ingress-hit'}});
++  assert.equal(checkpoint.status,200,JSON.stringify(checkpoint.payload));
++  assert.equal(checkpoint.payload.receipts.filter(r=>r.monster===target&&r.gold>0).length,1,'confirmed kill reached the store while the player sent no world polls');
++  revision=checkpoint.payload.revision;
++ }
+  let frame;
+  for(let i=0;i<12;i++){
+   await delay(50);frame=await action();
+@@ -119,9 +127,9 @@
+  const replay=await action({strike,feedbackAck:[frame.battleHits[0].id,0]});
+  assert.equal(replay.combat?.reason,'duplicate');
+  assert.equal(replay.battleHits.length,0);
+- const saved=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision:0,transaction:'after-attack'}});
++ const saved=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision,transaction:'after-attack'}});
+  assert.equal(saved.status,200,JSON.stringify(saved.payload));
+- const duplicate=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision:0,transaction:'after-attack'}});
++ const duplicate=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision,transaction:'after-attack'}});
+  assert.deepEqual(duplicate.payload,saved.payload);
+ }
+ test('real authored hit and idempotent save through the separated local HTTP path', {timeout:30000}, async t=>{
+@@ -160,3 +168,8 @@
+  }
+  console.log('TRANSPORT_ABBA '+JSON.stringify(data));
+ });
++
++test('isolated one-channel clock commits native delayed hit without a presence poll', {timeout:30000}, async t=>{
++ const isolated=await startIsolatedGame({flags,prepare:seedFight,clock:true});t.after(()=>isolated.close());
++ await fight(isolated.url,{silent:true});
++});
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -136,6 +136,14 @@
+    if(!row||row.slot!==slot||row.visit!==visit||now()-row.seen>=EXPIRY_MS)return [];
+    return row.publicArea||row.groupDungeon?this.participants(row.scope).map(p=>p.id===row.id?{...p,hp:combatant.hp,combatant}:p):[{id:row.id,x:row.x,y:row.y,hp:combatant.hp,account,slot,combatant}];
+   },
++  simulationVisits(){
++   const t=now(),result=[];
++   for(const [name,p] of byAccount){
++    if(t-p.seen>=EXPIRY_MS){remove(name);continue;}
++    if(!isInvisible(p.account,p.slot))result.push({id:p.id,x:p.x,y:p.y,hp:p.hp,account:p.account,slot:p.slot,visit:p.visit,area:p.area,privateArea:!p.publicArea,seen:p.seen,scope:p.scope});
++   }
++   return result;
++  },
+   applyPvpState(account,slot,visit,hp,rating,orangeUntil){
+    const row=byAccount.get(account?.username);
+    if(row&&row.slot===slot&&row.visit===visit){if(Number.isFinite(hp)){row.hp=hp;if(row.combatant)row.combatant.hp=hp;}if(Number.isFinite(rating))row.rating=rating;if(Number.isFinite(orangeUntil))row.orangeUntil=orangeUntil;}
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -87,6 +87,14 @@
+     const target=tickFieldMonster(m,content,players,t,dt,melee,enableAbilities,reserveCampStrike,safety);if(target)melee(target,m,t);
+    }
+   },
++  activate(content){mapFor(content);},
++  peekView(content,{x,y,radius=950},tuple=false){
++   const entries=maps.get(encounterKey(content));
++   if(!entries)return [];
++   const t=now(),result=[];
++   for(const m of entries.values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(m,t,tuple));
++   return result;
++  },
+   view(content,{x,y,radius=950},tuple=false){
+    const t=now();
+    const result=[];
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1,3 +1,4 @@
++import {createFieldClock} from './fieldClock.mjs';
+ import {neededPartyQuestItems,splitPartyQuestLoot} from './partyQuestLoot.mjs';
+ import {createPlayerGuild} from './playerGuild.mjs';
+ import {createGuildWarehouses,warehouseHasContents} from './guildWarehouses.mjs';
+@@ -67,7 +68,9 @@
+ const allowAccountCheck=createLoginLimiter({limit:15,burst:600,windowMs:300000});
+ let authInFlight=0;
+ let partyHuntRuntime=null,partyCaravanRuntime=null;
+-const field=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createFieldCombat({monsters:createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}),partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
++const autonomous=process.env.AURALIS_ISOLATED_CLOCK==='1'&&process.env.AURALIS_ISOLATED_IPC==='1'&&process.send&&
++ process.env.AURALIS_SHARED_FIELD_COMBAT==='1'&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1'&&process.env.AURALIS_SHARED_FIELD_AI==='1';
++const field=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createFieldCombat({events:autonomous?{receipt:combatReceipt,kill:combatKill,relocate:combatRelocate}:undefined,monsters:createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}),partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
+ const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
+ const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
+ const enableInstances=enableActions&&process.env.AURALIS_PRIVATE_INSTANCES==='1';
+@@ -169,6 +172,16 @@
+ const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
+ if(playerTrade)setInterval(()=>{try{playerTrade.sweep();}catch(e){console.error('Trade cleanup unavailable:',e.code||'storage error');}},2000).unref();
++function combatReceipt({account,slot,region},receipt){
++ try{if(!adminGameplay.god(account,slot,region))return accounts.queueFieldReward(account,slot,receipt);}
++ catch(e){if(e.status!==401)throw e;}
++}
++function combatKill({account,slot},kill,actor){
++ try{queueKill(account,slot,kill,actor);}catch(e){if(e.status!==401)throw e;}
++}
++function combatRelocate({account,slot,visit},position){
++ return world.applySkillPose(account,slot,visit,null,position);
++}
+ function queueKill(a,slot,kill,hero){
+  if(adminGameplay.god(a,slot,hero.region))return;
+  if(kill.area?.noEncounterRewards){
+@@ -202,6 +215,55 @@
+  if(enableInstances&&pose?.privateArea)pose.instanceVisit=instanceVisit(player??accounts.slots(a)[slot-1]);
+  return pose;
+ };
++function simulationFrame(p){
++ const frame=accounts.presenceSlot(p.account,p.slot);
++ if(!frame.character)return null;
++ const value=frame.pending.length?structuredClone(frame.character):frame.character;
++ if(frame.pending.length)applyFieldProgress(value,frame.pending);
++ return value;
++}
++const simulationError=e=>e?.status===401;
++const fieldClock=autonomous?createFieldClock({
++ phases:4,
++ visits:()=>world.simulationVisits(),frame:p=>simulationFrame(p),
++ eligible:p=>!observer.following(p.account,p.slot)&&!protectedAdmin(p.account,p.slot,p.area),
++ failed:simulationError,onError:error=>console.error('World simulation tick:',error.code||error.message),
++ prepare(p,hero){
++  const area=field.simulationArea(hero,p.account,p.slot);
++  if(!area||area.id!==p.area)return null;
++  const arena=castleSiegeArea(p.area);
++  if(arena&&!siege?.admission(p.account,p.slot,arena.castle))return null;
++  field.tickAfflictions(p.account,p.slot,hero,r=>combatReceipt({account:p.account,slot:p.slot,region:hero.region},r));
++  hero=simulationFrame(p);if(!hero)return null;
++  if(!hero.partyHuntSession&&!hero.partyCaravanSession)pvp?.advancePoison(p.account,p.slot,hero,p);
++  hero=simulationFrame(p);if(!hero)return null;
++  if(hero.partyCaravanSession)partyCaravanRuntime.advance(p.account,p.slot,hero,p);
++  world.applyPvpState(p.account,p.slot,p.visit,hero.hp,hero.pkRating,hero.pkOrangeUntil);
++  if(enableSkills)field.updateSimulationActor(p,hero);
++  return {...p,hp:hero.hp,maxHp:hero.maxHp,combatant:hero,content:area};
++ },
++ tickSkills(area,time,players){if(enableSkills)field.advanceSkills(area,time,players);},
++ tickMonsters(area,players){
++  // Skills may have healed, levelled, moved or killed an actor this turn.
++  const current=players.flatMap(p=>{
++   const hero=simulationFrame(p),pose=world.pose(p.account,p.slot,p.visit);
++   if(!hero||!pose||pose.id!==p.id)return [];
++   if(enableSkills)field.updateSimulationActor(poseWithIdentity(p,pose),hero);
++   world.applyPvpState(p.account,p.slot,p.visit,hero.hp,hero.pkRating,hero.pkOrangeUntil);
++   return [{...p,x:pose.x,y:pose.y,hp:hero.hp,maxHp:hero.maxHp,combatant:hero,rating:hero.pkRating??0,orangeUntil:hero.pkOrangeUntil??0}];
++  });
++  const viewer=current.find(p=>!p.privateArea);
++  if(viewer&&area.pkGateGuards?.length)pkGuards?.tick(area,viewer,current,{
++   sendView:false,monsterPool:(point,radius)=>field.guardMonsterPool(area,point,radius),killMonster:m=>field.guardKillMonster(area,m),
++   hitPlayer:(p,r)=>{if(!combatReceipt({account:p.account,slot:p.slot,region:area.id},r))return false;
++    const hero=simulationFrame(p);if(hero)world.applyPvpState(p.account,p.slot,p.visit,hero.hp,hero.pkRating,hero.pkOrangeUntil);
++    if(hero&&enableSkills)field.updateSimulationActor(p,hero);
++    return true;}
++  });
++  field.advanceMonsters(area,current,enableSkills);
++ }
++}):null;
++function poseWithIdentity(p,pose){return {...p,x:pose.x,y:pose.y};}
+ const cookie=(token,age,secure)=>`auralis_session=${token}; Path=/; HttpOnly; SameSite=Strict${age===null?'':'; Max-Age='+age}${secure?'; Secure':''}`;
+ async function read(req,limit){
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'Требуется JSON');
+@@ -650,7 +712,7 @@
+     // so a lethal tick cannot be followed by movement or a last attack.
+     if(!publicGameplayArea(effective))observer.clear(a);
+     const watched=observer.snapshot(a,slot,observedTarget);
+-    if(!protectedAdmin(a,slot,effective.region))field?.tickAfflictions(a,slot,effective,r=>{
++    if(!autonomous&&!protectedAdmin(a,slot,effective.region))field?.tickAfflictions(a,slot,effective,r=>{
+      accounts.queueFieldReward(a,slot,r);
+      if(effective===player)effective=structuredClone(player);
+      applyFieldProgress(effective,[r]);
+@@ -660,7 +722,7 @@
+     let shown=effective.maxHp?effective:{...effective,...maxResources(effective)};
+     // Older arena saves may land inside a new wall after the layout revision.
+     if(arena&&!fieldWalkable(arena,shown.x,shown.y,12))shown={...shown,...(admission?.spawn??arena.entry)};
+-    const presence=world.input(a,slot,shown,visualGear(effective.equipment),cmd,Math.min(move,pkEffects?.stun?0:pkEffects?.slowMultiplier??1),watched);
++    const presence=world.input(a,slot,shown,visualGear(effective.equipment),autonomous&&effective.hp<=0?{...cmd,swing:null}:cmd,autonomous&&effective.hp<=0?0:Math.min(move,pkEffects?.stun?0:pkEffects?.slowMultiplier??1),watched);
+     if(presence.kicked)return kick();
+     if(presence.self){combatLock.enter(a,slot);if(adminGameplay.allowed(a)){presence.adminGod=adminGameplay.god(a,slot,effective.region);presence.adminInvisible=observer.invisible(a,slot);presence.adminFollowing=observer.following(a,slot);presence.adminObserve=watched;}}
+     if(presence.self&&arena){
+@@ -687,7 +749,7 @@
+     const pose=field&&!presence.wrongArea&&(presence.area||enableInstances&&presence.position)?livePose(a,slot,cmd.visit,effective):null;
+     if(pkGuards&&pose&&!pose.privateArea){
+      const area=fieldPlayerArea(effective);
+-     if(area?.pkGateGuards?.length)presence.guards=pkGuards.tick(area,pose,world.participants(area.id),{
++     if(area?.pkGateGuards?.length)presence.guards=autonomous?pkGuards.view(area,pose):pkGuards.tick(area,pose,world.participants(area.id),{
+       monsterPool:(point,radius)=>field.guardMonsterPool(area,point,radius),
+       killMonster:m=>field.guardKillMonster(area,m),
+       hitPlayer:(target,receipt)=>{
+@@ -704,14 +766,14 @@
+       }
+      });
+     }
+-    if(pose&&effective.partyCaravanSession)partyCaravanRuntime.advance(a,slot,effective,pose);
+-    if(pvp&&pose&&!effective.partyHuntSession&&!effective.partyCaravanSession)presence.pvp=pvp.handle(a,slot,effective,pose,cmd.pvp);
++    if(!autonomous&&pose&&effective.partyCaravanSession)partyCaravanRuntime.advance(a,slot,effective,pose);
++    if(pvp&&pose&&!effective.partyHuntSession&&!effective.partyCaravanSession)presence.pvp=pvp.handle(a,slot,effective,pose,cmd.pvp,autonomous);
+     if(presence.pvp?.attack?.ok&&presence.pvp.attack.cast)world.applySkillPose(a,slot,cmd.visit,{...presence.pvp.attack.cast,seq:"pvp-"+presence.pvp.attack.seq});
+     if(presence.pvp?.changed){const fresh=accounts.pendingFieldRewards(a,slot);if(fresh.length){effective={...structuredClone(player),...maxResources(player)};applyFieldProgress(effective,fresh);}}
+     const pvpUsed=presence.pvp?.attack?.ok&&presence.pvp.attack.seq===cmd.pvp?.attack?.seq;
+     let skill=null;
+     if(enableSkills&&pose&&!god){
+-     skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill,{
++     skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill,autonomous?{autonomous:true}:{
+       emit:r=>{try{if(!adminGameplay.god(a,slot,effective.region))accounts.queueFieldReward(a,slot,r);}catch(e){if(e.status!==401)throw e;}},
+       kill:(k,actor)=>{try{queueKill(a,slot,k,actor);}catch(e){if(e.status!==401)throw e;}},
+       relocate:position=>world.applySkillPose(a,slot,cmd.visit,null,position)
+@@ -727,7 +789,7 @@
+     if(presence.self)presence.combatLock=combatLock.remaining(a,slot);
+     const viewPose=pose&&watched?.region===pose.area?{...pose,x:watched.x,y:watched.y}:pose;
+     const fieldTuples=process.env.AURALIS_FIELD_TUPLE_WIRE!=='0'&&cmd.fieldTupleWire===1&&!!presence.self&&!!pose&&!pose.privateArea&&!watched;
+-    const fieldSnapshot=field&&pose?field.view(effective,viewPose,!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'?world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)):null,(p,r)=>{try{if(!adminGameplay.god(p.account,p.slot,pose.area))accounts.queueFieldReward(p.account,p.slot,r);}catch(e){if(e.status!==401)throw e;}},enableSkills,a,slot,fieldTuples):null;
++    const fieldSnapshot=field&&pose?(autonomous?field.autonomousView(effective,viewPose,a,slot,fieldTuples):field.view(effective,viewPose,!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'?world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)):null,(p,r)=>{try{if(!adminGameplay.god(p.account,p.slot,pose.area))accounts.queueFieldReward(p.account,p.slot,r);}catch(e){if(e.status!==401)throw e;}},enableSkills,a,slot,fieldTuples)):null;
+     const fieldState=field&&pose?accounts.fieldState(a,slot,pose):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
+     return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),...(fieldTuples?{fieldTupleVersion:1}:{}),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
+@@ -745,4 +807,5 @@
+  if(host==='0.0.0.0')for(const v of Object.values(networkInterfaces()).flat())if(!v.internal&&v.family==='IPv4')console.log('Для телефонов: http://'+v.address+':'+actual);
+ });
+ }
++if(autonomous)fieldClock.start();
+ if(process.env.AURALIS_ISOLATED_IPC!=='1'||!process.send)listenGame();
