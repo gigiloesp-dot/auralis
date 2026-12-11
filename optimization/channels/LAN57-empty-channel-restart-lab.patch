@@ -1,0 +1,309 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -214,6 +214,13 @@
+  let dropResetReply=process.env.AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION==='1';
+  processBridge=await createCoordinator({fixture:resolve(process.env.AURALIS_CHANNEL_CLOCK_FIXTURE),accounts,registry:channels,identityOf:identityFor,
+   bossDirectory:resolve(dataDir,'channel-worlds'),bossSolo:bossSoloLab,bossGroup:bossGroupLab,bossCrash:bossSoloLab&&process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1',commitDungeonKill:commitBridgeDungeonKill,phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
++ // Test harness only: no network or production administrative entry point.
++ if(process.env.AURALIS_CHANNEL_RESTART_SIGNAL_LAB==='1')process.on('SIGUSR2',async()=>{
++  const before=await processBridge.stats();
++  const result=await processBridge.restartEmpty('CH-1');
++  const after=await processBridge.stats();
++  console.info('CHANNEL_RESTART_LAB '+JSON.stringify({result,before,after}));
++ });
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();process.exit(0);});
+ }
+ function atService(a,s,pose,id,role){
+@@ -411,7 +418,10 @@
+      return reply(res,409,{ok:false,reason:'unsupported'});
+    if(bossSoloLab&&!bossGroupLab&&path==='/api/world/party')return reply(res,409,{ok:false,reason:'soloBossLab'});
+    if(channels){
+-    if(method==='GET'&&path==='/api/channels')return reply(res,200,channels.status());
++    if(method==='GET'&&path==='/api/channels'){
++     const registry=channels.status();
++     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>processBridge.restarting(c.id)?{...c,maintenance:true}:c)}:registry);
++    }
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+     }
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -32,7 +32,7 @@
+  });
+  return {
+   get alive(){return !dead&&p.connected;},get exited(){return exited;},pid:p.pid,bossFile,
+-  async stop(){if(!dead&&p.connected){const exit=new Promise(ok=>p.once('exit',ok));p.kill('SIGKILL');await exit;}},
++  async stop(){if(!exited){const exit=new Promise(ok=>p.once('exit',ok));p.kill('SIGKILL');await exit;}},
+   async rpc(type,command){
+    if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
+    const id=++serial;
+@@ -52,6 +52,7 @@
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+  if(bossSolo&&!bossDirectory)throw Error('Solo boss lab needs its own synthetic timer directory');
++ const restarting=new Set(),bossDrains=new Map(),entering=new Map();
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map();
+  let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+  const startWorker=(ch,crash=false)=>worldProcess(fixture,bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{bossSolo,bossCrash:crash,bossGroup});
+@@ -63,7 +64,7 @@
+  async function editParty(apply,capture){
+   if(!bossGroup||partyEditing)return fail('busy');
+   partyEditing=true;
+-  const revision=++partyRevision,lanes=[...workers].filter(([,w])=>w.alive);
++  const revision=++partyRevision,lanes=[...workers].filter(([ch,w])=>w.alive&&!restarting.has(ch));
+   let result;
+   try{
+    const paused=await Promise.allSettled(lanes.map(([,w])=>w.rpc('partyPause',{revision})));
+@@ -126,10 +127,20 @@
+   if(inflight.has(key))return fail('busy');
+   inflight.add(key);try{return await action();}finally{inflight.delete(key);}
+  }
++ async function withDestination(key,channel,action){
++  if(restarting.has(channel))return fail('maintenance');
++  entering.set(channel,(entering.get(channel)??0)+1);
++  try{return await exclusive(key,action);}
++  finally{
++   const pending=entering.get(channel)-1;
++   if(pending)entering.set(channel,pending);else entering.delete(channel);
++  }
++ }
+  const publicOwner=b=>({token:b.token,slot:b.slot,channel:b.channel});
+  const join=async(session,slot,channel)=>{
++  if(restarting.has(channel))return fail('maintenance');
+   const c=context(session);if(!c)return fail('session');
+-  return exclusive(c.key,async()=>{
++  return withDestination(c.key,channel,async()=>{
+    if(!accounts.slots(c.handle)[slot-1])return fail('character');
+    if(assignments.has(c.key))return fail('alreadyBound');
+    const worker=workers.get(channel);
+@@ -193,9 +204,10 @@
+   }catch{return fail('unavailable');}
+  }
+  async function transfer(session,epoch,to,operation){
++  if(restarting.has(to))return fail('maintenance');
+   const c=context(session);if(!c)return fail('session');
+   if(typeof operation!=='string'||!/^[a-z0-9-]{1,60}$/i.test(operation))return fail('invalidRequest');
+-  return exclusive(c.key,async()=>{
++  return withDestination(c.key,to,async()=>{
+    const cached=lastTransfer.get(c.key);
+    if(cached?.operation===operation&&cached.owner.token===epoch&&cached.next.channel===to)return completeTransfer(cached,c.handle);
+    const owner=assignments.get(c.key);
+@@ -235,9 +247,10 @@
+  // Recover only from a definitively exited OS process. Do not warm a blank
+  // replacement of the failed world or import unconfirmed progress from it.
+  async function recover(session,epoch,to,operation){
++  if(restarting.has(to))return fail('maintenance');
+   const c=context(session);if(!c)return fail('session');
+   if(typeof operation!=='string'||!/^[a-z0-9-]{1,60}$/i.test(operation))return fail('invalidRequest');
+-  return exclusive(c.key,async()=>{
++  return withDestination(c.key,to,async()=>{
+    const saved=lastTransfer.get(c.key);
+    if(saved?.operation===operation&&saved.owner.token===epoch&&saved.next.channel===to)return completeTransfer(saved,c.handle);
+    const owner=assignments.get(c.key);
+@@ -256,13 +269,53 @@
+    return completeTransfer(transaction,c.handle);
+   });
+  }
++ function drainTracked(ch,w){
++  if(bossDrains.has(ch))return bossDrains.get(ch);
++  const task=drainBoss(ch,w).finally(()=>{if(bossDrains.get(ch)===task)bossDrains.delete(ch);});
++  bossDrains.set(ch,task);return task;
++ }
++ async function restartEmpty(ch){
++  if(closed||partyEditing||restarting.has(ch)||entering.has(ch))return fail('busy');
++  const spec=gate.status().channels.find(x=>x.id===ch),old=workers.get(ch);
++  if(!old||!spec?.enabled)return fail('disabled');
++  if(spec.online||[...assignments.values()].some(a=>a.channel===ch))return fail('occupied');
++  restarting.add(ch);
++  let replacement;
++  try{
++   await bossDrains.get(ch)?.catch(()=>{});
++   if(old.alive){
++    const checked=await old.rpc('stat',{});
++    if(!checked.ok||checked.bound||checked.receipts||checked.arrivals)return fail('occupied');
++    await drainTracked(ch,old);
++    await old.stop();
++   }
++   if(!old.exited)return fail('unavailable');
++   await drainTracked(ch,old);
++   if(closed)return fail('unavailable');
++   replacement=await startWorker(ch);
++   await drainTracked(ch,replacement);
++   if(bossGroup&&partyRevision){
++    const revision=partyRevision;
++    const paused=await replacement.rpc('partyPause',{revision});
++    const synced=paused.ok&&await replacement.rpc('partySync',{revision,groups:rosterFor()});
++    // A concurrent mutation requires fresh reconciliation before admission.
++    if(!synced?.ok||partyEditing||partyRevision!==revision)throw Error('Party state changed during restart');
++   }
++   if(closed||partyEditing)throw Error('Admission cannot start during maintenance');
++   workers.set(ch,replacement);
++   return {ok:true,oldPid:old.pid,newPid:replacement.pid};
++  }catch{
++   await replacement?.stop();return fail('unavailable');
++  }finally{restarting.delete(ch);}
++ }
+  async function pump(){
+   if(pumping||closed)return;
+   pumping=true;
+   try{
+    await Promise.allSettled([...workers.entries()].map(async([channel,w])=>{
+-    await drainBoss(channel,w);
+-    if(!w.alive)return;
++    if(restarting.has(channel))return;
++    await drainTracked(channel,w);
++    if(!w.alive||restarting.has(channel))return;
+     const batch=await w.rpc('drain',{}).catch(()=>null);
+     if(!batch?.ok||closed)return;
+     for(const group of batch.groups){
+@@ -391,7 +444,8 @@
+   });
+  }
+  return {
+-  join,presence,transfer,recover,leave,suspend,mapTravel,editParty,
++  join,presence,transfer,recover,leave,suspend,mapTravel,editParty,restartEmpty,
++  restarting:ch=>restarting.has(ch),
+   settling:handle=>{const rec=mapVisits.get(identityOf(handle));return !!(rec?.pending||rec?.pendingGroup);},
+   stats:async()=>Promise.all(gate.status().channels.map(async ch=>({id:ch.id,worker:await workers.get(ch.id)?.rpc('stat',{}).catch(()=>null)??null}))),
+   stop:ch=>workers.get(ch)?.stop(),
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -163,7 +163,7 @@
+    }
+    return {ok:true,groups:[...output.values()]};
+   }
+-  case 'stat':return {ok:true,active:[...actors.values()].filter(a=>a.active).length,pid:process.pid};
++  case 'stat':return {ok:true,active:[...actors.values()].filter(a=>a.active).length,bound:actors.size,receipts:entries.length,arrivals:arrivals.size,pid:process.pid};
+  }
+  const a=actors.get(m.key);
+  if(!a&&m.type==='detach')return {ok:true,replayed:true};
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -20,7 +20,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -34,9 +34,21 @@
+   if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:point.strength??500},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  }
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState)fixtureState.stop=stop;
++ if(fixtureState&&restartSignal)fixtureState.restart=()=>new Promise((resolve,reject)=>{
++  let bytes='';
++  const timeout=setTimeout(()=>{server.stdout.off('data',read);reject(Error('Settle channel restart timeout'));},15000);
++  function read(chunk){
++   bytes+=chunk;
++   const line=bytes.match(/CHANNEL_RESTART_LAB ([^\n]+)\n/)?.[1];
++   if(!line)return;
++   clearTimeout(timeout);server.stdout.off('data',read);resolve(JSON.parse(line));
++  }
++  server.stdout.on('data',read);
++  server.kill('SIGUSR2');
++ });
+  t.after(async()=>{await stop();if(!fixtureState||fixtureState.stop===stop)await rm(data,{recursive:true,force:true});});
+  return await new Promise((ok,bad)=>{let buf='';server.stdout.on('data',d=>{buf+=d;const url=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url)ok(url)});server.once('exit',c=>bad(Error('test process exit '+c)));});
+ }
+@@ -555,7 +567,7 @@
+   assert.ok(m,JSON.stringify({position:frame.position,status:frame.status,field:frame.field?.length}));
+   return {x:m.x??m[1],y:m.y??m[2],hp:m.hp??m[3],life:m.life??m[5]};
+  };
+- let url=await boot(t,2,where,{fixtureState,bossSolo:true,bossCrash:true});
++ let url=await boot(t,2,where,{fixtureState,bossSolo:true,bossCrash:true,restartSignal:process.platform!=='win32'});
+  let [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
+  assert.ok((await a.choose('CH-1')).ok);
+  assert.ok((await b.choose('CH-2')).ok);
+@@ -573,6 +585,12 @@
+  }
+  assert.ok(started);
+  assert.equal((await a.presence()).status,503);
++ if(fixtureState.restart){
++  const refused=await fixtureState.restart();
++  assert.deepEqual(refused.result,{ok:false,reason:'occupied'});
++  assert.equal(refused.after[0].worker,null);
++  assert.equal(refused.before[1].worker.pid,refused.after[1].worker.pid);
++ }
+  {const independent=bossFrame(await b.presence());assert.equal(independent.hp,other.hp);assert.equal(independent.life,other.life);}
+  const readBoss=async()=>JSON.parse(await readFile(join(fixtureState.data,'channel-worlds','CH-1','world-boss-respawns-v1.json'),'utf8')).records[0];
+  for(let i=0;i<15&&(await readBoss()).receipt;i++)await delay(60);
+@@ -691,3 +709,73 @@
+  const inventory=(await b.api('account')).slots[0].inventory;
+  assert.equal(inventory.filter(x=>x.id===drop.item.id).reduce((n,x)=>n+x.quantity,0),drop.item.quantity);
+ });
++
++test('empty CH-1 reloads a dead boss and guarded loot without replacing two live neighbors', {skip:process.platform==='win32',timeout:65000},async t=>{
++ const where={region:'forest',x:8419,y:9980,strength:9000,level:35},fixtureState={},boss='forest-world-5';
++ const bossFrame=frame=>{
++  const v=frame.field?.find(v=>(v.id??v[0])===boss);
++  assert.ok(v,JSON.stringify({position:frame.position,status:frame.status,field:frame.field?.length}));
++  return {x:v.x??v[1],y:v.y??v[2],hp:v.hp??v[3],life:v.life??v[5],respawnAt:v.respawnAt??v[6]};
++ };
++ const url=await boot(t,3,where,{fixtureState,bossSolo:true,bossGroup:true,bossLootRng:true,restartSignal:true});
++ const [a,b,c]=await Promise.all(ids.slice(0,3).map(n=>authenticate(url,n,where)));
++ for(const [i,user] of [a,b,c].entries()){
++  assert.ok((await user.choose('CH-'+(i+1))).ok);
++  assert.ok((await user.presence()).self);
++ }
++ const deny=await fixtureState.restart();
++ assert.deepEqual(deny.result,{ok:false,reason:'occupied'});
++ assert.deepEqual(deny.before.map(c=>c.worker?.pid),deny.after.map(c=>c.worker?.pid));
++ let m=bossFrame(await a.presence()),frame;
++ for(let i=0;i<35&&m.hp;i++){
++  await a.presence({id:1+i,target:boss,life:m.life,facing:0},undefined,m);
++  await delay(350);
++  frame=await a.presence(null,undefined,m);m=bossFrame(frame);
++ }
++ assert.equal(m.hp,0);
++ for(let i=0;i<12&&!frame.loot.some(d=>d.id.startsWith('field-boss-'));i++){
++  await delay(100);frame=await a.presence();
++ }
++ const original=frame.loot.filter(d=>d.id.startsWith('field-boss-'));
++ assert.ok(original.length>0);
++ const old=a.binding.token;
++ const leave=()=>a.api('world/leave',{slot:1,visit:a.visit,characterSwitch:true});
++ let exited=await leave();
++ for(let i=0;i<5&&!exited.ok;i++){
++  await delay(Math.max(125,Math.min(11_000,(exited.remaining??0)+100)));
++  await Promise.all([b.presence(),c.presence()]);
++  exited=await leave();
++ }
++ assert.ok(exited.ok,JSON.stringify(exited));
++ const account=await a.api('account');
++ const finalSave=await a.api('slots/1',{character:account.slots[0],visit:a.visit,revision:account.fieldVersions[0],transaction:'restart-checkpoint'},old,'PUT');
++ assert.ok(finalSave.ok,JSON.stringify(finalSave));
++ assert.equal(finalSave.receipts.filter(r=>r.monster===boss).length,1);
++ assert.ok((await a.api('channels/release',{})).ok);
++ a.unassign();
++ let finished=false,heartbeats=0;
++ const operation=fixtureState.restart().finally(()=>{finished=true;});
++ do{
++  for(const snapshot of await Promise.all([b.presence(),c.presence()]))assert.ok(snapshot.self);
++  heartbeats++;
++  if(!finished)await delay(50);
++ }while(!finished);
++ const next=await operation;
++ assert.ok(heartbeats>=1);
++ assert.ok(next.result.ok,JSON.stringify(next.result));
++ assert.notEqual(next.result.oldPid,next.result.newPid);
++ assert.equal(next.before[0].worker.pid,next.result.oldPid);
++ assert.equal(next.after[0].worker.pid,next.result.newPid);
++ for(let i=1;i<3;i++){assert.equal(next.before[i].worker.pid,next.after[i].worker.pid);assert.equal(next.after[i].worker.bound,1);}
++ assert.equal(next.after[3].worker,null);assert.equal(next.after[4].worker,null);
++ assert.ok((await b.presence()).self);assert.ok((await c.presence()).self);
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.notEqual(a.binding.token,old);
++ assert.equal((await a.presence(null,old)).reason,'staleBinding');
++ frame=await a.presence();
++ const restored=bossFrame(frame);
++ assert.equal(restored.hp,0);assert.equal(restored.life,m.life);assert.equal(restored.respawnAt,m.respawnAt);
++ for(const d of original)assert.deepEqual(frame.loot.find(v=>v.id===d.id),d);
++ const rewardAmount=finalSave.receipts.find(r=>r.monster===boss).gold;
++ assert.equal((await a.api('account')).slots[0].gold,100+rewardAmount);
++});
