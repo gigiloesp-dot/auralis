@@ -15,7 +15,7 @@ if(![64,128].includes(concurrency)||sizes.some(n=>n>100))throw Error('Pool compa
 const httpPath=process.env.AURALIS_HTTP_PATH_TEST==='1';
 const agent=new http.Agent({keepAlive:true,maxSockets:concurrency,maxFreeSockets:concurrency,timeout:6000});
 function request(c,payload){
- const issued=performance.now(),issuedWall=httpPath?Date.now():0;let socketAt=issued;
+ const issued=performance.now(),issuedWall=httpPath?Date.now():0;let socketAt=issued;let connectedAt=null,requestFlushedAt=null;
  const bytes=payload.body?JSON.stringify(payload.body):null;
  if(typeof payload.route!=='string'||!payload.route.startsWith('/api/')) throw Error('Expected local gameplay API');
  return new Promise(resolve=>{
@@ -31,13 +31,24 @@ function request(c,payload){
     const pathTiming=httpPath&&Number.isSafeInteger(arrive)&&arrive>0&&Number.isSafeInteger(replyAt)&&replyAt>=arrive?{
      agentWait:Math.max(0,socketAt-issued),beforeServer:Math.max(0,arrive-issuedWall),
      handler:replyAt-arrive,afterReady:Math.max(0,headersWall-replyAt),
-     bodyWait:bodyAt-headersAt,jsonDecode:finished-bodyAt
+     bodyWait:bodyAt-headersAt,jsonDecode:finished-bodyAt,
+     reusedSocket:q.reusedSocket===true,
+     connectedAfterIssue:connectedAt===null?null:connectedAt-issued,
+     flushedAfterIssue:requestFlushedAt===null?null:requestFlushedAt-issued,
+     acceptedAfterIssue:!q.reusedSocket&&Number(res.headers['x-auralis-lab-accept-ms'])>=issuedWall
+      ?Number(res.headers['x-auralis-lab-accept-ms'])-issuedWall:null
     }:null;
     resolve({code:res.statusCode,body,rx,...(pathTiming?{pathTiming}:{}),tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
    });
    res.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
   });
-  if(httpPath)q.once('socket',()=>{socketAt=performance.now();});
+  if(httpPath){
+   q.once('finish',()=>{requestFlushedAt=performance.now();});
+   q.once('socket',socket=>{
+    socketAt=performance.now();
+    if(socket.connecting)socket.once('connect',()=>{connectedAt=performance.now();});
+   });
+  }
   q.setTimeout(payload.timeout??5000,()=>q.destroy(Error('timeout')));
   q.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
   q.end(bytes??undefined);
@@ -68,7 +79,7 @@ async function stage(clients,mode){
 
  const trace=process.env.AURALIS_LOOP_TAIL_TEST==='1';
  const windows=new Map();
- const pathCounts={valid:0,missing:0};
+ const pathCounts={valid:0,missing:0,reused:0,fresh:0,freshConnectMarks:0,freshAcceptedMarks:0};
  function bucket(t=Date.now()){
   const at=Math.floor(t/1000)*1000;
   let row=windows.get(at);
@@ -101,6 +112,12 @@ const missReason={timer:0,perPlayer:0,pool:0};
     if(httpPath){const w=bucket(issuedAt||Date.now());
      if(o.pathTiming){
       pathCounts.valid++;
+      if(o.pathTiming.reusedSocket)pathCounts.reused++;
+      else{
+       pathCounts.fresh++;
+       if(o.pathTiming.connectedAfterIssue!==null)pathCounts.freshConnectMarks++;
+       if(o.pathTiming.acceptedAfterIssue!==null)pathCounts.freshAcceptedMarks++;
+      }
       if(!w.slowest||o.ms>w.slowest.ms)w.slowest={ms:o.ms,...o.pathTiming};
      }else pathCounts.missing++;
     }

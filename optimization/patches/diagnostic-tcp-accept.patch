@@ -1,0 +1,22 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -298,12 +298,18 @@
+ }
+ const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
+ const reuseFieldView=process.env.AURALIS_REUSE_PRESENCE_FRAME==='1';
++const labAcceptTimes=labHttpPath?new WeakMap():null;
+ const server=http.createServer((req,res)=>{
+- if(labHttpPath)res.setHeader('X-Auralis-Lab-Arrive-Ms',Date.now());
++ if(labHttpPath){
++  res.setHeader('X-Auralis-Lab-Arrive-Ms',Date.now());
++  const accepted=labAcceptTimes.get(req.socket);
++  if(accepted!==undefined)res.setHeader('X-Auralis-Lab-Accept-Ms',accepted);
++ }
+  if(presenceReadCache&&req.method==='POST'&&req.url==='/api/world/presence')
+   return accounts.withReadScope(()=>handleRequest(req,res));
+  return handleRequest(req,res);
+ });
++if(labHttpPath)server.on('connection',socket=>labAcceptTimes.set(socket,Date.now()));
+ async function handleRequest(req,res){
+  let incidentTrace=null,incidentCause='',diagnosticAllowed=false;
+  if(req.url?.startsWith('/api/')){

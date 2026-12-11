@@ -25,6 +25,6 @@ print(json.dumps({
 for row in sorted(windows, key=lambda x: x["slowest"]["ms"], reverse=True)[:12]:
     print(json.dumps({
         "sec": round((row["at"]-st["t0"])/1000, 3),
-        "sample": {k: round(v, 2) for k, v in row["slowest"].items()},
+        "sample": {k: round(v, 2) if isinstance(v, float) else v for k, v in row["slowest"].items()},
         "windowSkips": row["skipCount"], "windowOver250ms": row["over250"],
     }))
