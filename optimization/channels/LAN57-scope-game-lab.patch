@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/game/css/channel-picker.css
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,48 @@
 +.channel-picker{
 + box-sizing:border-box; color:#f3e5c4; width:min(680px, calc(100vw - 20px)); max-width:none;
 + max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); padding:0;
@@ -43,6 +43,12 @@
 +.channel-admin-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;}
 +.channel-admin-actions label{display:flex;align-items:center;gap:.35rem;}
 +.channel-admin-actions input{box-sizing:border-box;max-width:5rem;}
++.channel-picker-compact{width:min(520px,calc(100vw - 16px));}
++.channel-picker-compact .channel-picker-panel{padding:8px;gap:4px;}
++.channel-picker-compact .channel-picker-list{gap:3px;}
++.channel-picker-compact .channel-picker-row{padding-block:2px;}
++#channel-hud{position:fixed;right:max(196px,calc(env(safe-area-inset-right) + 192px));top:max(8px,calc(env(safe-area-inset-top) + 2px));z-index:5;min-height:24px;padding:1px 5px;border:1px solid #aa8150;border-radius:4px;background:#1a160fe8;color:#f5e9ca;font:650 10px/13px system-ui,sans-serif;pointer-events:auto;cursor:pointer}
++#channel-hud[hidden],body.menu-open #channel-hud,body.pause-open #channel-hud{display:none}
 --- a/game/index.html
 +++ b/game/index.html
 @@ -1,3 +1,4 @@
@@ -63,7 +69,7 @@
  let onlineBackground=null,bugCapture=null;
  const seenAdminMail=new Set();
  const raw=new Map(),dirty=new Map(),tries=new Map(),lootJobs=new Map();let fieldVersions=null,nextWrite=0,fieldConflict=false,authority=false,actionsEnabled=false,instancesEnabled=false,travelWork=null,pendingTravelSlot=null;let saveWork=null,account='',saveText='',worldText='';
-+let channelBinding=null,channelsEnabled=false,channelDialog=null;
++let channelBinding=null,channelsEnabled=false,channelDialog=null,preferredChannel=null,channelBadge=null;
  let current=null,busy=false,leavingWorld=false,antiCheatClosed=false,counter=0,scheduledPresence=null,lastPresenceAt=-Infinity,presenceUrgentPending=false;
  const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
  const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
@@ -74,57 +80,112 @@
    j=await r.json();
   }catch(e){
     if(tracing)incident.note(incidentCause({error:r?'invalidJson':e?.name,status:r?.status}));
-@@ -629,6 +631,49 @@
+@@ -340,6 +342,7 @@
+  scheduledPresence=setTimeout(tickWorld,delay);
+ }
+ function tickWorld(){
++ paintChannelBadge();
+  bugCapture?.refresh();
+  const app=window.Auralis,scene=app?.game.scene.getScene('world'),hero=scene?.hero;
+  // Menu overlays and scene pause do not change the player's map or membership.
+@@ -629,6 +632,96 @@
  // A paused online world still receives damage. A character switch must
  // settle in-flight presence, persist the last live position, then stop
  // incoming attacks on the old slot before collecting its final receipts.
++function paintChannelBadge(){
++ if(!channelBadge)return;
++ channelBadge.hidden=!channelBinding||!current||current.scene.closed;
++ if(!channelBinding)return;
++ const lang=window.Auralis?.menu?.lang??'ru';
++ const label=({ru:'Канал',en:'Channel',es:'Canal'})[lang]+' '+channelBinding.channel.slice(3);
++ if(channelBadge.textContent!==label)channelBadge.textContent=label;
++}
 +function saveChannel(b){
-+ channelBinding=b;
++ channelBinding=b;paintChannelBadge();
 + try{if(b)sessionStorage.setItem('auralisChannelLab',JSON.stringify(b));else sessionStorage.removeItem('auralisChannelLab');}catch{}
++}
++async function loadChannelRows({signal}){
++ const r=await fetch('/api/channels',{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
++ if(!r.ok)throw Error('channelsUnavailable');
++ return r.json();
++}
++async function pickArrivalChannel(){
++ const picker=createChannelPicker({initial:true,language:document.documentElement.lang,load:loadChannelRows,join:async()=>({ok:true})});
++ try{return await picker.open();}
++ finally{picker.destroy();}
++}
++function waitChannelCountdown(ms,signal,count){
++ return new Promise((ok,bad)=>{
++  const began=performance.now(),end=began+Math.max(10000,ms);
++  let timer=null;
++  const abort=()=>{clearTimeout(timer);bad(Object.assign(Error('cancelled'),{reason:'cancelled'}));};
++  function render(){
++   const left=end-performance.now();
++   if(left<=0){signal.removeEventListener('abort',abort);count(0);ok();return;}
++   count(Math.ceil(left/1000));timer=setTimeout(render,Math.min(left,100));
++  }
++  if(signal.aborted){abort();return;}
++  signal.addEventListener('abort',abort,{once:true});render();
++ });
++}
++async function selectCharacterChannel(slot,id){
++ const selected=await api('channels/select','POST',{slot,channel:id,epoch:channelBinding?.token});
++ if(!selected.binding||!selected.character)throw Error('missingChannelState');
++ saveChannel(selected.binding);preferredChannel=id;
++ if(fieldVersions)fieldVersions[slot-1]=selected.revision;
++ raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
++ return true;
 +}
 +async function pickChannel(slot,locale,scene=null){
 + if(channelDialog||!channelsEnabled)return false;
++ if(!scene&&preferredChannel){
++  try{return await selectCharacterChannel(slot,preferredChannel);}catch{preferredChannel=null;}
++ }
++ const savedInput=scene?.input?.enabled;let transferred=false;
++ if(scene?.input){scene.controls?.reset();scene.input.enabled=false;}
 + const picker=channelDialog=createChannelPicker({
-+  language:locale,
-+  load:async({signal})=>{
-+   const r=await fetch('/api/channels',{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
-+   if(!r.ok)throw Error('channelsUnavailable');
-+   return r.json();
-+  },
-+  join:async id=>{
-+   const previous=channelBinding;
-+   if(scene&&(leavingWorld||fieldConflict||current?.scene!==scene))return {ok:false,reason:'busy'};
-+   if(scene){leavingWorld=true;clearTimeout(scheduledPresence);}
++  language:locale,compact:!!scene,load:loadChannelRows,
++  join:async(id,{signal,count})=>{
++   if(!scene){await selectCharacterChannel(slot,id);return {ok:true};}
++   const previous=channelBinding,visit=current?.id;
++   if(!previous||leavingWorld||fieldConflict||current?.scene!==scene||!current.seq)return {ok:false,reason:'busy'};
++   const intent=await api('channels/prepare','POST',{slot,channel:id,visit});
 +   try{
-+    if(scene){
-+     const until=performance.now()+8000;
-+     while(busy||travelWork){if(performance.now()>=until)return {ok:false,reason:'busy'};await new Promise(r=>setTimeout(r,25));}
-+     if(!scene.save()||!await flush())return {ok:false,reason:'busy'};
-+    }
-+    const selected=await api('channels/select','POST',{slot,channel:id,epoch:previous?.token,visit:scene?current?.id:null});
++    await waitChannelCountdown(intent.waitMs,signal,count);
++   }catch(error){
++    await api('channels/cancel','POST',{ticket:intent.ticket}).catch(()=>{});
++    throw error;
++   }
++   if(current?.id!==visit||current.scene!==scene||channelBinding?.token!==previous.token||pendingTravelSlot)return {ok:false,reason:'busy'};
++   leavingWorld=true;clearTimeout(scheduledPresence);
++   try{
++    const until=performance.now()+8000;
++    while(busy||travelWork){if(performance.now()>=until)return {ok:false,reason:'busy'};await new Promise(r=>setTimeout(r,25));}
++    if(!scene.save()||!await flush())return {ok:false,reason:'busy'};
++    const selected=await api('channels/select','POST',{slot,channel:id,epoch:previous.token,visit,ticket:intent.ticket});
 +    if(!selected.binding||!selected.character)throw Error('missingChannelState');
-+    saveChannel(selected.binding);
++    transferred=true;saveChannel(selected.binding);preferredChannel=id;
 +    if(fieldVersions)fieldVersions[slot-1]=selected.revision;
 +    raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
-+    if(scene){
-+     onlineBackground?.clear();detach();diagnostics.nearby=0;worldText='';label();
-+     const app=window.Auralis;
-+     app.pauseInterface.resume();
-+     // Stop the old world synchronously so no old-map poll can carry a new token.
-+     app.game.scene.stop('world');
-+     await app.menu.onPlay();
-+    }
++    onlineBackground?.clear();detach();diagnostics.nearby=0;worldText='';label();
++    const app=window.Auralis;
++    app.pauseInterface.resume();
++    app.game.scene.stop('world');
++    await app.menu.onPlay();
 +    return {ok:true};
-+   }finally{if(scene){leavingWorld=false;nextPresence(true);}}
++   }finally{leavingWorld=false;nextPresence(true);}
 +  },
 + });
 + try{return Boolean(await picker.open({currentId:scene?channelBinding?.channel:null}));}
-+ finally{picker.destroy();channelDialog=null;}
++ finally{
++  picker.destroy();channelDialog=null;
++  if(!transferred&&scene?.input&&!scene.closed)scene.input.enabled=savedInput;
++ }
 +}
  async function exitOnlineWorld(scene,finish){
   if(leavingWorld||fieldConflict)return false;
   leavingWorld=true;clearTimeout(scheduledPresence);
-@@ -655,6 +700,7 @@
+@@ -655,6 +748,7 @@
     dirty.set(key,last);
     if(!await flush())return false;
    }
@@ -132,7 +193,16 @@
    finish();return true;
   }catch(error){
    if(error?.reason==='combat'){
-@@ -686,6 +732,7 @@
+@@ -676,7 +770,7 @@
+    await api('logout','POST');onlineBackground?.disconnect();window.location.reload();
+  }catch(e){if(e.status===401){window.location.reload();return;}worldText=e.message;label()}finally{button.disabled=false}
+ }
+-async function start(result,resumeSlot=null){
++async function start(result,resumeSlot=null,initialChannel=null){
+  for(let i=0;i<3;i++)appliedTrade[i]=result.fieldTradeVersions?.[i]??0;
+  const hud=document.createElement('button');hud.type='button';hud.className='auralis-admin-hud';hud.textContent='Админка';hud.hidden=true;
+  if(result.admin===true)document.body.append(hud);
+@@ -686,6 +780,7 @@
    onMode:active=>{hud.hidden=!active;if(result.admin===true)window.AuralisOperator=active;if(!active&&current){current.adminGod=false;current.adminInvisible=false;current.observer?.receive(null);current.observer?.setInvisible(false);}current?.scene?.gameChat?.renderLabels();current?.scene?.gameChat?.refreshTranslation();}
   });
   const openAdmin=()=>openOwnerPanel(api,{
@@ -140,20 +210,24 @@
    selfGrant:dialog=>{
     const v=current;
     const active=()=>dialog.open&&current===v&&support.active()&&window.AuralisOperator===true;
-@@ -723,6 +770,12 @@
+@@ -723,6 +818,16 @@
   hud.onclick=()=>{if(support.active())openAdmin()};
   window.AuralisSupport=support;
   account=result.username;window.AuralisOperator=result.admin!==true&&result.operator===true;fieldVersions=result.fieldVersions??null;authority=result.authority===true;actionsEnabled=result.actions===true;instancesEnabled=result.instances===true;window.AuralisPrivateInstances=instancesEnabled;if(actionsEnabled)window.AuralisAccountStorage=result.storage??[];installStorage(result.slots);window.AuralisOnline=true;window.AuralisAuthorityTravel=authority?performTravel:null;window.AuralisCharacterAction=actionsEnabled?performCharacterAction:null;
-+ channelsEnabled=result.channelsEnabled===true;
++ channelsEnabled=result.channelsEnabled===true;preferredChannel=initialChannel;
 + if(channelsEnabled){
 +  try{const x=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null');if(x?.slot===resumeSlot&&typeof x.token==='string')channelBinding=x;}catch{}
++  channelBadge=document.createElement('button');channelBadge.type='button';channelBadge.id='channel-hud';
++  channelBadge.hidden=true;
++  channelBadge.addEventListener('click',()=>{if(current&&!current.scene.closed)void pickChannel(current.slot,window.Auralis?.menu?.lang??'ru',current.scene).catch(()=>{});});
++  document.body.append(channelBadge);
 +  window.AuralisChooseChannel=(slot,language)=>pickChannel(slot,language);
 +  window.AuralisSwitchChannel=(scene,language)=>pickChannel(Number(scene?.saveSlot),language,scene);
 + }
   window.AuralisExitWorld=exitOnlineWorld;
   window.AuralisCreateCharacter=async(slot,hero)=>{
    if((saveWork||dirty.size||tries.size)&&!await flush())throw new Error('Дождись сохранения и попробуй снова.');
-@@ -772,7 +825,12 @@
+@@ -772,7 +877,12 @@
      try{sessionStorage.setItem('auralisDisconnect','backgroundTimeout');}catch{}
     void api('logout','POST').catch(()=>{}).finally(()=>window.location.reload());}
   });
@@ -166,7 +240,41 @@
 + }
   nextPresence(true);setInterval(()=>{if(!leavingWorld&&(dirty.size||tries.size))void flush()},2500);
  }
- createOnlineEntry({api,onEnter:start,resumeRecord});
+-createOnlineEntry({api,onEnter:start,resumeRecord});
++createOnlineEntry({api,onEnter:start,resumeRecord,onSelectChannel:pickArrivalChannel});
+--- a/game/js/onlineEntry.js
++++ b/game/js/onlineEntry.js
+@@ -7,7 +7,7 @@
+  en:'Didn’t get the email? Check your spam folder.',
+  es:'¿No te llegó el correo? Revisa la carpeta de spam.'
+ };
+-export function createOnlineEntry({api,onEnter,resumeRecord}){
++export function createOnlineEntry({api,onEnter,resumeRecord,onSelectChannel}){
+  const browserStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
+  const readEmail=()=>{try{return browserStorage?.getItem(EMAIL_KEY)||'';}catch{return '';}};
+  const saveEmail=email=>{try{if(email)browserStorage?.setItem(EMAIL_KEY,email);else browserStorage?.removeItem(EMAIL_KEY);}catch{}};
+@@ -128,8 +128,8 @@
+  }
+  setInterval(checkSession,15000);
+  document.addEventListener('visibilitychange',checkSession);
+- async function enter(result,slot=null){
+-  await onEnter(result,slot);entered=true;keys.forEach(key=>key.destroy());root.remove();style.remove();document.body.classList.remove('auralis-entry-open');
++ async function enter(result,slot=null,channel=null){
++  await onEnter(result,slot,channel);entered=true;keys.forEach(key=>key.destroy());root.remove();style.remove();document.body.classList.remove('auralis-entry-open');
+  }
+  async function restoreWorld(){
+   const marker=resumeRecord?.read();if(!marker||entered||session||login.querySelector('fieldset').disabled)return;
+@@ -226,7 +226,9 @@
+  servers.addEventListener('submit',async e=>{
+   e.preventDefault();if(!session||!servers.elements.server.checked)return;
+   setBusy(servers,true);status(servers,'Открываем сервер…');
+-  try{const state=await api('session');if(state.rules?.required){session={...session,rules:state.rules};afterAuth();return;}await enter(session);}
++  try{const state=await api('session');if(state.rules?.required){session={...session,rules:state.rules};afterAuth();return;}const chosen=session.channelsEnabled?await onSelectChannel?.():null;
++   if(session.channelsEnabled&&!chosen){status(servers,'');return;}
++   await enter(session,null,chosen);}
+   catch(e){if(e.status===401){session=null;change('login');status(login,'Сессия истекла. Войди снова.');}else status(servers,e.message);}
+   finally{setBusy(servers,false);}
+  });
 --- /dev/null
 +++ b/game/js/ui/ChannelAdminPanel.js
 @@ -0,0 +1,61 @@
@@ -233,11 +341,11 @@
 +}
 --- /dev/null
 +++ b/game/js/ui/ChannelPicker.js
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,141 @@
 +const COPY={
-+ ru:{title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
-+ en:{title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
-+ es:{title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
++ ru:{switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
++ en:{switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
++ es:{switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
 +};
 +const natural=n=>Number.isSafeInteger(n)&&n>=0;
 +const channelId=s=>typeof s==='string'&&/^CH-[1-9]\d{0,7}$/.test(s);
@@ -268,11 +376,12 @@
 +function element(tag,cls,msg){
 + const el=document.createElement(tag);if(cls)el.className=cls;if(msg!==undefined)el.textContent=msg;return el;
 +}
-+export function createChannelPicker({language='ru',load,join,refreshMs=2500}={}){
++export function createChannelPicker({language='ru',load,join,compact=false,initial=false,refreshMs=2500}={}){
 + if(typeof load!=='function'||typeof join!=='function')throw TypeError('ChannelPicker requires load and join');
 + let state=null,disposed=false,counter=0;
 + const period=Number.isFinite(refreshMs)?Math.max(500,Math.min(30000,refreshMs)):2500;
 + const id=++sequence, dialog=element('dialog','channel-picker');
++ dialog.classList.toggle('channel-picker-compact',compact);
 + dialog.setAttribute('aria-labelledby','channel-picker-title-'+id);
 + const panel=element('section','channel-picker-panel');
 + const heading=element('h2','channel-picker-title');heading.id='channel-picker-title-'+id;
@@ -284,12 +393,12 @@
 + function t(k){return (COPY[typeof language==='function'?language():language]??COPY.ru)[k];}
 + function setMessage(s,k){const value=t(k);if(state===s&&message.textContent!==value)message.textContent=value;}
 + function finish(s,value){
-+  if(state!==s)return;state=null;clearTimeout(s.timer);s.controller.abort();
++  if(state!==s)return;state=null;clearTimeout(s.timer);s.controller.abort();s.transferAbort?.abort();
 +  if(dialog.open)dialog.close();dialog.remove();shownRows=new Map();rows.replaceChildren();
 +  if(s.restoreFocus?.isConnected)s.restoreFocus.focus({preventScroll:true});
 +  s.resolve(value);
 + }
-+ function close(){if(state&&!state.busy)finish(state,null);}
++ function close(){if(!state)return;if(state.countdown){state.transferAbort.abort();return;}if(!state.busy)finish(state,null);}
 + function rowNode(){
 +  const item=element('li','channel-picker-row');
 +  const label=element('strong','channel-picker-label'),status=element('span','channel-picker-status');
@@ -302,7 +411,7 @@
 + }
 + function render(s){
 +  if(state!==s)return;
-+  heading.textContent=t('title');back.textContent=t('back');back.disabled=s.busy;
++  heading.textContent=t('title');back.textContent=t(s.countdown?'cancel':'back');back.disabled=s.busy&&!s.countdown;
 +  totals.textContent=t('online')+': '+(s.data?s.data.online:'—');
 +  const present=new Set();
 +  for(const [index,row] of (s.data?.rows??[]).entries()){
@@ -319,12 +428,14 @@
 +   const amount=row.online===null?'—':row.online,limit=row.capacity??'—';
 +   els.count.textContent=amount+' / '+limit+' · '+(row.pct===null?'—':row.pct+'%');
 +   els.bar.style.width=(row.pct??0)+'%';
-+   els.button.textContent=t('choose');els.button.setAttribute('aria-label',t('choose')+' '+key);
++   const action=t(compact?'chooseSwitch':initial?'chooseInitial':'choose');
++   els.button.textContent=action;els.button.setAttribute('aria-label',action+' '+key);
 +   els.button.disabled=s.stale||s.busy||!allowedStatus.has(row.status)||s.currentId===key;
 +  }
 +  for(const [key,els] of shownRows){if(!present.has(key)){els.item.remove();shownRows.delete(key);}}
 +  const status=s.busy?'entering':s.feedback??(s.stale?(s.loading?'loading':'stale'):'hint');
-+  setMessage(s,status);
++  if(s.countdown){const content=t('switching')+' '+s.countdown.left+' '+t('seconds');if(message.textContent!==content)message.textContent=content;}
++  else setMessage(s,status);
 + }
 + async function refresh(s){
 +  if(state!==s||s.loading)return;
@@ -341,15 +452,18 @@
 + async function select(s,key){
 +  const row=s.data?.rows.find(x=>x.id===key);
 +  if(state!==s||s.busy||s.stale||key===s.currentId||!allowedStatus.has(row?.status))return;
-+  s.busy=true;s.feedback=null;render(s);
++  s.busy=true;s.feedback=null;s.transferAbort=new AbortController();render(s);
 +  try{
-+   const result=await join(key);
++   const result=await join(key,{
++    signal:s.transferAbort.signal,
++    count(left){if(state!==s)return;s.countdown=left>0?{left}:null;render(s);},
++   });
 +   if(result?.ok===false)throw Object.assign(new Error('Join declined'),{reason:result.reason??result.code});
 +   finish(s,key);
 +  }catch(error){
 +   if(state!==s)return;
 +   const code=error?.reason??error?.code;
-+   s.feedback=Object.hasOwn(byError,code)?byError[code]:'failed';
++   s.countdown=null;s.feedback=code==='cancelled'?null:Object.hasOwn(byError,code)?byError[code]:'failed';
 +   s.busy=false;render(s);void refresh(s);
 +  }
 + }
