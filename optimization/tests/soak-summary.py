@@ -21,6 +21,13 @@ for action in stage['background'].values():
     assert sum(action['codes'].values())+action['skips']==action['planned']
 assert stage['turnAge']['n']+stage['turnAge']['missing']==stage['all']['requests']
 assert stage['turnAge']['n']>0
+coverage=stage.get('scenarioCoverage')
+if coverage is not None:
+    assert coverage['travelAttempted']==coverage['travelAccepted']==coverage['travelReplayed']==coverage['travelArrived']==4
+    assert coverage['travelRejected']==0
+    assert coverage['pauses']==coverage['reconnected']==coverage['distinctPeerIds']==4
+    assert coverage['pausedPresence']>0
+
 steady=lambda prefix:[v for v in rows(prefix) if stage['t0']+2000<=v['at']<=stage['t1']]
 ticks=collections.defaultdict(lambda:dict(turns=0,gapMaxMs=0,gapsOver150=0,turnMaxMs=0))
 for r in steady('SOAK_AREA '):
@@ -37,7 +44,7 @@ quarter=max(1,len(ram)//4)
 print(json.dumps({
  'players':stage['n'],'seconds':round(stage['elapsedMs']/1000,3),'classes':classes,'save':save,'reopen':reopen,
  'p95':stage['all']['p95'],'p99':stage['all']['p99'],'codes':stage['all']['codes'],'skips':stage['skip'],
- 'turnAge':stage['turnAge'],'areaDispatch':ticks,'background':stage['background'],
+ 'turnAge':stage['turnAge'],'areaDispatch':ticks,'background':stage['background'],'scenarioCoverage':coverage,
  'rssPeakMiB':max(ram),'rssFirstQuartileMedianMiB':statistics.median(ram[:quarter]),
  'rssLastQuartileMedianMiB':statistics.median(ram[-quarter:])
 },indent=2))

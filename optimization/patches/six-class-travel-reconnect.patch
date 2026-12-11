@@ -1,0 +1,165 @@
+--- a/seed.mjs
++++ b/seed.mjs
+@@ -24,6 +24,10 @@
+ const mixed=process.env.AURALIS_SOAK_TEST==='1';
+ const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
+ const {getSkills}=mixed?await load('game/js/skills/skillData.js'):{};
++const journeys=mixed&&process.env.AURALIS_SOAK_TRAVEL_TEST==='1';
++const {NPCS}=journeys?await load('game/js/npc/npcData.js'):{};
++const {npcTravelOptions,isNpcTeleporter}=journeys?await load('game/js/world/npcTravel.js'):{};
++
+ if(mixed&&n<6)throw Error('Use all six classes');
+ const m=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const regionIds=['forest','north','ancient','desert'], perArea={}, rows={};
+@@ -53,18 +57,29 @@
+  for(let i=0;i<n;i++){
+    const region=mode==='clustered'?'forest':regionIds[i%4], area=perArea[region];
+    const camp=mode==='clustered'?area.anchors[0]:area.anchors[Math.floor(i/4)%area.anchors.length];
+-   const point=camp.good[i%camp.good.length];
++   let point=camp.good[i%camp.good.length], transit=null;
+    const name=(mode==='clustered'?'DiC':'DiD')+i;
+    const classId=mixed?classes[(i+Math.floor(i/6))%classes.length]:'archer';
+    const level=mixed?({forest:26,north:37,ancient:44,desert:56}[region]):56;
+    const skillId=mixed?getSkills(classId).find(s=>s.id===classId+'_0'&&s.level<=level)?.id:'archer_0';
+    assert.ok(skillId);
++   if(journeys&&mode==='dispersed'&&i<4){
++    const target=regionIds[(i+1)%regionIds.length],content=getRegionContent(region);
++    for(const npc of NPCS.filter(x=>x.region===region&&isNpcTeleporter(x))){
++     const possible=npcTravelOptions({region,hp:100},npc).find(r=>r.region===target);
++     if(!possible)continue;
++     const near=[[18,0],[-18,0],[0,18],[0,-18],[0,0]].map(([dx,dy])=>({x:npc.x+dx,y:npc.y+dy})).find(q=>fieldWalkable(content,q.x,q.y,12)&&fieldPlayerSafe(content,q));
++     if(near){point=near;transit={npc:npc.id,destination:possible.id,from:region,to:target};break;}
++    }
++    assert.ok(transit,'No authored route for '+region);
++   }
++
+    const character=Save.normalize(createCharacter({name,classId,region,...point,level,stats:{endurance:75,agility:40,strength:24,intelligence:15,luck:20},learnedSkills:{[skillId]:1},skillSlots:[skillId,null,null,null]}));
+    Object.assign(character,{region,...point});
+    const {token}=await accounts.register({username:name,password});
+    const user=accounts.authenticate(token);
+    accounts.acceptRules(user,{version:RULES_VERSION,accept:true});
+    const created=accounts.putSlot(user,1,character);assert.equal(created.name,name);
+-   rows[mode].push({username:name,point,anchor:{x:camp.x,y:camp.y},anchorId:camp.id,region,...(mixed?{classId,skillId}:{})});
++   rows[mode].push({username:name,point,anchor:{x:camp.x,y:camp.y},anchorId:camp.id,region,...(mixed?{classId,skillId}:{}),...(transit?{transit}:{})});
+  }
+  writeFileSync(resolve(dir,'login-fixtures.json'),JSON.stringify({rows,password}),{mode:0o600,flag:'wx'});
+--- a/fixture-tuple.cjs
++++ b/fixture-tuple.cjs
+@@ -68,6 +68,14 @@
+   }
+  }
+  return {route:'/api/world/presence',tag,body:payload};
++};
++exports.travelPayload=(c,t)=>({route:'/api/world/travel',tag:'travel',body:{slot:1,visit:c.visit,revision:c.rev,transaction:'travel-'+t+'-'+c.id,command:{type:'npc',service:c.transit.npc,destination:c.transit.destination}}});
++exports.adoptTravel=(c,r)=>{
++ if(r.code!==200||!r.body?.ok||r.body.destination?.region!==c.transit.to||!Number.isSafeInteger(r.body.revision))throw Error('Travel result rejected or mismatched');
++ const {destination,character,revision}=r.body;
++ if(!character||character.region!==destination.region)throw Error('Travel did not persist destination');
++ c.region=destination.region;c.point={x:destination.x,y:destination.y};c.pos=c.point;c.character=character;c.rev=revision;
++ c.visit=Date.now()+'-t'+c.id.toString(36);c.seq=0;c.target=null;c.chatAck=null;c.feedbackAck=null;
+ };
+ exports.background=(c,lane,at)=>{
+  if(lane==='chat')return {route:'/api/world/chat',tag:'chat',body:{slot:1,visit:c.visit,text:'Synthetic timing note',channel:'local'}};
+--- a/run.sh
++++ b/run.sh
+@@ -57,7 +57,7 @@
+  done
+  [[ "$port" =~ ^[0-9]+$ ]]
+ fi
+-node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true,soak:process.env.AURALIS_SOAK_TEST==="1"}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
++node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true,soak:process.env.AURALIS_SOAK_TEST==="1",journeys:process.env.AURALIS_SOAK_TRAVEL_TEST==="1"}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
+ cpu_pid=0; if [[ "$cpu_sample" == 1 ]];then cpu_pid=$p;fi
+ AURALIS_CPU_SAMPLE_PID="$cpu_pid" S9_LONG=1 S11_POOL=128 S6_TEST_WIRE=1 AURALIS_TEST_SOURCE="$test_source" taskset -c "${AURALIS_CLIENT_DIAG_CPU:-8}" node "$d/load-pool.cjs" "$fixture/options.json"
+ 
+--- a/load-pool.cjs
++++ b/load-pool.cjs
+@@ -10,6 +10,9 @@
+ const fixture=require(path.resolve(opts.fixture));
+ const sizes=(opts.sizes??[10,20,40,100,200,500,1000]).filter(n=>Number.isInteger(n)&&n>=1&&n<=1000);
+ const soak=opts.soak===true&&process.env.AURALIS_SOAK_TEST==='1';
++const journeys=soak&&opts.journeys===true&&process.env.AURALIS_SOAK_TRAVEL_TEST==='1';
++if(opts.journeys&&!journeys)throw Error('Explicit local travel flag and soak required');
++
+ if(opts.soak===true&&!soak)throw Error('Explicit local soak flag required');
+ if(soak&&(!(sizes.length===1&&sizes[0]>=6)||!(opts.duration===1800000||opts.duration===3600000||opts.duration>=5000&&opts.duration<=60000)))throw Error('Unapproved soak bounds');
+ const duration=soak?opts.duration:Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
+@@ -81,6 +84,38 @@
+  const posGrid=fixture.mode(mode);
+  const bgRates={save:5000,chat:18000},bgCounts={save:{planned:0,skips:0,codes:{},outcomes:{}},chat:{planned:0,skips:0,codes:{},outcomes:{}}};
+  const box=Object.keys(bgRates);
++ const coverage={travelAttempted:0,travelAccepted:0,travelRejected:0,travelReplayed:0,travelArrived:0,pauses:0,reconnected:0,distinctPeerIds:0,pausedPresence:0,pausedBackground:0};
++ function lifecycle(c,i,at){
++  if(c.transit&&c.travelStarted!==true&&at>=c.travelDue&&!c.pending&&!c.bgPending.save&&!activeBlocked()){
++   c.travelStarted=true;c.travelPending=true;active++;coverage.travelAttempted++;
++   const p=fixture.travelPayload(c,Date.now());
++   let j;
++   j=(async()=>{
++    const result=await request(c,p);
++    if(result.code!==200||!result.body?.ok){coverage.travelRejected++;return;}
++    fixture.adoptTravel(c,result);coverage.travelAccepted++;
++    const replay=await request(c,p);
++    if(replay.code!==200||!replay.body?.ok||JSON.stringify(replay.body)!==JSON.stringify(result.body))throw Error('travel replay mismatch');
++    coverage.travelReplayed++;c.awaitArrival=true;
++   })().catch(()=>{coverage.travelRejected++;}).finally(()=>{active--;c.travelPending=false;jobs.delete(j);});
++   jobs.add(j);
++  }
++  if(i>=4&&i<8&&c.gapStarted!==true&&at>=c.gapDue&&!c.pending&&!c.bgPending.save&&!c.bgPending.chat){
++   c.gapStarted=true;c.waitTo=at+10000;coverage.pauses++;
++   c.beforeGap=c.lastSelf;c.agent.destroy();independent.delete(c.agent);
++  }
++  if(c.waitTo!==undefined&&at>=c.waitTo){
++   delete c.waitTo;c.visit=Date.now()+'-r'+c.id.toString(36);c.seq=0;c.target=null;c.chatAck=null;c.feedbackAck=null;c.awaitReconnect=true;
++   c.agent=new http.Agent({keepAlive:true,maxSockets:3,maxFreeSockets:3,timeout:6000});independent.add(c.agent);
++  }
++  function activeBlocked(){return active>=concurrency;}
++  return c.travelPending||c.waitTo!==undefined;
++ }
++ function countGap(c,at){
++  while(c.next<=at&&c.next<stop){coverage.pausedPresence++;c.next+=period;}
++  for(const name of box)while(c.bgNext[name]<=at&&c.bgNext[name]<stop){coverage.pausedBackground++;c.bgNext[name]+=bgRates[name];}
++ }
++
+  const ages=new Uint32Array(2001);let ageMax=0,ageN=0,ageMissing=0;
+  function addAge(ms){if(ms===null||ms===undefined){ageMissing++;return;}ages[Math.min(ms,2000)]++;ageMax=Math.max(ageMax,ms);ageN++;}
+  function agePct(q){if(!ageN)return null;let n=0;for(let i=0;i<ages.length;i++){n+=ages[i];if(n>=Math.ceil(ageN*q))return i;}return null;}
+@@ -126,13 +161,17 @@
+ const missReason={timer:0,perPlayer:0,pool:0};
+  for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);c.run=0;c.pending=false;c.stats={};
+   if(soak){c.bgPending={};c.bgNext=Object.fromEntries(box.map(k=>[k,begin+2000+i/n*bgRates[k]]));}
++  if(journeys){c.travelDue=begin+6000+i*3000;c.gapDue=begin+8000+(i%4)*1200; }
++
+  }
+  const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
+  const startMs=Date.now()+1000;
+  while(performance.now()<stop){
+   const at=performance.now();
+   for(let i=0;i<n;i++){
+-   const c=clients[i]; if(soak)submitBackground(c,at); if(c.next>at||c.next>=stop)continue;
++   const c=clients[i];
++   if(journeys&&lifecycle(c,i,at)){countGap(c,at);continue;}
++   if(soak)submitBackground(c,at); if(c.next>at||c.next>=stop)continue;
+    const due=c.next;c.next+=period;const round=periodAt(due);round.attempted++;
+    const waveRow=lateWave&&due>=begin+waveStartMs&&due<begin+waveEndMs?(i<residentCount?wave.resident:wave.newcomer):null;
+    if(waveRow)waveRow.attempted++;
+@@ -150,6 +189,12 @@
+    const issuedAt=trace?Date.now():0;
+    j=request(c,pay).then(o=>{
+     if(soak)addAge(o.turnAtMs);
++    if(journeys&&o.code===200&&o.body?.self){
++     c.lastSelf=o.body.self;
++     if(c.awaitArrival&&o.body.area===c.region){coverage.travelArrived++;c.awaitArrival=false;}
++     if(c.awaitReconnect&&o.body.area===c.region){coverage.reconnected++;if(c.beforeGap&&c.beforeGap!==o.body.self)coverage.distinctPeerIds++;c.awaitReconnect=false;}
++    }
++
+     round.responses++;if(o.ms>250)round.over250++;
+     if(waveRow)waveRow.replies.push(o.ms);
+     if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
+@@ -192,7 +237,7 @@
+  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
+  waitMetrics.disable();
+  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
+-   ...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
++   ...(journeys?{scenarioCoverage:coverage}:{}),...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
+ }
+ async function run(){
+  const max=Math.max(...sizes);
