@@ -1,0 +1,161 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -204,7 +204,7 @@
+  if(!unifiedBuild)throw Error('LAN57 process lab needs native online hooks');
+  let dropResetReply=process.env.AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION==='1';
+  processBridge=await createCoordinator({fixture:resolve(process.env.AURALIS_CHANNEL_CLOCK_FIXTURE),accounts,registry:channels,identityOf:identityFor,
+-  commitDungeonKill:commitBridgeDungeonKill,phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
++  bossDirectory:resolve(dataDir,'channel-worlds'),commitDungeonKill:commitBridgeDungeonKill,phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();process.exit(0);});
+ }
+ function atService(a,s,pose,id,role){
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -5,8 +5,8 @@
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+ export const fail=reason=>({ok:false,reason});
+-async function worldProcess(fixture){
+- const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture],{
++async function worldProcess(fixture,bossFile){
++ const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+   serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1'}
+  });
+  let serial=0,dead=false,exited=false;
+@@ -47,12 +47,12 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{},commitDungeonKill}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{},commitDungeonKill,bossDirectory}){
+  if(process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map();
+  let pumping=false,closed=false;
+- try{for(const ch of gate.status().channels)if(ch.enabled)workers.set(ch.id,await worldProcess(fixture));}
++ try{for(const ch of gate.status().channels)if(ch.enabled)workers.set(ch.id,await worldProcess(fixture,bossDirectory?resolve(bossDirectory,ch.id,'world-boss-respawns-v1.json'):undefined));}
+  catch(error){await Promise.all([...workers.values()].map(w=>w.stop()));throw error;}
+ 
+  function context(session){
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -3,8 +3,8 @@
+ if(process.env.AURALIS_HANDOFF_LAB!=='1'||!process.send) throw Error('This child requires isolated lab IPC');
+ const root=pathToFileURL(resolve(process.argv[2])+'/');
+ const load=f=>import(new URL(f,root));
+-const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS},{fieldPlayerArea}]=await Promise.all([
+- load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),
++const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS},{fieldPlayerArea},{createSharedMonsters}]=await Promise.all([
++ load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),load('server/sharedMonsters.mjs'),
+ ]);
+ const actors=new Map(), byIdentity=new Map(), arrivals=new Map();
+ const world=createPresence({authority:true});
+@@ -17,6 +17,7 @@
+  entries.push({actor:actor.key,epoch:actor.epoch,receipt:r});
+ }
+ const field=createFieldCombat({
++ monsters:createSharedMonsters({worldBossFile:process.argv[3]||undefined}),
+  enableAbilities:true,authoredBasics:true,
+  events:{
+   receipt(p,r){const a=byIdentity.get(p.account);if(a&&(r.damage>0||r.deltaHp<0))a.lastDamage=Date.now();append(a,r);},
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {mkdtemp,rm} from 'node:fs/promises';
++import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir} from 'node:os';
+@@ -17,8 +17,10 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false}={}){
+- const data=await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState}={}){
++ const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
++ if(!fixtureState?.data){
++  if(fixtureState)fixtureState.data=data;
+  const acc=createAccounts({dataDir:data});
+  for(const name of ids){
+   const login={email:name.toLowerCase()+'@example.com',password:PASSWORD};
+@@ -26,10 +28,13 @@
+   const {token}=await acc.login(login),a=acc.authenticate(token);
+   acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
+   const point=Array.isArray(location)?location[ids.indexOf(name)]:location;
+-  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:500},region:point.region??'forest',x:point.x,y:point.y})});
++  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:point.strength??500},region:point.region??'forest',x:point.x,y:point.y})});
++ }
+  }
+  const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+- t.after(async()=>{if(server.exitCode===null&&server.signalCode===null){server.kill();await once(server,'exit');}await rm(data,{recursive:true,force:true});});
++ const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
++ if(fixtureState)fixtureState.stop=stop;
++ t.after(async()=>{await stop();if(!fixtureState||fixtureState.stop===stop)await rm(data,{recursive:true,force:true});});
+  return await new Promise((ok,bad)=>{let buf='';server.stdout.on('data',d=>{buf+=d;const url=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url)ok(url)});server.once('exit',c=>bad(Error('test process exit '+c)));});
+ }
+ async function authenticate(url,name,location=spot){
+@@ -481,3 +486,61 @@
+  a.arrive(result.destination);b.arrive(peer.destination);
+  assert.ok((await a.presence()).self);assert.equal((await b.presence()).players.length,1);
+ });
++
++test('native boss death is channel scoped and its version-1 deadline survives process relaunch', {timeout:40000},async t=>{
++ const where={region:'forest',x:8419,y:9980,strength:5000},fixtureState={};
++ const boss='forest-world-5';
++ const bossFrame=frame=>{
++  const m=frame.field?.find(v=>(v.id??v[0])===boss);
++  assert.ok(m,JSON.stringify({position:frame.position,status:frame.status,field:frame.field?.length}));
++  return {x:m.x??m[1],y:m.y??m[2],hp:m.hp??m[3],life:m.life??m[5]};
++ };
++ let url=await boot(t,2,where,{fixtureState});
++ let [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-2')).ok);
++ let frame=await a.presence(),m=bossFrame(frame);
++ const other=bossFrame(await b.presence());
++ assert.ok(m.hp>0);
++ for(let i=0;i<30&&m.hp>0;i++){
++  frame=await a.presence({id:1+i,target:boss,life:m.life,facing:0},undefined,m);
++  await delay(350);
++  frame=await a.presence(null,undefined,m);m=bossFrame(frame);
++ }
++ assert.equal(m.hp,0,JSON.stringify({m,combat:frame.combat}));
++ assert.deepEqual(bossFrame(await b.presence()),other);
++ const readBoss=ch=>readFile(join(fixtureState.data,'channel-worlds',ch,'world-boss-respawns-v1.json'),'utf8');
++ const before=JSON.parse(await readBoss('CH-1'));
++ assert.equal(before.version,1);
++ assert.equal(before.records.length,1);
++ assert.equal(before.records[0].key,'forest:'+boss);
++ assert.equal(before.records[0].killedLife,m.life);
++ assert.ok(before.records[0].deadline>Date.now());
++ await assert.rejects(readBoss('CH-2'),{code:'ENOENT'});
++ await assert.rejects(readBoss('CH-4'),{code:'ENOENT'});
++ await fixtureState.stop();
++ url=await boot(t,2,where,{fixtureState});
++ [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-2')).ok);
++ const reloaded=bossFrame(await a.presence());
++ assert.equal(reloaded.hp,0);
++ assert.equal(reloaded.life,m.life);
++ assert.deepEqual(JSON.parse(await readBoss('CH-1')),before);
++ assert.deepEqual(bossFrame(await b.presence()),other);
++ await fixtureState.stop();
++ // Only the synthetic fixture's recorded deadline is aged; the authored timer
++ // and server clock stay unchanged.
++ const expired=structuredClone(before);
++ expired.records[0].deadline=Date.now()-1;
++ await writeFile(join(fixtureState.data,'channel-worlds','CH-1','world-boss-respawns-v1.json'),JSON.stringify(expired));
++ url=await boot(t,2,where,{fixtureState});
++ a=await authenticate(url,ids[0],where);
++ assert.ok((await a.choose('CH-1')).ok);
++ const revived=bossFrame(await a.presence());
++ assert.equal(revived.life,m.life+1);
++ assert.equal(revived.hp,other.hp);
++ const stale=await a.presence({id:1,target:boss,life:m.life,facing:0});
++ assert.equal(stale.combat?.ok,false);
++ assert.equal(bossFrame(await a.presence()).hp,other.hp);
++});
