@@ -1,0 +1,481 @@
+--- /dev/null
++++ b/game/css/channel-picker.css
+@@ -0,0 +1,42 @@
++.channel-picker{
++ box-sizing:border-box; color:#f3e5c4; width:min(680px, calc(100vw - 20px)); max-width:none;
++ max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); padding:0;
++ background:linear-gradient(165deg,#31271b,#221a13); border:1px solid #aa8150; border-radius:12px;
++ box-shadow:0 12px 45px #000b;font-family:inherit;text-align:start;
++}
++.channel-picker::backdrop{background:#070705b8;}
++.channel-picker-panel{padding:14px;display:grid;gap:8px;}
++.channel-picker-title,.channel-picker-total,.channel-picker-message{margin:0;}
++.channel-picker-title{font:700 clamp(17px,4vw,25px)/1.18 Georgia,serif;color:#f1d594;}
++.channel-picker-total,.channel-picker-message{font-size:.875rem;line-height:1.2;color:#dec69d;}
++.channel-picker-message{min-height:1.1em;}
++.channel-picker-list{list-style:none;padding:0;margin:0;display:grid;gap:5px;}
++.channel-picker-row{--load:#82b983;display:grid;grid-template-columns:4.15em minmax(0,1.3fr) minmax(0,1fr) clamp(30px,12vw,112px) minmax(64px,auto);align-items:center;gap:8px;border:1px solid #71563c;border-radius:7px;padding:4px 7px;background:#1e1a15;font-size:clamp(11px,2.4vw,15px);}
++.channel-picker-row[data-status=medium]{--load:#e8c86d;}
++.channel-picker-row[data-status=high]{--load:#f4a05f;}
++.channel-picker-row[data-status=full]{--load:#f38880;}
++.channel-picker-row[data-status=disabled],.channel-picker-row[data-status=maintenance],.channel-picker-row[data-status=unknown]{--load:#b7afa2;}
++.channel-picker-status{color:var(--load);font-weight:600;overflow-wrap:anywhere;}
++.channel-picker-count{font-variant-numeric:tabular-nums;white-space:nowrap;color:#f2dfb6;}
++.channel-picker-meter{height:7px;border-radius:7px;background:#5c4938;border:1px solid #735b41;overflow:hidden;}
++.channel-picker-meter i{display:block;height:100%;background:var(--load);}
++.channel-picker-join,.channel-picker-back{border:1px solid #aa8150;border-radius:6px;min-height:36px;color:#fff0c8;background:linear-gradient(#62492e,#3b291a);padding:4px 9px;font:inherit;cursor:pointer;}
++.channel-picker-back{justify-self:end;}
++.channel-picker-join:disabled,.channel-picker-back:disabled{opacity:.54;cursor:default;}
++.channel-picker button:focus-visible{outline:2px solid #ffd78b;outline-offset:2px;}
++@media (max-width:500px){
++ .channel-picker-row{grid-template-columns:3.55em minmax(0,1fr) auto minmax(55px,auto);gap:5px;}
++ .channel-picker-meter{grid-column:2/4;grid-row:2;height:5px;}
++ .channel-picker-join{grid-column:4;grid-row:1/3;}
++}
++@media (max-height:420px) and (orientation:landscape){
++ .channel-picker-panel{padding:7px;gap:5px;}
++ .channel-picker-list{gap:3px;}
++ .channel-picker-row{padding-block:2px;}
++ .channel-picker-join,.channel-picker-back{min-height:32px;}
++}
++.channel-admin-list{display:grid;gap:.5rem;}
++.channel-admin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .7rem;padding:.45rem;border:1px solid #71563c;border-radius:6px;overflow-wrap:anywhere;}
++.channel-admin-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;}
++.channel-admin-actions label{display:flex;align-items:center;gap:.35rem;}
++.channel-admin-actions input{box-sizing:border-box;max-width:5rem;}
+--- a/game/index.html
++++ b/game/index.html
+@@ -1,3 +1,4 @@
+ <!doctype html>
+-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#142b20"><link rel="manifest" href="./auralis-app.json"><title>Auralis — MMORPG</title><link rel="stylesheet" href="./css/game.css"><link rel="stylesheet" href="./css/menu.css"><link rel="stylesheet" href="./css/inventory.css"><link rel="stylesheet" href="./css/character.css?rev=perfpartner1v1"><link rel="stylesheet" href="./css/skills.css"><link rel="stylesheet" href="./css/npc.css"><link rel="stylesheet" href="./css/storage.css"><link rel="stylesheet" href="./css/save.css"><link rel="stylesheet" href="./css/dungeon.css"><link rel="stylesheet" href="./css/world.css"><link rel="stylesheet" href="./css/target.css"><link rel="stylesheet" href="./css/mobile-panels.css"><link rel="stylesheet" href="./css/hud-compact.css"><link rel="stylesheet" href="./css/pause.css"><link rel="stylesheet" href="./css/medieval-theme.css"><link rel="stylesheet" href="./css/loot.css"><link rel="stylesheet" href="./css/ui-scale.css"><link rel="stylesheet" href="./css/region-map.css"><link rel="stylesheet" href="./css/quest-tracker.css"><link rel="stylesheet" href="./css/equipment-panel.css"><link rel="stylesheet" href="./css/world-loading.css"><link rel="stylesheet" href="./css/game-chat.css"><link rel="stylesheet" href="./css/online-alpha.css"><link rel="stylesheet" href="./css/player-exchange.css?rev=tradebag2"><link rel="stylesheet" href="./css/pvp.css"><link rel="stylesheet" href="./css/market.css?rev=receipts1"><link rel="stylesheet" href="./css/mail.css"><link rel="stylesheet" href="./css/party.css"><link rel="stylesheet" href="./css/guild.css"><link rel="stylesheet" href="./css/guild-warehouse.css?rev=perfpartner1v1"></head>
++<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#142b20"><link rel="manifest" href="./auralis-app.json"><title>Auralis — MMORPG</title><link rel="stylesheet" href="./css/game.css"><link rel="stylesheet" href="./css/menu.css"><link rel="stylesheet" href="./css/inventory.css"><link rel="stylesheet" href="./css/character.css?rev=perfpartner1v1"><link rel="stylesheet" href="./css/skills.css"><link rel="stylesheet" href="./css/npc.css"><link rel="stylesheet" href="./css/storage.css"><link rel="stylesheet" href="./css/save.css"><link rel="stylesheet" href="./css/dungeon.css"><link rel="stylesheet" href="./css/world.css"><link rel="stylesheet" href="./css/target.css"><link rel="stylesheet" href="./css/mobile-panels.css"><link rel="stylesheet" href="./css/hud-compact.css"><link rel="stylesheet" href="./css/pause.css"><link rel="stylesheet" href="./css/medieval-theme.css"><link rel="stylesheet" href="./css/loot.css"><link rel="stylesheet" href="./css/ui-scale.css"><link rel="stylesheet" href="./css/region-map.css"><link rel="stylesheet" href="./css/quest-tracker.css"><link rel="stylesheet" href="./css/equipment-panel.css"><link rel="stylesheet" href="./css/world-loading.css"><link rel="stylesheet" href="./css/game-chat.css"><link rel="stylesheet" href="./css/online-alpha.css"><link rel="stylesheet" href="./css/player-exchange.css?rev=tradebag2"><link rel="stylesheet" href="./css/pvp.css"><link rel="stylesheet" href="./css/market.css?rev=receipts1"><link rel="stylesheet" href="./css/mail.css"><link rel="stylesheet" href="./css/party.css"><link rel="stylesheet" href="./css/guild.css"><link rel="stylesheet" href="./css/guild-warehouse.css?rev=perfpartner1v1"><link rel="stylesheet" href="./css/channel-picker.css">
++</head>
+ <body class="menu-open"><div id="game"></div><div id="menu"></div><nav class="rpg-toolbar" aria-label="Игровые разделы"><button id="character-btn" aria-label="Характеристики персонажа"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="12" r="7" fill="#e4c68a"/><path d="M6 36v-6q14-18 28 0v6z" fill="#b6a574" stroke="#f3dda5" stroke-width="2"/></svg></button><button id="inventory-btn" aria-label="Инвентарь"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 14V9a10 10 0 0 1 20 0v5M11 19h26l3 22H8z" fill="#88623a" stroke="#e1c18b" stroke-width="2.8" stroke-linejoin="round"/><path d="M15 20v18m18-18v18M18 27h12v10H18z" fill="#63452e" stroke="#d9b47c" stroke-width="2"/><path d="M19 9a5 5 0 0 1 10 0v5" fill="none" stroke="#c8a476" stroke-width="3"/></svg></button><button id="skills-btn" aria-label="Дерево навыков"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l7 11 10 6-10 6-7 11-7-11L3 20l10-6z" fill="#96774b" stroke="#e6c680" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="#f2dfaa"/></svg></button></nav><section id="character-panel" hidden></section><section id="skills-panel" hidden></section><section id="inventory-panel" hidden></section><button id="pause-btn" aria-label="Меню"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 10h26M7 20h26M7 30h26" stroke="#f2dfb1" stroke-width="3" stroke-linecap="round"/></svg></button><button id="pvp-btn" type="button" aria-pressed="false" hidden>PvP</button><div id="map-caption"><span id="coords"></span><span id="status"></span></div><div id="hud"><strong id="hero-level"></strong><div class="hud-brand-row"><span id="pvp-rating"></span></div><div id="combat-hud-strip"><div class="combat-resource-row"><div id="health" class="resource-bar"><span id="hpbar"></span><b id="hptext" class="bar-text"></b></div><div id="mana" class="resource-bar"><span id="mpbar"></span><b id="mptext" class="bar-text"></b></div></div></div></div><div id="experience" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="xpbar"></span><b id="xptext" hidden></b></div><div id="joy" aria-label="Джойстик"><div id="nub"></div></div><div id="actions"><div id="skills"><button class="skill" disabled>1</button><button class="skill" disabled>2</button><button class="skill" disabled>3</button><button class="skill" disabled>4</button></div><button id="cycle-target" type="button" aria-label="Сменить цель" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 5H6v7m13-7h7v7M6 20v7h7m13-7v7h-7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="16" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="attack" aria-label="Атака"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 5l42 43-6 6L5 12zM52 5L10 48l6 6 43-42z" fill="#cbd6d5" stroke="#f6e8b6" stroke-width="2"/><path d="M38 50l12-12M14 38l12 12M48 52l8 8M16 52l-8 8" stroke="#e0bd6c" stroke-width="6"/></svg></button></div><div id="rotate-hint" hidden><div>↻</div>Поверни телефон горизонтально</div><div id="notice" role="status"></div><div id="error" hidden></div><script src="./assets/vendor/phaser-3.90.0.min.js"></script><script type="module" src="./js/onlineAlpha.js?rev=perfpartner1v1"></script></body></html>
+\ No newline at end of file
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {createChannelPicker} from './ui/ChannelPicker.js';
+ import {unpackFieldTuples} from './fieldTupleWire.js';
+ import {AdminObserver} from './ui/AdminObserver.js';
+ import {withAdminMfa} from './ui/AdminMfaDialog.js?rev=pin2';
+@@ -35,12 +36,13 @@
+ let onlineBackground=null,bugCapture=null;
+ const seenAdminMail=new Set();
+ const raw=new Map(),dirty=new Map(),tries=new Map(),lootJobs=new Map();let fieldVersions=null,nextWrite=0,fieldConflict=false,authority=false,actionsEnabled=false,instancesEnabled=false,travelWork=null,pendingTravelSlot=null;let saveWork=null,account='',saveText='',worldText='';
++let channelBinding=null,channelsEnabled=false,channelDialog=null;
+ let current=null,busy=false,leavingWorld=false,antiCheatClosed=false,counter=0,scheduledPresence=null,lastPresenceAt=-Infinity,presenceUrgentPending=false;
+ const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
+ const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
+ async function request(path,method='GET',payload){
+  let r,j;const tracing=path==='world/presence';
+- try{r=await fetch('/api/'+path,{method,...(path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/presence','world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{})},body:payload===undefined?undefined:JSON.stringify(payload)});
++ try{r=await fetch('/api/'+path,{method,...(path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/presence','world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
+   j=await r.json();
+  }catch(e){
+    if(tracing)incident.note(incidentCause({error:r?'invalidJson':e?.name,status:r?.status}));
+@@ -629,6 +631,49 @@
+ // A paused online world still receives damage. A character switch must
+ // settle in-flight presence, persist the last live position, then stop
+ // incoming attacks on the old slot before collecting its final receipts.
++function saveChannel(b){
++ channelBinding=b;
++ try{if(b)sessionStorage.setItem('auralisChannelLab',JSON.stringify(b));else sessionStorage.removeItem('auralisChannelLab');}catch{}
++}
++async function pickChannel(slot,locale,scene=null){
++ if(channelDialog||!channelsEnabled)return false;
++ const picker=channelDialog=createChannelPicker({
++  language:locale,
++  load:async({signal})=>{
++   const r=await fetch('/api/channels',{cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
++   if(!r.ok)throw Error('channelsUnavailable');
++   return r.json();
++  },
++  join:async id=>{
++   const previous=channelBinding;
++   if(scene&&(leavingWorld||fieldConflict||current?.scene!==scene))return {ok:false,reason:'busy'};
++   if(scene){leavingWorld=true;clearTimeout(scheduledPresence);}
++   try{
++    if(scene){
++     const until=performance.now()+8000;
++     while(busy||travelWork){if(performance.now()>=until)return {ok:false,reason:'busy'};await new Promise(r=>setTimeout(r,25));}
++     if(!scene.save()||!await flush())return {ok:false,reason:'busy'};
++    }
++    const selected=await api('channels/select','POST',{slot,channel:id,epoch:previous?.token,visit:scene?current?.id:null});
++    if(!selected.binding||!selected.character)throw Error('missingChannelState');
++    saveChannel(selected.binding);
++    if(fieldVersions)fieldVersions[slot-1]=selected.revision;
++    raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
++    if(scene){
++     onlineBackground?.clear();detach();diagnostics.nearby=0;worldText='';label();
++     const app=window.Auralis;
++     app.pauseInterface.resume();
++     // Stop the old world synchronously so no old-map poll can carry a new token.
++     app.game.scene.stop('world');
++     await app.menu.onPlay();
++    }
++    return {ok:true};
++   }finally{if(scene){leavingWorld=false;nextPresence(true);}}
++  },
++ });
++ try{return Boolean(await picker.open({currentId:scene?channelBinding?.channel:null}));}
++ finally{picker.destroy();channelDialog=null;}
++}
+ async function exitOnlineWorld(scene,finish){
+  if(leavingWorld||fieldConflict)return false;
+  leavingWorld=true;clearTimeout(scheduledPresence);
+@@ -655,6 +700,7 @@
+    dirty.set(key,last);
+    if(!await flush())return false;
+   }
++  if(channelsEnabled){await api('channels/release','POST');saveChannel(null);}
+   finish();return true;
+  }catch(error){
+   if(error?.reason==='combat'){
+@@ -686,6 +732,7 @@
+   onMode:active=>{hud.hidden=!active;if(result.admin===true)window.AuralisOperator=active;if(!active&&current){current.adminGod=false;current.adminInvisible=false;current.observer?.receive(null);current.observer?.setInvisible(false);}current?.scene?.gameChat?.renderLabels();current?.scene?.gameChat?.refreshTranslation();}
+  });
+  const openAdmin=()=>openOwnerPanel(api,{
++  manageChannels:result.channelsEnabled===true&&result.channelAdmin===true,locale:window.Auralis?.menu?.lang??'ru',
+   selfGrant:dialog=>{
+    const v=current;
+    const active=()=>dialog.open&&current===v&&support.active()&&window.AuralisOperator===true;
+@@ -723,6 +770,12 @@
+  hud.onclick=()=>{if(support.active())openAdmin()};
+  window.AuralisSupport=support;
+  account=result.username;window.AuralisOperator=result.admin!==true&&result.operator===true;fieldVersions=result.fieldVersions??null;authority=result.authority===true;actionsEnabled=result.actions===true;instancesEnabled=result.instances===true;window.AuralisPrivateInstances=instancesEnabled;if(actionsEnabled)window.AuralisAccountStorage=result.storage??[];installStorage(result.slots);window.AuralisOnline=true;window.AuralisAuthorityTravel=authority?performTravel:null;window.AuralisCharacterAction=actionsEnabled?performCharacterAction:null;
++ channelsEnabled=result.channelsEnabled===true;
++ if(channelsEnabled){
++  try{const x=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null');if(x?.slot===resumeSlot&&typeof x.token==='string')channelBinding=x;}catch{}
++  window.AuralisChooseChannel=(slot,language)=>pickChannel(slot,language);
++  window.AuralisSwitchChannel=(scene,language)=>pickChannel(Number(scene?.saveSlot),language,scene);
++ }
+  window.AuralisExitWorld=exitOnlineWorld;
+  window.AuralisCreateCharacter=async(slot,hero)=>{
+   if((saveWork||dirty.size||tries.size)&&!await flush())throw new Error('Дождись сохранения и попробуй снова.');
+@@ -772,7 +825,12 @@
+     try{sessionStorage.setItem('auralisDisconnect','backgroundTimeout');}catch{}
+    void api('logout','POST').catch(()=>{}).finally(()=>window.location.reload());}
+  });
+- if(resumeSlot!==null){const app=window.Auralis;app.Save.setSlot(resumeSlot);app.menu.hide();await app.menu.onPlay();}
++ if(resumeSlot!==null){
++  const app=window.Auralis;
++  if(!channelsEnabled||(channelBinding&&(await api('channels/current').catch(()=>null))?.binding?.token===channelBinding.token)){
++   app.Save.setSlot(resumeSlot);app.menu.hide();await app.menu.onPlay();
++  }else{saveChannel(null);app.menu.show('slots');}
++ }
+  nextPresence(true);setInterval(()=>{if(!leavingWorld&&(dirty.size||tries.size))void flush()},2500);
+ }
+ createOnlineEntry({api,onEnter:start,resumeRecord});
+--- /dev/null
++++ b/game/js/ui/ChannelAdminPanel.js
+@@ -0,0 +1,61 @@
++const messages={
++ ru:{title:'Каналы',online:'Общий онлайн',limit:'Лимит',save:'Сохранить',open:'Открыть',pause:'На обслуживание',drain:'Закрыть после выхода',finish:'Завершить закрытие',resume:'Вернуть в работу',busy:'Дождись выхода игроков и завершения операций.',failure:'Настройка не применена.',loading:'Обновление…',lab:'Тест: общая серверная нагрузка, без метрик по процессам.'},
++ en:{title:'Channels',online:'Total online',limit:'Capacity',save:'Save',open:'Enable',pause:'Maintenance',drain:'Drain and close',finish:'Finish closing',resume:'Resume',busy:'Wait for players and pending operations to leave.',failure:'The setting was not applied.',loading:'Refreshing…',lab:'Test mode: backend load is shared, no per-process metrics.'},
++ es:{title:'Canales',online:'Total en línea',limit:'Capacidad',save:'Guardar',open:'Activar',pause:'Mantenimiento',drain:'Vaciar y cerrar',finish:'Terminar cierre',resume:'Reanudar',busy:'Espera a que salgan los jugadores y terminen las operaciones.',failure:'No se aplicó el cambio.',loading:'Actualizando…',lab:'Modo de prueba: carga compartida, sin métricas por proceso.'}
++};
++const statuses={
++ ru:{free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Закрыт',maintenance:'Обслуживание'},
++ en:{free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Closed',maintenance:'Maintenance'},
++ es:{free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Cerrado',maintenance:'Mantenimiento'}
++};
++export const adminChannelTitle=locale=>(messages[locale]??messages.ru).title;
++const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
++const button=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
++export function mountChannelAdmin(body,api,{locale='ru',alive=()=>body.isConnected}={}){
++ const copy=messages[locale]??messages.ru,labels=statuses[locale]??statuses.ru;
++ const root=el('section',null,'channel-admin'),heading=el('h3',copy.title),totals=el('p',copy.loading),list=el('div',null,'channel-admin-list'),feedback=el('p');
++ feedback.setAttribute('role','status');
++ root.append(heading,totals,list,feedback);body.append(root);
++ let mutating=false,disposed=false,timer=null;
++ const active=()=>!disposed&&root.isConnected&&alive();
++ const render=data=>{
++  const focused=root.contains(document.activeElement)?document.activeElement?.dataset.limitFor:null;
++  totals.textContent=copy.online+': '+data.online+(data.lab?' · '+copy.lab:'');
++  if(focused)return;
++  list.replaceChildren();
++  for(const row of data.channels){
++   const article=el('article',null,'channel-admin-row'),name=el('strong',row.id+' · '+(labels[row.status]??row.status)),online=el('span',row.online+' / '+row.capacity);
++   const actions=el('div',null,'channel-admin-actions'),label=el('label',copy.limit);
++   const limit=el('input');limit.type='number';limit.min='1';limit.step='1';limit.value=String(row.capacity);limit.max=String(row.validatedCapacity??row.capacity);limit.dataset.limitFor=row.id;
++   label.append(limit);
++   const change=async payload=>{
++    if(mutating||!active())return;
++    mutating=true;feedback.textContent='';
++    for(const node of list.querySelectorAll('button,input'))node.disabled=true;
++    try{const next=await api('admin/channels','POST',{channel:row.id,...payload});if(!next.ok)throw Object.assign(Error('rejected'),{reason:next.reason});if(active())render(next);}
++    catch(err){if(active())feedback.textContent=err.reason==='busy'||err.reason==='occupied'?copy.busy:copy.failure;}
++    finally{mutating=false;void refresh();}
++   };
++   actions.append(label,button(copy.save,()=>{
++    if(!limit.checkValidity()||!Number.isSafeInteger(limit.valueAsNumber))return;
++    void change({changes:{capacity:limit.valueAsNumber}});
++   }));
++   if(!row.enabled)actions.append(button(copy.open,()=>change({changes:{enabled:true,maintenance:false}})));
++   else if(row.draining)actions.append(button(copy.finish,()=>change({action:'finishDrain'})),button(copy.resume,()=>change({action:'cancelDrain'})));
++   else{
++    actions.append(button(row.maintenance?copy.resume:copy.pause,()=>change({action:row.maintenance?'cancelMaintenance':'maintenance'})));
++    actions.append(button(copy.drain,()=>change({action:'drain'})));
++   }
++   article.append(name,online,actions);list.append(article);
++  }
++ };
++ async function refresh(){
++  clearTimeout(timer);
++  if(!active()||mutating)return;
++  try{const data=await api('admin/channels');if(active())render(data);}
++  catch{if(active()){list.replaceChildren();totals.textContent=copy.failure;}}
++  finally{if(active())timer=setTimeout(refresh,2500);}
++ }
++ void refresh();
++ return ()=>{disposed=true;clearTimeout(timer);root.remove();};
++}
+--- /dev/null
++++ b/game/js/ui/ChannelPicker.js
+@@ -0,0 +1,135 @@
++const COPY={
++ ru:{title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
++ en:{title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
++ es:{title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
++};
++const natural=n=>Number.isSafeInteger(n)&&n>=0;
++const channelId=s=>typeof s==='string'&&/^CH-[1-9]\d{0,7}$/.test(s);
++const allowedStatus=new Set(['free','medium','high']);
++const byError={full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
++export function channelStatus(row){
++ if(row?.enabled!==true)return 'disabled';
++ if(row?.maintenance===true)return 'maintenance';
++ if(!natural(row.online)||!natural(row.capacity)||row.capacity===0)return 'unknown';
++ if(row.full===true||row.online>=row.capacity)return 'full';
++ if(row.online*100>=row.capacity*80)return 'high';
++ if(row.online*100>=row.capacity*50)return 'medium';
++ return 'free';
++}
++function parse(result){
++ if(!result||!Array.isArray(result.channels)||!natural(result.online))throw Error('Invalid channel status response');
++ const seen=new Set(),rows=[];
++ for(const raw of result.channels){
++  if(!channelId(raw?.id)||seen.has(raw.id))continue;
++  seen.add(raw.id);const status=channelStatus(raw);
++  const known=natural(raw.online)&&natural(raw.capacity)&&raw.capacity>0;
++  rows.push({id:raw.id,status,online:natural(raw.online)?raw.online:null,capacity:known?raw.capacity:null,pct:known?Math.min(100,Math.floor(raw.online*100/raw.capacity)):null});
++ }
++ if(!rows.length)throw Error('Missing channel status');
++ return {rows,online:result.online};
++}
++let sequence=0;
++function element(tag,cls,msg){
++ const el=document.createElement(tag);if(cls)el.className=cls;if(msg!==undefined)el.textContent=msg;return el;
++}
++export function createChannelPicker({language='ru',load,join,refreshMs=2500}={}){
++ if(typeof load!=='function'||typeof join!=='function')throw TypeError('ChannelPicker requires load and join');
++ let state=null,disposed=false,counter=0;
++ const period=Number.isFinite(refreshMs)?Math.max(500,Math.min(30000,refreshMs)):2500;
++ const id=++sequence, dialog=element('dialog','channel-picker');
++ dialog.setAttribute('aria-labelledby','channel-picker-title-'+id);
++ const panel=element('section','channel-picker-panel');
++ const heading=element('h2','channel-picker-title');heading.id='channel-picker-title-'+id;
++ const totals=element('p','channel-picker-total'), rows=element('ul','channel-picker-list');
++ const message=element('p','channel-picker-message');message.setAttribute('role','status');
++ const back=element('button','channel-picker-back');back.type='button';
++ panel.append(heading,totals,rows,message,back);dialog.append(panel);
++ let shownRows=new Map();
++ function t(k){return (COPY[typeof language==='function'?language():language]??COPY.ru)[k];}
++ function setMessage(s,k){const value=t(k);if(state===s&&message.textContent!==value)message.textContent=value;}
++ function finish(s,value){
++  if(state!==s)return;state=null;clearTimeout(s.timer);s.controller.abort();
++  if(dialog.open)dialog.close();dialog.remove();shownRows=new Map();rows.replaceChildren();
++  if(s.restoreFocus?.isConnected)s.restoreFocus.focus({preventScroll:true});
++  s.resolve(value);
++ }
++ function close(){if(state&&!state.busy)finish(state,null);}
++ function rowNode(){
++  const item=element('li','channel-picker-row');
++  const label=element('strong','channel-picker-label'),status=element('span','channel-picker-status');
++  const count=element('span','channel-picker-count');
++  const meter=element('span','channel-picker-meter');meter.setAttribute('aria-hidden','true');
++  const bar=element('i');meter.append(bar);
++  const button=element('button','channel-picker-join');button.type='button';
++  item.append(label,status,count,meter,button);
++  return {item,label,status,count,button,bar,meter};
++ }
++ function render(s){
++  if(state!==s)return;
++  heading.textContent=t('title');back.textContent=t('back');back.disabled=s.busy;
++  totals.textContent=t('online')+': '+(s.data?s.data.online:'—');
++  const present=new Set();
++  for(const [index,row] of (s.data?.rows??[]).entries()){
++   const key=row.id;present.add(key);
++   let els=shownRows.get(key);
++   if(!els){
++    els=rowNode();shownRows.set(key,els);
++    els.button.addEventListener('click',()=>void select(s,key));
++   }
++   if(rows.children[index]!==els.item)rows.insertBefore(els.item,rows.children[index]??null);
++   els.item.dataset.status=row.status;
++   els.label.textContent=key;
++   els.status.textContent=t(row.status)+(s.currentId===key?' · '+t('active'):'');
++   const amount=row.online===null?'—':row.online,limit=row.capacity??'—';
++   els.count.textContent=amount+' / '+limit+' · '+(row.pct===null?'—':row.pct+'%');
++   els.bar.style.width=(row.pct??0)+'%';
++   els.button.textContent=t('choose');els.button.setAttribute('aria-label',t('choose')+' '+key);
++   els.button.disabled=s.stale||s.busy||!allowedStatus.has(row.status)||s.currentId===key;
++  }
++  for(const [key,els] of shownRows){if(!present.has(key)){els.item.remove();shownRows.delete(key);}}
++  const status=s.busy?'entering':s.feedback??(s.stale?(s.loading?'loading':'stale'):'hint');
++  setMessage(s,status);
++ }
++ async function refresh(s){
++  if(state!==s||s.loading)return;
++  clearTimeout(s.timer);s.loading=true;if(!s.data)render(s);
++  try{
++   const next=parse(await load({signal:s.controller.signal}));
++   if(state!==s)return;
++   s.data=next;s.stale=false;
++  }catch{if(state!==s)return;s.stale=true;}
++  finally{
++   if(state===s){s.loading=false;render(s);s.timer=setTimeout(()=>void refresh(s),period);}
++  }
++ }
++ async function select(s,key){
++  const row=s.data?.rows.find(x=>x.id===key);
++  if(state!==s||s.busy||s.stale||key===s.currentId||!allowedStatus.has(row?.status))return;
++  s.busy=true;s.feedback=null;render(s);
++  try{
++   const result=await join(key);
++   if(result?.ok===false)throw Object.assign(new Error('Join declined'),{reason:result.reason??result.code});
++   finish(s,key);
++  }catch(error){
++   if(state!==s)return;
++   const code=error?.reason??error?.code;
++   s.feedback=Object.hasOwn(byError,code)?byError[code]:'failed';
++   s.busy=false;render(s);void refresh(s);
++  }
++ }
++ function open({currentId=null,parent=document.fullscreenElement||document.body}={}){
++  if(disposed)throw Error('Disposed channel picker');
++  if(state)return state.promise;
++  let resolve;
++  const promise=new Promise(r=>{resolve=r;});
++  const s={key:++counter,promise,resolve,data:null,currentId,stale:true,loading:false,busy:false,timer:null,feedback:null,restoreFocus:document.activeElement,controller:new AbortController()};
++  state=s;parent.append(dialog);render(s);
++  try{dialog.showModal();back.focus({preventScroll:true});}
++  catch(error){finish(s,null);throw error;}
++  void refresh(s);return promise;
++ }
++ back.addEventListener('click',close);
++ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
++ dialog.addEventListener('close',()=>{if(state&&!dialog.open)finish(state,null);});
++ return {open,close,refresh:()=>state?refresh(state):Promise.resolve(),destroy(){disposed=true;if(state)finish(state,null);},element:dialog};
++}
+--- a/game/js/ui/Menu.js
++++ b/game/js/ui/Menu.js
+@@ -29,6 +29,14 @@
+   status.textContent=this.fullscreenError?pauseText('fullscreenUnavailable',this.lang):'';
+   status.hidden=!this.fullscreenError;
+  }
++ async enterSlot(slot){
++  if(this.enteringSlot)return;
++  this.enteringSlot=true;
++  try{
++   if(globalThis.AuralisChooseChannel&&!await globalThis.AuralisChooseChannel(slot,this.lang)){this.show('slots');return;}
++   Save.setSlot(slot);this.hide();await this.onPlay();
++  }finally{this.enteringSlot=false;}
++ }
+  render(){this.keyboard?.destroy();this.keyboard=null;applyShellLocale(this.lang);document.documentElement.lang=this.lang;const root=this.root;root.dataset.page=this.page;root.dataset.fromPause=String(this.settingsReturn==='pause');root.replaceChildren();const panel=this.element('section',undefined,'menu-panel');root.append(panel);panel.append(this.element('h1','AURALIS'));panel.append(this.element('p',uiText('ФЭНТЕЗИЙНАЯ MMORPG',this.lang),'menu-subtitle'));const row=this.element('div',undefined,'menu-content');panel.append(row);
+  if(this.page==='home'){
+  const title=panel.querySelector('h1');title.replaceChildren();const logo=this.element('img');logo.src='./assets/ui/auralis-logo.webp';logo.alt='AURALIS';logo.width=1302;logo.height=434;logo.fetchPriority='high';title.append(logo);
+@@ -37,7 +45,7 @@
+  }
+  if(this.page==='credits'||this.page==='exit'){const copy=MENU_COPY[this.lang];row.append(this.element('h2',copy[this.page]),this.element('p',copy[this.page+'Body'],'menu-prose'));if(this.page==='credits'){const link=this.element('a','gigiloesp-dot / auralis');link.href='https://github.com/gigiloesp-dot/auralis';link.target='_blank';link.rel='noopener noreferrer';row.append(link);}row.append(this.button(copy.back,()=>this.show('home')));}
+  if(this.page==='settings')renderSettings(this,row);
+- if(this.page==='slots'){row.append(this.element('h2',this.t('choose')));for(const item of Save.list()){const wrap=this.element('div',undefined,'slot-row');const label=item.exists?((item.name||className(item.classId,this.lang)||'Hero')+' · Lv '+item.level):this.t('empty');const portrait=this.portrait(item.classId||'warrior');portrait.setAttribute('aria-hidden','true');wrap.append(portrait);wrap.append(this.element('span',item.slot+'. '+label));wrap.append(this.button(item.exists?this.t('continue'):this.t('create'),()=>{this.slot=item.slot;if(item.exists){Save.setSlot(item.slot);this.hide();this.onPlay();}else this.show('create');},'primary'));if(item.exists)wrap.append(this.button(this.t('remove'),()=>{this.slot=item.slot;this.show('delete')},'danger'));row.append(wrap);}row.append(this.button(this.t('back'),()=>this.show('home')));}
++ if(this.page==='slots'){row.append(this.element('h2',this.t('choose')));for(const item of Save.list()){const wrap=this.element('div',undefined,'slot-row');const label=item.exists?((item.name||className(item.classId,this.lang)||'Hero')+' · Lv '+item.level):this.t('empty');const portrait=this.portrait(item.classId||'warrior');portrait.setAttribute('aria-hidden','true');wrap.append(portrait);wrap.append(this.element('span',item.slot+'. '+label));wrap.append(this.button(item.exists?this.t('continue'):this.t('create'),()=>{this.slot=item.slot;if(item.exists){void this.enterSlot(item.slot).catch(()=>this.show('slots'));}else this.show('create');},'primary'));if(item.exists)wrap.append(this.button(this.t('remove'),()=>{this.slot=item.slot;this.show('delete')},'danger'));row.append(wrap);}row.append(this.button(this.t('back'),()=>this.show('home')));}
+  if(this.page==='create'){row.append(this.element('h2',this.t('class')));const classes=this.element('div',undefined,'class-grid');for(const [id,c] of Object.entries(CLASSES)){const card=this.button('',()=>{this.classId=id;this.render();},'class-card '+(id===this.classId?'selected':''));card.append(this.portrait(id),this.element('strong',className(id,this.lang)));classes.append(card);}row.append(classes);const input=this.element('input');input.placeholder=this.t('name');input.maxLength=16;input.autocomplete='off';input.value=this.draftName;input.oninput=()=>{this.draftName=input.value;};row.append(input);this.keyboard=bindGameKeyboard(input,{host:row,language:()=>this.lang,keyLanguage:'en'});const error=this.element('p',undefined,'menu-error');error.setAttribute('role','status');row.append(error);
+   row.append(this.button(this.t('start'),async()=>{
+    const name=input.value.trim(),slot=this.slot;
+@@ -49,14 +57,17 @@
+     if(globalThis.AuralisCreateCharacter)await globalThis.AuralisCreateCharacter(slot,hero);
+     Save.setSlot(slot);
+     if(!globalThis.AuralisCreateCharacter&&!Save.write(hero))throw new Error(uiText('Не удалось сохранить персонажа',this.lang));
+-    clearGearTestBackup(slot);this.hide();this.onPlay();
++    clearGearTestBackup(slot);await this.enterSlot(slot);
+    }catch(e){error.textContent=e.message||uiText('Не удалось сохранить персонажа',this.lang);}
+    finally{controls.forEach(e=>e.disabled=false);}
+   },'primary'));
+   row.append(this.button(this.t('back'),()=>this.show('slots')));
+  }
+  if(this.page==='delete'){row.append(this.element('h2',this.t('confirm')));const input=this.element('input');input.placeholder='DELETE';input.maxLength=6;row.append(input);this.keyboard=bindGameKeyboard(input,{host:row,language:()=>this.lang,keyLanguage:'en'});const error=this.element('p',undefined,'menu-error');error.setAttribute('role','status');row.append(error);row.append(this.button(this.t('remove'),()=>{if(input.value==='DELETE'){if(Save.delete(this.slot))this.show('slots');else error.textContent=this.t('deleteFailed');}},'danger'));row.append(this.button(this.t('back'),()=>this.show('slots')));}
+- if(this.page==='pause'){row.append(this.element('h2',this.t('pause')));const grid=this.element('div',undefined,'pause-grid');for(const action of PAUSE_ACTIONS){const tile=this.button('',()=>this.pauseAction?.(action));tile.dataset.pauseAction=action;tile.setAttribute('aria-label',pauseText(action,this.lang));tile.innerHTML=pauseIcon(action);tile.append(this.element('span',pauseText(action,this.lang)));grid.append(tile);}row.append(grid);const fullscreenStatus=this.element('p',undefined,'menu-error');fullscreenStatus.dataset.fullscreenStatus='';fullscreenStatus.setAttribute('role','status');row.append(fullscreenStatus);this.updateFullscreen();if(this.pauseError){const error=this.element('p',pauseText('failed',this.lang),'menu-error');error.setAttribute('role','alert');row.append(error);}row.append(this.button(this.t('resume'),()=>this.onPause(false),'primary'));}
++ if(this.page==='pause'){row.append(this.element('h2',this.t('pause')));const grid=this.element('div',undefined,'pause-grid');for(const action of PAUSE_ACTIONS){const tile=this.button('',()=>this.pauseAction?.(action));tile.dataset.pauseAction=action;tile.setAttribute('aria-label',pauseText(action,this.lang));tile.innerHTML=pauseIcon(action);tile.append(this.element('span',pauseText(action,this.lang)));grid.append(tile);}if(globalThis.AuralisSwitchChannel){
++ const label=({ru:'Сменить канал',en:'Switch channel',es:'Cambiar canal'})[this.lang];
++ const b=this.button(label,()=>this.pauseAction?.('channel'));b.dataset.pauseAction='channel';grid.append(b);
++ }row.append(grid);const fullscreenStatus=this.element('p',undefined,'menu-error');fullscreenStatus.dataset.fullscreenStatus='';fullscreenStatus.setAttribute('role','status');row.append(fullscreenStatus);this.updateFullscreen();if(this.pauseError){const error=this.element('p',pauseText('failed',this.lang),'menu-error');error.setAttribute('role','alert');row.append(error);}row.append(this.button(this.t('resume'),()=>this.onPause(false),'primary'));}
+ 
+  }
+ }
+--- a/game/js/ui/OwnerPanel.js
++++ b/game/js/ui/OwnerPanel.js
+@@ -1,3 +1,4 @@
++import {adminChannelTitle,mountChannelAdmin} from './ChannelAdminPanel.js';
+ const captions={moderation:'Модерация',tools:'Мои инструменты',grants:'Выдача наград',reports:'Обращения'};
+ const classes={warrior:'Мечник',archer:'Лучник',mage:'Маг',paladin:'Паладин',assassin:'Ассасин',cannoneer:'Канонир'};
+ const categories={weapon:'Оружие',armor:'Доспехи',accessory:'Аксессуары',supplies:'Расходники и материалы'};
+@@ -34,7 +35,7 @@
+ export function ownerItemLevels(items){
+  return [...new Set(items.map(i=>Number(i.level)).filter(level=>Number.isSafeInteger(level)&&level>0))].sort((a,b)=>a-b);
+ }
+-export function openOwnerPanel(api,{canWhisper,whisper,report,gameplay,selfGrant,follow}={}){
++export function openOwnerPanel(api,{canWhisper,whisper,report,gameplay,selfGrant,follow,manageChannels=false,locale='ru'}={}){
+  if(document.querySelector('[data-owner-panel][open]'))return;
+  const dialog=e('dialog');dialog.dataset.ownerPanel='';
+  const style=e('style',css),header=e('header',null,'owner-head'),title=e('h2','Админка Auralis'),close=btn('Закрыть',()=>dialog.close()),nav=e('nav',null,'owner-tabs');
+@@ -42,8 +43,11 @@
+  const body=e('section',null,'owner-body');body.id='owner-tab-content';body.setAttribute('role','tabpanel');
+  dialog.append(style,header,nav,body);document.body.append(dialog);dialog.showModal();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+- const tabs={},keys=Object.keys(captions);let active=null,epoch=0,refreshSanctions=null;
+- for(const [id,label] of Object.entries(captions)){
++ const sections={...captions,...(manageChannels?{channels:adminChannelTitle(locale)}:{})};
++ const tabs={},keys=Object.keys(sections);let active=null,epoch=0,refreshSanctions=null,unmountChannels=null;
++ if(manageChannels)nav.style.gridTemplateColumns='repeat(5,minmax(0,1fr))';
++ dialog.addEventListener('close',()=>unmountChannels?.(),{once:true});
++ for(const [id,label] of Object.entries(sections)){
+   const b=tabs[id]=btn(label,()=>select(id));b.dataset.ownerTab=id;b.id='owner-tab-'+id;
+   b.setAttribute('role','tab');b.setAttribute('aria-controls',body.id);nav.append(b);
+  }
+@@ -55,10 +59,11 @@
+  function select(id){
+   if(active===id)return;
+   const token=++epoch;
+-  active=id;refreshSanctions=null;
++  unmountChannels?.();unmountChannels=null;active=id;refreshSanctions=null;
+   for(const k of keys){tabs[k].setAttribute('aria-selected',String(k===id));tabs[k].tabIndex=k===id?0:-1;}
+   body.setAttribute('aria-labelledby',tabs[id].id);body.replaceChildren();
+-  if(id==='tools'){
++  if(id==='channels'){unmountChannels=mountChannelAdmin(body,api,{locale,alive:()=>dialog.open&&active==='channels'});}
++  else if(id==='tools'){
+    const box=card('Мои инструменты','Действуют только на твоего персонажа.');body.append(box);
+    if(!gameplay?.(dialog,box))box.append(e('p','Войди персонажем в игровой мир, чтобы включить режим бога или телепортироваться.'));
+    const own=selfGrant?.(dialog);
+--- a/game/js/ui/PauseInterface.js
++++ b/game/js/ui/PauseInterface.js
+@@ -18,7 +18,7 @@
+   };
+   this.observer=new MutationObserver(()=>{if(this.active&&menu.root.hidden&&!this.panelOpened&&!this.scene()?.panelsOpen())this.back();});this.observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+   document.addEventListener('fullscreenchange',()=>{menu.fullscreenError=false;menu.updateFullscreen();});
+-  this.escape=e=>{if(this.exitInFlight||e.key!=='Escape'||!this.active||document.fullscreenElement)return;if(this.panelOpened){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='settings'){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='pause'){e.preventDefault();this.resume();}};document.addEventListener('keydown',this.escape);
++  this.escape=e=>{if(document.querySelector('.channel-picker[open]')||this.exitInFlight||e.key!=='Escape'||!this.active||document.fullscreenElement)return;if(this.panelOpened){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='settings'){e.preventDefault();this.back();}else if(!this.menu.root.hidden&&this.menu.page==='pause'){e.preventDefault();this.resume();}};document.addEventListener('keydown',this.escape);
+  }
+  scene(){return this.game.scene.getScene('world');}
+  openBackup(){if(!this.active)return false;this.menu.hide();this.scene().savePanel.show();return true;}
+@@ -75,7 +75,7 @@
+   }catch{this.menu.fullscreenError=true;}
+   finally{this.fullscreenPending=false;this.menu.updateFullscreen();}
+  }
+- open(action){if(this.exitInFlight||!this.active||!PAUSE_ACTIONS.includes(action))return;if(action==='fullscreen')return this.toggleFullscreen();const s=this.scene();if(action==='main'){this.exit();return;}if(action==='settings'){this.menu.settingsReturn='pause';this.menu.show('settings');return;}
++ open(action){if(action==='channel'&&this.active&&!this.exitInFlight){void globalThis.AuralisSwitchChannel?.(this.scene(),this.menu.lang).catch(()=>{});return;}if(this.exitInFlight||!this.active||!PAUSE_ACTIONS.includes(action))return;if(action==='fullscreen')return this.toggleFullscreen();const s=this.scene();if(action==='main'){this.exit();return;}if(action==='settings'){this.menu.settingsReturn='pause';this.menu.show('settings');return;}
+   this.menu.hide();if(action==='guild'&&s.guildPanel){void s.guildPanel.show();return;}const target={inventory:'inventoryPanel',equipment:'equipmentPanel',skills:'skillsPanel',character:'characterPanel',backups:'savePanel'}[action];if(target){s[target].show();return;}this.showReadOnly(action);
+  }
+  showReadOnly(action){this.panelOpened=true;this.root.replaceChildren();const head=el('header'),close=el('button',this.t('close'));close.type='button';close.onclick=()=>this.back();head.append(el('h2',this.t(action)),close);const body=el('div');body.className='pause-panel-body';this.root.append(head,body);this.root.setAttribute('aria-label',this.t(action));
