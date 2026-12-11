@@ -12,21 +12,32 @@ const sizes=(opts.sizes??[10,20,40,100,200,500,1000]).filter(n=>Number.isInteger
 const duration=Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
 const concurrency=Number(process.env.S11_POOL??64);
 if(![64,128].includes(concurrency)||sizes.some(n=>n>100))throw Error('Pool comparison limited to 100 synthetic users and two predefined capacities');
+const httpPath=process.env.AURALIS_HTTP_PATH_TEST==='1';
 const agent=new http.Agent({keepAlive:true,maxSockets:concurrency,maxFreeSockets:concurrency,timeout:6000});
 function request(c,payload){
- const issued=performance.now(),bytes=payload.body?JSON.stringify(payload.body):null;
+ const issued=performance.now(),issuedWall=httpPath?Date.now():0;let socketAt=issued;
+ const bytes=payload.body?JSON.stringify(payload.body):null;
  if(typeof payload.route!=='string'||!payload.route.startsWith('/api/')) throw Error('Expected local gameplay API');
  return new Promise(resolve=>{
   const q=http.request({hostname:'127.0.0.1',port:opts.port,agent,path:payload.route,method:payload.method??'POST',headers:{...(bytes?{'content-type':'application/json','content-length':Buffer.byteLength(bytes)}:{}),...(c.cookie?{cookie:c.cookie}:{}),...(payload.headers??{})}},res=>{
+   const headersAt=httpPath?performance.now():0,headersWall=httpPath?Date.now():0;
    let chunks=[],rx=0;res.on('data',d=>{rx+=d.length;if(rx<=1_000_000)chunks.push(d)});
    res.on('end',()=>{
+    const bodyAt=httpPath?performance.now():0;
     let body;
     try{body=JSON.parse(Buffer.concat(chunks).toString());}catch{}
     const cookies=res.headers['set-cookie'];if(cookies?.length)c.cookie=cookies[0].split(';')[0];
-    resolve({code:res.statusCode,body,rx,tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
+    const finished=performance.now(),arrive=Number(res.headers['x-auralis-lab-arrive-ms']),replyAt=Number(res.headers['x-auralis-lab-reply-ms']);
+    const pathTiming=httpPath&&Number.isSafeInteger(arrive)&&arrive>0&&Number.isSafeInteger(replyAt)&&replyAt>=arrive?{
+     agentWait:Math.max(0,socketAt-issued),beforeServer:Math.max(0,arrive-issuedWall),
+     handler:replyAt-arrive,afterReady:Math.max(0,headersWall-replyAt),
+     bodyWait:bodyAt-headersAt,jsonDecode:finished-bodyAt
+    }:null;
+    resolve({code:res.statusCode,body,rx,...(pathTiming?{pathTiming}:{}),tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
    });
    res.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
   });
+  if(httpPath)q.once('socket',()=>{socketAt=performance.now();});
   q.setTimeout(payload.timeout??5000,()=>q.destroy(Error('timeout')));
   q.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
   q.end(bytes??undefined);
@@ -51,6 +62,7 @@ async function stage(clients,mode){
  let projectedPeak=0, maxInflight=0;
  const trace=process.env.AURALIS_LOOP_TAIL_TEST==='1';
  const windows=new Map();
+ const pathCounts={valid:0,missing:0};
  function bucket(t=Date.now()){
   const at=Math.floor(t/1000)*1000;
   let row=windows.get(at);
@@ -78,6 +90,12 @@ const missReason={timer:0,perPlayer:0,pool:0};
    const issuedAt=trace?Date.now():0;
    j=request(c,pay).then(o=>{
     if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
+    if(httpPath){const w=bucket(issuedAt||Date.now());
+     if(o.pathTiming){
+      pathCounts.valid++;
+      if(!w.slowest||o.ms>w.slowest.ms)w.slowest={ms:o.ms,...o.pathTiming};
+     }else pathCounts.missing++;
+    }
     const route=per[pay.tag]??=mk(),detail=fixture.observe?.(c,pay,o);
     add(route,pay,o,at-due,detail);add(all,pay,o,at-due,detail);
    }).catch(e=>{all.actions['fixture:'+e.message]=(all.actions['fixture:'+e.message]??0)+1;})
@@ -88,6 +106,7 @@ const missReason={timer:0,perPlayer:0,pool:0};
  }
  await Promise.all(jobs);
  const elapsedMs=Date.now()-startMs;
+ if(httpPath)console.log('HTTP_PATH_DIAG '+JSON.stringify(pathCounts));
  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
  waitMetrics.disable();
  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,

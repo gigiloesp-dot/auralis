@@ -1,0 +1,20 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -279,7 +279,8 @@
+ function poseWithIdentity(p,pose){return {...p,x:pose.x,y:pose.y};}
+ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2'};
+ const fail=(status,message)=>Object.assign(new Error(message),{status});
+-const reply=(res,status,value,headers={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});res.end(JSON.stringify(value));};
++const labHttpPath=process.env.AURALIS_HTTP_PATH_TEST==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(process.env.AURALIS_DATA_DIR??'');
++const reply=(res,status,value,headers={})=>{if(labHttpPath)res.setHeader('X-Auralis-Lab-Reply-Ms',Date.now());res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});res.end(JSON.stringify(value));};
+ const cookie=(token,age,secure)=>`auralis_session=${token}; Path=/; HttpOnly; SameSite=Strict${age===null?'':'; Max-Age='+age}${secure?'; Secure':''}`;
+ async function read(req,limit){
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'Требуется JSON');
+@@ -298,6 +299,7 @@
+ const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
+ const reuseFieldView=process.env.AURALIS_REUSE_PRESENCE_FRAME==='1';
+ const server=http.createServer((req,res)=>{
++ if(labHttpPath)res.setHeader('X-Auralis-Lab-Arrive-Ms',Date.now());
+  if(presenceReadCache&&req.method==='POST'&&req.url==='/api/world/presence')
+   return accounts.withReadScope(()=>handleRequest(req,res));
+  return handleRequest(req,res);
