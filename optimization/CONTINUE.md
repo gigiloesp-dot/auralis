@@ -188,3 +188,6 @@ Prioritize identifying which callers repeat scoped parses or parse out of scope,
 
 ### Dispersed attribution and scoped caravan-read proof
 `STORAGE_PROFILE.md` records 10-player attribution and a separately gated scoped read proof. 10-player A/B removed redundant cache parses but whole-stage p99/CPU did not improve; stay OFF. Read proof depends on the storage profile and attribution patch (source patch order explicit). Finish the measured dispersed 100 baseline before making another larger test or selecting a bottleneck; no gameplay or live changes.
+
+### Dispersed 100 gate and channel requirements (owner update)
+- Dispersed 100×90 completed client phase: 307 skips, 296 in first 3 s, 11 after 10 s. Not stable. Server diagnostic export failed because a running shell's launcher changed. Clone a private copy of the complete harness per run and don't edit it. Repeat dispersed using time-correlation instrumentation and preserve aggregate export. The 15×35 attribution is valid and confirms the caravan lookup hotspot; don't enable either rejected performance candidate. Develop bounded mixed-six-class 30/60-minute qualification harness for after the short-run fixes. See `CHANNELS_REQUIREMENTS.md` for current owner constraints; architecture preparation after stable 100 only, no channel installation or storage migration without separate authorization.
