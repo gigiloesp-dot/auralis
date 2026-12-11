@@ -14,3 +14,23 @@ Example: `AURALIS_SYNTHETIC_HTTP_LOAD=1 AURALIS_SOAK_TEST=1 AURALIS_LOOP_TAIL_TE
 Apply `patches/six-class-travel-reconnect.patch` in the same disposable harness directory **after** `six-class-soak-harness.patch`. Set `AURALIS_SOAK_TRAVEL_TEST=1` in addition to the soak flag and use dispersed mode. The seed discovers one pre-existing safe teleporter crossing out of each of the four regions. Four actors use the normal authenticated travel API, repeat the same transaction, then confirm the new region with a fresh visit. A separate set of four users closes its HTTP agent, sends nothing for 10 s (beyond the nine-second server presence window), and resumes using its existing session and a new connection/visit. Count intentional gaps separately, never erase spontaneous skipped schedules. No enemy/content/travel rules or host changes.
 
 12×28 s local smoke: 4/4 public map crossings committed and visible on the destination; 4/4 replays returned identical results; 4/4 ungraceful 10 s pauses resumed with distinct server presence IDs. 161 intended presence pauses and 12 intended background pauses, logged separately; 1183 actual successful world replies without unintended skipped sends, 55 saves, 14 chats; all six classes accepted a representative skill. 12/12 final save replays and storage reopen checks matched. Marked snapshot age p99 100 ms. This establishes scenario wiring, not 100-player robustness or any long-duration conclusion. Dungeon/party/more representative economy scenarios remain to be covered.
+
+## 30-minute qualification run: 100 local clients and six classes
+
+2026-12-11, 1800.015 s of measured play after normal 100/100 authentications; exact tuple, four public maps with 25 starts each, isolated Linux loopback; server CPUs 4,6, client CPU5. Ordinary entry, independent agents, travel/reconnect and save/chat harness on; no pacing, FIFO, relay, storage or peer-wire candidate. This is not real WAN or Android performance.
+
+- **719,540 successful world replies / 719,835 scheduled active polls**; 295 missed sends waiting on each player's outstanding request, separately **164 intentional** world-poll suspensions around transitions/disconnects. There were 290 misses in the first 3 s, 5 in seconds 3–10, then **715,848/715,848** scheduled active polls served from 10 s onward without skips or replies over 250 ms. Whole-run completed p95 19.96 ms, p99 36.64 ms, worst 2662.68 ms. These timings don't identify a shared hardware or public-network limit.
+- 4/4 public-map transfers arrived and exact requests replayed identically; 4/4 ten-second losses recovered with fresh presence IDs. 35,952 saves and 9,988 chats both 100% successful on independent schedules (9 intentional background suspensions). All 100 final save replays matched and 100 stored records matched after the separate process reopened storage, including selected character data, progress, equipment/inventory and revision. Not a power-loss test.
+- All six classes accepted skills: warrior 195, archer 102, mage 182, paladin 143, assassin 206, cannoneer 136; 7880 ordinary strikes accepted. Also 95,954 inactive strikes; the run proves the behaviors occurred and networking kept up in this scenario, but not that all characters fought continuously. Add per-window battle/active-hero counts in subsequent test coverage; do not silently count inactive attempts as real combat.
+- Marked area-turn snapshot age p99 108 ms/max 478 ms (32 unmarked replies). Public-area dispatch target here is ~100 ms, not an asserted 20–30 Hz simulation. Measured aggregate had 465 intervals over 150 ms across four areas; area max 368 ms incl startup and 346 ms in the final window. Some simulation gaps remain despite smooth HTTP throughput. RSS startup quarter median 637.41 MiB and final quarter median 646.30 MiB, peak 650.16 MiB; no sustained memory rise across the five-minute windows on this run, not proof of no leak elsewhere.
+
+| Minutes | RSS median MiB | Max sampled public-area dispatch gap, ms | Skips in complete 1 s buckets |
+|---|---:|---:|---:|
+| 0–5 | 636.54 | 368 | 182 |
+| 5–10 | 647.91 | 336 | 0 |
+| 10–15 | 648.66 | 248 | 0 |
+| 15–20 | 648.66 | 220 | 0 |
+| 20–25 | 650.16 | 217 | 0 |
+| 25–30 | 646.30 | 347 | 0 |
+
+The first clipped second contains 113 more skips (the exact stage total is 295); the fixed-window table excludes clipped boundary buckets. This supported continuing to the 60-minute repeat on the same baseline with separate startup vs steady bins and combat coverage; it did not authorize release, change tick policy, or prove 100-user WAN/crowded/dungeon/party/economy stability.

@@ -248,3 +248,5 @@ Relay уменьшил стартовый максимум, но весь сеа
 [75+25 pacing comparison](MANAGED_ENTRY_PLAN.md): residents' late-wave p99 68.72→48.44 ms, zero wave skips both ways; last newcomer snapshot 72→4511 ms. Initial wave 27→49 misses before paced arrivals. One order only; confirm before integrating.
 
 [Reverse 75+25 entrance result](MANAGED_ENTRY_PLAN.md): fixed spreading did not repeat benefit to residents (p99 46.63→97.02 ms, zero wave misses both ways). Leave off; proceed with ordinary-entry six-class 30/60-minute testing.
+
+[Six-class 30-minute baseline](SIX_CLASS_FIXTURE.md): ordinary entry, 719,540 HTTP 200; 295 startup misses only, zero misses in the 715,848 active polls from 10 s onward. Transfers/reconnects and save reopen/replays passed. Tick gaps and active-combat coverage remain; proceed to 60 minutes, no release.
