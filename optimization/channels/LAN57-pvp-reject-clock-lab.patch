@@ -1,0 +1,37 @@
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -162,6 +162,16 @@
+   return finish({...outcome(a,s,hero,pose,area,peer,Math.max(1,damage),source,targetStatus,critical),critical,...buff});
+  }
+  return {status,
++  checkpoint(account,slot){
++   const key=slotKey(account,slot);
++   return {key,row:active.has(key)?{...active.get(key)}:null,log:hitLogs.has(key)?{...hitLogs.get(key),hits:[...hitLogs.get(key).hits]}:null};
++  },
++  restore(checkpoint){
++   if(!checkpoint)return;
++   const {key,row,log}=checkpoint;
++   if(row)active.set(key,row);else active.delete(key);
++   if(log)hitLogs.set(key,log);else hitLogs.delete(key);
++  },
+   advancePoison(a,s,hero,pose){
+    if(hero.pkPoison?.next<=now())tickPoison(a,s,structuredClone(hero),pose,areaFor(hero,a,s));
+   },
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -66,7 +66,14 @@
+    }
+   },enableAbilities);
+  }
+- return {basic,guardMonsterPool(area,point,radius){return monsters.actors(area,point,radius);},guardKillMonster(area,m){return monsters.guardKill(area,m);},reservePvpBasic(account,slot,hero,pose){
++ return {basic,
++  checkpointPvpLimit(account,slot){
++   const key=account.username+'\0'+slot;return {key,limit:limits.get(key)??null};
++  },
++  restorePvpLimit({key,limit}){
++   if(limit)limits.set(key,limit);else limits.delete(key);
++  },
++  guardMonsterPool(area,point,radius){return monsters.actors(area,point,radius);},guardKillMonster(area,m){return monsters.guardKill(area,m);},reservePvpBasic(account,slot,hero,pose){
+   const t=now(),key=account.username+'\0'+slot,prev=limits.get(key);
+   if(prev&&t-prev.at<prev.interval-70)return {ok:false,reason:'cooldown',retryAfter:prev.at+prev.interval-70-t};
+   for(const [id,limit] of limits)if(t-limit.at>60000)limits.delete(id);
