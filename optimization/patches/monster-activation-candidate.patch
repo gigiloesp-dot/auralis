@@ -1,0 +1,42 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -17,6 +17,25 @@
+  const d=Math.hypot(dx,dy);
+  return exclusive?d<radius:d<=radius;
+ };
++// Conservative per-turn broad phase only. Keep the exact circular and live
++// HP/protection tests and the original player order inside each cell.
++const activationGrid=process.env.AURALIS_MONSTER_ACTIVATION_GRID==='1';
++const ACTIVATION_CELL=512,ACTIVATION_RANGE=950,NO_NEAR_PLAYERS=Object.freeze([]);
++function turnActivationGrid(players){
++ const bins=new Map();
++ for(const p of players){
++  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>1e6||Math.abs(p.y)>1e6)return null;
++  const x0=Math.floor((p.x-ACTIVATION_RANGE)/ACTIVATION_CELL),x1=Math.floor((p.x+ACTIVATION_RANGE)/ACTIVATION_CELL);
++  const y0=Math.floor((p.y-ACTIVATION_RANGE)/ACTIVATION_CELL),y1=Math.floor((p.y+ACTIVATION_RANGE)/ACTIVATION_CELL);
++  for(let ix=x0;ix<=x1;ix++)for(let iy=y0;iy<=y1;iy++){
++   const k=ix*65536+iy;
++   let bucket=bins.get(k);
++   if(!bucket){bucket=[];bins.set(k,bucket);}
++   bucket.push(p);
++  }
++ }
++ return bins;
++}
+ const STAGGERED_CAMPS=new Set(['north-spot-050','ancient-spot-041']);
+ // Spread start times, never drop hits or change per-monster stats/cooldowns.
+ export function campStrikeGate(){
+@@ -135,8 +154,12 @@
+    lastStep.set(key,t); const lane=((stepIndex.get(content)??-1)+1)%3; stepIndex.set(content,lane); const safety=new Map(players.map(p=>[p,fieldPlayerSafe(content,p)]));
+    const entries=mapFor(content);
+    if(snapshotGrid){viewIndex.delete(entries);mutatingLocations.add(entries);}
++   // Small areas are faster as scans. Snapshot only source positions here:
++   // this turn's participants are private immutable-coordinate copies.
++   const byCell=activationGrid&&players.length>=12?turnActivationGrid(players):null;
+    try{for(const m of entries.values()){
+-    if(!m.returning&&m.behaviorState!=='chase'&&!(m.aggroUntil>t)&&!players.some(p=>withinMonsterRadius(m,p.x,p.y,950,true))){
++    const candidates=byCell?(byCell.get(Math.floor(m.x/ACTIVATION_CELL)*65536+Math.floor(m.y/ACTIVATION_CELL))??NO_NEAR_PLAYERS):players;
++    if(!m.returning&&m.behaviorState!=='chase'&&!(m.aggroUntil>t)&&!candidates.some(p=>withinMonsterRadius(m,p.x,p.y,950,true))){
+      if(m.abilityVisuals||m.giantEncounter||m.specialState){m.abilityVisuals=undefined;m.giantEncounter=undefined;m.specialState=null;}
+      continue;
+     }
