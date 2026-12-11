@@ -1,0 +1,69 @@
+--- a/server/fieldMonsterMotion.mjs
++++ b/server/fieldMonsterMotion.mjs
+@@ -30,7 +30,24 @@
+  }
+  if(!m.aggroPlayer||m.aggroPlayer===player.id){m.aggroPlayer=player.id;markMonsterThreat(m,player,now,{directHit:true});}
+ }
+-export function tickFieldMonster(m,c,players,now,dt,onPattern=()=>{},enableAbilities=false,reserveCampStrike=()=>true,safety=null){
++// One exact distance per candidate, still choosing the first on a tie.
++export function selectFieldTargetsOnce(m,c,players,leash,safety){
++ const detected=[];
++ let closest=null,nearest=Infinity;
++ const extended=Math.max(850,2*leash+40);
++ for(let i=0,n=players.length;i<n;i++){
++  if(!(i in players))continue;
++  const p=players[i];
++  if(!(p.hp>0))continue;
++  const gap=distance(m,p);
++  const limit=m.damageThreat?.has(p.id)||p.id===m.aggroPlayer?extended:850;
++  if(!(gap<limit)||(safety?.get(p)??fieldPlayerSafe(c,p)))continue;
++  detected.push(p);
++  if(!closest||gap<nearest){closest=p;nearest=gap;}
++ }
++ return {detected,closest};
++}
++export function tickFieldMonster(m,c,players,now,dt,onPattern=()=>{},enableAbilities=false,reserveCampStrike=()=>true,safety=null,selectOnce=false){
+  if(!m.alive)return;
+  if(now<(m.stunUntil||0)&&!enableAbilities){m.windup=null;return;}
+  const radius=motionRadius(m.kind),leash=leashRadius(m);
+@@ -39,8 +56,9 @@
+   if(!repaired||distance(repaired,{x:m.homeX,y:m.homeY})>leash)return;
+   Object.assign(m,repaired);m.route=null;m.patrolTarget=null;m.nextRouteAt=0;
+  }
+- const eligible=players.filter(p=>p.hp>0&&distance(m,p)<(m.damageThreat?.has(p.id)||p.id===m.aggroPlayer?Math.max(850,2*leash+40):850));
+- const detected=eligible.filter(p=>!(safety?.get(p)??fieldPlayerSafe(c,p)));
++ const selection=selectOnce?selectFieldTargetsOnce(m,c,players,leash,safety):null;
++ const detected=selection?.detected??players.filter(p=>p.hp>0&&distance(m,p)<(m.damageThreat?.has(p.id)||p.id===m.aggroPlayer?Math.max(850,2*leash+40):850))
++  .filter(p=>!(safety?.get(p)??fieldPlayerSafe(c,p)));
+  let priority=null,score=0;
+  for(const p of detected){
+   const dealt=m.damageThreat?.get(p.id)||0;
+@@ -49,7 +67,7 @@
+  }
+  const remembered=priority||detected.find(p=>p.id===m.aggroPlayer);
+  if(priority&&m.aggroPlayer!==priority.id){m.aggroPlayer=priority.id;m.route=null;m.nextRouteAt=0;markMonsterThreat(m,priority,now,{directHit:true});}
+- const closest=detected.reduce((best,p)=>!best||distance(m,p)<distance(m,best)?p:best,null);
++ const closest=selection?selection.closest:detected.reduce((best,p)=>!best||distance(m,p)<distance(m,best)?p:best,null);
+  const target=remembered||closest||{x:m.homeX,y:m.homeY,hp:0};
+  const home={x:m.homeX,y:m.homeY};
+  const leashSq=(leash+1)**2;
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -32,7 +32,7 @@
+ 
+ // Server-side state only. The caller supplies resolved server damage, never a
+ // damage number or a party size supplied by a browser.
+-export function createSharedMonsters({now=Date.now,worldBossFile,snapshotGrid=false}={}){
++export function createSharedMonsters({now=Date.now,worldBossFile,snapshotGrid=false,targetSelection=process.env.AURALIS_EXACT_TARGET_ONCE_TEST==='1'}={}){
+  const worldBosses=openWorldBossRespawns(worldBossFile);
+  const maps=new Map(),lastStep=new Map(),privateUse=new Map(),stepIndex=new WeakMap(),reserveCampStrike=campStrikeGate();
+  const viewIndex=new WeakMap(),mutatingLocations=new WeakSet();
+@@ -149,7 +149,7 @@
+     if(soft&&lane!==m.idleLane)continue;
+     const dt=Math.min(soft?.3:.2,(t-(soft?m.lastMotionAt??prior:prior))/1000);
+     m.lastMotionAt=t;
+-    const target=tickFieldMonster(m,content,players,t,dt,melee,enableAbilities,reserveCampStrike,safety);if(target)melee(target,m,t);
++    const target=tickFieldMonster(m,content,players,t,dt,melee,enableAbilities,reserveCampStrike,safety,targetSelection);if(target)melee(target,m,t);
+    }}finally{if(snapshotGrid)mutatingLocations.delete(entries);}
+   },
+   view(content,pose){

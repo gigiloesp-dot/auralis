@@ -1,0 +1,81 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1,5 +1,6 @@
+ import {collectPublicHomes} from './publicHomeWorkers.mjs';
+ import {createFieldClock} from './fieldClock.mjs';
++import {createJoinPreparationLane} from './joinPreparationLane.mjs';
+ import {neededPartyQuestItems,splitPartyQuestLoot} from './partyQuestLoot.mjs';
+ import {createPlayerGuild} from './playerGuild.mjs';
+ import {createGuildWarehouses,warehouseHasContents} from './guildWarehouses.mjs';
+@@ -295,6 +296,9 @@
+   return [[key,{id:item.id,rarity:['common','uncommon','rare','epic','legendary'].includes(item.rarity)?item.rarity:'common',refinement:Math.max(0,Math.min(13,Math.floor(Number(item.refinement)||0))),quantity:1}]];
+  }));
+ }
++// This experiment is unavailable outside an ephemeral local load fixture.
++const admissionLane=process.env.AURALIS_JOIN_PREP_TEST==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(process.env.AURALIS_DATA_DIR??'')?createJoinPreparationLane():null;
++if(admissionLane)setInterval(()=>console.log('JOIN_PREP_DIAG '+JSON.stringify(admissionLane.measure())),1000).unref();
+ const presenceReadCache=process.env.AURALIS_PRESENCE_READ_CACHE==='1';
+ const reuseFieldView=process.env.AURALIS_REUSE_PRESENCE_FRAME==='1';
+ const server=http.createServer((req,res)=>{
+@@ -716,6 +720,16 @@
+    }
+    if(method==='POST'&&path==='/api/world/presence'){
+     const cmd=await read(req,2500),slot=cmd?.slot;
++    if(admissionLane&&Number.isInteger(slot)&&slot>=1&&slot<=3&&typeof cmd?.visit==='string'&&cmd.visit.length>0&&cmd.visit.length<=80&&!world.pose(a,slot,cmd.visit)){
++     const cancel=new AbortController(),closed=()=>cancel.abort();
++     if(res.destroyed)closed();else res.once('close',closed);
++     let permit;
++     try{permit=await admissionLane.wait(a,cancel.signal);}
++     finally{res.removeListener('close',closed);}
++     if(permit==='canceled'||res.destroyed)return;
++     if(permit==='busy')throw fail(503,'Вход занят. Попробуйте ещё раз.');
++     if(accounts.authenticate(token)!==a)throw fail(401,'Войдите в аккаунт');
++    }
+     const frame=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot,{reuseFieldView}):null,player=frame?.character;
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войдите в аккаунт');
+     if(!player)throw fail(409,'Сначала создай персонажа');
+--- /dev/null
++++ b/server/joinPreparationLane.mjs
+@@ -0,0 +1,42 @@
++import {performance} from 'node:perf_hooks';
++
++// Original bounded scheduler. It reserves no game state: release only
++// authorizes the caller to resume the existing authenticated presence path.
++export function createJoinPreparationLane({
++ limit=128,perTurn=4,schedule=setImmediate,clock=()=>performance.now()
++}={}){
++ if(!Number.isInteger(limit)||!Number.isInteger(perTurn)||perTurn<1||limit<perTurn)
++  throw new RangeError('Bad admission preparation budget');
++ const pending=new Map();
++ let scheduled=false,admitted=0,canceled=0,busy=0,maxPending=0,maxWaitMs=0;
++ function arm(){
++  if(scheduled||!pending.size)return;
++  scheduled=true;schedule(drain);
++ }
++ function finish(row,result){
++  // A stale abort callback cannot resolve a subsequent row for that account.
++  if(pending.get(row.key)!==row)return;
++  pending.delete(row.key);row.signal?.removeEventListener('abort',row.abort);
++  if(result==='ready'){admitted++;maxWaitMs=Math.max(maxWaitMs,clock()-row.enqueued);}
++  else canceled++;
++  row.resolve(result);
++ }
++ function drain(){
++  scheduled=false;
++  for(let i=0;i<perTurn&&pending.size;i++){
++   const row=pending.values().next().value;
++   finish(row,row.signal?.aborted?'canceled':'ready');
++  }
++  arm();
++ }
++ function wait(key,signal){
++  if(signal?.aborted){canceled++;return Promise.resolve('canceled');}
++  if(pending.size>=limit||pending.has(key)){busy++;return Promise.resolve('busy');}
++  return new Promise(resolve=>{
++   const row={key,signal,resolve,abort:()=>finish(row,'canceled'),enqueued:clock()};
++   pending.set(key,row);maxPending=Math.max(maxPending,pending.size);
++   signal?.addEventListener('abort',row.abort,{once:true});arm();
++  });
++ }
++ return {wait,measure(){return {pending:pending.size,admitted,canceled,busy,maxPending,maxWaitMs};}};
++}
