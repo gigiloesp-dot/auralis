@@ -1,0 +1,1059 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -246,6 +246,8 @@
+   },
+   logout:revoke,
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
++  hasPendingChannelJournal(){try{flushTrade();}catch{return true;}return pendingTrade!==null;},
++  sessionAccountKey(account){return handles.get(account)??null;},
+   slots(account){return resolve(account).slots},
+   presenceSlot(account,i){
+    const record=resolve(account),slot=index(i);
+--- /dev/null
++++ b/server/channel-lab.test.mjs
+@@ -0,0 +1,113 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {once} from 'node:events';
++import {spawn} from 'node:child_process';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {fileURLToPath} from 'node:url';
++import {setTimeout as delay} from 'node:timers/promises';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++const flags=['SHARED_FIELD_COMBAT','SHARED_FIELD_AUTHORITY','SHARED_FIELD_ACTIONS','PRIVATE_INSTANCES','SHARED_FIELD_SKILLS','SHARED_FIELD_AI','AUTHORED_BASIC','ENEMY_ABILITIES'];
++const PASSWORD='only lab channel account 20';
++const spot={x:9588,y:13713};
++const target='forest-starter-wolves-hunt-1-mob-3';
++const ids=['AlphaWolf','BetaWolf','GammaWolf'];
++async function boot(t){
++ const data=await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
++ const acc=createAccounts({dataDir:data});
++ for(const name of ids){
++  const login={email:name.toLowerCase()+'@example.com',password:PASSWORD};
++  await acc.registerEmail({...login,age:30,confirmPassword:PASSWORD});
++  const {token}=await acc.login(login),a=acc.authenticate(token);
++  acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
++  acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:56,stats:{strength:500},...spot})});
++ }
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:'1',AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ t.after(async()=>{if(server.exitCode===null&&server.signalCode===null){server.kill();await once(server,'exit');}await rm(data,{recursive:true,force:true});});
++ return await new Promise((ok,bad)=>{let buf='';server.stdout.on('data',d=>{buf+=d;const url=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url)ok(url)});server.once('exit',c=>bad(Error('test process exit '+c)));});
++}
++async function authenticate(url,name){
++ const r=await fetch(url+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:name.toLowerCase()+'@example.com',password:PASSWORD})});
++ assert.equal(r.status,200);assert.equal((await r.json()).channelsEnabled,true);
++ const cookie=r.headers.get('set-cookie').split(';')[0];
++ let binding=null,seq=0,visit='905-a';
++ async function api(path,body,epoch=binding?.token){
++  const r=await fetch(url+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{cookie,...(body===undefined?{}:{'content-type':'application/json'}),...(epoch?{'x-auralis-channel':epoch}:{})},body:body===undefined?undefined:JSON.stringify(body)});
++  return {status:r.status,...await r.json()};
++ }
++ return {get binding(){return binding;},api,
++  async choose(channel){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
++  async presence(strike,epoch){return api('world/presence',{slot:1,seq:++seq,visit,area:'forest',...spot,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
++ };
++}
++const hp=r=>{const m=r.field.find(v=>(v.id??v[0])===target);assert.ok(m);return {hp:m.hp??m[3],life:m.life??m[5]};};
++test('real LAN57 routing lab: admission, fenced transfer, shared save and combat isolation', {timeout:30000}, async t=>{
++ const url=await boot(t);
++ const [a,b,c]=await Promise.all(ids.map(n=>authenticate(url,n)));
++ assert.equal((await a.presence()).status,409);
++ assert.equal((await a.api('channels')).online,0);
++ assert.equal((await a.choose('CH-1')).ok,true);
++ assert.equal((await b.choose('CH-1')).reason,'full');
++ assert.equal((await b.choose('CH-2')).ok,true);
++ assert.equal((await c.choose('CH-4')).reason,'disabled');
++ const [sa,sb]=await Promise.all([a.presence(),b.presence()]);
++ assert.ok(sa.self&&sb.self);
++ assert.equal(sa.players.length+sb.players.length,0);
++ assert.equal((await a.api('channels')).online,2);
++ const before=hp(sb);
++ assert.equal((await a.presence({id:1,target,life:hp(sa).life,facing:0})).combat?.ok,true);
++ let frame;
++ for(let i=0;i<12;i++){
++  await delay(50);frame=await a.presence();
++  if(hp(frame).hp===0)break;
++ }
++ assert.equal(hp(frame).hp,0);
++ assert.equal(hp(await b.presence()).hp,before.hp);
++ assert.equal((await a.choose('CH-3')).reason,'combat');
++ // B did not fight. The transition detaches that visit before the next poll.
++ const old=b.binding.token;
++ const next=await b.choose('CH-3');assert.equal(next.ok,true,JSON.stringify(next));assert.equal(next.character.name,ids[1]);
++ assert.notEqual(b.binding.token,old);
++ assert.equal((await b.presence(null,old)).reason,'staleBinding');
++ assert.ok((await b.presence()).self);
++ assert.equal((await a.api('channels')).online,2);
++ assert.equal((await c.choose('CH-2')).ok,true);
++ assert.equal(hp(await c.presence()).hp,before.hp);
++ assert.equal((await c.api('channels')).online,3);
++});
++
++test('browser enters the real game through the channel picker and can switch from pause', {skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:60000},async t=>{
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const url=await boot(t);
++ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const p=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
++ p.on('pageerror',err=>console.error('BROWSER',err.message));
++ await p.goto(url);
++ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
++ await p.locator('[data-entry=login] .entry-primary').click();
++ await p.locator('[name=server]').check();
++ await p.locator('[data-entry=servers] .entry-primary').click();
++ await p.locator('[data-menu-action=continue]').click();
++ await p.locator('.slot-row .primary').first().click();
++ await p.locator('.channel-picker').getByRole('heading',{name:'Выбор канала'}).waitFor({timeout:8000}).catch(async e=>{console.error(await p.evaluate(()=>({page:window.Auralis?.menu?.page,lang:document.documentElement.lang,choose:typeof window.AuralisChooseChannel,dialog:document.querySelector('.channel-picker')?.outerHTML.slice(0,320),text:document.querySelector('#menu')?.innerText})));throw e;});
++ assert.equal(await p.locator('.channel-picker ul li').count(),5);
++ assert.equal(await p.locator('.channel-picker ul li').nth(3).locator('button').isDisabled(),true);
++ await p.getByRole('button',{name:'Войти CH-1'}).click();
++ const placement=async id=>p.waitForFunction(channel=>{
++  const selected=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null');
++  const app=window.Auralis,scene=app?.game.scene.getScene('world');
++  return selected?.channel===channel&&!scene?.closed&&scene?.hero&&document.querySelector('#world-loading')?.hidden;
++ },id,{timeout:23000});
++ await placement('CH-1');
++ await p.locator('#pause-btn').click();
++ await p.locator('[data-pause-action=channel]').click();
++ assert.equal(await p.getByRole('button',{name:'Войти CH-1'}).isDisabled(),true);
++ await p.getByRole('button',{name:'Войти CH-2'}).click();
++ await placement('CH-2');
++ const status=await p.request.get(url+'/api/channels');
++ assert.equal(status.status(),200);
++ await p.waitForFunction(async()=>{const r=await fetch('/api/channels');const s=await r.json();return s.channels[1].online===1&&s.channels[0].online===0},null,{timeout:10000});
++});
+--- /dev/null
++++ b/server/channel-registry.mjs
+@@ -0,0 +1,185 @@
++import { randomUUID } from 'node:crypto';
++
++const channelId = /^CH-[1-9]\d{0,3}$/;
++const positive = n => Number.isSafeInteger(n) && n > 0;
++const validSlot = n => Number.isInteger(n) && n >= 1 && n <= 3;
++const validAccount = s => typeof s === 'string' && s.length > 0 && s.length <= 512 && s.trim() === s;
++const clone = binding => binding ? { ...binding } : null;
++const fail = reason => ({ ok: false, reason });
++const defaultChannels = Array.from({length: 5}, (_, i) => ({ id: 'CH-' + (i + 1), enabled: i < 3 }));
++
++export function createChannelRegistry({
++  capacity, channels = defaultChannels, reservationMs = 30_000, activeMs = 90_000, now = Date.now,
++} = {}) {
++  if (!positive(reservationMs) || !positive(activeMs) || typeof now !== 'function') throw new TypeError('Invalid lease clock or lifespan');
++  if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('Missing channel catalog');
++  const catalog = new Map(), bindings = new Map(), expired = [];
++  let guarding = false;
++  let previousTime = -Infinity;
++  for (const spec of channels) {
++    const { id, enabled, maintenance = false, capacity: limit = typeof capacity === 'number' ? capacity : capacity && Object.hasOwn(capacity, spec?.id) ? capacity[spec.id] : undefined } = spec ?? {};
++    if (typeof id !== 'string' || !channelId.test(id) || catalog.has(id) || typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || !positive(limit)) throw new TypeError('Invalid channel configuration: ' + id);
++    catalog.set(id, { id, enabled, maintenance, capacity: limit, online: 0, reserved: 0, draining: false });
++  }
++  function time() {
++    const t = now();
++    if (!Number.isSafeInteger(t) || t < 0 || !Number.isSafeInteger(t + Math.max(activeMs, reservationMs))) throw new TypeError('Invalid lease clock sample');
++    previousTime = Math.max(t, previousTime);
++    return previousTime;
++  }
++  function unlink(binding) {
++    const entry = catalog.get(binding.channel);
++    entry[binding.active ? 'online' : 'reserved']--;
++    bindings.delete(binding.accountKey);
++  }
++  function current(accountKey, t) {
++    const binding = bindings.get(accountKey);
++    if (!binding || t < binding.expiresAt) return binding;
++    if (!guarding) {
++      expired.push(clone(binding));
++      unlink(binding);
++    }
++    return undefined;
++  }
++  const matches = (binding, slot, token) => binding && validSlot(slot) && typeof token === 'string' && token === binding.token && slot === binding.slot;
++  function verify(accountKey, slot, token, t) {
++    const b = validAccount(accountKey) ? current(accountKey, t) : undefined;
++    return matches(b, slot, token) ? b : null;
++  }
++  function sweep(t) {
++    for (const key of bindings.keys()) current(key, t);
++  }
++  function select(accountKey, slot, id, options = {}) {
++    if (guarding) return fail('busy');
++    if (!validAccount(accountKey) || !validSlot(slot) || typeof id !== 'string' || !options || typeof options !== 'object') return fail('invalidRequest');
++    const { expectedToken, beforeSwitch } = options;
++    const t = time();
++    sweep(t);
++    const old = bindings.get(accountKey);
++    if (old && expectedToken == null) return fail('alreadyBound');
++    if ((!old && expectedToken != null) || (old && expectedToken !== old.token)) return fail('staleBinding');
++    const destination = catalog.get(id);
++    if (!destination) return fail('unknownChannel');
++    if (old?.channel === id && old.slot === slot) return { ok: true, binding: clone(old) };
++    if (!destination.enabled) return fail('disabled');
++    if (destination.maintenance) return fail('maintenance');
++    if (old?.channel !== id && destination.reserved + destination.online >= destination.capacity) return fail('full');
++    if (old) {
++      if (typeof beforeSwitch !== 'function') return fail('switchBlocked');
++      guarding = true;
++      try {
++        const permitted = beforeSwitch(clone(old), { channel: id, slot });
++        if (permitted !== true) {
++          if (permitted instanceof Promise) permitted.catch(() => {});
++          return fail('switchBlocked');
++        }
++      } catch {
++        return fail('switchBlocked');
++      } finally {
++        guarding = false;
++      }
++    }
++    const binding = { accountKey, slot, channel: id, token: randomUUID(), active: false, expiresAt: t + reservationMs };
++    if (old) unlink(old);
++    bindings.set(accountKey, binding);
++    destination.reserved++;
++    return { ok: true, binding: clone(binding) };
++  }
++  function validate(accountKey, slot, token) {
++    return clone(verify(accountKey, slot, token, time()));
++  }
++  function touch(accountKey, slot, token) {
++    if (guarding) return null;
++    const t = time();
++    const b = verify(accountKey, slot, token, t);
++    if (!b) return null;
++    if (!b.active) {
++      const entry = catalog.get(b.channel);
++      entry.reserved--;
++      entry.online++;
++      b.active = true;
++    }
++    b.expiresAt = t + activeMs;
++    return clone(b);
++  }
++  function leave(accountKey, slot, token) {
++    if (guarding) return false;
++    const b = verify(accountKey, slot, token, time());
++    if (!b) return false;
++    unlink(b);
++    return true;
++  }
++  function lookup(accountKey) {
++    return validAccount(accountKey) ? clone(current(accountKey, time())) : null;
++  }
++  function status() {
++    sweep(time());
++    let online = 0;
++    const list = [...catalog.values()].map(entry => {
++      online += entry.online;
++      const occupancy = entry.online + entry.reserved;
++      const percent = Math.floor(100 * entry.online / entry.capacity);
++      const full = occupancy >= entry.capacity;
++      return { ...entry, occupancy, full, percent, status: !entry.enabled ? 'disabled' : entry.maintenance ? 'maintenance' : full ? 'full' : percent >= 80 ? 'high' : percent >= 50 ? 'medium' : 'free' };
++    });
++    return { online, channels: list };
++  }
++  function tick() {
++    if (guarding) return [];
++    sweep(time());
++    return expired.splice(0, expired.length);
++  }
++  function setChannel(id, changes) {
++    if (guarding) return fail('busy');
++    if (typeof id !== 'string' || !changes || typeof changes !== 'object' || Array.isArray(changes)) return fail('invalidRequest');
++    const entry = catalog.get(id);
++    if (!entry) return fail('unknownChannel');
++    const { enabled = entry.enabled, maintenance = entry.maintenance, capacity = entry.capacity } = changes;
++    if (typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || !positive(capacity)) return fail('invalidRequest');
++    sweep(time());
++    const occupancy = entry.reserved + entry.online;
++    if (entry.draining) return fail('draining');
++    if (occupancy && (!enabled || maintenance || capacity < occupancy)) return fail('occupied');
++    Object.assign(entry, { enabled, maintenance, capacity });
++    return { ok: true };
++  }
++  // Keep the worker alive until the owning coordinator verifies that old
++  // accepted operations have all reached their durable completion boundary.
++  function beginDrain(id) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry || !entry.enabled) return fail('disabled');
++    entry.draining = true;
++    entry.maintenance = true;
++    return { ok: true };
++  }
++  function finishDrain(id, hasPendingWrites) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry?.draining || typeof hasPendingWrites !== 'function') return fail('invalidRequest');
++    sweep(time());
++    if (entry.reserved + entry.online > 0) return fail('occupied');
++    guarding = true;
++    try {
++      if (hasPendingWrites(id) !== false) return fail('busy');
++      Object.assign(entry, { enabled:false, maintenance:false, draining:false });
++      return { ok:true };
++    } finally { guarding = false; }
++  }
++  function maintenance(id, pause) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry?.enabled || typeof pause !== 'boolean') return fail('invalidRequest');
++    if (entry.draining) return fail('draining');
++    entry.maintenance = pause;
++    return {ok:true};
++  }
++  function cancelDrain(id) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry?.draining) return fail('invalidRequest');
++    entry.draining=false;entry.maintenance=false;
++    return {ok:true};
++  }
++  return Object.freeze({ select, validate, touch, leave, lookup, status, tick, setChannel, beginDrain, finishDrain, maintenance, cancelDrain });
++}
+--- /dev/null
++++ b/server/channelScope.mjs
+@@ -0,0 +1,15 @@
++// Canonical region/instance names stay stable on the wire and in saves.
++export const DEFAULT_CHANNEL='CH-1';
++export const realmId=id=>typeof id==='string'&&/^CH-[1-9][0-9]{0,3}$/.test(id)?id:DEFAULT_CHANNEL;
++export const channelOf=x=>realmId(x?.channelId);
++export function realmKey(key,channel){
++ const c=realmId(channel);return c===DEFAULT_CHANNEL?key:JSON.stringify(['auralis-channel',c,key]);
++}
++export function sameRealm(a,b){return channelOf(a)===channelOf(b);}
++const cache=new WeakMap();
++export function realmArea(area,channel){
++ const c=realmId(channel);if(!area||c===DEFAULT_CHANNEL)return area;
++ let m=cache.get(area);if(!m){m=new Map();cache.set(area,m);}
++ if(!m.has(c))m.set(c,{...area,channelId:c});
++ return m.get(c);
++}
+--- a/server/fieldChat.mjs
++++ b/server/fieldChat.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {createChatFilter} from './chatSafety.mjs';
+ const filterChat=createChatFilter(process.env.AURALIS_CHAT_FILTER_WORDS??'');
+ import {randomUUID} from 'node:crypto';
+@@ -35,13 +36,13 @@
+     const q=inbox.get(peer.id)||[];q.push({message:whisper,expires:t+TTL,user:peer.account.username,private:true});
+     if(q.length>LIMIT)q.shift();inbox.set(peer.id,q);return {ok:true,message:whisper};
+    }
+-   const peers=channel==='party'?party?.peers(account,slot):channel==='guild'?guild?.peers(account,slot):world.participants(pose.area);
++   const peers=channel==='party'?party?.peers(account,slot):channel==='guild'?guild?.peers(account,slot):world.participants(pose.area,pose.channelId);
+    if(channel==='guild'&&!peers?.length)throw bad(409,'Сначала вступите в гильдию');
+    if(channel==='party'&&!peers?.length)throw bad(409,'Сначала вступите в отряд');
+    for(const p of peers){
+     if(p.id===pose.id||p.account?.username===user||channel==='local'&&!near(p,pose))continue;
+     const q=inbox.get(p.id)||[];
+-    q.push({message,area:pose.area,expires:t+TTL,user:p.account?.username,...(channel==='party'||channel==='guild'?{groupSender:{account,slot,channel}}:{})});
++    q.push({message,area:pose.area,channelId:pose.channelId,expires:t+TTL,user:p.account?.username,...(channel==='party'||channel==='guild'?{groupSender:{account,slot,channel}}:{})});
+     if(q.length>LIMIT)q.shift();inbox.set(p.id,q);
+    }
+    return {ok:true,message};
+@@ -53,7 +54,7 @@
+    if(!pose)return [];
+    const previous=inTransit.get(account.username),carried=previous?.slot===slot?previous.messages:[];
+    if(previous?.slot===slot)inTransit.delete(account.username);
+-   let q=[...carried,...(inbox.get(pose.id)||[])].filter(m=>m.user===account.username&&m.expires>t&&(m.private||(m.groupSender?(m.groupSender.channel==='guild'?guild:party)?.allies(account,slot,m.groupSender.account,m.groupSender.slot):!pose.privateArea&&m.area===pose.area)));
++   let q=[...carried,...(inbox.get(pose.id)||[])].filter(m=>m.user===account.username&&m.expires>t&&(m.private||(m.groupSender?(m.groupSender.channel==='guild'?guild:party)?.allies(account,slot,m.groupSender.account,m.groupSender.slot):!pose.privateArea&&m.area===pose.area&&sameRealm(m,pose))));
+    // Old clients have no cursor and expect a one-shot inbox. New clients
+    // acknowledge only delivered batches; a lost reply can be replayed.
+    if(ack===undefined)inbox.delete(pose.id);
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {dungeonEntryProtected} from '../game/js/dungeons/partyDungeon.js';
+ import {isPkSafe} from '../game/js/world/pkSafety.js';
+ import {createFieldAfflictions} from './fieldAfflictions.mjs';
+@@ -25,8 +26,8 @@
+ // Transport receives action identity and a monster ID, never a damage amount.
+ // This slice handles only ordinary attacks; skills and enemy AI use separate
+ // authoritative rules before the LAN release can be considered complete.
+-export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null}={}){
+- const areaFor=(hero,account,slot)=>partyHuntArea(hero,account,slot)||combatAreaFor(hero,account,slot);
++export function createFieldCombat({now=Date.now,random=Math.random,monsters=createSharedMonsters({now}),canSee=fieldMonsterAttackSight,enableAbilities=false,authoredBasics=false,partyCount=()=>1,partyHuntArea=()=>null,channelFor=()=>DEFAULT_CHANNEL}={}){
++ const areaFor=(hero,account,slot)=>{const area=partyHuntArea(hero,account,slot)||combatAreaFor(hero,account,slot);return realmArea(area,channelFor(account,slot,area));};
+  const limits=new Map(),afflictions=createFieldAfflictions(),skills=createFieldSkills({now,monsters,authoredBasics,partyCount});
+  function basic(account,slot,hero,pose,cmd){
+   const area=areaFor(hero,account,slot);
+@@ -60,9 +61,9 @@
+   if(prev&&t-prev.at<prev.interval-70)return {ok:false,reason:'cooldown',retryAfter:prev.at+prev.interval-70-t};
+   for(const [id,limit] of limits)if(t-limit.at>60000)limits.delete(id);
+   limits.set(key,{visit:pose.visit,id:prev?.visit===pose.visit?prev.id:0,at:t,interval:Math.max(250,attackIntervalMs(hero,t,t))});return {ok:true};
+- },inCombat(account,slot){const last=limits.get(account.username+'\0'+slot);return !!last&&now()-last.at<4000||skills.inCombat(account,slot);},occupied(point,r=54){
++ },inCombat(account,slot){const last=limits.get(account.username+'\0'+slot);return !!last&&now()-last.at<4000||skills.inCombat(account,slot);},occupied(point,r=54,channel){
+   if(!Object.hasOwn(REGIONS,point?.region))return false;
+-  return monsters.view(getRegionContent(point.region),{x:point.x,y:point.y,radius:r}).some(m=>m.hp>0);
++  return monsters.view(realmArea(getRegionContent(point.region),channel),{x:point.x,y:point.y,radius:r}).some(m=>m.hp>0);
+  },skill(account,slot,hero,pose,cmd,callbacks){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return null;
+--- a/server/fieldInstances.mjs
++++ b/server/fieldInstances.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {partyDungeonSession} from '../game/js/dungeons/partyDungeon.js';
+ import {fieldPlayerArea} from './fieldPlayer.mjs';
+ import {dungeonMonsterState,DUNGEON_VISIT_DEAD_UNTIL} from '../game/js/dungeons/dungeonSession.js';
+@@ -13,7 +14,7 @@
+  // the old visit is completed or the hero re-enters through the proper gate.
+  return s.visitId||'legacy-'+s.dungeonId+'-'+s.difficulty;
+ }
+-export const encounterKey=c=>c.instanceKey||c.id;
++export const encounterKey=c=>realmKey(c.instanceKey||c.id,c.channelId);
+ export function privateCombatArea(hero,account,slot){
+  if(!account?.username||!Number.isInteger(slot)||!hero)return null;
+  const visit=instanceVisit(hero);
+--- a/server/fieldPkGuards.mjs
++++ b/server/fieldPkGuards.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ 
+ import {randomUUID} from 'node:crypto';
+ import {maxResources} from '../game/js/systems/attributes.js';
+@@ -26,9 +27,10 @@
+ }
+ export function createFieldPkGuards({now=Date.now,uuid=randomUUID,canHit=clearShot,canWalk=fieldWalkable}={}){
+  const byArea=new Map();let shotId=0;
+- function mapFor(area){
+-  if(!byArea.has(area.id))byArea.set(area.id,{at:-Infinity,rows:new Map(area.pkGateGuards.map(g=>[g.id,{x:g.x,y:g.y,home:g,lastShot:0,walked:0,returning:false,mode:'idle',facing:parkedFacing(g)}]))});
+-  return byArea.get(area.id);
++ function mapFor(area,channel){
++  const scoped=realmKey(area.id,channel);
++  if(!byArea.has(scoped))byArea.set(scoped,{at:-Infinity,rows:new Map(area.pkGateGuards.map(g=>[g.id,{x:g.x,y:g.y,home:g,lastShot:0,walked:0,returning:false,mode:'idle',facing:parkedFacing(g)}]))});
++  return byArea.get(scoped);
+  }
+  function move(area,row,target,dt){
+   const before={x:row.x,y:row.y},d=distance(row,target);if(d<=1)return false;
+@@ -64,7 +66,7 @@
+  return {
+   tick(area,viewer,players,{monsterPool=()=>[],killMonster=()=>false,hitPlayer=()=>false}={}){
+    if(!viewer||viewer.privateArea||viewer.area!==area?.id||!area.pkGateGuards?.length)return [];
+-   const t=now(),map=mapFor(area),elapsed=t-map.at;
++   const t=now(),map=mapFor(area,viewer.channelId),elapsed=t-map.at;
+    if(elapsed>=75){
+     map.at=t;
+     for(const row of map.rows.values()){
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {crossModePvpValues} from '../game/js/combat/crossModeSkill.js';
+ 
+ import {randomUUID} from 'node:crypto';
+@@ -63,7 +64,7 @@
+   return {stun,slow,slowMultiplier:slow?bound(hero.pkSlowFactor,0.25,1):1,poison:Math.max(0,(hero?.pkPoison?.until||0)-t)};
+  }
+  function targetIn(area,actor,id){
+-  const match=world.participants(area.id).find(p=>p.id===id&&p.account!==actor);
++  const match=world.participants(area.id,world.pose(actor,1,null)?.channelId??world.pose(actor,2,null)?.channelId??world.pose(actor,3,null)?.channelId).find(p=>p.id===id&&p.account!==actor);
+   const pose=match&&world.pose(match.account,match.slot,null),hero=pose&&current(match.account,match.slot);
+   return pose?.id===id&&eligible(hero,pose,area)?{...match,pose,hero}:null;
+  }
+--- a/server/playerFriends.mjs
++++ b/server/playerFriends.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {randomUUID} from 'node:crypto';
+ const TTL=60_000,DISTANCE=180,isSlot=n=>Number.isSafeInteger(n)&&n>=1&&n<=3;
+ export function createPlayerFriends({world,accounts,now=Date.now,uuid=randomUUID}){
+@@ -25,7 +26,7 @@
+   if(action==='list')return {ok:true,friends:accounts.friendList(account,slot)};
+   if(action==='friend'){
+    if(pose.privateArea||typeof target!=='string'||target.length>80||target===pose.id)return {ok:false,reason:'distance'};
+-   const other=world.participants(pose.area).find(p=>p.id===target&&p.account!==account&&p.hp>0);
++   const other=world.participants(pose.area,pose.channelId).find(p=>p.id===target&&p.account!==account&&p.hp>0);
+    if(!other||Math.hypot(other.x-pose.x,other.y-pose.y)>DISTANCE)return {ok:false,reason:'distance'};
+    const toPose=world.pose(other.account,other.slot,null), a=accounts.slots(account)[slot-1], b=accounts.slots(other.account)[other.slot-1];
+    if(!toPose||!a||!b||a.hp<=0)return {ok:false,reason:'distance'};
+--- a/server/playerParty.mjs
++++ b/server/playerParty.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {randomUUID} from 'node:crypto';
+ 
+ export {PARTY_MONSTER_XP as PARTY_XP} from '../game/js/systems/progression.js';
+@@ -31,7 +32,7 @@
+   return {self:key&&location?.id||null,leader:g?.leader===key,mode:g?.mode??'free',
+    request:r&&r.expires>now()?{id:r.id,name:r.from.name}:null,
+    members:g?[...g.members].map(([k,m])=>{
+-    const p=live(m),sameMap=showDots&&p?.area===location.area&&!p.privateArea;
++    const p=live(m),sameMap=showDots&&p?.area===location.area&&sameRealm(p,location)&&!p.privateArea;
+     return {id:m.id,name:m.name,self:k===key,leader:k===g.leader,online:!!p,level:p?.level??m.level,hp:p?.hp??0,maxHp:p?.maxHp??1,mp:p?.mp??0,maxMp:p?.maxMp??1,classId:p?.classId??m.classId,
+      ...(sameMap&&k!==key&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{point:{area:location.area,x:p.x,y:p.y}}:{})};
+    }):[]};
+@@ -86,7 +87,7 @@
+    const g=state(account,slot),source=world.partyPlayer(account,slot);
+    if(!g||!source||source.privateArea||source.area!==area)return {group:null,members:[]};
+    const members=[...g.members].flatMap(([key,m])=>{
+-    const p=live(m);return p&&p.hp>0&&!p.privateArea&&p.area===area&&nearby(p,point)?[{...p,key}]:[];
++    const p=live(m);return p&&p.hp>0&&!p.privateArea&&p.area===area&&sameRealm(p,source)&&nearby(p,point)?[{...p,key}]:[];
+    });
+    return {group:g,members};
+   },
+--- a/server/playerTrade.mjs
++++ b/server/playerTrade.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {randomUUID} from 'node:crypto';
+ import {createCharacter} from '../game/js/characters/Character.js';
+ import {isRetiredHeadgear,itemDefinition,normalizeEquipmentItem} from '../game/js/equipment/items.js';
+@@ -95,14 +96,14 @@
+   if(!validSlot(slot)||typeof visit!=='string')return null;
+   const pose=world.pose(account,slot,visit);
+   if(!pose||pose.privateArea)return null;
+-  const participant=world.participants(pose.area).find(p=>p.id===pose.id&&p.account===account&&p.slot===slot);
++  const participant=world.participants(pose.area,pose.channelId).find(p=>p.id===pose.id&&p.account===account&&p.slot===slot);
+   if(!participant?.hp)return null;
+   try{
+    const hero=accounts.slots(account)[slot-1];
+-   return hero?.hp>0?{id:pose.id,account,slot,visit,name:hero.name,area:pose.area,x:pose.x,y:pose.y}:null;
++   return hero?.hp>0?{id:pose.id,account,slot,visit,name:hero.name,area:pose.area,channelId:pose.channelId,x:pose.x,y:pose.y}:null;
+   }catch(e){if(e.status===401)return null;throw e;}
+  }
+- function pair(a,b){return !!a&&!!b&&a.account!==b.account&&a.area===b.area&&Math.hypot(a.x-b.x,a.y-b.y)<=TRADE_RANGE;}
++ function pair(a,b){return !!a&&!!b&&a.account!==b.account&&a.area===b.area&&sameRealm(a,b)&&Math.hypot(a.x-b.x,a.y-b.y)<=TRADE_RANGE;}
+  const live=p=>{const x=current(p.account,p.slot,p.visit);return sameParticipant(p,x)?x:null;};
+  function finish(t,state,reason=null){
+   trades.delete(t.id);
+@@ -141,7 +142,7 @@
+   if(action==='invite'){
+    if(t)return response(false,'busy');
+    if(typeof target!=='string'||target.length>80||target===actor.id)return response(false,'invalidTarget');
+-   const p=world.participants(actor.area).find(x=>x.id===target),pose=p&&world.pose(p.account,p.slot,null);
++   const p=world.participants(actor.area,actor.channelId).find(x=>x.id===target),pose=p&&world.pose(p.account,p.slot,null);
+    const other=pose&&current(p.account,p.slot,pose.visit);
+    if(other?.id!==target||!pair(actor,other))return response(false,'unavailable');
+    if(byOwner.has(other.account))return response(false,'busy');
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {partyDungeonScope} from './fieldInstances.mjs';
+ import {observeImpossibleMotion} from './antiCheat.mjs';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+@@ -23,7 +24,7 @@
+  return castleSiegeArea(id)||restoredCatacombContent(character);
+ }
+ 
+-export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false}={}){
++export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,channelFor=()=>DEFAULT_CHANNEL,isInvisible=()=>false,canSeeInvisible=()=>false}={}){
+  const byAccount=new Map(), byArea=new Map();
+  function remove(username){
+   const row=byAccount.get(username);if(!row)return;
+@@ -38,14 +39,14 @@
+   if(q.length>4)q.shift();
+  }
+  function snapshot(row,t,view,motionWire=false){
+-  const center=view?.region===row.area?view:row,players=[];
++  const center=view?.region===row.area&&sameRealm(view,row)?view:row,players=[];
+   for(const p of byArea.get(row.scope)?.values()||[]){
+    const invisible=isInvisible(p.account,p.slot);
+    if(p===row||invisible&&!canSeeInvisible(row.account)||p.id!==view?.id&&Math.hypot(p.x-center.x,p.y-center.y)>VIEW_RADIUS)continue;
+    players.push({id:p.id,name:p.name,...(invisible?{invisible:true}:{}),hp:p.hp,maxHp:p.maxHp,rating:p.rating,orange:p.rating>=0&&p.orangeUntil>t,level:p.combatant?.level,canInviteGuild:false,x:p.x,y:p.y,...(motionWire?{motion:(p.motionSamples??[]).filter(s=>t-s.at<=620||s.id===p.motionId).map(s=>[s.id,Math.max(0,Math.min(9000,t-s.at)),Math.round(s.x*10)/10,Math.round(s.y*10)/10])}:{}),screenFacing:p.screenFacing,classId:p.classId,equipment:p.equipment,special:p.special&&t-p.special.at<p.special.duration?{...p.special,age:Math.max(0,t-p.special.at)}:null,
+     swing:p.swing&&t-p.swing.at<p.swing.duration?{...p.swing,age:Math.max(0,t-p.swing.at)}:null});
+   }
+-  return {area:row.publicArea?row.area:null,self:row.id,players,...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
++  return {area:row.publicArea?row.area:null,self:row.id,players,...(row.channelId!==DEFAULT_CHANNEL?{channelId:row.channelId}:{}),...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
+  }
+  return {
+   input(account,slot,character,gear,cmd,movement=1,view=null){
+@@ -55,7 +56,8 @@
+    const trial=authority?sharedPartyHuntArea(character,account,slot):null,area=authority?(trial||fieldPlayerArea(character)):sharedArea(character),publicArea=!area?.partyRoom&&(trial||sharedArea(character));
+    if(!area){remove(username);return {area:null,self:null,players:[]};}
+    if(cmd.area!==area.id)return {area:null,self:null,players:[],...(authority?{wrongArea:area.id}:{})};
+-   const scope=area.partyRoom?partyDungeonScope(area):publicArea?area.id:area.id+'\0'+username;
++   const channelId=realmId(channelFor(account,slot,area));
++   const scope=realmKey(area.partyRoom?partyDungeonScope(area):publicArea?area.id:area.id+'\0'+username,channelId);
+    if(!Number.isSafeInteger(cmd.seq)||cmd.seq<1||typeof cmd.visit!=='string'||!/^\d{1,15}-[a-z0-9]{1,14}$/.test(cmd.visit)||!finite(cmd.x)||!finite(cmd.y))throw bad(400,'Некорректное обновление позиции');
+    const originX=finite(character.x)?character.x:area.entry?.x??area.spawn?.x??20;
+    const originY=finite(character.y)?character.y:area.entry?.y??area.spawn?.y??20;
+@@ -70,7 +72,7 @@
+      const fallback=area.entry??area.spawn??stored;
+      origin=recoverPosition(origin,(x,y)=>fieldWalkable(area,x,y),fallback);
+     }
+-    row={id:randomUUID(),area:area.id,publicArea:!!publicArea,groupDungeon:!!area.partyRoom,scope,slot,visit:cmd.visit,seq:0,x:anchor?.x??origin.x,y:anchor?.y??origin.y,seen:t,credit:anchor?.credit??(authority?0:slack)};
++    row={id:randomUUID(),area:area.id,channelId,publicArea:!!publicArea,groupDungeon:!!area.partyRoom,scope,slot,visit:cmd.visit,seq:0,x:anchor?.x??origin.x,y:anchor?.y??origin.y,seen:t,credit:anchor?.credit??(authority?0:slack)};
+     byAccount.set(username,row);
+     let list=byArea.get(scope);if(!list)byArea.set(scope,list=new Map());
+     list.set(username,row);
+@@ -111,25 +113,25 @@
+   moderationPlayers(){
+    const t=now();
+    return [...byAccount.values()].filter(p=>t-p.seen<EXPIRY_MS)
+-    .map(p=>({id:p.id,name:p.name,area:p.publicArea?p.area:'instance',account:p.account}));
++    .map(p=>({id:p.id,name:p.name,area:p.publicArea?p.area:'instance',channelId:p.channelId,account:p.account}));
+   },
+   partyPlayer(account,slot){
+    const p=byAccount.get(account?.username);
+-   return p?.slot===slot&&now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)?{id:p.id,name:p.name,area:p.area,privateArea:!p.publicArea,account:p.account,slot:p.slot,visit:p.visit,x:p.x,y:p.y,hp:p.hp,maxHp:p.maxHp,mp:p.mp,maxMp:p.maxMp,level:p.combatant?.level,classId:p.classId}:null;
++   return p?.slot===slot&&now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)?{id:p.id,name:p.name,area:p.area,channelId:p.channelId,privateArea:!p.publicArea,account:p.account,slot:p.slot,visit:p.visit,x:p.x,y:p.y,hp:p.hp,maxHp:p.maxHp,mp:p.mp,maxMp:p.maxMp,level:p.combatant?.level,classId:p.classId}:null;
+   },
+   partyById(id){for(const p of byAccount.values())if(p.id===id)return this.partyPlayer(p.account,p.slot);return null;},
+-  participants(area){
+-   return [...(byArea.get(area)?.values()||[])].filter(p=>now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)).map(({id,x,y,hp,maxHp,rating,visit,account,slot,combatant})=>({id,x,y,hp,maxHp,rating,visit,account,slot,combatant}));
++  participants(area,channelId){
++   return [...(byArea.get(realmKey(area,channelId))?.values()||[])].filter(p=>now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)).map(({id,x,y,hp,maxHp,rating,visit,account,slot,combatant})=>({id,x,y,hp,maxHp,rating,visit,account,slot,combatant}));
+   },
+   playerByNick(name){
+    if(typeof name!=='string')return null;
+    const key=name.trim().normalize('NFKC').toLowerCase();
+-   for(const p of byAccount.values())if(now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)&&p.name?.normalize('NFKC').toLowerCase()===key)return {id:p.id,name:p.name,area:p.area,account:p.account,slot:p.slot};
++   for(const p of byAccount.values())if(now()-p.seen<EXPIRY_MS&&!isInvisible(p.account,p.slot)&&p.name?.normalize('NFKC').toLowerCase()===key)return {id:p.id,name:p.name,area:p.area,channelId:p.channelId,account:p.account,slot:p.slot};
+    return null;
+   },
+   observationTarget(account,slot){
+    const p=byAccount.get(account?.username);
+-   return p?.account===account&&p?.slot===slot&&now()-p.seen<EXPIRY_MS?{id:p.id,name:p.name,region:p.area,privateArea:!p.publicArea,account:p.account,slot:p.slot,x:p.x,y:p.y}:null;
++   return p?.account===account&&p?.slot===slot&&now()-p.seen<EXPIRY_MS?{id:p.id,name:p.name,region:p.area,channelId:p.channelId,privateArea:!p.publicArea,account:p.account,slot:p.slot,x:p.x,y:p.y}:null;
+   },
+   encounterParticipants(account,slot,visit,combatant){
+    const row=byAccount.get(account?.username);
+@@ -149,7 +151,7 @@
+   pose(account,slot,visit){
+    const row=byAccount.get(account?.username);
+    if(!row||row.slot!==slot||(visit!=null&&row.visit!==visit)||now()-row.seen>=EXPIRY_MS)return null;
+-   return {id:row.id,area:row.area,visit:row.visit,x:row.x,y:row.y,privateArea:!row.publicArea};
++   return {id:row.id,area:row.area,channelId:row.channelId,visit:row.visit,x:row.x,y:row.y,privateArea:!row.publicArea};
+   },
+   leave(account){if(account?.username)remove(account.username);}
+  };
+--- a/server/sharedFieldLoot.mjs
++++ b/server/sharedFieldLoot.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {GROUND_LOOT_LIFETIME_MS,lootPosition} from '../game/js/loot/groundLoot.js';
+ import {project} from '../game/js/world/projection.js';
+ export const LOOT_KILLER_ONLY_MS=60_000, LOOT_WITNESS_RADIUS=500, LOOT_VIEW_RADIUS=950;
+@@ -7,14 +8,14 @@
+  const byId=new Map(),byRegion=new Map(),kills=new Map();
+  function remove(row){
+   byId.delete(row.drop.id);
+-  const local=byRegion.get(row.drop.region);local?.delete(row);
+-  if(!local?.size)byRegion.delete(row.drop.region);
++  const local=byRegion.get(realmKey(row.drop.region,row.channelId));local?.delete(row);
++  if(!local?.size)byRegion.delete(realmKey(row.drop.region,row.channelId));
+  }
+  function sweep(now=clock()){
+   for(const row of byId.values())if(now-row.drop.createdAt>=GROUND_LOOT_LIFETIME_MS)remove(row);
+   for(const [id,at] of kills)if(now-at>=GROUND_LOOT_LIFETIME_MS)kills.delete(id);
+  }
+- const sameScope=(row,pose,who)=>pose?.area===row.drop.region&&
++ const sameScope=(row,pose,who)=>pose?.area===row.drop.region&&sameRealm(pose,row)&&
+   (row.privateLoot?pose.privateArea===true&&row.instanceVisit===(pose.instanceVisit??null)&&row.owner===who:!pose.privateArea);
+  const allowed=(row,who,now)=>row.partyPickup?row.partyPickup.has(who):row.owner===who||now-row.drop.createdAt>=LOOT_KILLER_ONLY_MS&&row.witnesses.has(who);
+  return {
+@@ -24,19 +25,20 @@
+    if(!who||!reward?.drops?.length||!Number.isFinite(reward.at)||now-reward.at>=GROUND_LOOT_LIFETIME_MS||kills.has(reward.id))return [];
+    kills.set(reward.id,reward.at);
+    const nearby=new Set(privateLoot?[]:participants.filter(p=>p.hp>0&&dist(p,reward)<=LOOT_WITNESS_RADIUS).map(p=>identity(p.account,p.slot)).filter(Boolean));
+-   let local=byRegion.get(reward.region);if(!local){local=new Set();byRegion.set(reward.region,local);}
++   const channelId=channelOf(area), regionKey=realmKey(reward.region,channelId);
++   let local=byRegion.get(regionKey);if(!local){local=new Set();byRegion.set(regionKey,local);}
+    const instanceVisit=reward.instanceVisit??null;
+    const occupied=[...local].filter(r=>r.privateLoot===privateLoot&&(!privateLoot||r.owner===who&&r.instanceVisit===instanceVisit)&&now-r.drop.createdAt<GROUND_LOOT_LIFETIME_MS&&dist(r.drop,reward)<350).map(r=>r.drop);
+    return reward.drops.map((item,n)=>{
+     const at=lootPosition(reward,occupied,{project,walkable:(x,y,r)=>walkable(area,x,y,r),seed:n})||reward;
+     const drop={id:'field-shared-'+reward.id+'-'+n,region:reward.region,x:at.x,y:at.y,item,createdAt:reward.at};
+-    const row={drop,owner:who,witnesses:nearby,privateLoot,instanceVisit,partyPickup:partyPickup?new Set(partyPickup()):null};
++    const row={drop,channelId,owner:who,witnesses:nearby,privateLoot,instanceVisit,partyPickup:partyPickup?new Set(partyPickup()):null};
+     byId.set(drop.id,row);local.add(row);occupied.push(drop);return drop;
+    });
+   },
+   view(account,slot,pose,now=clock()){
+    const who=identity(account,slot);
+-   return [...(byRegion.get(pose?.area)||[])].filter(r=>sameScope(r,pose,who)&&now-r.drop.createdAt<GROUND_LOOT_LIFETIME_MS&&dist(r.drop,pose)<=LOOT_VIEW_RADIUS)
++   return [...(byRegion.get(realmKey(pose?.area,pose?.channelId))||[])].filter(r=>sameScope(r,pose,who)&&now-r.drop.createdAt<GROUND_LOOT_LIFETIME_MS&&dist(r.drop,pose)<=LOOT_VIEW_RADIUS)
+     .map(r=>({...r.drop,canPickup:allowed(r,who,now)}));
+   },
+   claim(id,account,slot,pose,now=clock()){
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -1,3 +1,4 @@
++import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {openWorldBossRespawns} from './worldBossRespawns.mjs';
+ import {fieldAbilitySnapshot} from './fieldWorldAbilities.mjs';
+ import {monsterDescriptors} from '../game/js/monsters/MonsterStream.js';
+@@ -30,7 +31,13 @@
+ // Server-side state only. The caller supplies resolved server damage, never a
+ // damage number or a party size supplied by a browser.
+ export function createSharedMonsters({now=Date.now,worldBossFile}={}){
+- const worldBosses=openWorldBossRespawns(worldBossFile);
++ const bossStores=new Map();
++ function bossStore(channel){
++  const c=realmId(channel);
++  if(!bossStores.has(c))bossStores.set(c,openWorldBossRespawns(c===DEFAULT_CHANNEL?worldBossFile:worldBossFile&&worldBossFile.replace(/\.json$/,'')+'-'+c.toLowerCase()+'.json'));
++  return bossStores.get(c);
++ }
++ const worldBosses=bossStore(DEFAULT_CHANNEL);
+  const maps=new Map(),lastStep=new Map(),privateUse=new Map(),stepIndex=new WeakMap(),reserveCampStrike=campStrikeGate();
+  function mapFor(content){
+   if(!content?.id||isPrivateEncounter(content)&&!content.instanceKey)throw new RangeError('Not an authorized monster area');
+@@ -47,7 +54,7 @@
+     const respawnMs=kind.boss?(kind.respawnMs||30000):Math.max(ORDINARY_RESPAWN_MS,kind.respawnMs||ORDINARY_RESPAWN_MS);
+     const privateState=encounterActorState(content,post,kind,t);
+     const worldBossKey=kind.bossType==='world'&&!content.dungeon&&!content.instanceKey?content.id+':'+post.id:null;
+-    const worldState=worldBossKey&&worldBosses.read(worldBossKey),worldDead=worldState&&worldState.deadline>t;
++    const worldState=worldBossKey&&bossStore(content.channelId).read(worldBossKey),worldDead=worldState&&worldState.deadline>t;
+     const deadUntil=privateState?.deadUntil??(worldDead?worldState.deadline:0),life=worldState?worldState.killedLife+(worldDead?0:1):1;
+     const home=prepareFieldMonsterHome(content,post,kind);entries.set(post.id,{...post,...home,post,baseHp,kind,worldBossKey,idleLane:lane++%3,attack:kind.attack,respawnMs:privateState?.respawnMs??respawnMs,hp:deadUntil?0:baseHp,maxHp:baseHp,life,respawnAt:deadUntil,contributors:new Set(),homeX:home.x,homeY:home.y,alive:!deadUntil,retaliationOnly:isOrdinaryForestEnemy(kind,content)});
+    }
+@@ -109,7 +116,7 @@
+    if(isPrivateEncounter(content))return false;
+    const t=now(),m=mapFor(content).get(id);if(!m||m.life!==life||!m.hp)return false;
+    const deadline=Math.min(8640000000000000,t+m.respawnMs);
+-   if(m.worldBossKey)worldBosses.record(m.worldBossKey,deadline,m.life);
++   if(m.worldBossKey)bossStore(content.channelId).record(m.worldBossKey,deadline,m.life);
+    Object.assign(m,{hp:0,alive:false,respawnAt:deadline,windup:null,melee:null,bossProjectiles:[],specialState:null,abilityVisuals:null,fieldPoison:null,poison:null});
+    m.contributors.clear();m.damageThreat?.clear();return true;
+   },
+@@ -121,7 +128,7 @@
+    if(typeof attacker!=='string'||!attacker||!Number.isFinite(damage)||damage<=0||!Number.isInteger(nearbyParty)||nearbyParty<1)throw new TypeError('Invalid resolved strike');
+    const before=m.contributors.size?m.hp:Math.round(m.baseHp*(1+.25*(content.partyRoom?0:nearbyParty-1)));
+    const deadline=Math.min(8640000000000000,t+m.respawnMs);
+-   if(m.worldBossKey&&damage>=before)worldBosses.record(m.worldBossKey,deadline,m.life);
++   if(m.worldBossKey&&damage>=before)bossStore(content.channelId).record(m.worldBossKey,deadline,m.life);
+    if(!m.contributors.size)m.hp=m.maxHp=before;
+    m.contributors.add(attacker);
+    const dealt=Math.min(m.hp,damage);
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -28,7 +28,7 @@
+ import http from 'node:http';
+ import {readFileSync,createReadStream} from 'node:fs';
+ import {stat} from 'node:fs/promises';
+-import {networkInterfaces} from 'node:os';
++import {networkInterfaces,tmpdir} from 'node:os';
+ import {resolve,extname,sep} from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ import {createConnectionPolicy,createLoginLimiter} from './connectionPolicy.mjs';
+@@ -38,6 +38,8 @@
+ import {createAccounts} from './accounts.mjs';
+ import {createAdminMfa} from './adminMfa.mjs';
+ import {createPresence} from './presence.mjs';
++import {createChannelRegistry} from './channel-registry.mjs';
++import {DEFAULT_CHANNEL,channelOf,sameRealm,realmArea} from './channelScope.mjs';
+ import {createAntiCheat,isPrivilegedCharacterCommand,legacyDirectOnly} from './antiCheat.mjs';
+ import {adminCatalog} from './adminCatalog.mjs';
+ import {createAdminJournal} from './adminJournal.mjs';
+@@ -68,7 +70,39 @@
+ const allowAccountCheck=createLoginLimiter({limit:15,burst:600,windowMs:300000});
+ let authInFlight=0;
+ let partyHuntRuntime=null,partyCaravanRuntime=null;
+-const field=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createFieldCombat({monsters:createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}),partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
++// Leave the existing build in its legacy mode unless a measured channel config is supplied.
++const channelCapacity=process.env.AURALIS_CHANNEL_LAB==='1'?process.env.AURALIS_CHANNEL_CAPACITY:null;
++if(channelCapacity&&(host!=='127.0.0.1'||port!==0||!/^auralis-channel-lab-[A-Za-z0-9]+$/.test(resolve(dataDir).split(/[\\/]/).at(-1))||
++ !resolve(dataDir).startsWith(resolve(tmpdir())+sep)))throw Error('Channel lab requires loopback and an isolated temporary store');
++const channels=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
++const validatedChannelCapacity=new Map(channels?.status().channels.map(c=>[c.id,c.capacity]));
++const channelAdminStatus=()=>{const {online,channels:list}=channels.status();return {online,lab:true,channels:list.map(c=>({...c,validatedCapacity:validatedChannelCapacity.get(c.id)}))};};
++const bindingHandles=new Map(),requestFences=new WeakMap();
++const identityFor=a=>accounts.sessionAccountKey(a);
++function bindingFor(a){
++ const key=identityFor(a),b=key&&channels?.lookup(key);
++ return b&&bindingHandles.get(b.token)?.account===a?b:null;
++}
++function channelFor(a,s,area){
++ // Castle ownership and scheduled instanced events stay global as before, not duplicated.
++ return area?.siege||area?.partyHunt||area?.partyCaravan?DEFAULT_CHANNEL:(bindingFor(a)?.channel??DEFAULT_CHANNEL);
++}
++function releaseBinding(a){
++ const b=bindingFor(a);if(!b)return;
++ channels.leave(b.accountKey,b.slot,b.token);bindingHandles.delete(b.token);
++}
++function channelError(reason){return Object.assign(fail(409,'Выбери игровой канал заново.'),{reason});}
++function validateFence({a,token,binding}){
++ if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++ if(!channels.validate(binding.accountKey,binding.slot,binding.token)||bindingHandles.get(binding.token)?.account!==a)throw channelError('staleBinding');
++}
++function cleanExpired(){
++ for(const b of channels.tick()){
++  const a=bindingHandles.get(b.token)?.account;bindingHandles.delete(b.token);
++  if(a&&!channels.lookup(b.accountKey)){world.leave(a);field?.leave(a);chat.leave(a);playerTrade?.leave(a);observer.clear(a);}
++ }
++}
++const field=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createFieldCombat({channelFor,monsters:createSharedMonsters({worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}),partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
+ const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
+ const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
+ const enableInstances=enableActions&&process.env.AURALIS_PRIVATE_INSTANCES==='1';
+@@ -87,12 +121,12 @@
+  journal('anti-cheat',{target:player?.name,detail:signal});
+  console.warn(JSON.stringify({event:'anti-cheat-disconnect',signal,at:new Date().toISOString()}));
+ }});
+-const accountPayload=a=>({rules:accounts.rulesStatus(a),username:a.username,slots:accounts.slots(a),operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a),fieldTradeVersions:accounts.fieldTradeVersions(a)}:{})}:{})});
++const accountPayload=a=>({rules:accounts.rulesStatus(a),...(channels?{channelsEnabled:true,channelAdmin:accounts.isPrimaryAdmin(a)}:{}),username:a.username,slots:accounts.slots(a),operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a),fieldTradeVersions:accounts.fieldTradeVersions(a)}:{})}:{})});
+ const mailDelivery=createMailDelivery();
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+ const observer=createAdminObserver(a=>adminGameplay.allowed(a));
+-const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
++const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,channelFor,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
+ const adminPinKey=localSetting('.auralis-admin-pin-key');
+ const mfaByActor=new Map();
+ function adminMfaFor(a){
+@@ -116,6 +150,7 @@
+ const adminGameplay=createAdminGameplay(a=>accounts.isAdmin(a),a=>supportThreads.active(a));
+ const protectedAdmin=(a,s,area)=>adminGameplay.god(a,s,area)||observer.invisible(a,s);
+ const observedTarget=(a,s)=>world.observationTarget(a,s);
++const observedFor=(viewer,slot)=>(a,s)=>{const target=observedTarget(a,s),own=world.pose(viewer,slot,null);return target&&sameRealm(own??{channelId:channelFor(viewer,slot)},target)?target:null;};
+ const operatorInMode=a=>accounts.isOperator(a)&&(!accounts.isAdmin(a)||adminGameplay.allowed(a));
+ function supportView(owner){
+  const online=world.moderationPlayers().filter(p=>p.account!==owner);
+@@ -170,6 +205,7 @@
+ const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
+ if(playerTrade)setInterval(()=>{try{playerTrade.sweep();}catch(e){console.error('Trade cleanup unavailable:',e.code||'storage error');}},2000).unref();
++if(channels)setInterval(cleanExpired,2500).unref();
+ function queueKill(a,slot,kill,hero){
+  if(adminGameplay.god(a,slot,hero.region))return;
+  if(kill.area?.noEncounterRewards){
+@@ -179,7 +215,7 @@
+  }
+  const reward=makeFieldReward({id:kill.receipt,at:kill.at,kill,area:kill.area,hero});
+  const privateLoot=Boolean(reward.instanceVisit);
+- const partyDungeon=kill.area.partyRoom?world.participants(partyDungeonScope(kill.area)).filter(p=>p.hp>0&&Math.hypot(p.x-reward.x,p.y-reward.y)<=450).map(p=>({...p,key:p.account.username+'\0'+p.slot})):null;
++ const partyDungeon=kill.area.partyRoom?world.participants(partyDungeonScope(kill.area),kill.area.channelId).filter(p=>p.hp>0&&Math.hypot(p.x-reward.x,p.y-reward.y)<=450).map(p=>({...p,key:p.account.username+'\0'+p.slot})):null;
+  const party=privateLoot?(partyDungeon?{members:partyDungeon,group:true}:null):playerParty?.earning(a,slot,reward,reward.region);
+  const members=(party?.members??[]).filter(p=>!adminGameplay.god(p.account,p.slot,hero.region));
+  const ownerKey=a.username+'\0'+slot,ownerIn=members.some(m=>m.key===ownerKey);
+@@ -195,7 +231,7 @@
+     accounts.queueFieldReward(p.account,p.slot,{...copy,xp:xpFor(p.level??peer?.level),gold:0,drops});
+    }catch(e){if(e.status!==401)throw e;}
+   }
+-  sharedLoot.publish({...reward,drops:ownerLoot.shared},a,slot,{privateLoot,area:kill.area,participants:privateLoot?[]:world.participants(reward.region),partyPickup:privateLoot?null:playerParty?.lootAssignment(party?.group,members)});
++  sharedLoot.publish({...reward,drops:ownerLoot.shared},a,slot,{privateLoot,area:kill.area,participants:privateLoot?[]:world.participants(reward.region,kill.area.channelId),partyPickup:privateLoot?null:playerParty?.lootAssignment(party?.group,members)});
+  }
+ }
+ const livePose=(a,slot,visit,player)=>{
+@@ -211,7 +247,10 @@
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'Требуется JSON');
+  const chunks=[];let size=0;
+  for await(const d of req){size+=d.length;if(size>limit)throw fail(413,'Запрос слишком большой');chunks.push(d)}
+- try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw fail(400,'Некорректный запрос')}
++ let data;try{data=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail(400,'Некорректный запрос')}
++ const gate=requestFences.get(req);
++ if(gate){validateFence(gate);const slot=gate.slot??data?.slot;if(slot!=null&&slot!==gate.binding.slot)throw channelError('staleBinding');}
++ return data;
+ }
+ const visualSlots=['weapon','shield','chest','pants','gloves','boots'];
+ function visualGear(gear){
+@@ -253,7 +292,7 @@
+     if(authInFlight>=4)throw fail(429,'Сервер занят. Повтори через несколько секунд.');
+     authInFlight++;
+     try{
+-     await recovery.complete(body,h=>{world.leave(h);chat.leave(h);field?.leave(h);playerTrade?.leave(h);});
++     await recovery.complete(body,h=>{releaseBinding(h);world.leave(h);chat.leave(h);field?.leave(h);playerTrade?.leave(h);});
+      return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)});
+     }finally{authInFlight--;}
+    }
+@@ -273,7 +312,7 @@
+     const guess=payload?.identifier??payload?.email??payload?.username;
+     if(typeof guess==='string'&&guess.length<=254&&!allowAccountCheck(guess.trim().normalize('NFKC').toLowerCase()))throw fail(429,'Слишком много попыток. Попробуй через несколько минут.');
+     const result=await accounts.login(payload,{priorToken:token});
+-    const a=accounts.authenticate(result.token);supportThreads.mode(a,false);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);
++    const a=accounts.authenticate(result.token);releaseBinding(a);supportThreads.mode(a,false);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);
+     return reply(res,200,accountPayload(a),{'set-cookie':cookie(result.token,null,connection.secure)});
+     }finally{authInFlight--;}
+    }
+@@ -287,7 +326,7 @@
+      });
+      res.once('close',()=>{if(diagnosticAllowed&&!res.writableFinished)liveIncidents.record(incidentTrace,'server','requestCancelled');});
+     }
+-    const kick=()=>{incidentCause='antiCheat';adminGameplay.clear(a);observer.clear(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);playerTrade?.leave(a);return reply(res,401,{error:'Сервер завершил сессию из-за нарушения правил игры.',reason:'antiCheat'},{'set-cookie':cookie('',0,connection.secure)});};
++    const kick=()=>{releaseBinding(a);incidentCause='antiCheat';adminGameplay.clear(a);observer.clear(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);playerTrade?.leave(a);return reply(res,401,{error:'Сервер завершил сессию из-за нарушения правил игры.',reason:'antiCheat'},{'set-cookie':cookie('',0,connection.secure)});};
+    if(!a){
+     const reason=accounts.moderationReason(token);
+      incidentCause=reason||'';
+@@ -305,6 +344,72 @@
+    if(requiresRules&&!(method==='GET'&&path==='/api/session')&&!(method==='POST'&&path==='/api/logout')){
+     return reply(res,428,{error:'Сначала прими правила Auralis.',reason:'rulesRequired'});
+    }
++   if(channels){
++    if(method==='GET'&&path==='/api/channels')return reply(res,200,channels.status());
++    if(method==='GET'&&path==='/api/channels/current'){
++     const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
++    }
++    if(method==='POST'&&path==='/api/channels/select'){
++     const body=await read(req,650);
++     if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++     const slot=body?.slot,newId=body?.channel,key=identityFor(a);
++     if(!Number.isInteger(slot)||slot<1||slot>3||!accounts.slots(a)[slot-1])return reply(res,409,{ok:false,reason:'invalidRequest'});
++     cleanExpired();
++     const old=bindingFor(a);
++     let deny=null;
++     const result=channels.select(key,slot,newId,{expectedToken:body?.epoch,beforeSwitch(prev){
++      if(bindingHandles.get(prev.token)?.account!==a)return false;
++      const own=world.pose(a,prev.slot,null),h=accounts.slots(a)[prev.slot-1];
++      if(own&&own.visit!==body?.visit){deny='staleBinding';return false;}
++      if(h&&(h.dungeonSession||h.partyHuntSession||h.partyCaravanSession||!Object.hasOwn(REGIONS,h.region))){deny='instance';return false;}
++      if(playerTrade?.view(a,prev.slot)?.trade||accounts.hasPendingChannelJournal()){deny='trade';return false;}
++      if(field?.inCombat(a,prev.slot)||accounts.recentFieldDamage(a,prev.slot)||combatLock.remaining(a,prev.slot,{durable:true})>0){deny='combat';return false;}
++      if(h&&field&&(own||accounts.hasPendingFieldRewards(a,prev.slot))){
++       const rev=accounts.fieldVersions(a)[prev.slot-1];
++       accounts.putFieldSlot(a,prev.slot,{character:h,revision:rev,transaction:'channel-'+prev.token},applyFieldProgress,
++        own,Date.now(),(incoming,prior,pose)=>authoritativeFieldSnapshot(incoming,prior,pose,{protectActions:enableActions}),updateQuestProgress);
++      }
++      return true;
++     }});
++     if(!result.ok)return reply(res,409,{ok:false,reason:deny??result.reason});
++     const b=result.binding;
++     if(old&&old.token!==b.token){
++      bindingHandles.delete(old.token);
++      const oldPose=world.pose(a,old.slot,null);
++      chat.travel(a,old.slot,oldPose?.id);world.leave(a);field?.leave(a);observer.clear(a);adminGameplay.clear(a);
++     }
++     bindingHandles.set(b.token,{account:a});
++     const payload=accountPayload(a);
++     return reply(res,200,{ok:true,binding:{channel:b.channel,slot:b.slot,token:b.token},character:payload.slots[slot-1],revision:payload.fieldVersions?.[slot-1]});
++    }
++    if(method==='POST'&&path==='/api/channels/release'){
++     const b=bindingFor(a);
++     if(!b||req.headers['x-auralis-channel']!==b.token||world.pose(a,b.slot,null)||accounts.hasPendingFieldRewards(a,b.slot))
++      return reply(res,409,{ok:false,reason:'staleBinding'});
++     releaseBinding(a);return reply(res,200,{ok:true});
++    }
++    if(path==='/api/admin/channels'&&['GET','POST'].includes(method)){
++     if(!adminGameplay.allowed(a)||!accounts.isPrimaryAdmin(a)||!connection.secure)throw fail(403,'Нужен режим владельца по HTTPS.');
++     if(method==='GET')return reply(res,200,channelAdminStatus());
++     const body=await read(req,650);
++     if(accounts.authenticate(token)!==a||!adminGameplay.allowed(a))throw fail(403,'Нужен режим владельца.');
++     const id=body?.channel,max=validatedChannelCapacity.get(id),proposed=body?.changes?.capacity;
++     if(!max||proposed!==undefined&&(!Number.isSafeInteger(proposed)||proposed<1||proposed>max))return reply(res,409,{ok:false,reason:'invalidRequest'});
++     const options=body?.changes;
++     const fn=body?.action;
++     const out=fn==='drain'?channels.beginDrain(id):fn==='finishDrain'?channels.finishDrain(id,()=>accounts.hasPendingChannelJournal()):
++      fn==='cancelDrain'?channels.cancelDrain(id):fn==='maintenance'?channels.maintenance(id,true):
++      fn==='cancelMaintenance'?channels.maintenance(id,false):fn==null?channels.setChannel(id,options):{ok:false,reason:'invalidRequest'};
++     if(out.ok)logAdmin(a,'channel-settings',{target:id,detail:'changed channel availability/capacity'});
++     return reply(res,out.ok?200:409,{...out,...channelAdminStatus()});
++    }
++    const routeSlot=path.match(/^\/api\/slots\/([123])$/)?.[1];
++    if(path.startsWith('/api/world/')&&method==='POST'||routeSlot&&method==='PUT'){
++     const b=bindingFor(a);
++     if(!b||req.headers['x-auralis-channel']!==b.token)throw channelError('staleBinding');
++     const gate={a,token,binding:b,slot:routeSlot?Number(routeSlot):null};validateFence(gate);requestFences.set(req,gate);
++    }
++   }
+    if(method==='POST'&&path==='/api/qa/bug'){
+      if(!accounts.isAdmin(a)||[1,2,3].some(s=>observer.following(a,s)))return reply(res,403,{error:'QA capture not available'});
+      if(!bugReports.reserve(a))return reply(res,429,{error:'Wait before reporting again'});
+@@ -380,7 +485,7 @@
+       logAdmin(a,'admin-invis-on',{target:hero.name});
+       return reply(res,200,{invisible:true});
+      }
+-     const p=world.playerByNick(body.nick),target=p&&!accounts.isPrimaryAdmin(p.account)&&observedTarget(p.account,p.slot);
++     const p=world.playerByNick(body.nick),target=p&&!accounts.isPrimaryAdmin(p.account)&&observedFor(a,slot)(p.account,p.slot);
+      if(!observer.watch(a,slot,target))throw fail(404,'Игрок не на открытой карте или уже вышел.');
+      playerTrade?.leave(a);field?.leave(a);
+      logAdmin(a,'admin-follow-on',{target:target.name});
+@@ -462,7 +567,7 @@
+      if(path==='/api/admin/moderate'&&body?.action==='ban'&&(accounts.supportsTemporaryBans!==true||!Number.isSafeInteger(body.durationMinutes)||body.durationMinutes<1||body.durationMinutes>43200))adminMfa.guard(body.mfaCode,connection.secure);
+      if(path==='/api/admin/grant'&&((body?.action==='gold'&&body.amount>=1_000_000)||(body?.action==='item'&&(body.quantity>=10||body.rarity==='legendary'))))adminMfa.guard(body.mfaCode,connection.secure);
+      if(path==='/api/admin/moderate')return reply(res,200,accounts.adminModerate(a,body,target=>{
+-      world.leave(target);chat.leave(target);field?.leave(target);playerTrade?.leave(target);
++      releaseBinding(target);world.leave(target);chat.leave(target);field?.leave(target);playerTrade?.leave(target);
+      }));
+      if(!enableActions)throw fail(409,'Выдача через почту не включена на этом сервере.');
+      return reply(res,200,accounts.adminGrant(a,body));
+@@ -475,7 +580,7 @@
+      if(p&&accounts.isPrimaryAdmin(p.account))throw fail(403,'Нельзя отключить владельца.');
+      if(!p||p.account===a)return reply(res,409,{error:'Игрок уже вышел или это ваша сессия.'});
+      if(!accounts.disconnectAdmin(p.account,()=>adminJournal.record('disconnect',{target:p.name,actor:accounts.adminActor(a)})))return reply(res,409,{error:'Игрок уже вышел.'});
+-     world.leave(p.account);chat.leave(p.account);field?.leave(p.account);playerTrade?.leave(p.account);
++     releaseBinding(p.account);world.leave(p.account);chat.leave(p.account);field?.leave(p.account);playerTrade?.leave(p.account);
+      return reply(res,200,{ok:true});
+     }
+     return reply(res,405,{error:'Действие недоступно.'});
+@@ -512,12 +617,13 @@
+     const body=await read(req,1024);return reply(res,200,partyCaravan.register(a,body?.route));
+    }
+    if(method==='GET'&&path==='/api/account')return reply(res,200,accountPayload(a));
+-   if(method==='POST'&&path==='/api/logout'){adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)})}
++   if(method==='POST'&&path==='/api/logout'){releaseBinding(a);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)})}
+    const slot=path.match(/^\/api\/slots\/([123])$/)?.[1];
+    if(slot&&method==='PUT'){const body=await read(req,4*1024*1024);if(field)return reply(res,200,accounts.putFieldSlot(a,Number(slot),body,applyFieldProgress,livePose(a,Number(slot),typeof body?.visit==='string'?body.visit:null),Date.now(),authority?(candidate,prior,pose)=>authoritativeFieldSnapshot(candidate,prior,pose,{protectActions:enableActions}):null,enableActions?updateQuestProgress:null,sharedLoot));accounts.putSlot(a,Number(slot),body);return reply(res,200,{ok:true})}
+    if(slot&&method==='DELETE'){if(warehouseHasContents(guildStorage?.view(a,Number(slot))?.record.warehousePersonal?.[Number(slot)-1]))throw fail(409,'Перед удалением освободите личный склад.');const g=playerGuild?.beforeDelete(a,Number(slot));if(g?.ok===false)throw fail(409,'Перед удалением передайте звание главы или освободите склад и покиньте гильдию.');accounts.deleteSlot(a,Number(slot));adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);return reply(res,200,{ok:true,...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a)}:{})}:{})})}
+    if(method==='POST'&&path==='/api/world/leave'){
+     const body=req.headers['content-type']?await read(req,2000):null;
++    if(channels&&body===null&&requestFences.has(req))validateFence(requestFences.get(req));
+     if(body?.characterSwitch===true){
+      const {slot,visit}=body;
+      if(!Number.isInteger(slot)||slot<1||slot>3||(visit!==null&&typeof visit!=='string'))throw fail(400,'Некорректный персонаж');
+@@ -525,7 +631,7 @@
+      const remaining=combatLock.remaining(a,slot,{durable:true});
+      if(remaining)return reply(res,409,{error:'Нельзя менять персонажа во время боя',reason:'combat',remaining});
+     }
+-    adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);return reply(res,200,{ok:true});
++    if(body?.characterSwitch!==true)releaseBinding(a);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);return reply(res,200,{ok:true});
+    }
+    if(method==='POST'&&path==='/api/world/siege'&&siege){
+     const body=await read(req,3000),slot=body?.slot;
+@@ -604,13 +710,13 @@
+     const mode=body.command?.partyEntry;
+     const isCombat=(actor,idx)=>field.inCombat(actor,idx)||accounts.recentFieldDamage(actor,idx)||combatLock.remaining(actor,idx,{durable:true})>0;
+     const partyGuests=grouped&&party.leader&&mode==='party'&&pose?playerParty.peers(a,slot).filter(p=>
+-      p.account!==a&&p.area===pose.area&&!p.privateArea&&p.hp>0&&Math.hypot(p.x-pose.x,p.y-pose.y)<=300&&
++      p.account!==a&&p.area===pose.area&&sameRealm(p,pose)&&!p.privateArea&&p.hp>0&&Math.hypot(p.x-pose.x,p.y-pose.y)<=300&&
+       !protectedAdmin(p.account,p.slot,p.area)&&!observer.following(p.account,p.slot)&&!isCombat(p.account,p.slot)
+     ).slice(0,3):[];
+     const runTravel=(hero,position,command,options)=>{
+      if(dungeonEntry&&grouped&&!party.leader)return {ok:false,reason:'partyLeader'};
+      if(dungeonEntry&&grouped&&!['solo','party'].includes(mode))return {ok:false,reason:'partyMode'};
+-     if(follow)return prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedTarget),options);
++     if(follow)return prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedFor(a,slot)),options);
+      if(privilege)return prepareAdminTeleport(hero,position,command,options);
+      if(observer.following(a,slot))return {ok:false,reason:'observer'};
+      if(adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
+@@ -619,7 +725,7 @@
+      return prepareFieldTravel(hero,position,command,options);
+     };
+     const result=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,runTravel,pose,{
+-     occupied:point=>field.occupied(point)||world.participants(point.region).some(p=>p.id!==pose?.id&&Math.hypot(p.x-point.x,p.y-point.y)<35),
++     occupied:point=>field.occupied(point,54,pose?.channelId)||world.participants(point.region,pose?.channelId).some(p=>p.id!==pose?.id&&Math.hypot(p.x-point.x,p.y-point.y)<35),
+      inCombat:field.inCombat(a,slot)||accounts.recentFieldDamage(a,slot)||combatLock.remaining(a,slot,{durable:true})>0,
+      siegeEntry:castle=>{if(siege?.view(a,slot,castle)?.phase!=='battle')return null;return siege.command(a,{action:'siegeJoin',slot,visit:body.visit,castle}).admission??null;},
+      siegeAdmitted:castle=>siege?.admission(a,slot,castle)??null,
+@@ -654,7 +760,7 @@
+     // Tick the authoritative poison before the next cast/input is processed,
+     // so a lethal tick cannot be followed by movement or a last attack.
+     if(!publicGameplayArea(effective))observer.clear(a);
+-    const watched=observer.snapshot(a,slot,observedTarget);
++    const watched=observer.snapshot(a,slot,observedFor(a,slot));
+     if(!protectedAdmin(a,slot,effective.region))field?.tickAfflictions(a,slot,effective,r=>{
+      accounts.queueFieldReward(a,slot,r);
+      if(effective===player)effective=structuredClone(player);
+@@ -667,7 +773,7 @@
+     if(arena&&!fieldWalkable(arena,shown.x,shown.y,12))shown={...shown,...(admission?.spawn??arena.entry)};
+     const presence=world.input(a,slot,shown,visualGear(effective.equipment),cmd,Math.min(move,pkEffects?.stun?0:pkEffects?.slowMultiplier??1),watched);
+     if(presence.kicked)return kick();
+-    if(presence.self){combatLock.enter(a,slot);if(adminGameplay.allowed(a)){presence.adminGod=adminGameplay.god(a,slot,effective.region);presence.adminInvisible=observer.invisible(a,slot);presence.adminFollowing=observer.following(a,slot);presence.adminObserve=watched;}}
++    if(presence.self){const gate=requestFences.get(req);if(gate)channels.touch(gate.binding.accountKey,slot,gate.binding.token);combatLock.enter(a,slot);if(adminGameplay.allowed(a)){presence.adminGod=adminGameplay.god(a,slot,effective.region);presence.adminInvisible=observer.invisible(a,slot);presence.adminFollowing=observer.following(a,slot);presence.adminObserve=watched;}}
+     if(presence.self&&arena){
+      presence.siege={...siege?.view(a,slot,arena.castle),mustLeave:!admission};
+      if(!admission)return reply(res,200,{...presence,players:[],combatLock:combatLock.remaining(a,slot)});
+@@ -691,8 +797,8 @@
+     }
+     const pose=field&&!presence.wrongArea&&(presence.area||enableInstances&&presence.position)?livePose(a,slot,cmd.visit,effective):null;
+     if(pkGuards&&pose&&!pose.privateArea){
+-     const area=fieldPlayerArea(effective);
+-     if(area?.pkGateGuards?.length)presence.guards=pkGuards.tick(area,pose,world.participants(area.id),{
++     const area=realmArea(fieldPlayerArea(effective),pose.channelId);
++     if(area?.pkGateGuards?.length)presence.guards=pkGuards.tick(area,pose,world.participants(area.id,pose.channelId),{
+       monsterPool:(point,radius)=>field.guardMonsterPool(area,point,radius),
+       killMonster:m=>field.guardKillMonster(area,m),
+       hitPlayer:(target,receipt)=>{
+@@ -747,7 +853,7 @@
+   res.writeHead(200,{'content-type':types[extname(f)],'content-length':info.size,'cache-control':path.startsWith('/assets/')?'public, max-age=3600':'no-store'});
+   if(method==='HEAD')return res.end();
+   const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
+- }catch(e){if(req.aborted&&e.code==='ECONNRESET')return;if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{...(e.reason?.startsWith('adminMfa')?{reason:e.reason}:{}),error:e.status?e.message:'Ошибка сервера'});if(!e.status)console.error(e.message);}
++ }catch(e){if(req.aborted&&e.code==='ECONNRESET')return;if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{...(e.reason?.startsWith('adminMfa')||e.reason==='staleBinding'?{reason:e.reason}:{}),error:e.status?e.message:'Ошибка сервера'});if(!e.status)console.error(e.message);}
+ });
+ server.listen(port,host,()=>{
+  const actual=server.address().port;
