@@ -1,0 +1,79 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -13,7 +13,7 @@
+ import {applyFieldPickup,FIELD_LOOT_BATCH_LIMIT} from '../game/js/systems/fieldLoot.js';
+ import {GROUND_LOOT_LIFETIME_MS} from '../game/js/loot/groundLoot.js';
+ import {createHash,createHmac,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
+-import {mkdirSync,readFileSync,renameSync,readdirSync,writeFileSync,rmSync} from 'node:fs';
++import {mkdirSync,readFileSync,renameSync,readdirSync,writeFileSync,rmSync,openSync,closeSync,fsyncSync} from 'node:fs';
+ import {join,basename} from 'node:path';
+ import {promisify} from 'node:util';
+ const derive=promisify(scrypt), hash=(password,salt)=>derive(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024*1024});
+@@ -41,8 +41,18 @@
+  return rewards.filter(r=>r.region===pose.area&&(r.instanceVisit??null)===(pose.instanceVisit??null)&&now-r.at<GROUND_LOOT_LIFETIME_MS&&Math.hypot(r.x-pose.x,r.y-pose.y)<950).flatMap(r=>
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.x,y:r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+-export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null}){
++export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,workerCommitPilot=null}){
+  const readScope=createAccountReadScope();
++ const wp=workerCommitPilot;
++ if(wp&&process.env.AURALIS_WORKER_ACCOUNTSTORE_TEST!=='1')throw Error('disabled unless opt in');
++ const cursorFile=join(dataDir,'.worker-commit-cursor.json');
++ const syncDir=()=>{const fd=openSync(dataDir,'r');try{fsyncSync(fd);}finally{closeSync(fd);}};
++ const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
++ const getCursor=()=>{
++  flushTrade();
++  try{return JSON.parse(readFileSync(cursorFile,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;return {epoch:0,seq:0,last:'',chain:'',ids:[]};}
++ };
++
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -64,6 +74,12 @@
+  try{pendingTrade=JSON.parse(readFileSync(tradeJournal,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  function flushTrade(){
+   if(!pendingTrade)return;
++  if(pendingTrade.version===9){
++   if(!wp||!Array.isArray(pendingTrade.records)||pendingTrade.records.length>8||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!Array.isArray(pendingTrade.cursor?.ids))throw Error('invalid or disabled worker commit recovery');
++   for(const [i,record] of pendingTrade.records.entries()){writeAccount(record,true);if(i===0)wp.fault?.('partial');}
++   atomicWrite(cursorFile,pendingTrade.cursor,true);syncDir();wp.fault?.('materialized');
++   rmSync(tradeJournal);syncDir();pendingTrade=null;return;
++  }
+   const admin=pendingTrade.version===7,partyTravel=pendingTrade.version===8;
+   if(partyTravel&&(!Array.isArray(pendingTrade.records)||pendingTrade.records.length<2||pendingTrade.records.length>4||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))))throw Error('Invalid party dungeon recovery record');
+   if(admin&&(!adminJournal||!pendingTrade.audit?.id||!Array.isArray(pendingTrade.records)||pendingTrade.records.length!==1||typeof pendingTrade.records[0]?.canonical!=='string'||!Array.isArray(pendingTrade.records[0].slots)||pendingTrade.mail&&(pendingTrade.mail.version!==1||!Array.isArray(pendingTrade.mail.letters))))throw Error('Invalid admin recovery record');
+@@ -195,6 +211,34 @@
+  }
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+  return {
++  workerCursor(){if(!wp)throw Error('disabled');return getCursor();},
++  workerFence(){if(!wp)throw Error('disabled');const c=getCursor();c.epoch++;atomicWrite(cursorFile,c,true);syncDir();return c;},
++  workerCommit(batch,handleFor,apply){
++   if(!wp)throw Error('disabled');
++   const c=getCursor(),b=batch;
++   if(c.epoch!==b.epoch)throw Error('fenced epoch');
++   if(!Number.isSafeInteger(b.seq)||b.seq<1||b.seq>60||!Array.isArray(b.outbox)||b.outbox.length>128||Buffer.byteLength(JSON.stringify(b))>131072)throw Error('invalid bounded batch');
++   const hash=digest([b.seq,b.hash,b.outbox]);
++   if(b.seq===c.seq){if(hash!==c.last)throw Error('conflicting retry');return c;}
++   if(b.seq!==c.seq+1)throw Error('sequence gap');
++   const records=new Map(),ids=new Set(c.ids);
++   for(const {username,slot,receipt:r} of b.outbox){
++    if(slot!==1||typeof r?.id!=='string'||ids.has(r.id))throw Error('invalid or duplicate receipt');
++    const handle=handleFor(username),key=handles.get(handle);
++    if(!key||handle.username!==username)throw Error('invalid account route');
++    const record=records.get(key)??resolve(handle),i=index(slot);
++    if(!record.slots[i])throw Error('missing character slot');
++    records.set(key,record);apply(record.slots[i],[r]);ids.add(r.id);
++    record.fieldRewards??=[[],[],[]];
++    record.fieldRewards[i].push({...r,credited:true});
++   }
++   for(const record of records.values()){record.fieldVersions??=[0,0,0];record.fieldVersions[0]++;}
++   const next={epoch:c.epoch,seq:b.seq,last:hash,chain:digest([c.chain,hash]),ids:[...ids]};
++   const j={version:9,cursor:next,records:[...records.values()]};
++   if(j.records.length>8||Buffer.byteLength(JSON.stringify(j))>1048576)throw Error('journal limit');
++   wp.fault?.('before');atomicWrite(tradeJournal,j,true);syncDir();pendingTrade=j;wp.fault?.('journal');flushTrade();
++   return next;
++  },
+   supportsTemporaryBans:true,
+   withReadScope:fn=>readScope.run(fn),
+   async register(input){const {canonical,display,password}=credentials(input);if(read(canonical))throw fail(409,'Логин уже занят');const salt=randomBytes(16),digest=await hash(password,salt);if(read(canonical))throw fail(409,'Логин уже занят');const r={canonical,username:display,salt:salt.toString('hex'),hash:digest.toString('hex'),slots:[null,null,null]};write(r);return start(r)},

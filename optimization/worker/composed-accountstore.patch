@@ -1,0 +1,75 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,3 +1,4 @@
++import {privateCombatArea} from './fieldInstances.mjs';
+ import {createAccountReadScope} from './accountReadScope.mjs';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+@@ -45,7 +46,13 @@
+  const readScope=createAccountReadScope();
+  const wp=workerCommitPilot;
+  if(wp&&process.env.AURALIS_WORKER_ACCOUNTSTORE_TEST!=='1')throw Error('disabled unless opt in');
+- const cursorFile=join(dataDir,'.worker-commit-cursor.json');
++ const cursorFile=join(dataDir,'.worker-commit-cursor.json'),mixedFile=join(dataDir,'.worker-mixed-v1.json');
++ const mixedEnabled=()=>!!wp&&process.env.AURALIS_WORKER_COMPOSED_TEST==='1';
++ function workerMixedState(){
++  if(!mixedEnabled())throw Error('disabled');
++  flushTrade();
++  try{return JSON.parse(readFileSync(mixedFile,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;return {last:null,world:{rows:[],kills:[]}};}
++ }
+  const syncDir=()=>{const fd=openSync(dataDir,'r');try{fsyncSync(fd);}finally{closeSync(fd);}};
+  const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const getCursor=()=>{
+@@ -74,6 +81,11 @@
+  try{pendingTrade=JSON.parse(readFileSync(tradeJournal,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  function flushTrade(){
+   if(!pendingTrade)return;
++  if(pendingTrade.version===12){
++   if(!mixedEnabled()||!Array.isArray(pendingTrade.records)||pendingTrade.records.length>4||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!pendingTrade.state?.last)throw Error('invalid or disabled mixed recovery');
++   for(const [i,r] of pendingTrade.records.entries()){writeAccount(r,true);if(i===0)wp.fault?.('partial');}
++   atomicWrite(mixedFile,pendingTrade.state,true);syncDir();rmSync(tradeJournal);syncDir();pendingTrade=null;return;
++  }
+   if(pendingTrade.version===9){
+    if(!wp||!Array.isArray(pendingTrade.records)||pendingTrade.records.length>8||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!Array.isArray(pendingTrade.cursor?.ids))throw Error('invalid or disabled worker commit recovery');
+    for(const [i,record] of pendingTrade.records.entries()){writeAccount(record,true);if(i===0)wp.fault?.('partial');}
+@@ -211,6 +223,40 @@
+  }
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+  return {
++  workerMixedState,
++  workerMixedCommit(partyRows,world,privateAccount,privateSlot,privateResult,apply){
++   if(!mixedEnabled()||!Array.isArray(partyRows)||partyRows.length<1||partyRows.length>3||!Array.isArray(world?.rows)||world.rows.length>64||!Array.isArray(world?.kills)||world.kills.length>64)throw Error('invalid mixed commit');
++   const prior=workerMixedState(),records=new Map(),keys=new Set();
++   const id=partyRows[0].receipt?.id;
++   const {receipt,pose,revision,scope}=privateResult;
++   if(typeof id!=='string'||typeof receipt?.id!=='string')throw Error('invalid kill id');
++   const fingerprint=digest([partyRows.map(x=>[handles.get(x.account),x.slot,x.receipt]),world,handles.get(privateAccount),privateSlot,privateResult]);
++   if(prior.last?.id===id){if(prior.last.fingerprint!==fingerprint)throw Error('conflicting mixed retry');return false;}
++   const victim=resolve(privateAccount),ps=index(privateSlot),canon=victim.slots[ps],area=privateCombatArea(canon,privateAccount,privateSlot);
++   if(!area||scope!==area.instanceKey||pose?.area!==area.id||pose?.privateArea!==true||receipt.region!==area.id||
++     receipt.instanceVisit!==area.instanceVisit||receipt.encounter!=='dungeon'||victim.fieldVersions?.[ps]!==revision)throw Error('private encounter fenced');
++   for(const {account,slot,receipt} of partyRows){
++    const who=handles.get(account),i=index(slot),key=who+'\0'+slot;
++    if(!who||keys.has(key)||receipt?.id!==id||who===victim.canonical)throw Error('duplicate or invalid public recipient');
++    keys.add(key);
++    const r=records.get(who)??resolve(account);
++    if(!r.slots[i]||r.slots[i].dungeonSession||r.slots[i].region!==receipt.region||receipt.instanceVisit)throw Error('invalid public slot or region');
++    r.fieldRewards??=[[],[],[]];
++    if(r.fieldRewards[i].some(e=>e.id===id))throw Error('previously committed public receipt');
++    r.fieldRewards[i].push(receipt);records.set(who,r);
++   }
++   if(!world.kills.some(e=>e[0]===id)||world.kills.some(e=>e[0]===receipt.id))throw Error('mixed world scope mismatch');
++   victim.fieldRewards??=[[],[],[]];
++   if(victim.fieldRewards[ps].some(e=>e.id===receipt.id))throw Error('previously committed private receipt');
++   const hero=structuredClone(canon);hero.x=pose.x;hero.y=pose.y;
++   const progress=apply(hero,[receipt]);if(progress.gold<=0||progress.xp<=0)throw Error('native private receipt not credited');
++   victim.slots[ps]=hero;victim.fieldVersions[ps]++;victim.fieldRewards[ps].push({...receipt,credited:true});records.set(victim.canonical,victim);
++   const state={last:{id,fingerprint},world};
++   const j={version:12,state,records:[...records.values()]};
++   if(Buffer.byteLength(JSON.stringify(j))>1024*1024)throw Error('journal limit');
++   wp.fault?.('before');atomicWrite(tradeJournal,j,true);syncDir();pendingTrade=j;wp.fault?.('journal');flushTrade();
++   return true;
++  },
+   workerCursor(){if(!wp)throw Error('disabled');return getCursor();},
+   workerFence(){if(!wp)throw Error('disabled');const c=getCursor();c.epoch++;atomicWrite(cursorFile,c,true);syncDir();return c;},
+   workerCommit(batch,handleFor,apply){
