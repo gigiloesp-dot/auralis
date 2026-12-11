@@ -32,6 +32,10 @@ function request(c,payload){
      agentWait:Math.max(0,socketAt-issued),beforeServer:Math.max(0,arrive-issuedWall),
      handler:replyAt-arrive,afterReady:Math.max(0,headersWall-replyAt),
      bodyWait:bodyAt-headersAt,jsonDecode:finished-bodyAt,
+     relayBefore:res.headers['x-auralis-relay-arrive-ms']?Math.max(0,+res.headers['x-auralis-relay-arrive-ms']-issuedWall):null,
+     relayBackendReused:['0','1'].includes(res.headers['x-auralis-relay-backend-reused'])?res.headers['x-auralis-relay-backend-reused']==='1':null,
+     relayBackendAcceptAfter:res.headers['x-auralis-relay-backend-reused']==='0'&&Number(res.headers['x-auralis-lab-accept-ms'])>=Number(res.headers['x-auralis-relay-arrive-ms'])
+      ?Number(res.headers['x-auralis-lab-accept-ms'])-Number(res.headers['x-auralis-relay-arrive-ms']):null,
      reusedSocket:q.reusedSocket===true,
      connectedAfterIssue:connectedAt===null?null:connectedAt-issued,
      flushedAfterIssue:requestFlushedAt===null?null:requestFlushedAt-issued,
@@ -79,7 +83,7 @@ async function stage(clients,mode){
 
  const trace=process.env.AURALIS_LOOP_TAIL_TEST==='1';
  const windows=new Map();
- const pathCounts={valid:0,missing:0,reused:0,fresh:0,freshConnectMarks:0,freshAcceptedMarks:0};
+ const pathCounts={valid:0,missing:0,reused:0,fresh:0,freshConnectMarks:0,freshAcceptedMarks:0,relayBackendReused:0,relayBackendFresh:0,relayBackendFreshAcceptMarks:0};
  function bucket(t=Date.now()){
   const at=Math.floor(t/1000)*1000;
   let row=windows.get(at);
@@ -112,6 +116,11 @@ const missReason={timer:0,perPlayer:0,pool:0};
     if(httpPath){const w=bucket(issuedAt||Date.now());
      if(o.pathTiming){
       pathCounts.valid++;
+      if(o.pathTiming.relayBackendReused===true)pathCounts.relayBackendReused++;
+      if(o.pathTiming.relayBackendReused===false){
+       pathCounts.relayBackendFresh++;
+       if(o.pathTiming.relayBackendAcceptAfter!==null)pathCounts.relayBackendFreshAcceptMarks++;
+      }
       if(o.pathTiming.reusedSocket)pathCounts.reused++;
       else{
        pathCounts.fresh++;
@@ -175,6 +184,19 @@ async function run(){
   let stop=false;
   for(const mode of (opts.modes??['clustered','dispersed'])){
    if(fixture.beforeStage)await fixture.beforeStage(clients.slice(0,n),mode,opts,request);
+   if(process.env.AURALIS_HTTP_RELAY_TEST==='1'){
+    const root=path.dirname(process.argv[2]), ready=path.join(root,'lab-relay-ready');
+    fs.writeFileSync(path.join(root,'lab-relay-prepare'),'prepare local fixture sockets\n',{flag:'wx',mode:0o600});
+    const end=Date.now()+15000;
+    while(!fs.existsSync(ready)){
+     if(Date.now()>end||fs.existsSync(path.join(root,'lab-relay-failed')))throw Error('Local relay preparation failed');
+     await sleep(20);
+    }
+    const s=JSON.parse(fs.readFileSync(ready,'utf8'));
+    if(s.requested!==n||s.free<n)throw Error('Relay socket pool incomplete');
+    console.log(JSON.stringify({kind:'lab-relay-preopen',...s}));
+   }
+
    if(process.env.AURALIS_PREOPEN_HTTP_TEST==='1'){
     // Keep the ordinary account logins and world entry. Warm only the same
     // loopback HTTP agent with valid, synthetic read-only session requests.

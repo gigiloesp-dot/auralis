@@ -7,7 +7,8 @@ test_source="$(realpath "$AURALIS_TEST_SOURCE")"
 [ -f "$test_source/server/start.mjs" ]
 fixture="$(mktemp -d /tmp/auralis-http-load-XXXXXX)"
 p=''
-clean(){ if [ -n "$p" ];then kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true;fi; rm -rf "$fixture"; }
+relay_pid=''
+clean(){ if [ -n "$relay_pid" ];then kill "$relay_pid" 2>/dev/null || true; wait "$relay_pid" 2>/dev/null || true;fi; if [ -n "$p" ];then kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true;fi; rm -rf "$fixture"; }
 trap clean EXIT
 count="${1:-10}"; ms="${2:-6500}"; mode="${3:-dispersed}"
 cpu_sample="${AURALIS_CPU_SAMPLE:-0}"; profile_args=()
@@ -38,6 +39,19 @@ boot_memory(){
 }
 boot_memory listen
 if [[ "${AURALIS_REPORT_STARTUP:-0}" == 1 ]]; then printf 'COLD_LISTEN_MS %s\n' "$(( $(date +%s%3N) - boot_started ))"; fi
+if [[ "${AURALIS_HTTP_RELAY_TEST:-0}" == 1 ]];then
+ [[ -n "$port" && "$port" =~ ^[0-9]+$ ]]
+ (cd "$fixture" && exec taskset -c "${AURALIS_RELAY_DIAG_CPU:-6}" node "$d/local-accept-relay.cjs" "$port" "$count") >"$fixture/relay.log" 2>&1 &
+ relay_pid=$!
+ port=''
+ for i in $(seq 1 200);do
+  port="$(awk '/^LAB_RELAY_LISTEN [0-9]+$/{print $2}' "$fixture/relay.log")"
+  [[ -z "$port" ]] || break
+  if ! kill -0 "$relay_pid" 2>/dev/null;then cat "$fixture/relay.log" >&2;exit 1;fi
+  sleep .05
+ done
+ [[ "$port" =~ ^[0-9]+$ ]]
+fi
 node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
 cpu_pid=0; if [[ "$cpu_sample" == 1 ]];then cpu_pid=$p;fi
 AURALIS_CPU_SAMPLE_PID="$cpu_pid" S9_LONG=1 S11_POOL=128 S6_TEST_WIRE=1 AURALIS_TEST_SOURCE="$test_source" taskset -c "${AURALIS_CLIENT_DIAG_CPU:-8}" node "$d/load-pool.cjs" "$fixture/options.json"
