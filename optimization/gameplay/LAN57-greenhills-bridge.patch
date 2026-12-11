@@ -1,0 +1,60 @@
+--- a/game/js/world/regionContent.js
++++ b/game/js/world/regionContent.js
+@@ -144,10 +144,16 @@
+  return expandedActiveCache.get(id);
+ }
+ 
++const GREENHILLS_BRIDGE_TRAIL=Object.freeze({
++ id:'forest-greenhills-bridge-trail',width:76,secondary:true,
++ points:[{x:6410,y:3370},{x:6560,y:3265},{x:6705,y:3181},{x:6800,y:3150},
++         {x:7070,y:3150},{x:7210,y:3157},{x:7370,y:3190},{x:7640,y:3160}]
++});
+ const huntingCache=new Map();
+ export function getRegionContent(id='forest'){
+  if(!huntingCache.has(id)){
+   const shaped={...attachHuntingZones(getAuthoredRegionContent(id)),outdoorSceneryRevision:1,...(id==='forest'?{forestSpacingRevision:1}:{})};
++  if(id==='forest')shaped.accessPaths=[...(shaped.accessPaths??[]),GREENHILLS_BRIDGE_TRAIL];
+   const trails=(LIVE_HUNTING_TRAILS[id]??[]).filter(p=>shaped.hunting?.zones.has(p.goalId)&&!shaped.hunting.movedZones?.has(p.goalId)),castleEstate=castleSiteLayout(shaped);
+   const capitalProps=castleEstate?shaped.capitalProps?.filter(({decoration:d})=>!['dawncamp-eldoras-castle','caravanOasis-sarvel-desert-keep'].includes(d.id)):shaped.capitalProps;
+   // Original point reservations are retained only for scenery placement.
+--- /dev/null
++++ b/server/greenhills-bridge.test.mjs
+@@ -0,0 +1,38 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {biomeZones} from '../game/js/world/biomes.js';
++import {regionRoads,worldWalkable,riverBlocked} from '../game/js/world/chunkGeometry.js';
++import {bridgeLayout,bridgePoint,channelX,inBridgePassage} from '../game/js/world/regionalBridges.js';
++import {isPkSafe} from '../game/js/world/pkSafety.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++
++test('new Green Hills span connects the two footpaths without making the river walkable',()=>{
++ const c=getRegionContent('forest'),b=bridgeLayout(c).find(x=>Math.abs(x.y-3150)<10);
++ assert.ok(b);
++ const z=biomeZones(c).find(x=>x.id==='greenhills');
++ assert.ok(Math.hypot((b.x-z.x)/z.rx,(b.y-z.y)/z.ry)<1);
++ assert.equal(bridgeLayout(c).length,4);
++ assert.equal(isPkSafe(c,bridgePoint(b,0)),false);
++ for(let u=-b.halfLength;u<=b.halfLength;u+=10){
++  const {x,y}=bridgePoint(b,u);
++  assert.ok(inBridgePassage(c,x,y,12));
++  assert.ok(worldWalkable(c,x,y,12),'client '+x+' '+y);
++  assert.ok(fieldWalkable(c,x,y,12),'server '+x+' '+y);
++ }
++ for(const off of [-150,150]){
++  const y=b.y+off;
++  assert.equal(riverBlocked(c,channelX(c,y),y,12),true);
++ }
++ const roads=regionRoads(c).filter(r=>r.id==='forest-greenhills-bridge-trail');
++ assert.equal(roads.length,7);
++ for(const r of roads){
++  const n=Math.ceil(Math.hypot(r.to.x-r.from.x,r.to.y-r.from.y)/10);
++  for(let i=0;i<=n;i++){
++   const x=r.from.x+(r.to.x-r.from.x)*i/n,y=r.from.y+(r.to.y-r.from.y)*i/n;
++   assert.ok(worldWalkable(c,x,y,12)&&fieldWalkable(c,x,y,12),'trail '+x+' '+y);
++  }
++ }
++ for(const id of ['north','ancient','desert'])
++  assert.ok(!regionRoads(getRegionContent(id)).some(r=>r.id==='forest-greenhills-bridge-trail'));
++});
