@@ -11,7 +11,7 @@
     const record=resolve(account),slot=index(i);
 --- /dev/null
 +++ b/server/channel-lab.test.mjs
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,133 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import {mkdtemp,rm} from 'node:fs/promises';
@@ -52,7 +52,8 @@
 +  return {status:r.status,...await r.json()};
 + }
 + return {get binding(){return binding;},api,
-+  async choose(channel){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
++  async prepare(channel){return api('channels/prepare',{slot:1,channel,visit});},
++  async choose(channel,ticket){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit,ticket});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
 +  async presence(strike,epoch){return api('world/presence',{slot:1,seq:++seq,visit,area:'forest',...spot,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
 + };
 +}
@@ -79,13 +80,18 @@
 + }
 + assert.equal(hp(frame).hp,0);
 + assert.equal(hp(await b.presence()).hp,before.hp);
-+ assert.equal((await a.choose('CH-3')).reason,'combat');
++ assert.equal((await a.prepare('CH-3')).reason,'combat');
 + // B did not fight. The transition detaches that visit before the next poll.
-+ const old=b.binding.token;
-+ const next=await b.choose('CH-3');assert.equal(next.ok,true,JSON.stringify(next));assert.equal(next.character.name,ids[1]);
++ const old=b.binding.token,prepared=await b.prepare('CH-3');
++ assert.equal(prepared.waitMs,10000);
++ assert.equal((await b.choose('CH-3',prepared.ticket)).reason,'countdown');
++ assert.equal((await b.api('channels')).channels[1].online,1);
++ for(let i=0;i<5;i++){await delay(2020);assert.ok((await b.presence()).self);}
++ const next=await b.choose('CH-3',prepared.ticket);assert.equal(next.ok,true,JSON.stringify(next));assert.equal(next.character.name,ids[1]);
 + assert.notEqual(b.binding.token,old);
 + assert.equal((await b.presence(null,old)).reason,'staleBinding');
 + assert.ok((await b.presence()).self);
++ assert.ok((await a.presence()).self);
 + assert.equal((await a.api('channels')).online,2);
 + assert.equal((await c.choose('CH-2')).ok,true);
 + assert.equal(hp(await c.presence()).hp,before.hp);
@@ -104,23 +110,37 @@
 + await p.locator('[data-entry=login] .entry-primary').click();
 + await p.locator('[name=server]').check();
 + await p.locator('[data-entry=servers] .entry-primary').click();
-+ await p.locator('[data-menu-action=continue]').click();
-+ await p.locator('.slot-row .primary').first().click();
-+ await p.locator('.channel-picker').getByRole('heading',{name:'Выбор канала'}).waitFor({timeout:8000}).catch(async e=>{console.error(await p.evaluate(()=>({page:window.Auralis?.menu?.page,lang:document.documentElement.lang,choose:typeof window.AuralisChooseChannel,dialog:document.querySelector('.channel-picker')?.outerHTML.slice(0,320),text:document.querySelector('#menu')?.innerText})));throw e;});
++ await p.locator('.channel-picker').getByRole('heading',{name:'Выбор канала'}).waitFor({timeout:8000});
++ await p.locator('.channel-picker ul li').nth(4).waitFor();
 + assert.equal(await p.locator('.channel-picker ul li').count(),5);
 + assert.equal(await p.locator('.channel-picker ul li').nth(3).locator('button').isDisabled(),true);
-+ await p.getByRole('button',{name:'Войти CH-1'}).click();
++ await p.getByRole('button',{name:'Выбрать CH-1'}).click();
++ await p.locator('[data-menu-action=continue]').click();
++ await p.locator('.slot-row .primary').first().click();
 + const placement=async id=>p.waitForFunction(channel=>{
 +  const selected=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null');
 +  const app=window.Auralis,scene=app?.game.scene.getScene('world');
 +  return selected?.channel===channel&&!scene?.closed&&scene?.hero&&document.querySelector('#world-loading')?.hidden;
 + },id,{timeout:23000});
 + await placement('CH-1');
-+ await p.locator('#pause-btn').click();
-+ await p.locator('[data-pause-action=channel]').click();
-+ assert.equal(await p.getByRole('button',{name:'Войти CH-1'}).isDisabled(),true);
-+ await p.getByRole('button',{name:'Войти CH-2'}).click();
++ const hud=p.locator('#channel-hud');
++ await p.getByRole('button',{name:'Канал 1',exact:true}).waitFor();
++ const box=await hud.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=740&&box.y+box.height<=360);
++ await hud.click();
++ const compact=p.locator('.channel-picker-compact');
++ await compact.getByRole('button',{name:'Сменить CH-2'}).waitFor();
++ assert.equal(await compact.getByRole('button',{name:'Сменить CH-1'}).isDisabled(),true);
++ await compact.getByRole('button',{name:'Сменить CH-2'}).click();
++ await compact.getByText(/Смена через 10 сек/).waitFor();
++ await compact.getByRole('button',{name:'Отмена',exact:true}).click();
++ await compact.getByRole('button',{name:'Сменить CH-2'}).waitFor();
++ assert.equal(await compact.getByRole('button',{name:'Сменить CH-2'}).isEnabled(),true);
++ const started=Date.now();
++ await compact.getByRole('button',{name:'Сменить CH-2'}).click();
++ await compact.getByText(/Смена через 10 сек/).waitFor();
 + await placement('CH-2');
++ assert.ok(Date.now()-started>=10000);
++ await p.getByRole('button',{name:'Канал 2',exact:true}).waitFor();
 + const status=await p.request.get(url+'/api/channels');
 + assert.equal(status.status(),200);
 + await p.waitForFunction(async()=>{const r=await fetch('/api/channels');const s=await r.json();return s.channels[1].online===1&&s.channels[0].online===0},null,{timeout:10000});
@@ -723,7 +743,12 @@
     const dealt=Math.min(m.hp,damage);
 --- a/server/start.mjs
 +++ b/server/start.mjs
-@@ -28,7 +28,7 @@
+@@ -1,3 +1,4 @@
++import {randomUUID} from 'node:crypto';
+ import {neededPartyQuestItems,splitPartyQuestLoot} from './partyQuestLoot.mjs';
+ import {createPlayerGuild} from './playerGuild.mjs';
+ import {createGuildWarehouses,warehouseHasContents} from './guildWarehouses.mjs';
+@@ -28,7 +29,7 @@
  import http from 'node:http';
  import {readFileSync,createReadStream} from 'node:fs';
  import {stat} from 'node:fs/promises';
@@ -732,7 +757,7 @@
  import {resolve,extname,sep} from 'node:path';
  import {fileURLToPath} from 'node:url';
  import {createConnectionPolicy,createLoginLimiter} from './connectionPolicy.mjs';
-@@ -38,6 +38,8 @@
+@@ -38,6 +39,8 @@
  import {createAccounts} from './accounts.mjs';
  import {createAdminMfa} from './adminMfa.mjs';
  import {createPresence} from './presence.mjs';
@@ -741,7 +766,7 @@
  import {createAntiCheat,isPrivilegedCharacterCommand,legacyDirectOnly} from './antiCheat.mjs';
  import {adminCatalog} from './adminCatalog.mjs';
  import {createAdminJournal} from './adminJournal.mjs';
-@@ -68,7 +70,39 @@
+@@ -68,7 +71,40 @@
  const allowAccountCheck=createLoginLimiter({limit:15,burst:600,windowMs:300000});
  let authInFlight=0;
  let partyHuntRuntime=null,partyCaravanRuntime=null;
@@ -753,7 +778,8 @@
 +const channels=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
 +const validatedChannelCapacity=new Map(channels?.status().channels.map(c=>[c.id,c.capacity]));
 +const channelAdminStatus=()=>{const {online,channels:list}=channels.status();return {online,lab:true,channels:list.map(c=>({...c,validatedCapacity:validatedChannelCapacity.get(c.id)}))};};
-+const bindingHandles=new Map(),requestFences=new WeakMap();
++const bindingHandles=new Map(),requestFences=new WeakMap(),switchIntents=new Map();
++const switchDelayMs=10_000;
 +const identityFor=a=>accounts.sessionAccountKey(a);
 +function bindingFor(a){
 + const key=identityFor(a),b=key&&channels?.lookup(key);
@@ -765,7 +791,7 @@
 +}
 +function releaseBinding(a){
 + const b=bindingFor(a);if(!b)return;
-+ channels.leave(b.accountKey,b.slot,b.token);bindingHandles.delete(b.token);
++ channels.leave(b.accountKey,b.slot,b.token);bindingHandles.delete(b.token);switchIntents.delete(b.token);
 +}
 +function channelError(reason){return Object.assign(fail(409,'Выбери игровой канал заново.'),{reason});}
 +function validateFence({a,token,binding}){
@@ -774,7 +800,7 @@
 +}
 +function cleanExpired(){
 + for(const b of channels.tick()){
-+  const a=bindingHandles.get(b.token)?.account;bindingHandles.delete(b.token);
++  const a=bindingHandles.get(b.token)?.account;bindingHandles.delete(b.token);switchIntents.delete(b.token);
 +  if(a&&!channels.lookup(b.accountKey)){world.leave(a);field?.leave(a);chat.leave(a);playerTrade?.leave(a);observer.clear(a);}
 + }
 +}
@@ -782,7 +808,7 @@
  const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
  const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
  const enableInstances=enableActions&&process.env.AURALIS_PRIVATE_INSTANCES==='1';
-@@ -87,12 +121,12 @@
+@@ -87,12 +123,12 @@
   journal('anti-cheat',{target:player?.name,detail:signal});
   console.warn(JSON.stringify({event:'anti-cheat-disconnect',signal,at:new Date().toISOString()}));
  }});
@@ -797,7 +823,7 @@
  const adminPinKey=localSetting('.auralis-admin-pin-key');
  const mfaByActor=new Map();
  function adminMfaFor(a){
-@@ -116,6 +150,7 @@
+@@ -116,6 +152,7 @@
  const adminGameplay=createAdminGameplay(a=>accounts.isAdmin(a),a=>supportThreads.active(a));
  const protectedAdmin=(a,s,area)=>adminGameplay.god(a,s,area)||observer.invisible(a,s);
  const observedTarget=(a,s)=>world.observationTarget(a,s);
@@ -805,7 +831,7 @@
  const operatorInMode=a=>accounts.isOperator(a)&&(!accounts.isAdmin(a)||adminGameplay.allowed(a));
  function supportView(owner){
   const online=world.moderationPlayers().filter(p=>p.account!==owner);
-@@ -170,6 +205,7 @@
+@@ -170,6 +207,7 @@
  const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
  if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
  if(playerTrade)setInterval(()=>{try{playerTrade.sweep();}catch(e){console.error('Trade cleanup unavailable:',e.code||'storage error');}},2000).unref();
@@ -813,7 +839,7 @@
  function queueKill(a,slot,kill,hero){
   if(adminGameplay.god(a,slot,hero.region))return;
   if(kill.area?.noEncounterRewards){
-@@ -179,7 +215,7 @@
+@@ -179,7 +217,7 @@
   }
   const reward=makeFieldReward({id:kill.receipt,at:kill.at,kill,area:kill.area,hero});
   const privateLoot=Boolean(reward.instanceVisit);
@@ -822,7 +848,7 @@
   const party=privateLoot?(partyDungeon?{members:partyDungeon,group:true}:null):playerParty?.earning(a,slot,reward,reward.region);
   const members=(party?.members??[]).filter(p=>!adminGameplay.god(p.account,p.slot,hero.region));
   const ownerKey=a.username+'\0'+slot,ownerIn=members.some(m=>m.key===ownerKey);
-@@ -195,7 +231,7 @@
+@@ -195,7 +233,7 @@
      accounts.queueFieldReward(p.account,p.slot,{...copy,xp:xpFor(p.level??peer?.level),gold:0,drops});
     }catch(e){if(e.status!==401)throw e;}
    }
@@ -831,7 +857,7 @@
   }
  }
  const livePose=(a,slot,visit,player)=>{
-@@ -211,7 +247,10 @@
+@@ -211,7 +249,10 @@
   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'Требуется JSON');
   const chunks=[];let size=0;
   for await(const d of req){size+=d.length;if(size>limit)throw fail(413,'Запрос слишком большой');chunks.push(d)}
@@ -843,7 +869,7 @@
  }
  const visualSlots=['weapon','shield','chest','pants','gloves','boots'];
  function visualGear(gear){
-@@ -253,7 +292,7 @@
+@@ -253,7 +294,7 @@
      if(authInFlight>=4)throw fail(429,'Сервер занят. Повтори через несколько секунд.');
      authInFlight++;
      try{
@@ -852,7 +878,7 @@
       return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)});
      }finally{authInFlight--;}
     }
-@@ -273,7 +312,7 @@
+@@ -273,7 +314,7 @@
      const guess=payload?.identifier??payload?.email??payload?.username;
      if(typeof guess==='string'&&guess.length<=254&&!allowAccountCheck(guess.trim().normalize('NFKC').toLowerCase()))throw fail(429,'Слишком много попыток. Попробуй через несколько минут.');
      const result=await accounts.login(payload,{priorToken:token});
@@ -861,7 +887,7 @@
      return reply(res,200,accountPayload(a),{'set-cookie':cookie(result.token,null,connection.secure)});
      }finally{authInFlight--;}
     }
-@@ -287,7 +326,7 @@
+@@ -287,7 +328,7 @@
       });
       res.once('close',()=>{if(diagnosticAllowed&&!res.writableFinished)liveIncidents.record(incidentTrace,'server','requestCancelled');});
      }
@@ -870,7 +896,7 @@
     if(!a){
      const reason=accounts.moderationReason(token);
       incidentCause=reason||'';
-@@ -305,6 +344,72 @@
+@@ -305,6 +346,99 @@
     if(requiresRules&&!(method==='GET'&&path==='/api/session')&&!(method==='POST'&&path==='/api/logout')){
      return reply(res,428,{error:'Сначала прими правила Auralis.',reason:'rulesRequired'});
     }
@@ -878,6 +904,35 @@
 +    if(method==='GET'&&path==='/api/channels')return reply(res,200,channels.status());
 +    if(method==='GET'&&path==='/api/channels/current'){
 +     const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
++    }
++    const transferBlocked=(old,body)=>{
++     if(bindingHandles.get(old.token)?.account!==a||req.headers['x-auralis-channel']!==old.token)return 'staleBinding';
++     const own=world.pose(a,old.slot,null),h=accounts.slots(a)[old.slot-1];
++     if(own&&own.visit!==body?.visit)return 'staleBinding';
++     if(h&&(h.dungeonSession||h.partyHuntSession||h.partyCaravanSession||!Object.hasOwn(REGIONS,h.region)))return 'instance';
++     if(playerTrade?.view(a,old.slot)?.trade||accounts.hasPendingChannelJournal())return 'trade';
++     if(field?.inCombat(a,old.slot)||accounts.recentFieldDamage(a,old.slot)||combatLock.remaining(a,old.slot,{durable:true})>0)return 'combat';
++     return null;
++    };
++    if(method==='POST'&&path==='/api/channels/prepare'){
++     const body=await read(req,650);
++     if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++     const old=bindingFor(a);
++     if(!old?.active||old.slot!==body?.slot||body.channel===old.channel)return reply(res,409,{ok:false,reason:'staleBinding'});
++     const blocked=transferBlocked(old,body);
++     if(blocked)return reply(res,409,{ok:false,reason:blocked});
++     const dest=channels.status().channels.find(x=>x.id===body.channel);
++     const reason=!dest?.enabled?'disabled':dest.maintenance?'maintenance':dest.full?'full':null;
++     if(reason)return reply(res,409,{ok:false,reason});
++     const now=Date.now(),intent={ticket:randomUUID(),channel:body.channel,visit:body.visit,ready:now+switchDelayMs,expires:now+switchDelayMs+20_000};
++     switchIntents.set(old.token,intent);
++     return reply(res,200,{ok:true,ticket:intent.ticket,waitMs:switchDelayMs});
++    }
++    if(method==='POST'&&path==='/api/channels/cancel'){
++     const body=await read(req,650),old=bindingFor(a);
++     if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++     if(old&&req.headers['x-auralis-channel']===old.token&&switchIntents.get(old.token)?.ticket===body?.ticket)switchIntents.delete(old.token);
++     return reply(res,200,{ok:true});
 +    }
 +    if(method==='POST'&&path==='/api/channels/select'){
 +     const body=await read(req,650);
@@ -888,12 +943,10 @@
 +     const old=bindingFor(a);
 +     let deny=null;
 +     const result=channels.select(key,slot,newId,{expectedToken:body?.epoch,beforeSwitch(prev){
-+      if(bindingHandles.get(prev.token)?.account!==a)return false;
-+      const own=world.pose(a,prev.slot,null),h=accounts.slots(a)[prev.slot-1];
-+      if(own&&own.visit!==body?.visit){deny='staleBinding';return false;}
-+      if(h&&(h.dungeonSession||h.partyHuntSession||h.partyCaravanSession||!Object.hasOwn(REGIONS,h.region))){deny='instance';return false;}
-+      if(playerTrade?.view(a,prev.slot)?.trade||accounts.hasPendingChannelJournal()){deny='trade';return false;}
-+      if(field?.inCombat(a,prev.slot)||accounts.recentFieldDamage(a,prev.slot)||combatLock.remaining(a,prev.slot,{durable:true})>0){deny='combat';return false;}
++      const blocked=transferBlocked(prev,body);
++      if(blocked){deny=blocked;return false;}
++      const own=world.pose(a,prev.slot,null),h=accounts.slots(a)[prev.slot-1],intent=switchIntents.get(prev.token),now=Date.now();
++      if(prev.active&&prev.channel!==newId&&(!intent||intent.ticket!==body.ticket||intent.channel!==newId||intent.visit!==body.visit||now<intent.ready||now>=intent.expires)){deny='countdown';return false;}
 +      if(h&&field&&(own||accounts.hasPendingFieldRewards(a,prev.slot))){
 +       const rev=accounts.fieldVersions(a)[prev.slot-1];
 +       accounts.putFieldSlot(a,prev.slot,{character:h,revision:rev,transaction:'channel-'+prev.token},applyFieldProgress,
@@ -904,7 +957,7 @@
 +     if(!result.ok)return reply(res,409,{ok:false,reason:deny??result.reason});
 +     const b=result.binding;
 +     if(old&&old.token!==b.token){
-+      bindingHandles.delete(old.token);
++      bindingHandles.delete(old.token);switchIntents.delete(old.token);
 +      const oldPose=world.pose(a,old.slot,null);
 +      chat.travel(a,old.slot,oldPose?.id);world.leave(a);field?.leave(a);observer.clear(a);adminGameplay.clear(a);
 +     }
@@ -943,7 +996,7 @@
     if(method==='POST'&&path==='/api/qa/bug'){
       if(!accounts.isAdmin(a)||[1,2,3].some(s=>observer.following(a,s)))return reply(res,403,{error:'QA capture not available'});
       if(!bugReports.reserve(a))return reply(res,429,{error:'Wait before reporting again'});
-@@ -380,7 +485,7 @@
+@@ -380,7 +514,7 @@
        logAdmin(a,'admin-invis-on',{target:hero.name});
        return reply(res,200,{invisible:true});
       }
@@ -952,7 +1005,7 @@
       if(!observer.watch(a,slot,target))throw fail(404,'Игрок не на открытой карте или уже вышел.');
       playerTrade?.leave(a);field?.leave(a);
       logAdmin(a,'admin-follow-on',{target:target.name});
-@@ -462,7 +567,7 @@
+@@ -462,7 +596,7 @@
       if(path==='/api/admin/moderate'&&body?.action==='ban'&&(accounts.supportsTemporaryBans!==true||!Number.isSafeInteger(body.durationMinutes)||body.durationMinutes<1||body.durationMinutes>43200))adminMfa.guard(body.mfaCode,connection.secure);
       if(path==='/api/admin/grant'&&((body?.action==='gold'&&body.amount>=1_000_000)||(body?.action==='item'&&(body.quantity>=10||body.rarity==='legendary'))))adminMfa.guard(body.mfaCode,connection.secure);
       if(path==='/api/admin/moderate')return reply(res,200,accounts.adminModerate(a,body,target=>{
@@ -961,7 +1014,7 @@
       }));
       if(!enableActions)throw fail(409,'Выдача через почту не включена на этом сервере.');
       return reply(res,200,accounts.adminGrant(a,body));
-@@ -475,7 +580,7 @@
+@@ -475,7 +609,7 @@
       if(p&&accounts.isPrimaryAdmin(p.account))throw fail(403,'Нельзя отключить владельца.');
       if(!p||p.account===a)return reply(res,409,{error:'Игрок уже вышел или это ваша сессия.'});
       if(!accounts.disconnectAdmin(p.account,()=>adminJournal.record('disconnect',{target:p.name,actor:accounts.adminActor(a)})))return reply(res,409,{error:'Игрок уже вышел.'});
@@ -970,7 +1023,7 @@
       return reply(res,200,{ok:true});
      }
      return reply(res,405,{error:'Действие недоступно.'});
-@@ -512,12 +617,13 @@
+@@ -512,12 +646,13 @@
      const body=await read(req,1024);return reply(res,200,partyCaravan.register(a,body?.route));
     }
     if(method==='GET'&&path==='/api/account')return reply(res,200,accountPayload(a));
@@ -985,7 +1038,7 @@
      if(body?.characterSwitch===true){
       const {slot,visit}=body;
       if(!Number.isInteger(slot)||slot<1||slot>3||(visit!==null&&typeof visit!=='string'))throw fail(400,'Некорректный персонаж');
-@@ -525,7 +631,7 @@
+@@ -525,7 +660,7 @@
       const remaining=combatLock.remaining(a,slot,{durable:true});
       if(remaining)return reply(res,409,{error:'Нельзя менять персонажа во время боя',reason:'combat',remaining});
      }
@@ -994,7 +1047,7 @@
     }
     if(method==='POST'&&path==='/api/world/siege'&&siege){
      const body=await read(req,3000),slot=body?.slot;
-@@ -604,13 +710,13 @@
+@@ -604,13 +739,13 @@
      const mode=body.command?.partyEntry;
      const isCombat=(actor,idx)=>field.inCombat(actor,idx)||accounts.recentFieldDamage(actor,idx)||combatLock.remaining(actor,idx,{durable:true})>0;
      const partyGuests=grouped&&party.leader&&mode==='party'&&pose?playerParty.peers(a,slot).filter(p=>
@@ -1010,7 +1063,7 @@
       if(privilege)return prepareAdminTeleport(hero,position,command,options);
       if(observer.following(a,slot))return {ok:false,reason:'observer'};
       if(adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
-@@ -619,7 +725,7 @@
+@@ -619,7 +754,7 @@
       return prepareFieldTravel(hero,position,command,options);
      };
      const result=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,runTravel,pose,{
@@ -1019,7 +1072,7 @@
       inCombat:field.inCombat(a,slot)||accounts.recentFieldDamage(a,slot)||combatLock.remaining(a,slot,{durable:true})>0,
       siegeEntry:castle=>{if(siege?.view(a,slot,castle)?.phase!=='battle')return null;return siege.command(a,{action:'siegeJoin',slot,visit:body.visit,castle}).admission??null;},
       siegeAdmitted:castle=>siege?.admission(a,slot,castle)??null,
-@@ -654,7 +760,7 @@
+@@ -654,7 +789,7 @@
      // Tick the authoritative poison before the next cast/input is processed,
      // so a lethal tick cannot be followed by movement or a last attack.
      if(!publicGameplayArea(effective))observer.clear(a);
@@ -1028,7 +1081,7 @@
      if(!protectedAdmin(a,slot,effective.region))field?.tickAfflictions(a,slot,effective,r=>{
       accounts.queueFieldReward(a,slot,r);
       if(effective===player)effective=structuredClone(player);
-@@ -667,7 +773,7 @@
+@@ -667,7 +802,7 @@
      if(arena&&!fieldWalkable(arena,shown.x,shown.y,12))shown={...shown,...(admission?.spawn??arena.entry)};
      const presence=world.input(a,slot,shown,visualGear(effective.equipment),cmd,Math.min(move,pkEffects?.stun?0:pkEffects?.slowMultiplier??1),watched);
      if(presence.kicked)return kick();
@@ -1037,7 +1090,7 @@
      if(presence.self&&arena){
       presence.siege={...siege?.view(a,slot,arena.castle),mustLeave:!admission};
       if(!admission)return reply(res,200,{...presence,players:[],combatLock:combatLock.remaining(a,slot)});
-@@ -691,8 +797,8 @@
+@@ -691,8 +826,8 @@
      }
      const pose=field&&!presence.wrongArea&&(presence.area||enableInstances&&presence.position)?livePose(a,slot,cmd.visit,effective):null;
      if(pkGuards&&pose&&!pose.privateArea){
@@ -1048,7 +1101,7 @@
        monsterPool:(point,radius)=>field.guardMonsterPool(area,point,radius),
        killMonster:m=>field.guardKillMonster(area,m),
        hitPlayer:(target,receipt)=>{
-@@ -747,7 +853,7 @@
+@@ -747,7 +882,7 @@
    res.writeHead(200,{'content-type':types[extname(f)],'content-length':info.size,'cache-control':path.startsWith('/assets/')?'public, max-age=3600':'no-store'});
    if(method==='HEAD')return res.end();
    const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
