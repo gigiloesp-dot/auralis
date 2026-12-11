@@ -1,0 +1,144 @@
+--- a/server/accountReadScope.mjs
++++ b/server/accountReadScope.mjs
+@@ -1,27 +1,49 @@
+ import {AsyncLocalStorage} from 'node:async_hooks';
+ 
+-export function createAccountReadScope({limit=16}={}){
++export function createAccountReadScope({limit=16,profile=null}={}){
+  const local=new AsyncLocalStorage();
+  let generation=0;
+  function active(){
+   const state=local.getStore();
+   if(!state||state.closed)return null;
+-  if(state.generation!==generation){state.data.clear();state.generation=generation;}
++  if(state.generation!==generation){
++   if(profile){
++    for(const [key,raw] of state.data)if(state.retired.size<limit)state.retired.set(key,{raw,generation:state.generation});
++    profile.count('evicted',state.data.size);
++   }
++   state.data.clear();state.generation=generation;
++  }
+   return state;
+  }
+  return {
+   run(fn){
+-   const state={data:new Map(),generation,closed:false};
+-   return local.run(state,async()=>{try{return await fn();}finally{state.closed=true;state.data.clear();}});
++   const state={data:new Map(),generation,closed:false,retired:profile?new Map():null};
++   return local.run(state,async()=>{try{return await fn();}finally{state.closed=true;state.data.clear();state.retired?.clear();}});
+   },
+-  invalidate(){generation++;},
++  invalidate(key=null){generation++;profile?.record(generation,key);},
+   json(key,read){
+    const state=active();
+-   if(!state)return JSON.parse(read());
+-   const found=state.data.get(key);
+-   if(found!==undefined)return JSON.parse(found);
+-   const raw=read(),decoded=JSON.parse(raw);
+-   if(state.data.size<limit)state.data.set(key,raw);
++   if(!profile){
++    if(!state)return JSON.parse(read());
++    const found=state.data.get(key);
++    if(found!==undefined)return JSON.parse(found);
++    const raw=read(),decoded=JSON.parse(raw);
++    if(state.data.size<limit)state.data.set(key,raw);
++    return decoded;
++   }
++   const found=state?.data.get(key),hit=found!==undefined;
++   const lane=hit?'hit':state?'miss':'outside';
++   const raw=hit?found:profile.span('read.'+lane,read);
++   const previous=!hit&&state?.retired.get(key);
++   if(previous){
++    const reason=profile.classify(key,previous.generation,generation);
++    profile.count('reread.'+reason);
++    if(previous.raw===raw)profile.count('unchanged.'+reason);
++    state.retired.delete(key);
++   }
++   profile.count('parseBytes.'+lane,Buffer.byteLength(raw));
++   const decoded=profile.span('parse.'+lane,()=>JSON.parse(raw));
++   if(state&&!hit&&state.data.size<limit)state.data.set(key,raw);
+    return decoded;
+   }
+  };
+--- /dev/null
++++ b/server/accountStorageProfile.mjs
+@@ -0,0 +1,27 @@
++import {performance} from 'node:perf_hooks';
++const limit=2048, blank=()=>Object.create(null);
++const clock=()=>performance.now();
++export function accountStorageProfile(dataDir){
++ if(process.env.AURALIS_STORAGE_PROFILE_TEST!=='1'||process.env.HOST!=='127.0.0.1'||process.env.PORT!=='0'||dataDir!==process.env.AURALIS_DATA_DIR||!/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(dataDir))return null;
++ let counters=blank(),times=blank();
++ const recent=new Array(limit);
++ function count(k,n=1){counters[k]=(counters[k]??0)+n;}
++ function time(k,ms){
++  const r=times[k]??(times[k]={n:0,ms:0,max:0});
++  r.n++;r.ms+=ms;r.max=Math.max(r.max,ms);
++ }
++ function span(k,fn){const t=clock();try{return fn();}finally{time(k,clock()-t);}}
++ function record(g,key){recent[g%limit]={g,key};}
++ function classify(key,from,to){
++  if(to-from>limit)return 'unknown';
++  let other=false;
++  for(let g=from+1;g<=to;g++){
++   const write=recent[g%limit];if(write?.g!==g)return 'unknown';
++   if(write.key===key)return 'same';
++   if(write.key!==null)other=true;
++  }
++  return other?'otherAccount':'nonAccount';
++ }
++ function collect(){const result={at:Date.now(),counters,times};counters=blank();times=blank();return result;}
++ return {count,span,record,classify,collect};
++}
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,4 +1,5 @@
+ import {createAccountReadScope} from './accountReadScope.mjs';
++import {accountStorageProfile} from './accountStorageProfile.mjs';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+ import {marketName} from '../game/js/equipment/marketRules.js';
+@@ -42,7 +43,8 @@
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.x,y:r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null}){
+- const readScope=createAccountReadScope();
++ const storageProfile=accountStorageProfile(dataDir),readScope=createAccountReadScope({profile:storageProfile});
++ if(storageProfile)setInterval(()=>console.log('STORAGE_PROFILE '+JSON.stringify(storageProfile.collect())),1000).unref();
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -55,9 +57,22 @@
+  const activeEpochs=new Map();
+  const file=id=>join(dataDir,createHash('sha256').update(id).digest('hex')+'.json');
+  const marketFile=join(dataDir,'.consignment-v1.json'),mailFile=join(dataDir,'.player-mail-v1.json');let cachedMail=null,cachedGuild=null;const guildFile=join(dataDir,'.guilds-v1.json');const tradeJournal=join(dataDir,'.pending-player-trade.json');let pendingTrade=null;
+- function atomicWrite(target,value,durable=false){const temp=target+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:durable});renameSync(temp,target);readScope.invalidate();}finally{rmSync(temp,{force:true})}}
++ function atomicWrite(target,value,durable=false,key=null){
++  const temp=target+'.'+randomUUID()+'.tmp';
++  if(!storageProfile){try{writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:durable});renameSync(temp,target);readScope.invalidate();}finally{rmSync(temp,{force:true})}return;}
++  const kind=(durable?'durable.':'normal.')+(key===null?'resource.':'account.');
++  storageProfile.span(kind+'total',()=>{
++   try{
++    const raw=storageProfile.span(kind+'serialize',()=>JSON.stringify(value));
++    storageProfile.count(kind+'bytes',Buffer.byteLength(raw));
++    storageProfile.span(kind+'writeFlush',()=>writeFileSync(temp,raw,{mode:0o600,flag:'wx',flush:durable}));
++    storageProfile.span(kind+'rename',()=>renameSync(temp,target));
++    readScope.invalidate(key);
++   }finally{storageProfile.span(kind+'cleanup',()=>rmSync(temp,{force:true}));}
++  });
++ }
+  function writeAccount(record,durable=false){
+-  atomicWrite(file(record.canonical),record,durable);
++  atomicWrite(file(record.canonical),record,durable,record.canonical);
+   const marker=activeEpochs.get(record.canonical);if(marker)marker.version++;
+  }
+  function write(record){writeAccount(record);}
+@@ -248,7 +263,7 @@
+    if(!id)throw fail(401,'Войди в аккаунт.');
+    if(version!==RULES_VERSION||accept!==true)throw fail(409,'Открой и прими текущую версию правил.');
+    const record=read(id);if(!record)throw fail(401,'Войди в аккаунт.');
+-   if(record.gameRules?.version!==version){record.gameRules={version,acceptedAt:clock()};atomicWrite(file(id),record,true);}
++   if(record.gameRules?.version!==version){record.gameRules={version,acceptedAt:clock()};atomicWrite(file(id),record,true,id);}
+    for(const s of sessions.values())if(s.canonical===id)rulesByHandle.set(s.handle,version);
+    return this.rulesStatus(account);
+   },
