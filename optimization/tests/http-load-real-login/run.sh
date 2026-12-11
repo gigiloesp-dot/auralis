@@ -24,11 +24,18 @@ for i in $(seq 1 400);do
  sleep 0.1
 done
 if [[ "${AURALIS_PREWARM_PUBLIC_AREAS:-0}" == 1 ]]; then grep -F 'Auralis public area prewarm:' "$fixture/stdout.log"; fi
+boot_memory(){
+ if [[ "${AURALIS_REPORT_STARTUP:-0}" == 1 && -r "/proc/$p/status" ]];then
+  awk -v phase="$1" '/^VmRSS:/{rss=$2}/^VmHWM:/{hwm=$2} END{if(rss)printf "COLD_RSS %s %d %d\n",phase,rss,hwm}' "/proc/$p/status"
+ fi
+}
+boot_memory listen
 if [[ "${AURALIS_REPORT_STARTUP:-0}" == 1 ]]; then printf 'COLD_LISTEN_MS %s\n' "$(( $(date +%s%3N) - boot_started ))"; fi
 node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
 cpu_pid=0; if [[ "$cpu_sample" == 1 ]];then cpu_pid=$p;fi
 AURALIS_CPU_SAMPLE_PID="$cpu_pid" S9_LONG=1 S11_POOL=128 S6_TEST_WIRE=1 AURALIS_TEST_SOURCE="$test_source" taskset -c "${AURALIS_CLIENT_DIAG_CPU:-8}" node "$d/load-pool.cjs" "$fixture/options.json"
 
+boot_memory stage_done
 if [[ "${AURALIS_CLOCK_TIMING_TEST:-0}" == 1 ]]; then grep "^CLOCK_DIAG " "$fixture/stdout.log" || true; fi
 
 if [[ "$cpu_sample" == 1 && -f "$fixture/cpu-summary.json" ]];then printf "CPU_SUMMARY "; cat "$fixture/cpu-summary.json"; printf "\n";fi
