@@ -1,0 +1,934 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -9,12 +9,14 @@
+ import {setTimeout as delay} from 'node:timers/promises';
+ import {createAccounts} from './accounts.mjs';
+ import {createCharacter} from '../game/js/characters/Character.js';
++import {MARKET_NPCS} from '../game/js/npc/marketNpcs.js';
++import {marketFee} from '../game/js/equipment/marketRules.js';
+ const flags=['SHARED_FIELD_COMBAT','SHARED_FIELD_AUTHORITY','SHARED_FIELD_ACTIONS','PRIVATE_INSTANCES','SHARED_FIELD_SKILLS','SHARED_FIELD_AI','AUTHORED_BASIC','ENEMY_ABILITIES'];
+ const PASSWORD='only lab channel account 20';
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf'];
+-async function boot(t){
++async function boot(t,capacity=1,location=spot){
+  const data=await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  const acc=createAccounts({dataDir:data});
+  for(const name of ids){
+@@ -22,13 +24,13 @@
+   await acc.registerEmail({...login,age:30,confirmPassword:PASSWORD});
+   const {token}=await acc.login(login),a=acc.authenticate(token);
+   acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
+-  acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:56,stats:{strength:500},...spot})});
++  acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:56,gold:100,stats:{strength:500},x:location.x,y:location.y})});
+  }
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:'1',AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  t.after(async()=>{if(server.exitCode===null&&server.signalCode===null){server.kill();await once(server,'exit');}await rm(data,{recursive:true,force:true});});
+  return await new Promise((ok,bad)=>{let buf='';server.stdout.on('data',d=>{buf+=d;const url=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url)ok(url)});server.once('exit',c=>bad(Error('test process exit '+c)));});
+ }
+-async function authenticate(url,name){
++async function authenticate(url,name,location=spot){
+  const r=await fetch(url+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:name.toLowerCase()+'@example.com',password:PASSWORD})});
+  assert.equal(r.status,200);assert.equal((await r.json()).channelsEnabled,true);
+  const cookie=r.headers.get('set-cookie').split(';')[0];
+@@ -37,10 +39,10 @@
+   const r=await fetch(url+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{cookie,...(body===undefined?{}:{'content-type':'application/json'}),...(epoch?{'x-auralis-channel':epoch}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+   return {status:r.status,...await r.json()};
+  }
+- return {get binding(){return binding;},api,
++ return {get binding(){return binding;},get visit(){return visit;},api,
+   async prepare(channel){return api('channels/prepare',{slot:1,channel,visit});},
+   async choose(channel,ticket){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit,ticket});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
+-  async presence(strike,epoch){return api('world/presence',{slot:1,seq:++seq,visit,area:'forest',...spot,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
++  async presence(strike,epoch){return api('world/presence',{slot:1,seq:++seq,visit,area:'forest',x:location.x,y:location.y,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
+  };
+ }
+ const hp=r=>{const m=r.field.find(v=>(v.id??v[0])===target);assert.ok(m);return {hp:m.hp??m[3],life:m.life??m[5]};};
+@@ -73,7 +75,10 @@
+  assert.equal((await b.choose('CH-3',prepared.ticket)).reason,'countdown');
+  assert.equal((await b.api('channels')).channels[1].online,1);
+  for(let i=0;i<5;i++){await delay(2020);assert.ok((await b.presence()).self);}
++ const sourceVisit=b.visit;
+  const next=await b.choose('CH-3',prepared.ticket);assert.equal(next.ok,true,JSON.stringify(next));assert.equal(next.character.name,ids[1]);
++ const retried=await b.api('channels/select',{slot:1,channel:'CH-3',epoch:old,visit:sourceVisit,ticket:prepared.ticket},old);
++ assert.deepEqual(retried.binding,next.binding);
+  assert.notEqual(b.binding.token,old);
+  assert.equal((await b.presence(null,old)).reason,'staleBinding');
+  assert.ok((await b.presence()).self);
+@@ -131,3 +136,78 @@
+  assert.equal(status.status(),200);
+  await p.waitForFunction(async()=>{const r=await fetch('/api/channels');const s=await r.json();return s.channels[1].online===1&&s.channels[0].online===0},null,{timeout:10000});
+ });
++
++test('native LAN57 party and atomic gold trade retain one account owner across a process switch', {timeout:40000},async t=>{
++ const url=await boot(t,2);
++ const [a,b,c]=await Promise.all(ids.map(n=>authenticate(url,n)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-1')).ok);
++ assert.ok((await c.choose('CH-2')).ok);
++ const [pa,pb,pc]=await Promise.all([a.presence(),b.presence(),c.presence()]);
++ for(const o of [pa,pb,pc])assert.ok(o.self,JSON.stringify(o));
++ function native(who,kind,action,more={}){
++  return who.api('world/'+kind,{slot:1,visit:who.visit,action,...more});
++ }
++ let step=await native(a,'party','partyInvite',{target:pb.self});assert.ok(step.ok,JSON.stringify(step));
++ const offer=(await b.presence()).party.request;
++ assert.ok(offer);
++ step=await native(b,'party','partyAccept',{id:offer.id});assert.ok(step.ok,JSON.stringify(step));
++ assert.equal(step.party.members.length,2);
++ assert.equal((await native(c,'trade','invite',{target:pb.self})).ok,false);
++ step=await native(a,'trade','invite',{target:pb.self});assert.ok(step.ok,JSON.stringify(step));
++ const cancelled=step.trade.id;
++ assert.equal((await b.prepare('CH-2')).reason,'trade');
++ assert.ok((await native(a,'trade','cancel',{tradeId:cancelled})).ok);
++ const prepared=await b.prepare('CH-2');assert.equal(prepared.waitMs,10000,JSON.stringify(prepared));
++ for(let i=0;i<5;i++){
++  await delay(2020);
++  for(const p of await Promise.all([a.presence(),b.presence(),c.presence()]))assert.ok(p.self,JSON.stringify(p));
++ }
++ const result=await b.choose('CH-2',prepared.ticket);assert.ok(result.ok,JSON.stringify(result));
++ const arrived=await b.presence();assert.ok(arrived.self,JSON.stringify(arrived));
++ assert.equal(arrived.party.members.length,2);
++ assert.equal((await a.presence()).party.members.length,2);
++ assert.equal((await native(a,'trade','invite',{target:arrived.self})).ok,false);
++ const currentC=await c.presence();
++ step=await native(b,'trade','invite',{target:currentC.self});assert.ok(step.ok,JSON.stringify(step));
++ const tradeId=step.trade.id;
++ step=await native(c,'trade','accept',{tradeId});assert.ok(step.ok,JSON.stringify(step));
++ step=await native(b,'trade','offer',{tradeId,version:step.trade.version,entries:[],gold:25});assert.ok(step.ok,JSON.stringify(step));
++ for(const who of [b,c,b]){step=await native(who,'trade','confirm',{tradeId,version:step.trade.version});assert.ok(step.ok,JSON.stringify(step));}
++ assert.equal((await native(b,'trade','confirm',{tradeId,version:1})).ok,false);
++ const balances=(await Promise.all([a.api('account'),b.api('account'),c.api('account')])).map(o=>o.slots[0].gold);
++ assert.deepEqual(balances,[100,75,125]);
++});
++
++test('native consignment buys and settles an item across two separate process channels', {timeout:30000},async t=>{
++ const npc=MARKET_NPCS.find(n=>n.region==='forest');
++ const url=await boot(t,2,npc);
++ const [seller,buyer]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,npc)));
++ assert.ok((await seller.choose('CH-1')).ok);
++ assert.ok((await buyer.choose('CH-2')).ok);
++ const left=await seller.presence(),right=await buyer.presence();
++ assert.ok(left.self&&right.self);
++ assert.equal(left.players.length+right.players.length,0);
++ const command=(who,details,revision,transaction)=>who.api('world/character',{slot:1,visit:who.visit,revision,transaction,command:{npc:npc.id,...details}});
++ const view=await command(seller,{type:'market_view',tab:'sell'},0,'view-stock');
++ assert.ok(view.ok,JSON.stringify(view));
++ const stock=view.action.market.stock.find(i=>i.source==='hp');
++ assert.ok(stock,JSON.stringify(view.action.market.stock));
++ const unit=20,hours=48;
++ const offer=await command(seller,{type:'market_list',source:stock.source,index:stock.index,key:stock.key,quantity:1,unit,hours},0,'new-lot');
++ assert.ok(offer.ok,JSON.stringify(offer));
++ const visible=await command(buyer,{type:'market_view',tab:'buy'},0,'view-lot');
++ const lot=visible.action.market.rows.find(r=>r.seller===ids[0]);assert.ok(lot);
++ const buy=()=>command(buyer,{type:'market_buy',id:lot.id,total:unit},0,'buy-lot');
++ const bought=await buy();assert.ok(bought.ok,JSON.stringify(bought));
++ assert.equal((await buy()).revision,bought.revision);
++ const claim=who=>command(who,{type:'market_claim',id:lot.id},1,'claim-lot');
++ const [payout,item]=await Promise.all([claim(seller),claim(buyer)]);
++ assert.ok(payout.ok&&item.ok,JSON.stringify([payout,item]));
++ assert.equal((await claim(buyer)).revision,item.revision);
++ const a=await seller.api('account'),b=await buyer.api('account');
++ assert.equal(a.slots[0].gold,100+unit-marketFee(unit,hours));
++ assert.equal(b.slots[0].gold,80);
++ assert.equal(a.slots[0].potions.hp,2);
++ assert.equal(b.slots[0].potions.hp,4);
++});
+--- /dev/null
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -0,0 +1,253 @@
++import {fork} from 'node:child_process';
++import {randomUUID} from 'node:crypto';
++import {resolve} from 'node:path';
++import {pathToFileURL} from 'node:url';
++import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
++
++export const fail=reason=>({ok:false,reason});
++async function worldProcess(fixture){
++ const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture],{
++  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1'}
++ });
++ let serial=0,dead=false,exited=false;
++ const waiting=new Map();
++ function failed(){
++  dead=true;
++  for(const entry of waiting.values()){clearTimeout(entry.timer);entry.reject(Error('world unavailable'));}
++  waiting.clear();
++ }
++ p.once('exit',()=>{exited=true;failed();});p.once('error',failed);p.once('disconnect',failed);
++ try{
++  await new Promise((ok,bad)=>{
++   const timeout=setTimeout(()=>bad(Error('world startup timeout')),5000);
++   p.once('message',m=>{clearTimeout(timeout);m.ready?ok():bad(Error('world handshake'));});
++   p.once('exit',()=>{clearTimeout(timeout);bad(Error('world exit during startup'));});
++   p.once('error',e=>{clearTimeout(timeout);bad(e);});
++  });
++ }catch(e){p.kill();throw e;}
++ p.on('message',m=>{
++  const w=waiting.get(m.id);if(!w)return;
++  clearTimeout(w.timer);waiting.delete(m.id);
++  if(m.error)w.reject(Error(m.error));else w.ok(m.result);
++ });
++ return {
++  get alive(){return !dead&&p.connected;},get exited(){return exited;},pid:p.pid,
++  async stop(){if(!dead&&p.connected){const exit=new Promise(ok=>p.once('exit',ok));p.kill('SIGKILL');await exit;}},
++  async rpc(type,command){
++   if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
++   const id=++serial;
++   return new Promise((ok,reject)=>{
++    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},6500);
++    waiting.set(id,{ok,reject,timer});
++    p.send({id,type,...command},err=>{if(err&&waiting.delete(id)){clearTimeout(timer);reject(err);}});
++   });
++  }
++ };
++}
++const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
++const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
++
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{}}){
++ if(process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
++ const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
++ const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map();
++ let pumping=false,closed=false;
++ try{for(const ch of gate.status().channels)if(ch.enabled)workers.set(ch.id,await worldProcess(fixture));}
++ catch(error){await Promise.all([...workers.values()].map(w=>w.stop()));throw error;}
++
++ function context(session){
++  const handle=accounts.authenticate(session);
++  return handle?{handle,key:identityOf(handle)}:null;
++ }
++ function queue(handle,slot,receipts){
++  for(const receipt of receipts??[])accounts.queueFieldReward(handle,slot,receipt);
++ }
++ function materialize(handle,slot,pose){
++  const hero=accounts.slots(handle)[slot-1],revision=accounts.fieldVersions(handle)[slot-1];
++  if(!hero)throw Error('Character disappeared');
++  const character=pose?.area===hero.region?{...hero,x:pose.x,y:pose.y}:hero;
++  return accounts.putFieldSlot(handle,slot,{character,revision,transaction:'world-'+randomUUID()},applyFieldProgress,pose);
++ }
++ async function exclusive(key,action){
++  if(inflight.has(key))return fail('busy');
++  inflight.add(key);try{return await action();}finally{inflight.delete(key);}
++ }
++ const publicOwner=b=>({token:b.token,slot:b.slot,channel:b.channel});
++ const join=async(session,slot,channel)=>{
++  const c=context(session);if(!c)return fail('session');
++  return exclusive(c.key,async()=>{
++   if(!accounts.slots(c.handle)[slot-1])return fail('character');
++   if(assignments.has(c.key))return fail('alreadyBound');
++   const worker=workers.get(channel);
++   if(!worker?.alive)return fail('unavailable');
++   const reservation=gate.join(c.key,slot,channel);
++   if(!reservation.ok)return reservation;
++   const owner=claimFrom(reservation.binding);sessions.set(c.key,session);
++   try{
++    const attached=await worker.rpc('activate',{...route(owner),hero:accounts.slots(c.handle)[slot-1]});
++    if(!attached.ok||!gate.activate(owner))throw Error('membership not established');
++    assignments.set(c.key,owner);return {ok:true,owner:publicOwner(owner)};
++   }catch{
++    // Do not roll back an uncertain active actor onto another world.
++    assignments.set(c.key,owner);return fail('unavailable');
++   }
++  });
++ };
++ const presence=async(session,epoch,command,gear)=>{
++  const c=context(session);if(!c)return fail('session');
++  return exclusive(c.key,async()=>{
++   const owner=assignments.get(c.key);
++   if(!owner||owner.token!==epoch)return fail('staleBinding');
++   if(!gate.activate(owner))return fail('staleBinding');
++   return gate.commit(owner,async()=>{
++    const w=workers.get(owner.channel);
++    let response;
++    const frame=accounts.presenceSlot(c.handle,owner.slot);
++    if(!frame.character)return fail('character');
++    const hero=structuredClone(frame.character);
++    applyFieldProgress(hero,frame.pending);
++    const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,receipts:knownReceiptIds,gear}});}
++    catch{return fail('unavailable');}
++    if(!response.ok)return response;
++    if(response.identity.key!==owner.account||response.identity.epoch!==owner.token||response.identity.slot!==owner.slot)return fail('staleBinding');
++    queue(c.handle,owner.slot,response.receipts);
++    if(response.receipts.length){
++     try{await w.rpc('ack',{...route(owner),ids:response.receipts.map(r=>r.id)});}
++     catch{return fail('unavailable');}
++    }
++    const {identity,receipts,...data}=response;return data;
++   });
++  });
++ };
++ async function completeTransfer(stored,handle){
++  const {owner,next,from,dest}=stored;
++  if(stored.result?.ok)return stored.result;
++  try{
++   if(stored.step==='detach'){
++    const dropped=await from.rpc('detach',route(owner));
++    if(!dropped.ok)return fail('unavailable');
++    stored.step='activate'; // a retry must not take another save or detach an unrelated visit
++    await phase('detached',{from,dest});
++   }
++   const attached=await dest.rpc('activate',{...route(next),hero:accounts.slots(handle)[next.slot-1]});
++   if(!attached.ok)return fail('unavailable');
++   await phase('activated',{from,dest});
++   if(!gate.activate(next))return fail('unavailable');
++   return stored.result={ok:true,owner:publicOwner(next)};
++  }catch{return fail('unavailable');}
++ }
++ async function transfer(session,epoch,to,operation){
++  const c=context(session);if(!c)return fail('session');
++  if(typeof operation!=='string'||!/^[a-z0-9-]{1,60}$/i.test(operation))return fail('invalidRequest');
++  return exclusive(c.key,async()=>{
++   const cached=lastTransfer.get(c.key);
++   if(cached?.operation===operation&&cached.owner.token===epoch&&cached.next.channel===to)return completeTransfer(cached,c.handle);
++   const owner=assignments.get(c.key);
++   if(!owner||owner.token!==epoch)return fail('staleBinding');
++   if(!gate.activate(owner))return fail('staleBinding');
++   if(owner.channel===to)return {ok:true,owner:publicOwner(owner)};
++   const from=workers.get(owner.channel),dest=workers.get(to);
++   if(!from?.alive||!dest?.alive)return fail('unavailable');
++   let frozen,notice=null;
++   const moved=await gate.transfer(owner,{
++    channel:to,eligible:held=>held.token===epoch&&dest.alive&&from.alive,
++    flush:async()=>{
++     frozen=await from.rpc('freeze',route(owner));
++     if(!frozen.ok){notice=frozen;return false;}
++     queue(c.handle,owner.slot,frozen.receipts);
++     const saved=materialize(c.handle,owner.slot,frozen.pose);
++     if(!saved.ok)return false;
++     await phase('saved',{from,dest});
++     const ack=await from.rpc('ack',{...route(owner),ids:frozen.receipts.map(r=>r.id)});
++     if(!ack.ok)return false;
++     // Leave the frozen actor on the source until the in-memory lease flips.
++     return true;
++    }
++   });
++   if(!moved.ok){
++    if(frozen?.ok&&from.alive)await from.rpc('thaw',route(owner)).catch(()=>{});
++    return notice??moved;
++   }
++   const next=claimFrom(moved.binding);
++   assignments.set(c.key,next); // fence old packets immediately
++   const transaction={operation,owner,next,from,dest,step:'detach',result:null};
++   lastTransfer.set(c.key,transaction);
++   return completeTransfer(transaction,c.handle);
++  });
++ }
++ // Recover only from a definitively exited OS process. Do not warm a blank
++ // replacement of the failed world or import unconfirmed progress from it.
++ async function recover(session,epoch,to,operation){
++  const c=context(session);if(!c)return fail('session');
++  if(typeof operation!=='string'||!/^[a-z0-9-]{1,60}$/i.test(operation))return fail('invalidRequest');
++  return exclusive(c.key,async()=>{
++   const saved=lastTransfer.get(c.key);
++   if(saved?.operation===operation&&saved.owner.token===epoch&&saved.next.channel===to)return completeTransfer(saved,c.handle);
++   const owner=assignments.get(c.key);
++   if(!owner||owner.token!==epoch)return fail('staleBinding');
++   const from=workers.get(owner.channel),dest=workers.get(to);
++   if(!from?.exited||!dest?.alive||from===dest)return fail('unavailable');
++   if(!gate.activate(owner))return fail('staleBinding');
++   const result=await gate.transfer(owner,{
++    channel:to,eligible:held=>held.token===epoch&&from.exited&&dest.alive,
++    flush:async()=>materialize(c.handle,owner.slot,null).ok,
++   });
++   if(!result.ok)return result;
++   const next=claimFrom(result.binding);assignments.set(c.key,next);
++   const transaction={operation,owner,next,from,dest,step:'activate',result:null};
++   lastTransfer.set(c.key,transaction);
++   return completeTransfer(transaction,c.handle);
++  });
++ }
++ async function pump(){
++  if(pumping||closed)return;
++  pumping=true;
++  try{
++   await Promise.all([...workers.entries()].map(async([channel,w])=>{
++    if(!w.alive)return;
++    const batch=await w.rpc('drain',{}).catch(()=>null);
++    if(!batch?.ok||closed)return;
++    for(const group of batch.groups){
++     const key=group.key;
++     const owner=assignments.get(key),session=sessions.get(key);
++     if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
++     await exclusive(key,async()=>{
++      const c=context(session);
++      if(!c||assignments.get(key)!==owner)return;
++      await gate.commit(owner,async()=>{
++       queue(c.handle,owner.slot,group.receipts);
++       await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
++      });
++     });
++    }
++   }));
++  }finally{pumping=false;}
++ }
++ const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
++ async function leave(session,epoch){
++  const c=context(session);if(!c)return fail('session');
++  return exclusive(c.key,async()=>{
++   const owner=assignments.get(c.key);
++   if(!owner||owner.token!==epoch)return fail('staleBinding');
++   const w=workers.get(owner.channel);
++   try{
++    const frozen=await w.rpc('freeze',route(owner));
++    if(!frozen.ok)return frozen;
++    queue(c.handle,owner.slot,frozen.receipts);
++    if(!materialize(c.handle,owner.slot,frozen.pose).ok)return fail('storage');
++    const ack=await w.rpc('ack',{...route(owner),ids:frozen.receipts.map(r=>r.id)});
++    if(!ack.ok)return fail('unavailable');
++    const detached=await w.rpc('detach',route(owner));if(!detached.ok)return detached;
++    gate.leave(owner);assignments.delete(c.key);sessions.delete(c.key);lastTransfer.delete(c.key);
++    return {ok:true};
++   }catch{return fail('unavailable');}
++  });
++ }
++ return {
++  join,presence,transfer,recover,leave,
++  stats:async()=>Promise.all(gate.status().channels.map(async ch=>({id:ch.id,worker:await workers.get(ch.id)?.rpc('stat',{}).catch(()=>null)??null}))),
++  stop:ch=>workers.get(ch)?.stop(),
++  close:()=>{closed=true;clearInterval(timer);return Promise.all([...workers.values()].map(w=>w.stop()));},
++ };
++}
+--- /dev/null
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -0,0 +1,117 @@
++import {pathToFileURL} from 'node:url';
++import {resolve} from 'node:path';
++if(process.env.AURALIS_HANDOFF_LAB!=='1'||!process.send) throw Error('This child requires isolated lab IPC');
++const root=pathToFileURL(resolve(process.argv[2])+'/');
++const load=f=>import(new URL(f,root));
++const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp}]=await Promise.all([
++ load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),
++]);
++const actors=new Map(), byIdentity=new Map();
++const world=createPresence({authority:true});
++const entries=[];
++function append(actor,r){
++ if(!actor||!actor.active)return;
++ if(entries.length>=512)throw Error('World receipt backlog');
++ // Pause time and actor state are derived from the same authoritative receipts.
++ applyFieldProgress(actor.hero,[r]);
++ entries.push({actor:actor.key,epoch:actor.epoch,receipt:r});
++}
++const field=createFieldCombat({
++ enableAbilities:true,authoredBasics:true,
++ events:{
++  receipt(p,r){const a=byIdentity.get(p.account);if(a&&(r.damage>0||r.deltaHp<0))a.lastDamage=Date.now();append(a,r);},
++  kill(p,kill,hero){
++   const r=makeFieldReward({id:kill.receipt,at:kill.at,kill,area:kill.area,hero});
++   append(byIdentity.get(p.account),{...r,xp:monsterKillXp(r.xp,r.pkMonsterLevel,hero.level,0)});
++  },
++  relocate(p,point){world.applySkillPose(p.account,p.slot,p.visit,null,point);},
++ },
++});
++const clock=createFieldClock({
++ visits:()=>world.simulationVisits(),frame:p=>byIdentity.get(p.account)?.hero,
++ eligible:p=>byIdentity.get(p.account)?.active===true,failed:()=>false,onError:e=>{throw e;},
++ prepare(p,h){
++  field.tickAfflictions(p.account,p.slot,h,r=>append(byIdentity.get(p.account),r));
++  field.updateSimulationActor(p,h);
++  world.applyPvpState(p.account,p.slot,p.visit,h.hp,h.pkRating,h.pkOrangeUntil);
++  return {...p,hp:h.hp,combatant:h,content:field.simulationArea(h,p.account,p.slot)};
++ },
++ tickSkills(area,time,players){field.advanceSkills(area,time,players);},
++ tickMonsters(area,players){field.advanceMonsters(area,players.map(p=>({...p,hp:p.combatant.hp})),true);},
++});
++clock.start();
++
++const fail=reason=>({ok:false,reason});
++const receiptList=a=>entries.filter(r=>r.actor===a.key&&r.epoch===a.epoch).map(r=>r.receipt);
++const identity=a=>({key:a.key,epoch:a.epoch,slot:a.slot});
++function route(m){
++ switch(m.type){
++  case 'activate':{
++   const previous=actors.get(m.key);
++   if(previous)return previous.epoch===m.epoch&&previous.slot===m.slot?{ok:true,replayed:true}:fail('alreadyBound');
++   const a={key:m.key,epoch:m.epoch,account:{username:m.key},slot:m.slot,hero:m.hero,active:true,visit:null,lastDamage:-Infinity};
++   actors.set(a.key,a);byIdentity.set(a.account,a);return {ok:true};
++  }
++  case 'drain':{
++   const output=new Map();
++   for(const event of entries){
++    const actor=actors.get(event.actor);
++    if(!actor||!actor.active||actor.epoch!==event.epoch)continue;
++    let group=output.get(actor.key);
++    if(!group){group={...identity(actor),receipts:[]};output.set(actor.key,group);}
++    group.receipts.push(event.receipt);
++   }
++   return {ok:true,groups:[...output.values()]};
++  }
++  case 'stat':return {ok:true,active:[...actors.values()].filter(a=>a.active).length,pid:process.pid};
++ }
++ const a=actors.get(m.key);
++ if(!a&&m.type==='detach')return {ok:true,replayed:true};
++ if(!a||a.epoch!==m.epoch)return fail('staleBinding');
++ if(m.type==='ack'){
++  const ids=new Set(m.ids);
++  for(let i=entries.length-1;i>=0;i--)if(entries[i].actor===a.key&&entries[i].epoch===a.epoch&&ids.has(entries[i].receipt.id))entries.splice(i,1);
++  return {ok:true};
++ }
++ if(m.type==='freeze'){
++  if(field.inCombat(a.account,a.slot)||Date.now()-a.lastDamage<4000)return fail('combat');
++  const pose=world.pose(a.account,a.slot,a.visit);
++  a.active=false;
++  return {ok:true,receipts:receiptList(a),pose:pose?{x:pose.x,y:pose.y,area:pose.area,visit:pose.visit}:null};
++ }
++ if(m.type==='thaw'){a.active=true;return {ok:true};}
++ if(m.type==='detach'){
++  if(a.active||receiptList(a).length)return fail('unsettled');
++  world.leave(a.account);field.leave(a.account);byIdentity.delete(a.account);actors.delete(a.key);return {ok:true};
++ }
++ if(m.type!=='presence'||!a.active)return fail('staleBinding');
++ const cmd=m.command,state=m.authority;
++ if(state?.hero){
++  const known=new Set(state.receipts??[]);
++  const incoming=state.hero;
++  applyFieldProgress(incoming,receiptList(a).filter(r=>!known.has(r.id)));
++  a.hero=incoming;
++ }
++ const h=a.hero;
++ // This scope is intentionally one open map. Do not fork global economic handlers.
++ if(cmd.area!=='forest'||h.region!=='forest'||(a.visit&&cmd.visit!==a.visit))return fail('unsupported');
++ a.visit=cmd.visit;
++ const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,field.movement(a.account,a.slot,h));
++ const pose=world.pose(a.account,a.slot,a.visit);
++ if(!pose)return fail('presence');
++ const skill=field.skill(a.account,a.slot,h,pose,cmd.skill??null,{autonomous:true});
++ const combat=cmd.strike?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
++ if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
++ if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
++ const live=world.pose(a.account,a.slot,a.visit);
++ return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
++  combat,skill,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1),
++  feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
++  afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
++}
++process.on('message',m=>{
++ try{process.send({id:m.id,result:route(m)},e=>{if(e)process.exit(1);});}
++ catch(e){process.send({id:m.id,error:e.message},()=>{});}
++});
++process.once('disconnect',()=>process.exit(0));
++process.send({ready:true});
+--- /dev/null
++++ b/server/channelBridge/ownership/channel-owner-gate.mjs
+@@ -0,0 +1,73 @@
++// Coordinator-side serialization for mutation/transfer only. No account data
++// is stored in this layer, and simulation workers must not access the store.
++import {createChannelRegistry} from './channel-registry.mjs';
++
++export function createChannelOwnerGate(options){
++ const registry=options?.registry??createChannelRegistry(options);
++ const busy=new Map();
++ const fail=reason=>({ok:false,reason});
++ function locked(account,channel,op){
++  if(busy.has(account))return Promise.resolve(fail('busy'));
++  busy.set(account,channel);
++  return Promise.resolve().then(op).finally(()=>busy.delete(account));
++ }
++ // 'commit' MUST be an idempotent, atomic store operation with a persistent
++ // operation ID, not user input and not a fire-and-forget worker callback.
++ function commit(claim,commit){
++  const {account,slot,token,channel}=claim;
++  return locked(account,channel,async()=>{
++   const owner=registry.validate(account,slot,token);
++   if(!owner?.active||owner.channel!==channel)return fail('staleBinding');
++   try{return await commit(owner);}
++   catch{return fail('storage');}
++  });
++ }
++ // Both eligibility calls use live server state. 'flush' completes before any
++ // new epoch is issued. A failure leaves the existing owner/inventory intact.
++ function transfer(claim,{channel:to,eligible,flush}){
++  const {account,slot,token,channel}=claim;
++  return locked(account,channel,async()=>{
++   const old=registry.validate(account,slot,token);
++   if(!old?.active||old.channel!==channel)return fail('staleBinding');
++   if(to===old.channel)return {ok:true,binding:old};
++   const dest=registry.status().channels.find(ch=>ch.id===to);
++   if(!dest)return fail('unknownChannel');
++   if(!dest.enabled)return fail('disabled');
++   if(dest.maintenance)return fail('maintenance');
++   if(dest.full)return fail('full');
++   try{
++    const first=eligible(old);
++    if(first!==true)return fail(typeof first==='string'?first:'switchBlocked');
++    if(await flush(old)!==true)return fail('storage');
++    let reason='switchBlocked';
++    const result=registry.select(account,slot,to,{expectedToken:token,beforeSwitch(owner){
++     const boundary=eligible(owner);
++     if(typeof boundary==='string')reason=boundary;
++     return boundary===true;
++    }});
++    return result.reason==='switchBlocked'?fail(reason):result;
++   }catch{return fail('storage');}
++  });
++ }
++ return Object.freeze({
++  join(account,slot,channel){
++   if(busy.has(account))return fail('busy');
++   return registry.select(account,slot,channel);
++  },
++  activate(claim){
++   if(busy.has(claim.account))return null;
++   const owner=registry.validate(claim.account,claim.slot,claim.token);
++   return owner?.channel===claim.channel?registry.touch(claim.account,claim.slot,claim.token):null;
++  },
++  leave({account,slot,token,channel}){
++   if(busy.has(account))return false;
++   const owner=registry.validate(account,slot,token);
++   return owner?.channel===channel?registry.leave(account,slot,token):false;
++  },
++  commit,transfer,
++  status:registry.status,tick:registry.tick,
++  beginDrain:registry.beginDrain,
++  finishDrain:id=>registry.finishDrain(id,()=>[...busy.values()].includes(id)),
++  setChannel:registry.setChannel,
++ });
++}
+--- /dev/null
++++ b/server/channelBridge/ownership/channel-registry.mjs
+@@ -0,0 +1,170 @@
++import { randomUUID } from 'node:crypto';
++
++const channelId = /^CH-[1-9]\d{0,3}$/;
++const positive = n => Number.isSafeInteger(n) && n > 0;
++const validSlot = n => Number.isInteger(n) && n >= 1 && n <= 3;
++const validAccount = s => typeof s === 'string' && s.length > 0 && s.length <= 512 && s.trim() === s;
++const clone = binding => binding ? { ...binding } : null;
++const fail = reason => ({ ok: false, reason });
++const defaultChannels = Array.from({length: 5}, (_, i) => ({ id: 'CH-' + (i + 1), enabled: i < 3 }));
++
++export function createChannelRegistry({
++  capacity, channels = defaultChannels, reservationMs = 30_000, activeMs = 90_000, now = Date.now,
++} = {}) {
++  if (!positive(reservationMs) || !positive(activeMs) || typeof now !== 'function') throw new TypeError('Invalid lease clock or lifespan');
++  if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('Missing channel catalog');
++  const catalog = new Map(), bindings = new Map(), expired = [];
++  let guarding = false;
++  let previousTime = -Infinity;
++  for (const spec of channels) {
++    const { id, enabled, maintenance = false, capacity: limit = typeof capacity === 'number' ? capacity : capacity && Object.hasOwn(capacity, spec?.id) ? capacity[spec.id] : undefined } = spec ?? {};
++    if (typeof id !== 'string' || !channelId.test(id) || catalog.has(id) || typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || !positive(limit)) throw new TypeError('Invalid channel configuration: ' + id);
++    catalog.set(id, { id, enabled, maintenance, capacity: limit, online: 0, reserved: 0, draining: false });
++  }
++  function time() {
++    const t = now();
++    if (!Number.isSafeInteger(t) || t < 0 || !Number.isSafeInteger(t + Math.max(activeMs, reservationMs))) throw new TypeError('Invalid lease clock sample');
++    previousTime = Math.max(t, previousTime);
++    return previousTime;
++  }
++  function unlink(binding) {
++    const entry = catalog.get(binding.channel);
++    entry[binding.active ? 'online' : 'reserved']--;
++    bindings.delete(binding.accountKey);
++  }
++  function current(accountKey, t) {
++    const binding = bindings.get(accountKey);
++    if (!binding || t < binding.expiresAt) return binding;
++    if (!guarding) {
++      expired.push(clone(binding));
++      unlink(binding);
++    }
++    return undefined;
++  }
++  const matches = (binding, slot, token) => binding && validSlot(slot) && typeof token === 'string' && token === binding.token && slot === binding.slot;
++  function verify(accountKey, slot, token, t) {
++    const b = validAccount(accountKey) ? current(accountKey, t) : undefined;
++    return matches(b, slot, token) ? b : null;
++  }
++  function sweep(t) {
++    for (const key of bindings.keys()) current(key, t);
++  }
++  function select(accountKey, slot, id, options = {}) {
++    if (guarding) return fail('busy');
++    if (!validAccount(accountKey) || !validSlot(slot) || typeof id !== 'string' || !options || typeof options !== 'object') return fail('invalidRequest');
++    const { expectedToken, beforeSwitch } = options;
++    const t = time();
++    sweep(t);
++    const old = bindings.get(accountKey);
++    if (old && expectedToken == null) return fail('alreadyBound');
++    if ((!old && expectedToken != null) || (old && expectedToken !== old.token)) return fail('staleBinding');
++    const destination = catalog.get(id);
++    if (!destination) return fail('unknownChannel');
++    if (old?.channel === id && old.slot === slot) return { ok: true, binding: clone(old) };
++    if (!destination.enabled) return fail('disabled');
++    if (destination.maintenance) return fail('maintenance');
++    if (old?.channel !== id && destination.reserved + destination.online >= destination.capacity) return fail('full');
++    if (old) {
++      if (typeof beforeSwitch !== 'function') return fail('switchBlocked');
++      guarding = true;
++      try {
++        const permitted = beforeSwitch(clone(old), { channel: id, slot });
++        if (permitted !== true) {
++          if (permitted instanceof Promise) permitted.catch(() => {});
++          return fail('switchBlocked');
++        }
++      } catch {
++        return fail('switchBlocked');
++      } finally {
++        guarding = false;
++      }
++    }
++    const binding = { accountKey, slot, channel: id, token: randomUUID(), active: false, expiresAt: t + reservationMs };
++    if (old) unlink(old);
++    bindings.set(accountKey, binding);
++    destination.reserved++;
++    return { ok: true, binding: clone(binding) };
++  }
++  function validate(accountKey, slot, token) {
++    return clone(verify(accountKey, slot, token, time()));
++  }
++  function touch(accountKey, slot, token) {
++    if (guarding) return null;
++    const t = time();
++    const b = verify(accountKey, slot, token, t);
++    if (!b) return null;
++    if (!b.active) {
++      const entry = catalog.get(b.channel);
++      entry.reserved--;
++      entry.online++;
++      b.active = true;
++    }
++    b.expiresAt = t + activeMs;
++    return clone(b);
++  }
++  function leave(accountKey, slot, token) {
++    if (guarding) return false;
++    const b = verify(accountKey, slot, token, time());
++    if (!b) return false;
++    unlink(b);
++    return true;
++  }
++  function lookup(accountKey) {
++    return validAccount(accountKey) ? clone(current(accountKey, time())) : null;
++  }
++  function status() {
++    sweep(time());
++    let online = 0;
++    const list = [...catalog.values()].map(entry => {
++      online += entry.online;
++      const occupancy = entry.online + entry.reserved;
++      const percent = Math.floor(100 * entry.online / entry.capacity);
++      const full = occupancy >= entry.capacity;
++      return { ...entry, occupancy, full, percent, status: !entry.enabled ? 'disabled' : entry.maintenance ? 'maintenance' : full ? 'full' : percent >= 80 ? 'high' : percent >= 50 ? 'medium' : 'free' };
++    });
++    return { online, channels: list };
++  }
++  function tick() {
++    if (guarding) return [];
++    sweep(time());
++    return expired.splice(0, expired.length);
++  }
++  function setChannel(id, changes) {
++    if (guarding) return fail('busy');
++    if (typeof id !== 'string' || !changes || typeof changes !== 'object' || Array.isArray(changes)) return fail('invalidRequest');
++    const entry = catalog.get(id);
++    if (!entry) return fail('unknownChannel');
++    const { enabled = entry.enabled, maintenance = entry.maintenance, capacity = entry.capacity } = changes;
++    if (typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || !positive(capacity)) return fail('invalidRequest');
++    sweep(time());
++    const occupancy = entry.reserved + entry.online;
++    if (entry.draining) return fail('draining');
++    if (occupancy && (!enabled || maintenance || capacity < occupancy)) return fail('occupied');
++    Object.assign(entry, { enabled, maintenance, capacity });
++    return { ok: true };
++  }
++  // Keep the worker alive until the owning coordinator verifies that old
++  // accepted operations have all reached their durable completion boundary.
++  function beginDrain(id) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry || !entry.enabled) return fail('disabled');
++    entry.draining = true;
++    entry.maintenance = true;
++    return { ok: true };
++  }
++  function finishDrain(id, hasPendingWrites) {
++    if (guarding) return fail('busy');
++    const entry = catalog.get(id);
++    if (!entry?.draining || typeof hasPendingWrites !== 'function') return fail('invalidRequest');
++    sweep(time());
++    if (entry.reserved + entry.online > 0) return fail('occupied');
++    guarding = true;
++    try {
++      if (hasPendingWrites(id) !== false) return fail('busy');
++      Object.assign(entry, { enabled:false, maintenance:false, draining:false });
++      return { ok:true };
++    } finally { guarding = false; }
++  }
++  return Object.freeze({ select, validate, touch, leave, lookup, status, tick, setChannel, beginDrain, finishDrain });
++}
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -110,6 +110,17 @@
+    }
+    return snapshot(row,t,view,cmd.motionWire===1);
+   },
++  projectRemote(account,slot,character,pose,channel){
++   if(!authority||!account?.username||!pose?.id||!Number.isFinite(pose.x)||!Number.isFinite(pose.y)||pose.area!==character?.region||pose.privateArea)return false;
++   // This is a read-side index for LAN57 party/trade. The IPC worker owns all movement, time and combat.
++   const username=account.username,scope=realmKey(pose.area,channel);
++   const p={id:pose.id,area:pose.area,scope,slot,visit:pose.visit,x:pose.x,y:pose.y,account,
++    channelId:channel,publicArea:true,name:character.name,seen:now(),classId:character.classId,
++    rating:character.pkRating??0,hp:character.hp,maxHp:character.maxHp,mp:character.mp,maxMp:character.maxMp,combatant:{level:character.level}};
++   remove(username);byAccount.set(username,p);
++   let list=byArea.get(scope);if(!list)byArea.set(scope,list=new Map());
++   list.set(username,p);return true;
++  },
+   moderationPlayers(){
+    const t=now();
+    return [...byAccount.values()].filter(p=>t-p.seen<EXPIRY_MS)
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1,3 +1,4 @@
++import {createCoordinator} from './channelBridge/bridge/coordinator.mjs';
+ import {randomUUID} from 'node:crypto';
+ import {neededPartyQuestItems,splitPartyQuestLoot} from './partyQuestLoot.mjs';
+ import {createPlayerGuild} from './playerGuild.mjs';
+@@ -76,6 +77,10 @@
+ if(channelCapacity&&(host!=='127.0.0.1'||port!==0||!/^auralis-channel-lab-[A-Za-z0-9]+$/.test(resolve(dataDir).split(/[\\/]/).at(-1))||
+  !resolve(dataDir).startsWith(resolve(tmpdir())+sep)))throw Error('Channel lab requires loopback and an isolated temporary store');
+ const channels=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
++const useProcessBridge=process.env.AURALIS_CHANNEL_PROCESS_LAB==='1';
++if(useProcessBridge&&(!channels||process.env.AURALIS_HANDOFF_LAB!=='1'||!process.env.AURALIS_CHANNEL_CLOCK_FIXTURE))throw Error('Explicit isolated process lab and clock fixture required');
++let processBridge=null;
++const switching=new Set(),recentBridgeSwitches=new WeakMap();
+ const validatedChannelCapacity=new Map(channels?.status().channels.map(c=>[c.id,c.capacity]));
+ const channelAdminStatus=()=>{const {online,channels:list}=channels.status();return {online,lab:true,channels:list.map(c=>({...c,validatedCapacity:validatedChannelCapacity.get(c.id)}))};};
+ const bindingHandles=new Map(),requestFences=new WeakMap(),switchIntents=new Map();
+@@ -96,6 +101,7 @@
+ function channelError(reason){return Object.assign(fail(409,'Выбери игровой канал заново.'),{reason});}
+ function validateFence({a,token,binding}){
+  if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++ if(processBridge&&switching.has(a))throw channelError('busy');
+  if(!channels.validate(binding.accountKey,binding.slot,binding.token)||bindingHandles.get(binding.token)?.account!==a)throw channelError('staleBinding');
+ }
+ function cleanExpired(){
+@@ -189,6 +195,11 @@
+ };
+ setInterval(()=>{try{partyCaravanRuntime.tick();}catch(e){console.error('Caravan tick unavailable:',e.code||'storage error');}},1000).unref();
+ const guildStorage=enableActions?accounts.guildStorage({apply:applyFieldProgress,poseFor:(a,s)=>world.pose(a,s,null)}):null;
++if(useProcessBridge){
++ if(!unifiedBuild)throw Error('LAN57 process lab needs native online hooks');
++ processBridge=await createCoordinator({fixture:resolve(process.env.AURALIS_CHANNEL_CLOCK_FIXTURE),accounts,registry:channels,identityOf:identityFor});
++ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();process.exit(0);});
++}
+ function atService(a,s,pose,id,role){
+  if(typeof id!=='string'||id.length>100||!pose||pose.privateArea||!Object.hasOwn(REGIONS,pose.area))return false;
+  const hero=accounts.slots(a)[s-1];if(!hero||hero.region!==pose.area||!(hero.hp>0))return false;
+@@ -346,6 +357,10 @@
+    if(requiresRules&&!(method==='GET'&&path==='/api/session')&&!(method==='POST'&&path==='/api/logout')){
+     return reply(res,428,{error:'Сначала прими правила Auralis.',reason:'rulesRequired'});
+    }
++   if(processBridge&&switching.has(a)&&!['GET','HEAD'].includes(method))return reply(res,409,{ok:false,reason:'busy'});
++   if(processBridge&&method==='POST'&&path.startsWith('/api/world/')&&
++     !['presence','trade','party','character','guild','warehouse','friend','chat','chat/translate','leave'].includes(path.slice('/api/world/'.length)))
++     return reply(res,409,{ok:false,reason:'unsupported'});
+    if(channels){
+     if(method==='GET'&&path==='/api/channels')return reply(res,200,channels.status());
+     if(method==='GET'&&path==='/api/channels/current'){
+@@ -387,6 +402,47 @@
+      if(!Number.isInteger(slot)||slot<1||slot>3||!accounts.slots(a)[slot-1])return reply(res,409,{ok:false,reason:'invalidRequest'});
+      cleanExpired();
+      const old=bindingFor(a);
++     if(processBridge){
++      if(switching.has(a))return reply(res,409,{ok:false,reason:'busy'});
++      const replay=recentBridgeSwitches.get(a);
++      if(replay&&Date.now()<replay.until&&replay.ticket===body?.ticket&&replay.epoch===body?.epoch&&
++        replay.channel===newId&&replay.slot===slot&&req.headers['x-auralis-channel']===replay.epoch){
++       const current=bindingFor(a);
++       if(current?.token!==replay.result.binding.token)return reply(res,409,{ok:false,reason:'staleBinding'});
++       const fresh=accountPayload(a);
++       return reply(res,200,{...replay.result,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
++      }
++      if(accounts.slots(a)[slot-1]?.region!=='forest'||old&&old.slot!==slot)return reply(res,409,{ok:false,reason:'unsupported'});
++      if(old&&old.token!==body.epoch)return reply(res,409,{ok:false,reason:'staleBinding'});
++      const destination=channels.status().channels.find(ch=>ch.id===newId);
++      if(!destination?.enabled||destination.maintenance)return reply(res,409,{ok:false,reason:destination?.maintenance?'maintenance':'disabled'});
++      if(old&&old.channel!==newId){
++       const why=transferBlocked(old,body);if(why)return reply(res,409,{ok:false,reason:why});
++       const intent=switchIntents.get(old.token),now=Date.now();
++       if(!intent||intent.ticket!==body.ticket||intent.channel!==newId||intent.visit!==body.visit||now<intent.ready||now>=intent.expires)return reply(res,409,{ok:false,reason:'countdown'});
++      }
++      const oldPose=old&&world.pose(a,slot,null),projected=old&&world.partyPlayer(a,slot);
++      switching.add(a);
++      // Prevent another player's request from opening a new exchange mid-handoff.
++      if(oldPose&&old.channel!==newId)world.leave(a);
++      try{
++       const result=old?await processBridge.transfer(token,old.token,newId,body.ticket??'same-channel'):await processBridge.join(token,slot,newId);
++       if(!result.ok){
++        if(projected&&oldPose&&channels.validate(key,slot,old.token)&&accounts.authenticate(token)===a)
++         world.projectRemote(a,slot,{...accounts.slots(a)[slot-1],...Object.fromEntries(['hp','maxHp','mp','maxMp'].map(k=>[k,projected[k]]))},oldPose,old.channel);
++        return reply(res,409,result);
++       }
++       if(old&&old.token!==result.owner.token){
++        bindingHandles.delete(old.token);switchIntents.delete(old.token);
++        chat.travel(a,slot,oldPose?.id);observer.clear(a);adminGameplay.clear(a);
++       }
++       bindingHandles.set(result.owner.token,{account:a});
++       const fresh=accountPayload(a),output={ok:true,binding:result.owner};
++       if(old&&old.token!==result.owner.token)
++        recentBridgeSwitches.set(a,{epoch:old.token,channel:newId,slot,ticket:body.ticket,until:Date.now()+45_000,result:output});
++       return reply(res,200,{...output,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
++      }finally{switching.delete(a);}
++     }
+      let deny=null;
+      const result=channels.select(key,slot,newId,{expectedToken:body?.epoch,beforeSwitch(prev){
+       const blocked=transferBlocked(prev,body);
+@@ -411,12 +467,14 @@
+      const payload=accountPayload(a);
+      return reply(res,200,{ok:true,binding:{channel:b.channel,slot:b.slot,token:b.token},character:payload.slots[slot-1],revision:payload.fieldVersions?.[slot-1]});
+     }
++    if(processBridge&&method==='POST'&&path==='/api/channels/release')return reply(res,409,{ok:false,reason:'unsupported'});
+     if(method==='POST'&&path==='/api/channels/release'){
+      const b=bindingFor(a);
+      if(!b||req.headers['x-auralis-channel']!==b.token||world.pose(a,b.slot,null)||accounts.hasPendingFieldRewards(a,b.slot))
+       return reply(res,409,{ok:false,reason:'staleBinding'});
+      releaseBinding(a);return reply(res,200,{ok:true});
+     }
++    if(processBridge&&path==='/api/admin/channels')return reply(res,409,{ok:false,reason:'unsupported'});
+     if(path==='/api/admin/channels'&&['GET','POST'].includes(method)){
+      if(!adminGameplay.allowed(a)||!accounts.isPrimaryAdmin(a)||!connection.secure)throw fail(403,'Нужен режим владельца по HTTPS.');
+      if(method==='GET')return reply(res,200,channelAdminStatus());
+@@ -649,7 +707,9 @@
+    if(method==='POST'&&path==='/api/logout'){releaseBinding(a);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)})}
+    const slot=path.match(/^\/api\/slots\/([123])$/)?.[1];
+    if(slot&&method==='PUT'){const body=await read(req,4*1024*1024);if(field)return reply(res,200,accounts.putFieldSlot(a,Number(slot),body,applyFieldProgress,livePose(a,Number(slot),typeof body?.visit==='string'?body.visit:null),Date.now(),authority?(candidate,prior,pose)=>authoritativeFieldSnapshot(candidate,prior,pose,{protectActions:enableActions}):null,enableActions?updateQuestProgress:null,sharedLoot));accounts.putSlot(a,Number(slot),body);return reply(res,200,{ok:true})}
++   if(processBridge&&slot&&method==='DELETE')return reply(res,409,{ok:false,reason:'unsupported'});
+    if(slot&&method==='DELETE'){if(warehouseHasContents(guildStorage?.view(a,Number(slot))?.record.warehousePersonal?.[Number(slot)-1]))throw fail(409,'Перед удалением освободите личный склад.');const g=playerGuild?.beforeDelete(a,Number(slot));if(g?.ok===false)throw fail(409,'Перед удалением передайте звание главы или освободите склад и покиньте гильдию.');accounts.deleteSlot(a,Number(slot));adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);return reply(res,200,{ok:true,...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a)}:{})}:{})})}
++   if(processBridge&&method==='POST'&&path==='/api/world/leave')return reply(res,409,{ok:false,reason:'unsupported'});
+    if(method==='POST'&&path==='/api/world/leave'){
+     const body=req.headers['content-type']?await read(req,2000):null;
+     if(channels&&body===null&&requestFences.has(req))validateFence(requestFences.get(req));
+@@ -781,6 +841,28 @@
+      if(liveIncidents.acknowledged(incidentTrace))res.setHeader('X-Auralis-Diag-Ack',incidentTrace.id);
+      const locked=combatLock.beforePresence(a,slot);
+     if(locked)return reply(res,409,{error:'Нельзя менять персонажа во время боя',reason:'combat',remaining:locked});
++    if(processBridge){
++     const owner=bindingFor(a);
++     if(!owner||owner.slot!==slot||cmd.area!=='forest'||player.region!=='forest'||player.dungeonSession||
++       cmd.pvp?.toggle||cmd.pvp?.attack||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
++      return reply(res,409,{ok:false,reason:'unsupported'});
++     const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment));
++     if(!remote?.ok)return reply(res,remote?.reason==='unavailable'?503:409,remote??{ok:false,reason:'unavailable'});
++     validateFence(requestFences.get(req)); // Drop a late snapshot after losing the binding.
++     const {visibility,pose,resources,skill,combat}=remote;
++     if(!world.projectRemote(a,slot,{...player,...resources},pose,owner.channel))
++      return reply(res,503,{ok:false,reason:'unavailable'});
++     combatLock.enter(a,slot);
++     if(combat?.ok||skill?.ok)combatLock.mark(a,slot);
++     combatLock.observe(a,slot,accounts.pendingFieldRewards(a,slot));
++     const messages=chat.receive({world,account:a,slot,visit:cmd.visit,ack:cmd.chatAck,party:playerParty,guild:playerGuild});
++     chatTranslations.grant(a,slot,messages);
++     return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
++      chat:messages,party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
++      guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
++      ...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
++      ...(cmd.fieldTupleWire===1?{fieldTupleVersion:1}:{}),field:remote.field,...accounts.fieldState(a,slot,pose)});
++    }
+     const arena=castleSiegeArea(player.region),admission=arena?siege?.admission(a,slot,arena.castle):null;
+     const pending=field?frame.pending:[];
+     combatLock.observe(a,slot,pending);
