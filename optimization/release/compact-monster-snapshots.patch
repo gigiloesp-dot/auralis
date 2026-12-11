@@ -1,0 +1,129 @@
+--- /dev/null
++++ b/game/js/fieldTupleWire.js
+@@ -0,0 +1,20 @@
++// Tuple wire v1. A response is usable on its own with no baseline/ack.
++// Rich objects (attacks/effects/projectiles) are not transformed.
++export function unpackFieldTuples({fieldTupleVersion,field}){
++ if(fieldTupleVersion===undefined)return field;
++ if(fieldTupleVersion!==1||!Array.isArray(field))return undefined;
++ const rows=new Array(field.length);
++ for(let i=0;i<field.length;i++){
++  const row=field[i];
++  if(!Array.isArray(row)){
++   if(typeof row?.id!=='string')return undefined;
++   rows[i]=row;continue;
++  }
++  const [id,x,y,hp,maxHp,life,respawnAt,returning]=row;
++  if(row.length!==8||typeof id!=='string'||!Number.isFinite(x)||!Number.isFinite(y)||
++   !Number.isFinite(hp)||!Number.isFinite(maxHp)||!Number.isSafeInteger(life)||!Number.isFinite(respawnAt)||
++   typeof returning!=='boolean')return undefined;
++  rows[i]={id,x,y,hp,maxHp,life,respawnAt,returning,melee:null};
++ }
++ return rows;
++}
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {unpackFieldTuples} from './fieldTupleWire.js';
+ import {decodePeerAppearance} from './peerAppearanceWire.js';
+ import {AdminObserver} from './ui/AdminObserver.js';
+ import {withAdminMfa} from './ui/AdminMfaDialog.js?rev=pin2';
+@@ -477,8 +478,9 @@
+   const ackHit=v.lastBattleHit??0,ackMiss=v.lastBasicMissId??0;
+   const feedbackAck=ackHit!==(v.sentHitAck??0)||ackMiss!==(v.sentMissAck??0)?[ackHit,ackMiss]:undefined;
+   const appearance=v.appearance??(v.appearance={seq:0,peers:new Map(),self:null});
+-  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,appearanceWire:1,appearanceAck:appearance.seq,feedbackAck,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
++  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,fieldTupleWire:1,appearanceWire:1,appearanceAck:appearance.seq,feedbackAck,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
+   if(current!==v||scene.regionContent!==v.content||travelWork)return;
++  if(data.fieldTupleVersion!==undefined)data.field=unpackFieldTuples(data);
+   if(appearance.self!==data.self){appearance.self=data.self;appearance.seq=0;appearance.peers=new Map();}
+   const decoded=Array.isArray(data.players)?decodePeerAppearance(appearance,data):null;
+   if(decoded)data.players=decoded;
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -102,17 +102,17 @@
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return;
+   advanceMonsters(area,participants,useClassMitigation);
+- },advanceMonsters,autonomousView(hero,pose,account,slot){
++ },advanceMonsters,autonomousView(hero,pose,account,slot,tuple=false){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return [];
+   // Admission can activate a cold area; reading it never advances combat or life.
+   monsters.activate(area);
+-  return monsters.peekView(area,pose);
++  return monsters.peekView(area,pose,tuple);
+  },prepareSnapshot(hero,pose,account,slot){
+   const area=areaFor(hero,account,slot);
+   if(!area||area.id!==pose?.area)return null;
+   return monsters.prepareView(area,pose);
+- },snapshot(prepared){
+-  return prepared?monsters.snapshotView(prepared):[];
++ },snapshot(prepared,tuple=false){
++  return prepared?monsters.snapshotView(prepared,tuple):[];
+  }};
+ }
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -92,7 +92,13 @@
+   if(!m.hp&&t>=m.respawnAt){if(snapshotGrid&&entries)viewIndex.delete(entries);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+   return m;
+  }
+- const serialize=(m,t=now())=>({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
++ const serialize=(m,t=now(),tuple=false)=>{
++  if(tuple&&!(m.melee&&t-m.melee.at<850)&&!(m.hp&&(m.abilityVisuals||m.windup||m.bossProjectiles?.length))){
++   // Fully independent frame: field order and exact server values are unchanged.
++   return [m.post.id,m.x,m.y,m.hp,m.maxHp,m.life,m.respawnAt,m.returning===true];
++  }
++  return {id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})};
++ };
+  return {
+   async prewarmPublicAreas(contents,{homesByRegion=null}={}){
+    const pending=new Map(),ids=new Set(),details=[];
+@@ -159,17 +165,17 @@
+   invalidateView(content){
+    if(snapshotGrid){const entries=maps.get(encounterKey(content));if(entries)viewIndex.delete(entries);}
+   },
+-  peekView(content,{x,y,radius=950}){
++  peekView(content,{x,y,radius=950},tuple=false){
+    const entries=maps.get(encounterKey(content));
+    if(!entries)return [];
+    const t=now(),result=[];
+    const nearby=indexedNear(entries,x,y,radius);
+-   if(nearby)return nearby.map(m=>serialize(m,t));
+-   for(const m of entries.values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(m,t));
++   if(nearby)return nearby.map(m=>serialize(m,t,tuple));
++   for(const m of entries.values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(m,t,tuple));
+    return result;
+   },
+-  snapshotView({entries}){
+-   return entries.map(m=>serialize(m));
++  snapshotView({entries},tuple=false){
++   return entries.map(m=>serialize(m,undefined,tuple));
+   },
+   actors(content,pose,radius=720){
+    const t=now();
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -72,6 +72,7 @@
+ let partyHuntRuntime=null,partyCaravanRuntime=null;
+ const sharedMonsters=process.env.AURALIS_SHARED_FIELD_COMBAT==='1'?createSharedMonsters({snapshotGrid:process.env.AURALIS_SNAPSHOT_GRID==='1',worldBossFile:resolve(dataDir,'world-boss-respawns-v1.json')}):null;
+ const field=sharedMonsters?createFieldCombat({events:{receipt:combatReceipt,kill:combatKill,relocate:combatRelocate},monsters:sharedMonsters,partyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s,{combat:true})||partyCaravanRuntime?.area(h,a,s,{combat:true}),partyCount:(account,slot,point,area)=>Math.max(1,playerParty?.earning(account,slot,point,area).members.length??0),enableAbilities:process.env.AURALIS_ENEMY_ABILITIES==='1',authoredBasics:process.env.AURALIS_AUTHORED_BASIC==='1'&&process.env.AURALIS_SHARED_FIELD_SKILLS==='1'}):null;
++const fieldTuplesEnabled=process.env.AURALIS_FIELD_TUPLE_WIRE==='1';
+ const authority=!!field&&process.env.AURALIS_SHARED_FIELD_AUTHORITY==='1';
+ const autonomous=authority&&process.env.AURALIS_SHARED_FIELD_AI==='1'&&process.env.AURALIS_AUTONOMOUS_COMBAT==='1';
+ const enableActions=authority&&process.env.AURALIS_SHARED_FIELD_ACTIONS==='1';
+@@ -810,10 +811,11 @@
+     if(!autonomous&&field&&pose&&!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'){
+      field.stepMonsters(effective,viewPose,world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)),enableSkills,a,slot);
+     }
+-    const fieldSnapshot=field&&pose?(autonomous?field.autonomousView(effective,viewPose,a,slot):field.snapshot(field.prepareSnapshot(effective,viewPose,a,slot))):null;
++    const fieldTuples=fieldTuplesEnabled&&cmd.fieldTupleWire===1&&!!presence.self&&!!pose&&!pose.privateArea&&!watched;
++    const fieldSnapshot=field&&pose?(autonomous?field.autonomousView(effective,viewPose,a,slot,fieldTuples):field.snapshot(field.prepareSnapshot(effective,viewPose,a,slot),fieldTuples)):null;
+     const fieldState=field&&pose?(frame.fieldView?.(pose)??accounts.fieldState(a,slot,pose)):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
+-    return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
++    return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),...(fieldTuples?{fieldTupleVersion:1}:{}),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
+    }
+    throw fail(404,'Не найдено');
+   }

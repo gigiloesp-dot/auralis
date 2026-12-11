@@ -1,0 +1,39 @@
+--- a/verify-soak-storage.mjs
++++ b/verify-soak-storage.mjs
+@@ -1,5 +1,5 @@
+ import assert from 'node:assert/strict';
+-import {realpathSync,readFileSync} from 'node:fs';
++import {realpathSync,readFileSync,cpSync,readdirSync} from 'node:fs';
+ import {dirname,basename,resolve,join} from 'node:path';
+ import {createHash} from 'node:crypto';
+ import {pathToFileURL} from 'node:url';
+@@ -9,7 +9,28 @@
+ assert.match(basename(fixture),/^auralis-http-load-[A-Za-z0-9]+$/);
+ const marked=JSON.parse(readFileSync(join(fixture,'soak-checkpoint-local.json'),'utf8'));
+ assert.ok(marked.length>=6&&marked.length<=100);
+-const dataDir=join(fixture,'data');
++const sourceData=join(fixture,'data'),restore=process.env.AURALIS_SOAK_SUSTAIN_RESTORE==='1';
++const dataDir=restore?join(fixture,'restored-synthetic-data'):sourceData;
++if(restore){
++ const manifest=root=>{
++  const rows=[];
++  const visit=(dir,rel)=>{
++   for(const e of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
++    const path=join(dir,e.name),name=join(rel,e.name);
++    if(e.isDirectory())visit(path,name);
++    else {
++     assert.ok(e.isFile(),'Only ordinary files in the isolated backup');
++     const bytes=readFileSync(path);rows.push([name,bytes.length,createHash('sha256').update(bytes).digest('hex')]);
++    }
++   }
++  };
++  visit(root,'');return rows;
++ };
++ const before=manifest(sourceData);
++ cpSync(sourceData,dataDir,{recursive:true,errorOnExist:true,force:false});
++ assert.deepEqual(manifest(dataDir),before);
++ console.log(JSON.stringify({kind:'synthetic-backup-restored',files:before.length,byteMatched:before.length}));
++}
+ const {createAccounts}=await import(pathToFileURL(resolve(project,'server/accounts.mjs')));
+ createAccounts({dataDir}); // restart storage module + run its normal startup recovery
+ const sha=s=>createHash('sha256').update(s).digest('hex');

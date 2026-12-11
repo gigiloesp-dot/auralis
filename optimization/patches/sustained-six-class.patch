@@ -1,0 +1,429 @@
+--- /dev/null
++++ b/combat-driver.cjs
+@@ -0,0 +1,131 @@
++'use strict';
++// Synthetic clients only. Plan walking against the same immutable map geometry;
++// the live test server still validates every movement, cast, use and respawn.
++const {join}=require('node:path');
++const src=process.env.AURALIS_TEST_SOURCE;
++const {getRegionContent}=require(join(src,'game/js/world/regionContent.js'));
++const {fieldPlayerSafe}=require(join(src,'server/fieldMonsterMotion.mjs'));
++const {fieldWalkable}=require(join(src,'server/fieldNavigation.mjs'));
++const {basicAttackReach}=require(join(src,'game/js/combat/skillRuntime.js'));
++const {getSkills}=require(join(src,'game/js/skills/skillData.js'));
++const {pvpSkillValues}=require(join(src,'game/js/skills/pvpSkillCatalog.js'));
++const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
++const add=(o,k)=>o[k]=(o[k]??0)+1;
++const nav=new Map(),routeCache=new Map(),grid=48;
++const steer=(from,to,n)=>{const d=dist(from,to);return d<=n?to:{x:from.x+(to.x-from.x)*n/d,y:from.y+(to.y-from.y)*n/d};};
++function clear(area,a,b){
++ const n=Math.ceil(dist(a,b)/12);
++ for(let i=1;i<=n;i++)if(!fieldWalkable(area,a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,12))return false;
++ return true;
++}
++function path(region,from,goals){
++ const area=getRegionContent(region),keys=goals.slice().sort((a,b)=>dist(from,a)-dist(from,b)).slice(0,5);
++ if(!keys.length)return [];
++ const cacheKey=[region,Math.round(from.x),Math.round(from.y),keys[0].x,keys[0].y].join('/');
++ if(routeCache.has(cacheKey))return routeCache.get(cacheKey);
++ const memory=nav.get(region)??new Map();nav.set(region,memory);
++ const key=(x,y)=>x+'/'+y;
++ const ix=Math.round(from.x/grid),iy=Math.round(from.y/grid), margin=1700;
++ const lowX=Math.max(12,Math.min(from.x,...keys.map(t=>t.x))-margin),highX=Math.min(area.width-12,Math.max(from.x,...keys.map(t=>t.x))+margin);
++ const lowY=Math.max(12,Math.min(from.y,...keys.map(t=>t.y))-margin),highY=Math.min(area.height-12,Math.max(from.y,...keys.map(t=>t.y))+margin);
++ const score=q=>Math.min(...keys.map(g=>dist(q,g)))*1.13;
++ const queue=[],best=new Map();
++ function enqueue(x,y,g,prev){
++  const px=x*grid,py=y*grid,k=key(x,y);
++  if(px<lowX||px>highX||py<lowY||py>highY||best.get(k)<=g)return;
++  if(!memory.has(k))memory.set(k,fieldWalkable(area,px,py,12));
++  if(!memory.get(k)||!clear(area,prev,{x:px,y:py}))return;
++  const point={x:px,y:py,g,prev,k};point.f=g+score(point);
++  best.set(k,g); let i=queue.length;queue.push(point);
++  while(i>0){const p=(i-1)>>1;if(queue[p].f<=point.f)break;queue[i]=queue[p];i=p;}
++  queue[i]=point;
++ }
++ function take(){const item=queue[0],last=queue.pop();if(queue.length){let i=0;while(i*2+1<queue.length){let n=i*2+1;if(n+1<queue.length&&queue[n+1].f<queue[n].f)n++;if(queue[n].f>=last.f)break;queue[i]=queue[n];i=n;}queue[i]=last;}return item;}
++ for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)enqueue(x,y,dist(from,{x:x*grid,y:y*grid}),from);
++ let result=[];
++ for(let step=0;queue.length&&step<4500;step++){
++  const p=take();if(best.get(p.k)!==p.g)continue;
++  const goal=keys.find(g=>dist(p,g)<=grid*1.6&&clear(area,p,g));
++  if(goal){result=[goal];for(let q=p;q?.prev;q=q.prev)result.unshift({x:q.x,y:q.y});break;}
++  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy)enqueue(p.x/grid+dx,p.y/grid+dy,p.g+grid*Math.hypot(dx,dy),p);
++ }
++ if(routeCache.size>=128)routeCache.delete(routeCache.keys().next().value);
++ routeCache.set(cacheKey,result);return result;
++}
++exports.direction=(c,x,y,t)=>{
++ const area=getRegionContent(c.region),safe=fieldPlayerSafe(area,c.pos);
++ c.safeNow=safe;
++ // Let the four ordinary travel cases reach their NPC before steering away.
++ if(c.transit&&!c.travelStarted)return {x,y};
++ if(c.character.hp<=0)return c.pos;
++ if(c.target&&!safe){
++  const d=dist(c.pos,c.target);
++  if(d<=c.combatReach)return dist(c.pos,{x,y})<=47&&clear(area,c.pos,{x,y})?{x,y}:c.pos;
++  const p=steer(c.pos,c.target,Math.min(34,d-c.combatReach+6));
++  if(clear(area,c.pos,p))return p;
++ }
++ if(c.needsRoute&&(!c.route||!c.route.length)&&t>=(c.routeAt??0)){
++  const started=performance.now();c.route=path(c.region,c.pos,c.patrols[c.region]||[]).slice();
++  c.controlCounts.routeMaxMs=Math.max(c.controlCounts.routeMaxMs??0,Math.ceil(performance.now()-started));
++  c.routeAt=t+5000;add(c.controlCounts,c.route.length?'route-found':'route-unavailable');
++ }
++ while(c.route?.length&&dist(c.pos,c.route[0])<15)c.route.shift();
++ if(c.route?.length){
++  const p=steer(c.pos,c.route[0],32);
++  if(!clear(area,c.pos,p)){c.route=null;return c.pos;}
++  return p;
++ }
++ if(c.needsRoute&&!safe&&c.route?.length===0){c.needsRoute=false;c.point=c.pos;}
++ if(!safe&&!clear(area,c.pos,{x,y}))return c.pos;
++ return c.needsRoute?c.pos:{x,y};
++};
++exports.target=(c,list)=>{
++ let result=null,near=400;
++ const area=getRegionContent(c.region);
++ for(const m of list){
++  if(!(m.hp>0))continue;
++  const d=dist(c.pos,m);
++  if(d>=near||fieldPlayerSafe(area,m))continue;
++  near=d;result=m;
++ }
++ return result;
++};
++exports.init=c=>{
++ const skill=getSkills(c.classId).find(s=>s.id===c.skillId);
++ const range=skill.mode==='pvp'?pvpSkillValues(skill,1).range:skill.range;
++ c.combatReach=Math.max(42,Math.min(basicAttackReach(c.classId),Number.isFinite(range)&&range>0?range:Infinity)-16);
++ c.controlCounts={};c.lastHitId=0;c.landed=0;c.damageReceipts=0;
++};
++exports.control=(c,t)=>{
++ if(!c.hasPose||t<(c.controlAt??0)||c.transit&&!c.travelStarted)return null;
++ const h=c.character;
++ const resource=h.hp/h.maxHp<=.50&&h.potions?.hp>0?'hp':h.mp/h.maxMp<=.35&&h.potions?.mp>0?'mp':null;
++ const respawn=h.hp<=0;
++ if(!respawn&&(!resource||t<(c.potionAt??0)))return null;
++ c.controlAt=t+1200;
++ return {route:respawn?'/api/world/travel':'/api/world/character',tag:respawn?'respawn':'potion-'+resource,
++  body:{slot:1,visit:c.visit,revision:c.rev,transaction:'combat-'+t+'-'+c.id,command:respawn?{type:'respawn'}:{type:'potion',resource}}};
++};
++exports.accept=(c,p,r)=>{
++ const d=r.body;
++ if(r.code!==200||!d?.ok){const why=d?.reason??String(r.code);add(c.controlCounts,p.tag+':'+why);return why;}
++ if(!Number.isSafeInteger(d.revision)||d.revision<=c.rev||d.character?.classId!==c.classId)throw Error('Recovery returned invalid authoritative character');
++ if(p.tag==='respawn'){
++  if(d.character.hp<=0||d.destination?.region!==d.character.region)throw Error('Bad ordinary respawn');
++  c.region=d.destination.region;c.point={x:d.destination.x,y:d.destination.y};c.pos=c.point;c.visit=Date.now()+'-d'+c.id.toString(36);
++  c.seq=0;c.target=null;c.chatAck=null;c.feedbackAck=null;c.hasPose=false;c.needsRoute=true;c.route=null;c.routeAt=0;c.awaitFight=true;
++ }else{
++  c.potionAt=d.action?.readyAt??(Date.now()+3000);
++  const resource=p.body.command.resource;
++  if(d.character.potions?.[resource]!==c.character.potions?.[resource]-1)throw Error('Ordinary potion debit mismatch');
++ }
++ if(c.awaitFight&&p.tag!=='respawn'&&d.character.hp<=0)throw Error('Potion returned a dead character');
++ c.rev=d.revision;c.character=d.character;add(c.controlCounts,p.tag+':accepted');return 'accepted';
++};
++exports.snapshot=(c,d)=>{
++ c.hasPose=!!d.position;
++ let hits=0;
++ for(const hit of d.battleHits??[])if(Number.isSafeInteger(hit.id)&&hit.id>c.lastHitId){c.lastHitId=hit.id;hits++;}
++ c.landed+=hits;c.lastLanded=hits;
++ if(hits&&c.awaitFight){add(c.controlCounts,'hit-after-respawn');c.awaitFight=false;}
++};
+--- a/fixture-tuple.cjs
++++ b/fixture-tuple.cjs
+@@ -7,6 +7,9 @@
+ const decode=appearanceEnabled&&require(join(game,'peerAppearanceWire.js')).decodePeerAppearance;
+ const peerMotionLab=process.env.AURALIS_PEER_MOTION_CLIENT_TEST==='1';
+ const {makePeerMotionDecoder,decodePeerMotion,peerMotionAck}=peerMotionLab?require(join(game,'peerMotionWire.js')):{};
++const sustain=process.env.AURALIS_SOAK_SUSTAIN_TEST==='1';
++const driver=sustain?require('./combat-driver.cjs'):null;
++exports.control=driver?.control;
+ let data;
+ function ensure(opts){return data??=JSON.parse(fs.readFileSync(opts.accounts,'utf8'));}
+ exports.health=()=>({route:'/api/session',method:'GET',tag:'health'});
+@@ -25,6 +28,7 @@
+   c.rev=r.body.fieldVersions?.[0]??1;
+   c.character=r.body.slots[0];
+   c.point={x:c.character.x,y:c.character.y};c.pos=c.point;
++  if(sustain){c.patrols=ensure(opts).patrols;driver.init(c);}
+  }));
+  // Explicit untimed cache warmup: one normal presence per map, then leaves.
+  // A different cold run preserves first-request latency separately.
+@@ -54,9 +58,10 @@
+  }
+  const a=j*.21+i*.12,radius=22;
+  let x=c.point.x+Math.round(Math.cos(a)*radius),y=c.point.y+Math.round(Math.sin(a)*radius);
++ if(sustain)({x,y}=driver.direction(c,x,y,t));
+  const payload={slot:1,seq:++c.seq,area:c.region,visit:c.visit,motionWire:1,fieldTupleWire:1,...(peerMotionLab&&i%2===0?{peerMotionWire:1,peerMotionAck:peerMotionAck(c.peerMotion)}:{}),...(entityOn?{entityWire:1,entityAck:c.entity.ack()}:{}),...(appearanceEnabled?{appearanceWire:1,appearanceAck:c.appearance.seq}:{}),x,y,screenFacing:a%(2*Math.PI)-Math.PI,chatAck:c.chatAck,feedbackAck:c.feedbackAck};
+  let tag='presence';
+- if(c.target&&opts.movesOnly!==true){
++ if(c.target&&opts.movesOnly!==true&&(!sustain||c.character.hp>0&&!c.safeNow&&Math.hypot(c.target.x-c.pos.x,c.target.y-c.pos.y)<=c.combatReach+12)){
+   const target=c.target,facing=Math.atan2(target.y-c.pos.y,target.x-c.pos.x);
+   if(t-c.lastSkill>=6500 && (opts.soak||i%4===0)){
+    c.lastSkill=t;payload.skill={id:opts.soak?c.skillId:'archer_0',seq:++c.skillSeq,targetId:target.id,facing};tag='skill';
+@@ -75,6 +80,7 @@
+  const {destination,character,revision}=r.body;
+  if(!character||character.region!==destination.region)throw Error('Travel did not persist destination');
+  c.region=destination.region;c.point={x:destination.x,y:destination.y};c.pos=c.point;c.character=character;c.rev=revision;
++ if(sustain){c.needsRoute=true;c.route=null;c.routeAt=0;c.hasPose=false;}
+  c.visit=Date.now()+'-t'+c.id.toString(36);c.seq=0;c.target=null;c.chatAck=null;c.feedbackAck=null;
+ };
+ exports.background=(c,lane,at)=>{
+@@ -82,7 +88,7 @@
+  if(lane==='save')return {route:'/api/slots/1',method:'PUT',tag:'save',body:{visit:c.visit,revision:c.rev,transaction:'soak-'+at+'-'+c.id,character:c.character}};
+  throw Error('Invalid background lane');
+ };
+-const signature=(h,rev)=>crypto.createHash('sha256').update(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev])).digest('hex');
++const signature=(h,rev)=>crypto.createHash('sha256').update(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev,...(sustain?[h.hp,h.mp,h.potions]:[])])).digest('hex');
+ exports.checkpoint=async(clients,mode,opts,req)=>{
+  const rows=[];let saveReplays=0;
+  for(let off=0;off<clients.length;off+=12)await Promise.all(clients.slice(off,off+12).map(async c=>{
+@@ -103,13 +109,18 @@
+ };
+ exports.observe=(c,p,r)=>{
+  let d=r.body;
++ if(sustain&&(p.tag==='respawn'||p.tag.startsWith('potion-')))return driver.accept(c,p,r);
++ c.lastLanded=0;
+  if(entityOn&&p.tag!=='save'&&p.tag!=='chat'&&d?.self){
+   d=c.entity.decode(d);
+   if(!d)throw Error('test client lost entity snapshot');
+  }
+  if(p.tag==='save'){
+   if(Number.isSafeInteger(d?.revision))c.rev=d.revision;
+-  if(c.skillId&&d?.ok){if(d.receipts?.length)applyFieldProgress(c.character,d.receipts);if(d.quests)c.character.quests=d.quests;}
++  if(c.skillId&&d?.ok){if(d.receipts?.length){
++    const update=applyFieldProgress(c.character,d.receipts);
++    if(sustain&&update.damage>0)c.damageReceipts++;
++   }if(d.quests)c.character.quests=d.quests;}
+   return d?.ok?'saved':r.code;
+  }
+  if(p.tag==='chat')return d?.ok?'sent':r.code;
+@@ -148,7 +159,8 @@
+   if(d.chat?.length)c.chatAck=d.chat.at(-1)?.id??c.chatAck;
+   if(d.feedback?.length)c.feedbackAck=d.feedback.at(-1)?.id??c.feedbackAck;
+  }
+- const list=d.field??[];const target=list.filter(x=>x.hp>0&&Math.abs(x.x-c.pos.x)<310&&Math.abs(x.y-c.pos.y)<310).sort((a,b)=>Math.hypot(a.x-c.pos.x,a.y-c.pos.y)-Math.hypot(b.x-c.pos.x,b.y-c.pos.y))[0];
++ if(sustain)driver.snapshot(c,d);
++ const list=d.field??[];const target=sustain?driver.target(c,list):list.filter(x=>x.hp>0&&Math.abs(x.x-c.pos.x)<310&&Math.abs(x.y-c.pos.y)<310).sort((a,b)=>Math.hypot(a.x-c.pos.x,a.y-c.pos.y)-Math.hypot(b.x-c.pos.x,b.y-c.pos.y))[0];
+  c.target=target;
+  let stable={players:d.players?.map(x=>[x.name,x.classId,x.equipment]),monsters:list.map(x=>[x.id,x.hp,x.life])};
+  const st=JSON.stringify(stable);
+@@ -170,6 +182,13 @@
+   const k=result.classes[c.classId]??={players:0,attempted:0,accepted:0};
+   k.players++;k.attempted+=c.skillAttempts??0;k.accepted+=c.skillAccepted??0;
+  }}
++ if(sustain){
++  result.control={};
++  for(const c of clients){
++   const sum=result.control[c.classId]??={};
++   for(const [k,v] of Object.entries({...c.controlCounts,landed:c.landed,damagedSaves:c.damageReceipts,aliveEnd:+(c.character.hp>0),safeEnd:+Boolean(c.safeNow)}))sum[k]=k==='routeMaxMs'?Math.max(sum[k]??0,v):(sum[k]??0)+v;
++  }
++ }
+  for(const c of clients)c.counts=null;
+  return result;
+ };
+--- a/load-pool.cjs
++++ b/load-pool.cjs
+@@ -14,7 +14,8 @@
+ if(opts.journeys&&!journeys)throw Error('Explicit local travel flag and soak required');
+ 
+ if(opts.soak===true&&!soak)throw Error('Explicit local soak flag required');
+-if(soak&&(!(sizes.length===1&&sizes[0]>=6)||!(opts.duration===1800000||opts.duration===3600000||opts.duration>=5000&&opts.duration<=60000)))throw Error('Unapproved soak bounds');
++const sustain=soak&&process.env.AURALIS_SOAK_SUSTAIN_TEST==='1';
++if(soak&&(!(sizes.length===1&&sizes[0]>=6)||!(opts.duration===1800000||opts.duration===3600000||opts.duration>=5000&&opts.duration<=(sustain?600000:60000))))throw Error('Unapproved soak bounds');
+ const duration=soak?opts.duration:Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
+ const concurrency=Number(process.env.S11_POOL??64);
+ if(![64,128].includes(concurrency)||sizes.some(n=>n>100))throw Error('Pool comparison limited to 100 synthetic users and two predefined capacities');
+@@ -84,12 +85,24 @@
+  const posGrid=fixture.mode(mode);
+  const bgRates={save:5000,chat:18000},bgCounts={save:{planned:0,skips:0,codes:{},outcomes:{}},chat:{planned:0,skips:0,codes:{},outcomes:{}}};
+  const box=Object.keys(bgRates);
+- const coverageWindows=soak?Array.from({length:Math.ceil(duration/300000)},()=>({})):null;
++ const coveragePeriod=sustain?60000:300000;
++ const coverageWindows=soak?Array.from({length:Math.ceil(duration/coveragePeriod)},()=>({})):null;
+  function recordCombat(c,tag,detail,due){
+-  if(!coverageWindows||!['skill','strike'].includes(tag)||typeof c.classId!=='string')return;
+-  const w=coverageWindows[Math.floor((due-begin)/300000)];
++  if(!coverageWindows||(!['skill','strike'].includes(tag)&&!sustain)||typeof c.classId!=='string')return;
++  const w=coverageWindows[Math.floor((due-begin)/coveragePeriod)];
+   if(!w)return;
+   const v=w[c.classId]??={strike:0,strikeAccepted:0,strikeInactive:0,skill:0,skillAccepted:0};
++  if(sustain){
++   const landed=tag==='respawn'||tag.startsWith('potion-')?0:(c.lastLanded??0);
++   v.landed=(v.landed??0)+landed;
++   if(landed>0)(v.landingPlayers??=new Set()).add(c.id);
++   if(tag==='skill'&&detail==='accepted')(v.castingPlayers??=new Set()).add(c.id);
++   if(c.character.hp>0)v.aliveSamples=(v.aliveSamples??0)+1;
++   if(tag==='respawn'||tag.startsWith('potion-')){
++    const name=tag+':'+detail;v[name]=(v[name]??0)+1;
++   }
++  }
++  if(!['skill','strike'].includes(tag))return;
+   v[tag]++;
+   if(detail==='accepted')v[tag+'Accepted']++;
+   else if(tag==='strike'&&detail==='inactive')v.strikeInactive++;
+@@ -97,7 +110,7 @@
+ 
+  const coverage={travelAttempted:0,travelAccepted:0,travelRejected:0,travelReplayed:0,travelArrived:0,pauses:0,reconnected:0,distinctPeerIds:0,pausedPresence:0,pausedBackground:0};
+  function lifecycle(c,i,at){
+-  if(c.transit&&c.travelStarted!==true&&at>=c.travelDue&&!c.pending&&!c.bgPending.save&&!activeBlocked()){
++  if(c.transit&&c.travelStarted!==true&&at>=c.travelDue&&!c.pending&&!c.controlPending&&!c.bgPending.save&&!activeBlocked()){
+    c.travelStarted=true;c.travelPending=true;active++;coverage.travelAttempted++;
+    const p=fixture.travelPayload(c,Date.now());
+    let j;
+@@ -111,7 +124,7 @@
+    })().catch(()=>{coverage.travelRejected++;}).finally(()=>{active--;c.travelPending=false;jobs.delete(j);});
+    jobs.add(j);
+   }
+-  if(i>=4&&i<8&&c.gapStarted!==true&&at>=c.gapDue&&!c.pending&&!c.bgPending.save&&!c.bgPending.chat){
++  if(i>=4&&i<8&&c.gapStarted!==true&&at>=c.gapDue&&!c.pending&&!c.controlPending&&!c.bgPending.save&&!c.bgPending.chat){
+    c.gapStarted=true;c.waitTo=at+10000;coverage.pauses++;
+    c.beforeGap=c.lastSelf;c.agent.destroy();independent.delete(c.agent);
+   }
+@@ -135,7 +148,7 @@
+    if(c.bgNext[name]>at||c.bgNext[name]>=stop)continue;
+    const r=bgCounts[name],due=c.bgNext[name],extra=Math.min(Math.floor((at-due)/bgRates[name]),Math.max(0,Math.ceil((stop-due)/bgRates[name])-1));
+    r.planned+=1+extra;r.skips+=extra;c.bgNext[name]+=bgRates[name]*(1+extra);
+-   if(c.bgPending[name]||active>=concurrency||!c.character){r.skips++;continue;}
++   if(c.bgPending[name]||sustain&&name==='save'&&c.controlPending||active>=concurrency||!c.character){r.skips++;continue;}
+    const pay=fixture.background(c,name,Date.now());
+    c.bgPending[name]=true;active++;
+    let j;
+@@ -182,6 +195,27 @@
+   for(let i=0;i<n;i++){
+    const c=clients[i];
+    if(journeys&&lifecycle(c,i,at)){countGap(c,at);continue;}
++   if(sustain&&!c.controlPending&&!c.pending&&!c.bgPending.save&&active<concurrency){
++    const ctrl=fixture.control(c,Date.now());
++    if(ctrl){
++     c.controlPending=ctrl.tag;active++;
++     let run;
++     run=request(c,ctrl).then(async o=>{
++      const result=fixture.observe(c,ctrl,o);
++      if(result==='accepted'&&n<=15&&!(c.replayedControl??=new Set()).has(ctrl.tag)&&ctrl.tag!=='respawn'){
++       c.replayedControl.add(ctrl.tag);
++       const replay=await request(c,ctrl);
++       if(replay.code!==200||JSON.stringify(o.body)!==JSON.stringify(replay.body))throw Error('Potion replay mismatch');
++       c.controlCounts[ctrl.tag+':replayed']=1;
++      }
++      recordCombat(c,ctrl.tag,result,at);
++      const route=per[ctrl.tag]??=mk();add(route,ctrl,o,0,result);
++     }).catch(e=>{all.actions['fixture:'+e.message]=(all.actions['fixture:'+e.message]??0)+1;})
++       .finally(()=>{active--;c.controlPending=false;jobs.delete(run);});
++     jobs.add(run);
++    }
++   }
++   if(sustain&&c.controlPending==='respawn'){countGap(c,at);continue;}
+    if(soak)submitBackground(c,at); if(c.next>at||c.next>=stop)continue;
+    const due=c.next;c.next+=period;const round=periodAt(due);round.attempted++;
+    const waveRow=lateWave&&due>=begin+waveStartMs&&due<begin+waveEndMs?(i<residentCount?wave.resident:wave.newcomer):null;
+@@ -236,6 +270,9 @@
+   await sleep(3);
+  }
+  await Promise.all(jobs);
++ if(sustain)for(const window of coverageWindows)for(const row of Object.values(window)){
++  row.landingPlayers=row.landingPlayers?.size??0;row.castingPlayers=row.castingPlayers?.size??0;
++ }
+  const elapsedMs=Date.now()-startMs;
+  if(lateWave){
+   const summary=Object.fromEntries(Object.entries(wave).map(([k,v])=>{
+@@ -249,7 +286,7 @@
+  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
+  waitMetrics.disable();
+  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
+-   ...(journeys?{scenarioCoverage:coverage}:{}),...(coverageWindows?{combatWindows:coverageWindows}:{}),...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
++   ...(journeys?{scenarioCoverage:coverage}:{}),...(coverageWindows?{combatWindows:coverageWindows,combatWindowMs:coveragePeriod}:{}),...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
+ }
+ async function run(){
+  const max=Math.max(...sizes);
+--- a/run.sh
++++ b/run.sh
+@@ -13,7 +13,11 @@
+ count="${1:-10}"; ms="${2:-6500}"; mode="${3:-dispersed}"
+ if [[ "${AURALIS_SOAK_TEST:-0}" == 1 ]]; then
+  [[ "$count" =~ ^[0-9]+$ && "$ms" =~ ^[0-9]+$ ]]
++ if [[ "${AURALIS_SOAK_SUSTAIN_TEST:-0}" == 1 ]]; then
++  (( count>=6 && count<=100 && ms>=5000 && ms<=600000 ))
++ else
+  (( count>=6 && count<=100 && ( (ms>=5000 && ms<=60000) || ms==1800000 || ms==3600000) ))
++ fi
+ fi
+ cpu_sample="${AURALIS_CPU_SAMPLE:-0}"; profile_args=()
+ if [[ "$cpu_sample" == 1 ]]; then profile_args=(--require "$d/profile.cjs"); elif [[ "$cpu_sample" != 0 ]];then exit 2;fi
+--- a/seed.mjs
++++ b/seed.mjs
+@@ -24,6 +24,8 @@
+ const mixed=process.env.AURALIS_SOAK_TEST==='1';
+ const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
+ const {getSkills}=mixed?await load('game/js/skills/skillData.js'):{};
++const sustain=mixed&&process.env.AURALIS_SOAK_SUSTAIN_TEST==='1';
++const {equipmentForLevel}=sustain?await load('game/js/equipment/catalog.js'):{};
+ const journeys=mixed&&process.env.AURALIS_SOAK_TRAVEL_TEST==='1';
+ const {NPCS}=journeys?await load('game/js/npc/npcData.js'):{};
+ const {npcTravelOptions,isNpcTeleporter}=journeys?await load('game/js/world/npcTravel.js'):{};
+@@ -37,7 +39,18 @@
+    const kind=monsterKind(p,area);
+    return p.x>250&&p.y>250&&p.x<c.width-250&&p.y<c.height-250&&!kind.boss&&!fieldPlayerSafe(c,p);
+   }).sort((a,b)=>monsterKind(a,area).level-monsterKind(b,area).level);
+-  const anchors=[];
++  const anchors=[], patrols=[];
++  if(sustain){const selected=new Set();
++   for(const p of candidates){
++    const id=p.campId??p.id;
++    if(selected.has(id)||patrols.some(q=>m(q,p)<420))continue;
++    for(const [dx,dy] of [[48,0],[-48,0],[0,48],[0,-48]]){
++     const x=p.x+dx,y=p.y+dy;
++     if(!fieldWalkable(c,x,y,12)||fieldPlayerSafe(c,{x,y}))continue;
++     patrols.push({x,y});selected.add(id);break;
++    }
++   }
++  }
+   for(const p of candidates){
+    if(anchors.some(a=>m(a,p)<2100))continue;
+    const good=[]; 
+@@ -49,7 +62,7 @@
+    if(good.length>5)anchors.push({...p,good});
+    if(anchors.length>=20)break;
+   }
+-  perArea[area]={actors:d.length,ordinary:candidates.length,locations:anchors.length,anchors};
++  perArea[area]={actors:d.length,ordinary:candidates.length,locations:anchors.length,anchors,patrols};
+  }
+ 
+  rows[mode]=[];
+@@ -74,7 +87,9 @@
+     assert.ok(transit,'No authored route for '+region);
+    }
+ 
+-   const character=Save.normalize(createCharacter({name,classId,region,...point,level,stats:{endurance:75,agility:40,strength:24,intelligence:15,luck:20},learnedSkills:{[skillId]:1},skillSlots:[skillId,null,null,null]}));
++   const gearSlots=['weapon','chest','gloves','pants','boots',...(classId==='paladin'?['shield']:[])];
++   const outfit=sustain?{equipment:Object.fromEntries(gearSlots.map(slot=>[slot,{id:equipmentForLevel(level,slot,classId)[0],rarity:'common'}])),potions:{hp:30,mp:30}}:{};
++   const character=Save.normalize(createCharacter({name,classId,region,...point,level,...outfit,stats:{endurance:75,agility:40,strength:24,intelligence:15,luck:20},learnedSkills:{[skillId]:1},skillSlots:[skillId,null,null,null]}));
+    Object.assign(character,{region,...point});
+    const {token}=await accounts.register({username:name,password});
+    const user=accounts.authenticate(token);
+@@ -82,4 +97,4 @@
+    const created=accounts.putSlot(user,1,character);assert.equal(created.name,name);
+    rows[mode].push({username:name,point,anchor:{x:camp.x,y:camp.y},anchorId:camp.id,region,...(mixed?{classId,skillId}:{}),...(transit?{transit}:{})});
+  }
+- writeFileSync(resolve(dir,'login-fixtures.json'),JSON.stringify({rows,password}),{mode:0o600,flag:'wx'});
++ writeFileSync(resolve(dir,'login-fixtures.json'),JSON.stringify({rows,password,...(sustain?{patrols:Object.fromEntries(regionIds.map(id=>[id,perArea[id].patrols]))}:{})}),{mode:0o600,flag:'wx'});
+--- a/verify-soak-storage.mjs
++++ b/verify-soak-storage.mjs
+@@ -13,12 +13,12 @@
+ const {createAccounts}=await import(pathToFileURL(resolve(project,'server/accounts.mjs')));
+ createAccounts({dataDir}); // restart storage module + run its normal startup recovery
+ const sha=s=>createHash('sha256').update(s).digest('hex');
+-const classes=new Set();
++const classes=new Set(),sustain=process.env.AURALIS_SOAK_SUSTAIN_TEST==='1';
+ for(const e of marked){
+  assert.match(e.username,/^Di[CD]\d{1,3}$/);
+  assert.match(e.hash,/^[a-f0-9]{64}$/);
+  const record=JSON.parse(readFileSync(join(dataDir,sha(e.username.toLowerCase())+'.json'),'utf8')),h=record.slots[0],rev=record.fieldVersions[0];
+- const digest=sha(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev]));
++ const digest=sha(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev,...(sustain?[h.hp,h.mp,h.potions]:[])]));
+  assert.equal(digest,e.hash,'Offline read disagrees with last authoritative response');
+  classes.add(h.classId);
+ }
