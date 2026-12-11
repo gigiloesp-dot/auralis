@@ -77,6 +77,11 @@ async function stage(clients,mode){
  const joinWindow=Number(process.env.AURALIS_JOIN_WAVE_MS??period);
  if(![period,2000].includes(joinWindow))throw Error('Use nominal or two-second test entrance wave');
  let projectedPeak=0, maxInflight=0,started=0;
+ const lateWave=process.env.AURALIS_LATE_JOIN_WAVE_TEST==='1';
+ if(lateWave&&(n<8||duration<20000))throw Error('Late join fixture needs >=8 synthetic users and >=20s');
+ const residentCount=Math.ceil(n*.75),waveStartMs=15000,waveEndMs=20000;
+ const wave={resident:{attempted:0,skips:0,replies:[]},newcomer:{attempted:0,skips:0,replies:[]}};
+
  const marks=[0,3000,10000];
  const periods=marks.map(()=>({attempted:0,skips:0,over250:0,responses:0}));
  function periodAt(t){const age=t-begin;return age<marks[1]?periods[0]:age<marks[2]?periods[1]:periods[2];}
@@ -91,7 +96,7 @@ async function stage(clients,mode){
   return row;
  }
 const missReason={timer:0,perPlayer:0,pool:0};
- for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow;c.run=0;c.pending=false;c.stats={};}
+ for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);c.run=0;c.pending=false;c.stats={};}
  const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
  const startMs=Date.now()+1000;
  while(performance.now()<stop){
@@ -99,8 +104,11 @@ const missReason={timer:0,perPlayer:0,pool:0};
   for(let i=0;i<n;i++){
    const c=clients[i]; if(c.next>at)continue;
    const due=c.next;c.next+=period;const round=periodAt(due);round.attempted++;
-   if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;round.attempted+=slots;round.skips+=slots;if(trace)bucket().skipCount+=slots;}
-   if(c.pending||active>=concurrency){skip++;round.skips++;missReason[c.pending?"perPlayer":"pool"]++;if(trace)bucket().skipCount++;continue;}
+   const waveRow=lateWave&&due>=begin+waveStartMs&&due<begin+waveEndMs?(i<residentCount?wave.resident:wave.newcomer):null;
+   if(waveRow)waveRow.attempted++;
+
+   if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;round.attempted+=slots;round.skips+=slots;if(waveRow){waveRow.attempted+=slots;waveRow.skips+=slots;}if(trace)bucket().skipCount+=slots;}
+   if(c.pending||active>=concurrency){skip++;round.skips++;if(waveRow)waveRow.skips++;missReason[c.pending?"perPlayer":"pool"]++;if(trace)bucket().skipCount++;continue;}
    if(c.run===0)started++;
    const pay=fixture.tick(c,i,n,c.run++,mode,opts);
    if(!pay)continue;
@@ -112,6 +120,7 @@ const missReason={timer:0,perPlayer:0,pool:0};
    const issuedAt=trace?Date.now():0;
    j=request(c,pay).then(o=>{
     round.responses++;if(o.ms>250)round.over250++;
+    if(waveRow)waveRow.replies.push(o.ms);
     if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
     if(httpPath){const w=bucket(issuedAt||Date.now());
      if(o.pathTiming){
@@ -140,6 +149,14 @@ const missReason={timer:0,perPlayer:0,pool:0};
  }
  await Promise.all(jobs);
  const elapsedMs=Date.now()-startMs;
+ if(lateWave){
+  const summary=Object.fromEntries(Object.entries(wave).map(([k,v])=>{
+   const ms=v.replies.sort((a,b)=>a-b);
+   return [k,{attempted:v.attempted,skips:v.skips,replies:ms.length,p95:pct(ms,.95),p99:pct(ms,.99),max:pct(ms,1)}];
+  }));
+  console.log('LATE_JOIN_WAVE_DIAG '+JSON.stringify({residentCount,newcomerCount:n-residentCount,waveStartMs,waveEndMs,...summary}));
+ }
+
  if(httpPath)console.log('HTTP_PATH_DIAG '+JSON.stringify(pathCounts));
  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
  waitMetrics.disable();
