@@ -1,0 +1,345 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -208,12 +208,14 @@
+ setInterval(()=>{try{partyCaravanRuntime.tick();}catch(e){console.error('Caravan tick unavailable:',e.code||'storage error');}},1000).unref();
+ const guildStorage=enableActions?accounts.guildStorage({apply:applyFieldProgress,poseFor:(a,s)=>world.pose(a,s,null)}):null;
+ const bossSoloLab=useProcessBridge&&process.env.AURALIS_BOSS_SOLO_LAB==='1';
++const pvpBasicLab=useProcessBridge&&process.env.AURALIS_CHANNEL_PVP_BASIC_LAB==='1';
+ const bossGroupLab=bossSoloLab&&process.env.AURALIS_BOSS_GROUP_LAB==='1';
+ if(useProcessBridge){
+  if(!unifiedBuild)throw Error('LAN57 process lab needs native online hooks');
+  let dropResetReply=process.env.AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION==='1';
++ let pvpCrash=pvpBasicLab&&process.env.AURALIS_CHANNEL_PVP_CRASH_LAB==='1';
+  processBridge=await createCoordinator({fixture:resolve(process.env.AURALIS_CHANNEL_CLOCK_FIXTURE),accounts,registry:channels,identityOf:identityFor,
+-  bossDirectory:resolve(dataDir,'channel-worlds'),bossSolo:bossSoloLab,bossGroup:bossGroupLab,bossCrash:bossSoloLab&&process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1',commitDungeonKill:commitBridgeDungeonKill,phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
++  bossDirectory:resolve(dataDir,'channel-worlds'),bossSolo:bossSoloLab,bossGroup:bossGroupLab,pvpBasic:pvpBasicLab,bossCrash:bossSoloLab&&process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1',commitDungeonKill:commitBridgeDungeonKill,phase:async(name,context)=>{if(name==='pvp-durable'&&pvpCrash){pvpCrash=false;await context.world.stop();throw Error('test: abandoned PvP acknowledgment');}if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
+  // Test harness only: no network or production administrative entry point.
+  if(process.env.AURALIS_CHANNEL_RESTART_SIGNAL_LAB==='1')process.on('SIGUSR2',async()=>{
+   const before=await processBridge.stats();
+@@ -1006,7 +1008,7 @@
+     if(processBridge){
+      const owner=bindingFor(a);
+      if(!owner||owner.slot!==slot||!bridgeAreaAllowed(player)||cmd.area!==player.region||
+-       cmd.pvp?.toggle||cmd.pvp?.attack||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
++       (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&cmd.pvp?.attack?.skill!=null)||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
+       return reply(res,409,{ok:false,reason:'unsupported'});
+      const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment));
+      if(!remote?.ok)return reply(res,remote?.reason==='unavailable'?503:409,remote??{ok:false,reason:'unavailable'});
+@@ -1015,7 +1017,7 @@
+      if(!world.projectRemote(a,slot,{...player,...resources},pose,owner.channel))
+       return reply(res,503,{ok:false,reason:'unavailable'});
+      combatLock.enter(a,slot);
+-     if(combat?.ok||skill?.ok)combatLock.mark(a,slot);
++     if(combat?.ok||skill?.ok||remote.pvp?.changed&&remote.pvp.attack?.ok)combatLock.mark(a,slot);
+      combatLock.observe(a,slot,accounts.pendingFieldRewards(a,slot));
+      const messages=chat.receive({world,account:a,slot,visit:cmd.visit,ack:cmd.chatAck,party:playerParty,guild:playerGuild});
+      chatTranslations.grant(a,slot,messages);
+@@ -1026,7 +1028,7 @@
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+       chat:messages,party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+-      ...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
++      ...(pvpBasicLab?{pvp:remote.pvp}:{}),...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
+       ...(cmd.fieldTupleWire===1&&!pose.privateArea?{fieldTupleVersion:1}:{}),field:remote.field,...ground});
+     }
+     const arena=castleSiegeArea(player.region),admission=arena?siege?.admission(a,slot,arena.castle):null;
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -771,7 +771,11 @@
+   commitPvpReceipts(a,i,from,b,j,to){
+    const first=resolve(a),second=resolve(b),l=index(i),r=index(j);
+    if(first.canonical===second.canonical||!first.slots[l]||!second.slots[r])return false;
+-   for(const [record,slot,reward] of [[first,l,from],[second,r,to]]){
++   const incoming=[[first,l,from],[second,r,to]];
++   const replay=incoming.map(([record,slot,reward])=>(record.fieldRewards?.[slot]??[]).some(e=>e.id===reward?.id));
++   if(replay.every(Boolean))return true;
++   if(replay.some(Boolean))throw Error('Partial PvP receipt pair');
++   for(const [record,slot,reward] of incoming){
+     record.fieldRewards??=[[],[],[]];
+     record.fieldRewards[slot]=[...(record.fieldRewards[slot]??[]).filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2),reward];
+    }
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -5,9 +5,9 @@
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+ export const fail=reason=>({ok:false,reason});
+-async function worldProcess(fixture,bossFile,{bossSolo=false,bossCrash=false,bossGroup=false}={}){
++async function worldProcess(fixture,bossFile,{bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false}={}){
+  const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+-  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
++  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
+  });
+  let serial=0,dead=false,exited=false;
+  const waiting=new Map();
+@@ -47,15 +47,15 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{},commitDungeonKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{},commitDungeonKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false}){
+  if(process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+  if(bossSolo&&!bossDirectory)throw Error('Solo boss lab needs its own synthetic timer directory');
+- const restarting=new Set(),bossDrains=new Map(),entering=new Map();
++ const restarting=new Set(),bossDrains=new Map(),entering=new Map(),pvpDrains=new Map(),pvpConfirmed=new Map();
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map();
+  let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+- const startWorker=(ch,crash=false)=>worldProcess(fixture,bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{bossSolo,bossCrash:crash,bossGroup});
++ const startWorker=(ch,crash=false)=>worldProcess(fixture,bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{bossSolo,bossCrash:crash,bossGroup,pvpBasic});
+  const validAward=(key,item)=>{
+   const rewards=item.groupAward?item.rows?.map(r=>r.reward):[item.reward];
+   return typeof key==='string'&&rewards?.length&&rewards.every(r=>key===r?.region+':'+r?.monster&&item.id===r?.id&&item.at===r?.at);
+@@ -99,6 +99,30 @@
+  }
+  catch(error){await Promise.all([...workers.values()].map(w=>w.stop()));throw error;}
+ 
++ function settlePvp(channel,w){
++  if(!pvpBasic)return Promise.resolve(true);
++  if(pvpDrains.has(channel))return pvpDrains.get(channel);
++  const task=(async()=>{
++   if(!w?.alive)return false;
++   const reply=await w.rpc('pvpPending',{});
++   if(!reply.ok)return false;
++   if(!reply.pair)return true;
++   const {from,to}=reply.pair;
++   const peers=[from,to].map(r=>{
++    const owner=assignments.get(r.key),auth=context(sessions.get(r.key));
++    return owner&&auth&&owner.channel===channel&&owner.token===r.epoch&&owner.slot===r.slot?auth.handle:null;
++   });
++   if(!peers[0]||!peers[1]||peers[0]===peers[1])return false;
++   if(!accounts.commitPvpReceipts(peers[0],from.slot,{...from.reward,channelId:channel},peers[1],to.slot,{...to.reward,channelId:channel}))return false;
++   await phase('pvp-durable',{world:w});
++   if(!(await w.rpc('pvpAck',{receiptId:from.reward.id})).ok)return false;
++   let ids=pvpConfirmed.get(channel);
++   if(!ids)pvpConfirmed.set(channel,ids=new Set());
++   ids.add(from.reward.id);if(ids.size>128)ids.delete(ids.values().next().value);
++   return true;
++  })().catch(()=>false).finally(()=>{if(pvpDrains.get(channel)===task)pvpDrains.delete(channel);});
++  pvpDrains.set(channel,task);return task;
++ }
+  function context(session){
+   const handle=accounts.authenticate(session);
+   return handle?{handle,key:identityOf(handle)}:null;
+@@ -168,6 +192,7 @@
+    return gate.commit(owner,async()=>{
+     const w=workers.get(owner.channel);
+     let response;
++    if(pvpBasic&&command.pvp&&!await settlePvp(owner.channel,w))return fail('unavailable');
+     const frame=accounts.presenceSlot(c.handle,owner.slot);
+     if(!frame.character)return fail('character');
+     const hero=structuredClone(frame.character);
+@@ -176,6 +201,11 @@
+     try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,receipts:knownReceiptIds,gear}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
++    if(response.pvpPending){
++     if(!await settlePvp(owner.channel,w))return fail('unavailable');
++     if(!pvpConfirmed.get(owner.channel)?.has(response.pvpPending)&&!await settlePvp(owner.channel,w))return fail('unavailable');
++     if(!pvpConfirmed.get(owner.channel)?.has(response.pvpPending))return fail('unavailable');
++    }
+     if(response.identity.key!==owner.account||response.identity.epoch!==owner.token||response.identity.slot!==owner.slot)return fail('staleBinding');
+     queue(c.handle,owner.slot,response.receipts);
+     if(response.receipts.length){
+@@ -314,6 +344,7 @@
+   try{
+    await Promise.allSettled([...workers.entries()].map(async([channel,w])=>{
+     if(restarting.has(channel))return;
++    if(pvpBasic&&!await settlePvp(channel,w))return;
+     await drainTracked(channel,w);
+     if(!w.alive||restarting.has(channel))return;
+     const batch=await w.rpc('drain',{}).catch(()=>null);
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -4,8 +4,8 @@
+ if(process.env.AURALIS_HANDOFF_LAB!=='1'||!process.send) throw Error('This child requires isolated lab IPC');
+ const root=pathToFileURL(resolve(process.argv[2])+'/');
+ const load=f=>import(new URL(f,root));
+-const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS},{fieldPlayerArea},{createSharedMonsters},{neededPartyQuestItems,splitPartyQuestLoot}]=await Promise.all([
+- load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),load('server/sharedMonsters.mjs'),load('server/partyQuestLoot.mjs'),
++const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS},{fieldPlayerArea},{createSharedMonsters},{neededPartyQuestItems,splitPartyQuestLoot},{createFieldPvp}]=await Promise.all([
++ load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),load('server/sharedMonsters.mjs'),load('server/partyQuestLoot.mjs'),load('server/fieldPvp.mjs'),
+ ]);
+ const actors=new Map(), byIdentity=new Map(), arrivals=new Map();
+ const world=createPresence({authority:true});
+@@ -91,9 +91,30 @@
+   relocate(p,point){world.applySkillPose(p.account,p.slot,p.visit,null,point);},
+  },
+ });
++const pvpLab=process.env.AURALIS_CHANNEL_PVP_BASIC_LAB==='1';
++let pvpPending=null;
++const pvp=pvpLab?createFieldPvp({
++ world,field,accounts:{
++  slots(account){
++   const a=byIdentity.get(account),slots=[null,null,null];
++   if(a?.active)slots[a.slot-1]=a.hero;
++   return slots;
++  },
++  pendingFieldRewards:()=>[],
++  queueFieldReward(){throw Error('PvP solo receipts disabled in basic lab');},
++  commitPvpReceipts(a,s,from,b,z,to){
++   const actor=byIdentity.get(a),peer=byIdentity.get(b);
++   if(pvpPending||!actor?.active||!peer?.active||actor.slot!==s||peer.slot!==z)return false;
++   pvpPending={from:{...identity(actor),reward:from},to:{...identity(peer),reward:to}};
++   applyFieldProgress(actor.hero,[from]);
++   applyFieldProgress(peer.hero,[to]);
++   return true;
++  },
++ },
++}):null;
+ const clock=createFieldClock({
+  visits:()=>world.simulationVisits(),frame:p=>byIdentity.get(p.account)?.hero,
+- eligible:p=>!partyPause&&byIdentity.get(p.account)?.active===true,failed:()=>false,onError:e=>{throw e;},
++ eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true,failed:()=>false,onError:e=>{throw e;},
+  prepare(p,h){
+   field.tickAfflictions(p.account,p.slot,h,r=>append(byIdentity.get(p.account),r));
+   field.updateSimulationActor(p,h);
+@@ -131,6 +152,10 @@
+ }
+ function route(m){
+  switch(m.type){
++  case 'pvpPending':return {ok:true,pair:pvpPending};
++  case 'pvpAck':
++   if(pvpPending?.from.reward.id!==m.receiptId)return fail('stale');
++   pvpPending=null;return {ok:true};
+   case 'partyPause':
+    if(!bossGroup||!Number.isSafeInteger(m.revision)||m.revision<=partyRevision)return fail('stale');
+    partyPause=m.revision;return {ok:true};
+@@ -173,6 +198,7 @@
+   for(let i=entries.length-1;i>=0;i--)if(entries[i].actor===a.key&&entries[i].epoch===a.epoch&&ids.has(entries[i].receipt.id))entries.splice(i,1);
+   return {ok:true};
+  }
++ if(pvpPending)return fail('busy');
+  if(m.type==='freeze'){
+   if(m.visit&&a.visit!==m.visit)return fail('staleBinding');
+   const inCombat=field.inCombat(a.account,a.slot)||Date.now()-a.lastDamage<4000;
+@@ -213,13 +239,16 @@
+  const pose=world.pose(a.account,a.slot,a.visit);
+  if(!pose)return fail('presence');
+  releaseArrival(a.key);
+- const skill=field.skill(a.account,a.slot,h,pose,cmd.skill??null,{autonomous:true});
+- const combat=cmd.strike?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
++ if(pvp&&h.pkPoison?.next<=Date.now())return fail('unsupported');
++ const pvpStatus=pvp?pvp.handle(a.account,a.slot,h,pose,cmd.pvp):null;
++ const pvpUsed=pvpStatus?.attack?.ok&&pvpStatus.attack.seq===cmd.pvp?.attack?.seq;
++ const skill=field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
++ const combat=cmd.strike&&!pvpUsed?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
+  if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit);
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+-  combat,skill,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
++  combat,skill,pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -20,7 +20,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -34,7 +34,7 @@
+   if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:point.strength??500},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  }
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState)fixtureState.stop=stop;
+  if(fixtureState&&restartSignal)fixtureState.restart=()=>new Promise((resolve,reject)=>{
+@@ -65,6 +65,7 @@
+   arrive(point){location=point;visit='906-'+(++seq).toString(36);},unassign(){binding=null;},
+   async prepare(channel){return api('channels/prepare',{slot:1,channel,visit});},
+   async choose(channel,ticket){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit,ticket});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
++  async pvp(pvp){return api('world/presence',{slot:1,seq:++seq,visit,area:location.region??'forest',x:location.x,y:location.y,fieldTupleWire:1,pvp});},
+   async presence(strike,epoch,point=location){return api('world/presence',{slot:1,seq:++seq,visit,area:location.region??'forest',x:point.x,y:point.y,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
+  };
+ }
+@@ -779,3 +780,80 @@
+  const rewardAmount=finalSave.receipts.find(r=>r.monster===boss).gold;
+  assert.equal((await a.api('account')).slots[0].gold,100+rewardAmount);
+ });
++
++test('native channels apply same-channel basic PvP once and protect the other channel and safe city', {timeout:48000},async t=>{
++ const where={region:'forest',x:9000,y:9000,strength:40,level:22},town={region:'forest',...capitalTown('forest').spawn};
++ const locations=[{...where,strength:105},{...where,x:9030},where,town];
++ const url=await boot(t,3,locations,{pvpBasic:true});
++ const [a,b,c,d]=await Promise.all(ids.map((n,i)=>authenticate(url,n,locations[i])));
++ for(const [i,user] of [a,b,c,d].entries())assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++ const [as,bs,cs,ds]=await Promise.all([a.presence(),b.presence(),c.presence(),d.presence()]);
++ assert.ok(as.self&&bs.self&&cs.self&&ds.self);
++ const city=await d.pvp({toggle:true});
++ assert.equal(city.pvp?.allowed,false);assert.equal(city.pvp?.enabled,false);
++ assert.equal((await a.pvp({toggle:true})).pvp?.enabled,true);
++ const remote=await a.pvp({attack:{seq:1,id:cs.self}});
++ assert.equal(remote.pvp?.attack?.reason,'out_of_reach');
++ const first=await a.pvp({attack:{seq:2,id:bs.self}});
++ assert.ok(first.pvp?.attack?.ok,JSON.stringify(first.pvp));
++ assert.equal(first.pvp.attack.killed,false);
++ assert.ok(first.pvp.attack.amount>0);
++ const repeated=await a.pvp({attack:{seq:2,id:bs.self}});
++ assert.deepEqual(repeated.pvp.attack,first.pvp.attack);
++ assert.equal((await a.pvp({})).pvp.orange,true);
++ const received=[];
++ const save=async(user,transaction)=>{
++  const account=await user.api('account');
++  const body={character:account.slots[0],visit:user.visit,revision:account.fieldVersions[0],transaction};
++  const r=await user.api('slots/1',body,undefined,'PUT');assert.ok(r.ok,JSON.stringify(r));return r;
++ };
++ const before=await save(b,'first-pvp-hit');
++ assert.equal(before.receipts.filter(r=>r.pvp?.damage>0).length,1);
++ received.push(...before.receipts.filter(r=>r.pvp?.damage>0));
++ let final=first;
++ for(let seq=3;seq<24&&!final.pvp?.attack?.killed;seq++){
++  await delay(500);await b.presence();
++  final=await a.pvp({attack:{seq,id:bs.self}});
++ }
++ assert.ok(final.pvp?.attack?.killed,JSON.stringify(final.pvp));
++ const last=await save(b,'pvp-lethal');received.push(...last.receipts.filter(r=>r.pvp?.damage>0));
++ assert.equal(new Set(received.map(r=>r.id)).size,received.length);
++ assert.equal((await b.api('account')).slots[0].hp,0);
++ const killer=await save(a,'pvp-killer');
++ assert.equal(killer.receipts.filter(r=>r.pvp?.rating===-2345).length,1);
++ assert.equal((await a.api('account')).slots[0].pkRating,-2345);
++ assert.equal((await save(c,'pvp-isolated')).receipts.filter(r=>r.pvp?.damage>0).length,0);
++ assert.equal((await save(b,'pvp-save-retry')).receipts.filter(r=>r.pvp?.damage>0).length,0);
++});
++
++test('durable PvP death survives worker exit before acknowledgment', {timeout:30000},async t=>{
++ const where={region:'forest',x:9000,y:9000,level:22,strength:40},fixtureState={};
++ const locations=[{...where,strength:9000},{...where,x:9030},where,where];
++ let url=await boot(t,3,locations,{fixtureState,pvpBasic:true,pvpCrash:true});
++ let [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries())assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++ const [as,bs,cs]=await Promise.all([a.presence(),b.presence(),c.presence()]);
++ assert.ok(as.self&&bs.self&&cs.self);
++ assert.equal((await a.pvp({toggle:true})).pvp.enabled,true);
++ assert.equal((await a.pvp({attack:{seq:1,id:bs.self}})).status,503);
++ assert.equal((await b.presence()).status,503);
++ assert.ok((await c.presence()).self);
++ await fixtureState.stop();
++ url=await boot(t,3,locations,{fixtureState,pvpBasic:true});
++ [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries()){
++  assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++  assert.ok((await user.presence()).self);
++ }
++ const save=async(user,transaction)=>{
++  const account=await user.api('account');
++  const body={character:account.slots[0],visit:user.visit,revision:account.fieldVersions[0],transaction};
++  const r=await user.api('slots/1',body,undefined,'PUT');assert.ok(r.ok,JSON.stringify(r));return r;
++ };
++ assert.equal((await save(a,'pvp-recovered-attacker')).receipts.filter(r=>r.pvp?.rating===-2345).length,1);
++ assert.equal((await save(b,'pvp-recovered-victim')).receipts.filter(r=>r.pvp?.damage>0).length,1);
++ assert.equal((await save(c,'pvp-remote-unchanged')).receipts.filter(r=>r.pvp?.damage>0).length,0);
++ assert.equal((await a.api('account')).slots[0].pkRating,-2345);
++ assert.equal((await b.api('account')).slots[0].hp,0);
++ assert.equal((await save(b,'pvp-recovered-repeat')).receipts.filter(r=>r.pvp?.damage>0).length,0);
++});
