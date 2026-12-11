@@ -1,0 +1,11 @@
+--- a/server/worldBossRespawns.mjs
++++ b/server/worldBossRespawns.mjs
+@@ -9,7 +9,7 @@
+ // the same atomic replacement. Legacy timer-only records remain valid.
+ const validReceipt=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+  &&typeof value.id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id)
+- &&Number.isSafeInteger(value.at)&&value.at>0&&Buffer.byteLength(JSON.stringify(value),'utf8')<=16384;
++ &&Number.isSafeInteger(value.at)&&value.at>0&&Buffer.byteLength(JSON.stringify(value),'utf8')<=128*1024;
+ export function openWorldBossRespawns(file){
+  let state=new Map();
+  if(file){
