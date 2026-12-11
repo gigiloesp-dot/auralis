@@ -1,0 +1,58 @@
+--- a/game/js/equipment/sortBagByQuality.js
++++ b/game/js/equipment/sortBagByQuality.js
+@@ -1,12 +1,24 @@
+ import {equipmentRarity,itemDefinition} from './items.js';
+ import {isJewelry} from './rarity.js';
+ const ranks=new Map(['common','uncommon','rare','epic','legendary'].map((key,i)=>[key,i]));
++// Weapon and armor versions of the same consumable occupy adjacent rows.
++const familyByUse=new Map([
++ ['weaponScroll',['scroll',0]],['armorScroll',['scroll',1]],
++ ['weaponWard',['ward',0]],['armorWard',['ward',1]]
++]);
+ // Return every original item object, without merging, re-keying, or modifying stacks.
+ export function sortBagByQuality(items){
+- return items.map((item,index)=>{
++ const anchors=new Map();
++ const rows=items.map((item,index)=>{
+   const def=itemDefinition(item),slot=def?.slot;
+   const group=slot?(isJewelry(slot)?1:0):2;
+   const rank=ranks.get(slot?equipmentRarity(item):item?.rarity)??0;
+-  return {item,index,group,rank};
+- }).sort((a,b)=>a.group-b.group||b.rank-a.rank||a.index-b.index).map(({item})=>item);
++  const pair=group===2?familyByUse.get(def?.refineUse):null;
++  const family=pair?rank+':'+pair[0]:null;
++  if(family&&!anchors.has(family))anchors.set(family,index);
++  return {item,index,group,rank,family,variant:pair?.[1]??0};
++ });
++ return rows.sort((a,b)=>a.group-b.group||b.rank-a.rank||
++  (anchors.get(a.family)??a.index)-(anchors.get(b.family)??b.index)||
++  a.variant-b.variant||a.index-b.index).map(({item})=>item);
+ }
+--- /dev/null
++++ b/server/bag-pairs.test.mjs
+@@ -0,0 +1,25 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {sortBagByQuality} from '../game/js/equipment/sortBagByQuality.js';
++const ids=['armorRefinementScroll','wolfFang','weaponRefinementWard','refinementLuckyStone','weaponRefinementScroll','armorRefinementWard','rustySword'];
++test('stable item family pairs without changing instances, stacks, or equipment priority',()=>{
++ const items=ids.map((id,i)=>Object.freeze({id,quantity:i+1,rarity:'common'}));
++ const sorted=sortBagByQuality(items);
++ assert.deepEqual(sorted,[items[6],items[4],items[0],items[1],items[2],items[5],items[3]]);
++ for(const [i,item] of items.entries()){assert.equal(item.quantity,i+1);assert.ok(sorted.includes(item));}
++ assert.deepEqual(sortBagByQuality(sorted),sorted);
++});
++test('rarity and equipment priority survive interleaved families',()=>{
++ const chest={id:'rustySword',rarity:'common'},a={id:ids[0],rarity:'common'},b={id:ids[4],rarity:'rare'},c={id:ids[0],rarity:'rare'};
++ assert.deepEqual(sortBagByQuality([a,chest,c,b]),[chest,b,c,a]);
++});
++test('online bag_sort command uses the same item order',async()=>{
++ const {resolveFieldCharacterAction}=await import('./fieldCharacterActions.mjs');
++ const {createCharacter}=await import('../game/js/characters/Character.js');
++ const h=createCharacter({name:'Sorter',classId:'warrior',level:10,inventory:ids.map((id,i)=>({id,quantity:i+1,rarity:'common'}))});
++ for(const id of ids)assert.ok(h.inventory.some(item=>item.id===id));
++ const old=h.inventory;
++ assert.equal(resolveFieldCharacterAction(h,{type:'bag_sort'},{})?.ok,true);
++ assert.deepEqual(h.inventory,sortBagByQuality(old));
++ for(const item of old)assert.ok(h.inventory.includes(item));
++});
