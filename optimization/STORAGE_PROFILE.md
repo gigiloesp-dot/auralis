@@ -17,3 +17,13 @@ On the isolated Linux fixture, 24 synthetic gold swaps exercised 24 durable jour
 ## Reproduce
 
 Restore tuple via `resume-checkpoint.sh`, apply patch fuzz=0, then run `node tests/storage-profile-recovery.mjs <isolated-source> --durable-run [--workspace-disk]` from a writable test directory. For HTTP load, use `AURALIS_STORAGE_PROFILE_TEST=1` with the usual fixture guard and `tests/http-load-real-login/run.sh`. Summarize the output using `tests/http-load-real-login/storage-profile-summary.py`. Only full-second windows inside the stage contribute to metrics, excluding authentication and world warmup. Keep raw stdout and temporary data out of Git.
+
+## 100 local archers, 90 seconds — measured
+
+36,000 HTTP 200 / 0 skips; p95 9.26 ms, p99 19.89 ms, peak 74.72 ms. 1002 accepted basic attacks, 93 accepted skills and 1785 successful external save requests. Economy/travel/party scenarios and dispersed maps weren't exercised. This isn't production capacity or a controlled speedup.
+
+88 full windows / 88.134 seconds: cache hits 133,470 parses, 210,934,150 bytes, 1571.39 ms total / **17.83 ms per wall second**; misses 33,074 parses / 695.42 ms; outside scopes 91,516 parses / 920.40 ms. Hits account for 51.72% of parse count and 49.31% of observed parse time, **not** half of server CPU. Main-thread scheduled run time: 410.80 ms per wall second in diagnostic windows; span and scheduler clocks should not be treated as identical. Individual cache-hit parse observed max 12.08 ms, which can include scheduler delay and is not assigned to a specific network tail.
+
+Global invalidation caused 68 measured re-reads, **all after writes to the same account**, no unchanged unrelated reads in this run. Although technically reproducible with an open scope, it's not a priority for this game mix. Non-durable account replacements: 1906 (persistent rewards as well as requested saves), 245.62 ms total / 2.79 ms/s, max 3.50 ms; stringify 31.04 ms, write+flush 117.11 ms, rename 46.84 ms, cleanup 29.80 ms. No durable writes in the timed gameplay stage. These account writes were on tmpfs; see separate ext4 durable test above. Neither test establishes a live root cause.
+
+Next step: attribute repeated reads to specific hot call paths; pair the same measurement across dispersed and clustered areas. Only then A/B a narrowly scoped reuse that preserves authoritative records, orders and freshness. No storage architecture changes from this trace alone.
