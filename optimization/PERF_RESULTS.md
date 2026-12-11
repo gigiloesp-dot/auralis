@@ -246,3 +246,5 @@ Relay уменьшил стартовый максимум, но весь сеа
 [Full four-map 100-player repeat](STORAGE_PROFILE.md): 175/36,000 skips, all first three seconds; completed p99 34.40 ms. Worst 1.176 s request waited ~1.174 s before HTTP callback; client connect ~0.61 ms and Node connection callback ~1.15 s. No causality assumed; no live changes.
 
 [75+25 pacing comparison](MANAGED_ENTRY_PLAN.md): residents' late-wave p99 68.72→48.44 ms, zero wave skips both ways; last newcomer snapshot 72→4511 ms. Initial wave 27→49 misses before paced arrivals. One order only; confirm before integrating.
+
+[Reverse 75+25 entrance result](MANAGED_ENTRY_PLAN.md): fixed spreading did not repeat benefit to residents (p99 46.63→97.02 ms, zero wave misses both ways). Leave off; proceed with ordinary-entry six-class 30/60-minute testing.

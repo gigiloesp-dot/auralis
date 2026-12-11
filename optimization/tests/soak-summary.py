@@ -41,10 +41,34 @@ assert {'forest','north','ancient','desert'} <= set(ticks)
 ram=[r['rssMiB'] for r in steady('SERVER_LOOP_DIAG ')]
 assert len(ram)>4
 quarter=max(1,len(ram)//4)
+# Keep comparable windows for a 30/60-minute run without publishing raw per-second telemetry.
+clock_rows=steady('SERVER_LOOP_DIAG ')
+area_rows=steady('SOAK_AREA ')
+client_rows=rows('CLIENT_LOOP_DIAG ')
+windows=[]
+for since in range(0,stage['elapsedMs'],300000):
+    begin=stage['t0']+since
+    end=min(stage['t1'],begin+300000)
+    cr=[r for r in client_rows if begin<=r['at'] and r['at']+1000<=end]
+    sr=[r for r in clock_rows if begin<=r['at']<end]
+    tr=[r['areas'] for r in area_rows if begin<=r['at']<end]
+    if not sr:
+        continue
+    zones={name:{'worstGapMs':max((w.get(name,{}).get('gapMaxMs',0) for w in tr),default=0),
+                 'turns':sum(w.get(name,{}).get('turns',0) for w in tr)}
+           for name in ('forest','north','ancient','desert')}
+    windows.append(dict(secondsFromEntry=since//1000,serverSamples=len(sr),clientSamples=len(cr),
+                        reportedPresence=sum(r['requestCount'] for r in cr),
+                        skips=sum(r['skipCount'] for r in cr),over250ms=sum(r['over250'] for r in cr),
+                        rssMedianMiB=statistics.median(r['rssMiB'] for r in sr),
+                        rssPeakMiB=max(r['rssMiB'] for r in sr),
+                        cpuUtilizationMedian=statistics.median(r['utilization'] for r in sr),
+                        realmDispatch=zones))
+
 print(json.dumps({
  'players':stage['n'],'seconds':round(stage['elapsedMs']/1000,3),'classes':classes,'save':save,'reopen':reopen,
  'p95':stage['all']['p95'],'p99':stage['all']['p99'],'codes':stage['all']['codes'],'skips':stage['skip'],
  'turnAge':stage['turnAge'],'areaDispatch':ticks,'background':stage['background'],'scenarioCoverage':coverage,
  'rssPeakMiB':max(ram),'rssFirstQuartileMedianMiB':statistics.median(ram[:quarter]),
- 'rssLastQuartileMedianMiB':statistics.median(ram[-quarter:])
+ 'rssLastQuartileMedianMiB':statistics.median(ram[-quarter:]),'timeWindows':windows
 },indent=2))

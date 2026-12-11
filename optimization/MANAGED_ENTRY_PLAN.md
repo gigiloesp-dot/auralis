@@ -44,3 +44,21 @@ Apply `patches/entry-shape-harness.patch` inside a disposable copy of the normal
 | Fully after the late wave: 44 complete windows each | 0 skips; 0 >250 ms; max 106.71 ms | 0 skips; 0 >250 ms; max 103.62 ms |
 
 All 25 got genuine first snapshots in each arm. Their request denominator differed because distributed arrivals can't perform active polls before their first admission; do not read this as an optimized identical workload. The delayed cohort shows a potential reduction in interference for residents (~30% lower p99 in that five-second window), but has no late-wave skip advantage and the initial 75-person startup issue remains outside the tested change. Confirm with reverse order before integrating into the test build. Then explicitly test start of all 100 on four maps only if qualifying. The independent Chromium/HTTP readiness fixture is recorded separately in LAB_ENTRY_FIXTURE.md and was not part of this A/B.
+
+## Reverse-order entrance A/B: no repeatable benefit to residents
+
+Same 100 / 75+25 / four-map / 65 s fixture, 4500 ms first, burst second, CPUs 4,6 + 5. Separate sequential measured phases; both auth phases precede measured stages and the secondary server is idle in the first. Same ready checks. This is not a test of the browser overlay or integrated gate.
+
+| Measure | Burst | 4500 ms spread |
+|---|---:|---:|
+| Residents: p99 in the 5 s entry window | 46.63 ms | 97.02 ms |
+| Residents: p95, max in the window | 35.77 / 73.79 ms | 49.69 / 149.40 ms |
+| Resident schedule in the entry window | 1500/1500 | 1500/1500 |
+| Newcomers: p99 in entry window | 38.44 ms | 80.67 ms |
+| Newcomer schedule in entry window | 500/500 | 284/284 |
+| Last newcomer first valid snapshot from demand | 22.22 ms | 4518.44 ms |
+| Whole-stage p99 of completed requests | 51.91 ms | 45.85 ms |
+| Initial misses before the 25 join | 51 | 103 |
+| After entry window (44 complete seconds each) | 0 skips; 0 >250 ms; max 110.11 ms | 0 skips; 0 >250 ms; max 69.66 ms |
+
+All 25 got an authoritative first snapshot in both arms. The resident effect flipped and was worse in the reverse late wave. The whole-stage completed percentile and max later don't overturn the failed repeat of the target: traffic denominators differ, and both late windows already had zero missed polls. **Do not integrate the fixed spreading policy or enable the lab readiness probe in the game/test build on this evidence.** The 1–2 s stabilization bar remains a laboratory correctness prototype; no claims about real graphics/asset readiness. Explore a measured alternative later if needed, not another artificial delay or the rejected FIFO. Continue real six-class qualification in the independent ordinary-entry build.
