@@ -1,0 +1,104 @@
+--- /dev/null
++++ b/server/accountParseAttribution.mjs
+@@ -0,0 +1,52 @@
++// Fixed labels only. This file is used solely by the fixture-gated profile.
++const zones=[
++ ['partyCaravanDesk.mjs','caravanDesk'],['partyCaravanRuntime.mjs','caravanRuntime'],
++ ['playerGuild.mjs','guild'],['playerParty.mjs','party'],['playerFriends.mjs','friends'],
++ ['playerTrade.mjs','trade'],['fieldPvp.mjs','pvp'],['fieldClock.mjs','fieldClock'],
++ ['fieldIncomingDamage.mjs','incomingDamage'],['fieldSkills.mjs','fieldSkills'],
++ ['fieldChat.mjs','chat'],['adminObserver.mjs','observer']
++];
++export function identifyParseCaller(stack){
++ const frames=String(stack??'').split('\n').slice(1);
++ const methods={
++  presenceSlot:'presenceSlot',isChatMuted:'chatMute',fieldState:'fieldState',
++  putFieldSlot:'fieldSave',queueFieldReward:'enqueueReward',pendingFieldRewards:'pendingRewards',
++  hasPendingFieldRewards:'pendingRewards',applyFieldRewards:'applyRewards',
++  commitPvpReceipts:'pvpReceipts',friendList:'friendList',fieldVersions:'fieldVersion',
++  fieldRewards:'rewards',slots:'slots',passiveSlot:'passiveSlot',fieldDrops:'drops',
++  fieldMonsterState:'monsterState',login:'login'
++ };
++ let account='direct',caller='other';
++ for(const frame of frames){
++  if(frame.includes('/server/accountReadScope.mjs:')||frame.includes('/server/accountStorageProfile.mjs:'))continue;
++  if(frame.includes('/server/accounts.mjs:')){
++   const method=frame.match(/^\s*at (?:Object\.)?(\w+)\b/)?.[1];
++   if(account==='direct'&&Object.hasOwn(methods,method))account=methods[method];
++   continue;
++  }
++  const known=zones.find(([file])=>frame.includes('/server/'+file+':'));
++  if(known){caller=known[1];break;}
++  if(frame.includes('/server/start.mjs:')){
++   if(frame.includes('accountPayload'))caller='accountPayload';
++   else if(frame.includes('simulationViewer'))caller='simulationView';
++   else if(frame.includes('simulationCombatant'))caller='simulationCombat';
++   else if(frame.includes('effectiveCombatant'))caller='simulationActor';
++   else if(frame.includes('syntheticCombatant'))caller='simulationSynthetic';
++   else if(frame.includes('publicActor'))caller='simulationPublic';
++   else if(frame.includes('handleRequest'))caller='http';
++   else if(frame.includes('queueKill'))caller='rewardQueue';
++   else caller='startOther';
++   break;
++  }
++ }
++ return account+'.'+caller;
++}
++export function parseAttribution(){ 
++ let state=0x75df0ac3;
++ return {
++  take(){
++   state^=state<<13;state^=state>>>17;state^=state<<5;
++   return (state&63)===0;
++  }
++ };
++}
+--- a/server/accountReadScope.mjs
++++ b/server/accountReadScope.mjs
+@@ -42,7 +42,7 @@
+     state.retired.delete(key);
+    }
+    profile.count('parseBytes.'+lane,Buffer.byteLength(raw));
+-   const decoded=profile.span('parse.'+lane,()=>JSON.parse(raw));
++   const decoded=profile.parse(lane,raw);
+    if(state&&!hit&&state.data.size<limit)state.data.set(key,raw);
+    return decoded;
+   }
+--- a/server/accountStorageProfile.mjs
++++ b/server/accountStorageProfile.mjs
+@@ -1,16 +1,28 @@
+ import {performance} from 'node:perf_hooks';
++import {identifyParseCaller,parseAttribution} from './accountParseAttribution.mjs';
+ const limit=2048, blank=()=>Object.create(null);
+ const clock=()=>performance.now();
+ export function accountStorageProfile(dataDir){
+  if(process.env.AURALIS_STORAGE_PROFILE_TEST!=='1'||process.env.HOST!=='127.0.0.1'||process.env.PORT!=='0'||dataDir!==process.env.AURALIS_DATA_DIR||!/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(dataDir))return null;
+  let counters=blank(),times=blank();
+  const recent=new Array(limit);
++ const attr=process.env.AURALIS_STORAGE_ATTR_TEST==='1'?parseAttribution():null;
+  function count(k,n=1){counters[k]=(counters[k]??0)+n;}
+  function time(k,ms){
+   const r=times[k]??(times[k]={n:0,ms:0,max:0});
+   r.n++;r.ms+=ms;r.max=Math.max(r.max,ms);
+  }
+  function span(k,fn){const t=clock();try{return fn();}finally{time(k,clock()-t);}}
++ function parse(lane,raw){
++  if(!attr?.take())return span('parse.'+lane,()=>JSON.parse(raw));
++  const caller=span('attribution.capture',()=>identifyParseCaller(new Error().stack));
++  const start=clock();
++  try{return JSON.parse(raw);}finally{
++   const ms=clock()-start;
++   time('parse.'+lane,ms);
++   time('sample.'+lane+'.'+caller,ms);
++  }
++ }
+  function record(g,key){recent[g%limit]={g,key};}
+  function classify(key,from,to){
+   if(to-from>limit)return 'unknown';
+@@ -23,5 +35,5 @@
+   return other?'otherAccount':'nonAccount';
+  }
+  function collect(){const result={at:Date.now(),counters,times};counters=blank();times=blank();return result;}
+- return {count,span,record,classify,collect};
++ return {count,span,parse,record,classify,collect};
+ }

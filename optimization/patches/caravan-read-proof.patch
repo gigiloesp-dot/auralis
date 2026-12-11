@@ -1,0 +1,107 @@
+--- a/server/accountReadScope.mjs
++++ b/server/accountReadScope.mjs
+@@ -1,6 +1,6 @@
+ import {AsyncLocalStorage} from 'node:async_hooks';
+ 
+-export function createAccountReadScope({limit=16,profile=null}={}){
++export function createAccountReadScope({limit=16,profile=null,validationProof=false}={}){
+  const local=new AsyncLocalStorage();
+  let generation=0;
+  function active(){
+@@ -11,15 +11,20 @@
+     for(const [key,raw] of state.data)if(state.retired.size<limit)state.retired.set(key,{raw,generation:state.generation});
+     profile.count('evicted',state.data.size);
+    }
+-   state.data.clear();state.generation=generation;
++   state.data.clear();state.proven?.clear();state.generation=generation;
+   }
+   return state;
+  }
+  return {
+   run(fn){
+-   const state={data:new Map(),generation,closed:false,retired:profile?new Map():null};
+-   return local.run(state,async()=>{try{return await fn();}finally{state.closed=true;state.data.clear();state.retired?.clear();}});
++   const state={data:new Map(),generation,closed:false,retired:profile?new Map():null,proven:validationProof?new Set():null};
++   return local.run(state,async()=>{try{return await fn();}finally{state.closed=true;state.data.clear();state.retired?.clear();state.proven?.clear();}});
+   },
++  rememberValid(key){
++   const state=active();
++   if(state?.data.has(key))state.proven?.add(key);
++  },
++  wasValidated(key){return active()?.proven?.has(key)===true;},
+   invalidate(key=null){generation++;profile?.record(generation,key);},
+   json(key,read){
+    const state=active();
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -43,7 +43,8 @@
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.x,y:r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null}){
+- const storageProfile=accountStorageProfile(dataDir),readScope=createAccountReadScope({profile:storageProfile});
++ const validationProof=process.env.AURALIS_CARAVAN_PROOF_TEST==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&dataDir===process.env.AURALIS_DATA_DIR&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(dataDir);
++ const storageProfile=accountStorageProfile(dataDir),readScope=createAccountReadScope({profile:storageProfile,validationProof});
+  if(storageProfile)setInterval(()=>console.log('STORAGE_PROFILE '+JSON.stringify(storageProfile.collect())),1000).unref();
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+@@ -206,6 +207,7 @@
+   for(const hero of record.slots)if(recoverWrongClassEquipment(hero)){
+    Object.assign(hero,maxResources(hero));hero.hp=Math.min(hero.hp,hero.maxHp);hero.mp=Math.min(hero.mp,hero.maxMp);
+   }
++  if(validationProof)readScope.rememberValid(id);
+   return record;
+  }
+  function index(i){if(!Number.isInteger(i)||i<1||i>3)throw fail(400,'Слот должен быть от 1 до 3');return i-1}
+@@ -270,6 +272,14 @@
+   logout:revoke,
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
+   slots(account){return resolve(account).slots},
++  // No account object leaves this proof-only branch. All mutations and
++  // outside-turn callers keep the normal read. Flush a pending journal first.
++  caravanValidation:validationProof?account=>{
++   const id=account&&handles.get(account);if(!id)throw fail(401,'Войди в аккаунт');
++   flushTrade();
++   if(readScope.wasValidated(id)){storageProfile?.count('caravanProof.reused');return;}
++   storageProfile?.count('caravanProof.fallback');resolve(account);
++  }:null,
+   fieldFrameVersion(account){
+    const id=handles.get(account), marker=id&&activeEpochs.get(id);
+    // Failed journal materialization invalidates every cached frame until recovered.
+--- a/server/partyCaravanDesk.mjs
++++ b/server/partyCaravanDesk.mjs
+@@ -22,10 +22,13 @@
+    }
+   }
+  }
+- function lookup(a,explicit){
++ function lookup(a,explicit,proofOnly=false){
+   const slot=explicit??[1,2,3].find(s=>world.partyPlayer(a,s)),self=slot&&world.partyPlayer(a,slot);
+-  const key=partyKey(a,slot),h=slot&&accounts.slots(a)?.[slot-1],entry=byMember.get(key);
+-  const run=entry?.runId?service.view(entry.runId,key):null;
++  const key=partyKey(a,slot);
++  let h;
++  if(slot&&proofOnly&&accounts.caravanValidation)accounts.caravanValidation(a);
++  else h=slot&&accounts.slots(a)?.[slot-1];
++  const entry=byMember.get(key),run=entry?.runId?service.view(entry.runId,key):null;
+   return {slot,self,key,h,entry,run};
+  }
+  function state(a){
+@@ -61,6 +64,6 @@
+   for(const m of members)byMember.set(m.key,entry);
+   return {ok:true,...state(a).value};
+  }
+- return {get:a=>state(a).value,register,service,lookup,tick};
++ return {get:a=>state(a).value,register,service,lookup,inspect:(a,s)=>lookup(a,s,true),tick};
+ }
+ 
+--- a/server/partyCaravanRuntime.mjs
++++ b/server/partyCaravanRuntime.mjs
+@@ -9,7 +9,7 @@
+ export function createPartyCaravanRuntime({desk,registrar,enabled=false,clock=Date.now,award=()=>null,random=Math.random}={}){
+  const payouts=new Map(),paid=new Map();
+  function inspect(a,s,h){
+-  const q=desk.lookup(a,s),v=h?.partyCaravanSession;
++  const q=desk.inspect?desk.inspect(a,s):desk.lookup(a,s),v=h?.partyCaravanSession;
+   if(!v||h.region!==caravanAreaId(v.instanceId))return {};
+   return {q,v,run:q.run?.id===v.instanceId?q.run:null};
+  }
