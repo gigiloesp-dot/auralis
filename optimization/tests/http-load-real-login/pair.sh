@@ -10,8 +10,13 @@ trap takedown EXIT
 first="${1:-offset}"; count="${2:-100}"; ms="${3:-45000}"
 case "$first" in offset) second=base;; base) second=offset;; *) exit 2;; esac
 export AURALIS_SYNTHETIC_PAIR_GATE="$gate"
-AURALIS_SYNTHETIC_PAIR_ID=offset AURALIS_SNAPSHOT_INDEX_OFFSETS=1 bash "$d/run.sh" "$count" "$ms" dispersed >"$gate/offset.out" & p1=$!
-AURALIS_SYNTHETIC_PAIR_ID=base AURALIS_SNAPSHOT_INDEX_OFFSETS=0 bash "$d/run.sh" "$count" "$ms" dispersed >"$gate/base.out" & p0=$!
+case "${AURALIS_PAIR_CANDIDATE:-snapshot-offsets}" in
+ snapshot-offsets) flag=AURALIS_SNAPSHOT_INDEX_OFFSETS ;;
+ walk-bounds) flag=AURALIS_WALK_BOUNDS_TEST ;;
+ *) exit 2 ;;
+esac
+env AURALIS_SYNTHETIC_PAIR_ID=offset "$flag=1" bash "$d/run.sh" "$count" "$ms" dispersed >"$gate/offset.out" & p1=$!
+env AURALIS_SYNTHETIC_PAIR_ID=base "$flag=0" bash "$d/run.sh" "$count" "$ms" dispersed >"$gate/base.out" & p0=$!
 until [[ -f "$gate/offset.ready" && -f "$gate/base.ready" ]];do
  kill -0 "$p0"&&kill -0 "$p1"
  sleep 1
