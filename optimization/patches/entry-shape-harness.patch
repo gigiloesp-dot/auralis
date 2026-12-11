@@ -1,0 +1,87 @@
+--- a/load-pool.cjs
++++ b/load-pool.cjs
+@@ -69,6 +69,8 @@
+ let active=0,skip=0;
+ async function stage(clients,mode){
+  const n=clients.length;skip=0;
++ const phased=process.env.AURALIS_ENTRY_SHAPE_TEST==='1';
++ if(phased&&!clients.every(c=>fixture.entryReady(c,opts)))throw Error('Fixture client or server not ready before the measured admission wave');
+  const jobs=new Set(),per={},all=mk();
+  const now=performance.now(),begin=now+1000,stop=begin+duration;
+  const posGrid=fixture.mode(mode);
+@@ -80,6 +82,11 @@
+  const lateWave=process.env.AURALIS_LATE_JOIN_WAVE_TEST==='1';
+  if(lateWave&&(n<8||duration<20000))throw Error('Late join fixture needs >=8 synthetic users and >=20s');
+  const residentCount=Math.ceil(n*.75),waveStartMs=15000,waveEndMs=20000;
++ // A test trajectory, not a production sleep/queue. Both cohorts have
++ // completed the very same explicit content/slot/readiness checks.
++ const entrySpan=Number(process.env.AURALIS_ENTRY_SPREAD_MS??0);
++ if(phased&&(!lateWave||!opts.ephemeral||![0,4500].includes(entrySpan)))throw Error('Explicit local 0 or 4500 ms entry fixture required');
++ const entryReady=[],entryRequested=[],entryLive=[];
+  const wave={resident:{attempted:0,skips:0,replies:[]},newcomer:{attempted:0,skips:0,replies:[]}};
+ 
+  const marks=[0,3000,10000];
+@@ -96,7 +103,17 @@
+   return row;
+  }
+ const missReason={timer:0,perPlayer:0,pool:0};
+- for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);c.run=0;c.pending=false;c.stats={};}
++ for(let i=0;i<n;i++){
++  const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);
++  if(phased){
++   if(i>=residentCount){
++    entryReady.push(i);
++    const offset=i-residentCount,edge=Math.max(1,n-residentCount-1);
++    c.next=begin+waveStartMs+(offset/edge)*entrySpan;
++   }
++  }
++  c.run=0;c.pending=false;c.stats={};
++ }
+  const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
+  const startMs=Date.now()+1000;
+  while(performance.now()<stop){
+@@ -110,6 +127,8 @@
+    if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;round.attempted+=slots;round.skips+=slots;if(waveRow){waveRow.attempted+=slots;waveRow.skips+=slots;}if(trace)bucket().skipCount+=slots;}
+    if(c.pending||active>=concurrency){skip++;round.skips++;if(waveRow)waveRow.skips++;missReason[c.pending?"perPlayer":"pool"]++;if(trace)bucket().skipCount++;continue;}
+    if(c.run===0)started++;
++   const firstEntry=phased&&i>=residentCount&&c.run===0;
++   if(firstEntry)entryRequested.push(Math.max(0,at-begin-waveStartMs));
+    const pay=fixture.tick(c,i,n,c.run++,mode,opts);
+    if(!pay)continue;
+    if(c.pending)throw Error('Invalid fixture concurrency');
+@@ -119,6 +138,7 @@
+    let j;
+    const issuedAt=trace?Date.now():0;
+    j=request(c,pay).then(o=>{
++    if(firstEntry&&o.code===200&&o.body?.self&&Array.isArray(o.body.players)&&o.body.field!==undefined)entryLive.push(Math.max(0,performance.now()-begin-waveStartMs));
+     round.responses++;if(o.ms>250)round.over250++;
+     if(waveRow)waveRow.replies.push(o.ms);
+     if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
+@@ -157,6 +177,12 @@
+   console.log('LATE_JOIN_WAVE_DIAG '+JSON.stringify({residentCount,newcomerCount:n-residentCount,waveStartMs,waveEndMs,...summary}));
+  }
+ 
++ if(phased){
++  entryRequested.sort((a,b)=>a-b);entryLive.sort((a,b)=>a-b);
++  console.log('ENTRY_READY_DIAG '+JSON.stringify({inputSpanMs:entrySpan,ready:entryReady.length,requests:entryRequested.length,live:entryLive.length,
++   firstRequestMs:pct(entryRequested,0.01),lastRequestMs:pct(entryRequested,1),p95FirstSnapshotMs:pct(entryLive,.95),lastFirstSnapshotMs:pct(entryLive,1),
++   sameOrigin:true,clientCheck:'world content and local fixture',serverCheck:'normal validated warmup and authenticated slot'}));
++ }
+  if(httpPath)console.log('HTTP_PATH_DIAG '+JSON.stringify(pathCounts));
+  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
+  waitMetrics.disable();
+--- a/fixture-tuple.cjs
++++ b/fixture-tuple.cjs
+@@ -42,6 +42,12 @@
+    c.seq=0;
+   }
+  }
++};
++const {getRegionContent}=require(join(game,'world/regionContent.js'));
++exports.entryReady=(c,opts)=>{
++ const local=getRegionContent(c.region);
++ return local?.id===c.region&&Number.isFinite(local.width)&&Number.isFinite(local.height)&&opts.warmed?.[c.region]===true&&
++  c.character?.region===c.region&&Number.isSafeInteger(c.rev)&&typeof c.cookie==='string';
+ };
+ exports.tick=(c,i,n,j,mode,opts)=>{
+  const t=Date.now(), period=Math.max(72,+opts.period);

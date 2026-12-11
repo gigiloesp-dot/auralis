@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {createEntryStabilization} from './entry-stabilization.mjs';
+let time=0;const now=()=>time;
+const ready=(visit,epoch)=>({visit,epoch});
+const client=(visit,completed,total=5)=>({visit,completed,total});
+const pose=(visit,epoch,sequence,validated=true)=>({visit,epoch,sequence,validated});
+const load=createEntryStabilization({visit:'A',now});
+assert.equal(load.clientReady(client('A',1)),true);
+assert.equal(load.snapshot(pose('A','server-A',1)),false);
+time=10000;assert.deepEqual(load.view(),{state:'loading',progress:12,playable:false});
+assert.equal(load.serverReady(ready('B','server-B')),false);
+assert.equal(load.serverReady(ready('A','server-A')),true);
+assert.equal(load.snapshot(pose('A','server-A',1)),false);
+load.clientReady(client('A',5));
+assert.equal(load.snapshot(pose('A','server-A',1,false)),false);
+assert.equal(load.snapshot(pose('A','server-A',1)),true);
+time+=300;assert.equal(load.snapshot(pose('A','server-A',1)),false);
+time+=650;assert.equal(load.view().playable,false); // Stalled sync can't finish.
+for(let i=2;i<=5;i++){time+=280;assert.ok(load.snapshot(pose('A','server-A',i)));}
+assert.equal(load.view().playable,false);
+time+=250;assert.ok(load.snapshot(pose('A','server-A',6)));
+assert.deepEqual(load.view(),{state:'ready',progress:100,playable:true});
+const next=createEntryStabilization({visit:'C',now});
+next.clientReady(client('C',5));next.serverReady(ready('C','older'));
+assert.ok(next.snapshot(pose('C','older',1)));
+next.serverReady(ready('C','newer'));assert.equal(next.snapshot(pose('C','older',2)),false);
+assert.ok(next.snapshot(pose('C','newer',1)));
+next.cancel();time+=2000;assert.equal(next.view().playable,false);
+assert.equal(next.snapshot(pose('C','newer',2)),false);
+console.log(JSON.stringify({barDoesNotCompleteByTime:true,clientAndServerRequired:true,freshConsecutiveSnapshots:true,staleEpochIsRejected:true,cancelStopsAdmission:true}));

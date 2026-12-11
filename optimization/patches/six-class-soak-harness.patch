@@ -1,0 +1,326 @@
+--- a/run.sh
++++ b/run.sh
+@@ -11,6 +11,10 @@
+ clean(){ if [ -n "$relay_pid" ];then kill "$relay_pid" 2>/dev/null || true; wait "$relay_pid" 2>/dev/null || true;fi; if [ -n "$p" ];then kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true;fi; rm -rf "$fixture"; }
+ trap clean EXIT
+ count="${1:-10}"; ms="${2:-6500}"; mode="${3:-dispersed}"
++if [[ "${AURALIS_SOAK_TEST:-0}" == 1 ]]; then
++ [[ "$count" =~ ^[0-9]+$ && "$ms" =~ ^[0-9]+$ ]]
++ (( count>=6 && count<=100 && ( (ms>=5000 && ms<=60000) || ms==1800000 || ms==3600000) ))
++fi
+ cpu_sample="${AURALIS_CPU_SAMPLE:-0}"; profile_args=()
+ if [[ "$cpu_sample" == 1 ]]; then profile_args=(--require "$d/profile.cjs"); elif [[ "$cpu_sample" != 0 ]];then exit 2;fi
+ loop_tail="${AURALIS_LOOP_TAIL_TEST:-0}"
+@@ -22,8 +26,9 @@
+ 
+ 
+ AURALIS_SYNTHETIC_HTTP_LOAD=1 node "$d/seed.mjs" "$test_source" "$fixture" "$mode" "$count"
++AURALIS_SOAK_TEST="${AURALIS_SOAK_TEST:-0}"
+ boot_started="$(date +%s%3N)"
+-(cd "$fixture" && exec env -i "PATH=$PATH" "HOME=$HOME" LC_ALL=C.UTF-8 TZ=UTC HOST=127.0.0.1 PORT=0 AURALIS_CPU_SAMPLE="$cpu_sample" AURALIS_CPU_RESULT="$fixture/cpu-summary.json" AURALIS_CPU_SOURCE="$test_source" AURALIS_CLOCK_TIMING_TEST="${AURALIS_CLOCK_TIMING_TEST:-0}" AURALIS_SNAPSHOT_INDEX_OFFSETS="${AURALIS_SNAPSHOT_INDEX_OFFSETS:-0}" AURALIS_MONSTER_ACTIVATION_GRID="${AURALIS_MONSTER_ACTIVATION_GRID:-0}" AURALIS_WALK_BOUNDS_TEST="${AURALIS_WALK_BOUNDS_TEST:-0}" AURALIS_CARAVAN_LOOKUP_TEST="${AURALIS_CARAVAN_LOOKUP_TEST:-0}" AURALIS_ACCOUNT_READ_DIAG="${AURALIS_ACCOUNT_READ_DIAG:-0}" AURALIS_PREWARM_PUBLIC_AREAS="${AURALIS_PREWARM_PUBLIC_AREAS:-0}" AURALIS_PREWARM_WORKERS="${AURALIS_PREWARM_WORKERS:-0}" AURALIS_LOOP_TAIL_TEST="$loop_tail" AURALIS_TAIL_SPANS_TEST="${AURALIS_TAIL_SPANS_TEST:-0}" AURALIS_HTTP_PATH_TEST="${AURALIS_HTTP_PATH_TEST:-0}" AURALIS_KERNEL_TIMING_TEST="${AURALIS_KERNEL_TIMING_TEST:-0}" AURALIS_EXACT_TARGET_ONCE_TEST="${AURALIS_EXACT_TARGET_ONCE_TEST:-0}" AURALIS_JOIN_PREP_TEST="${AURALIS_JOIN_PREP_TEST:-0}" AURALIS_PEER_MOTION_SHADOW_TEST="${AURALIS_PEER_MOTION_SHADOW_TEST:-0}" AURALIS_PEER_MOTION_SHADOW_SAMPLE="${AURALIS_PEER_MOTION_SHADOW_SAMPLE:-1}" AURALIS_PEER_MOTION_WIRE_TEST="${AURALIS_PEER_MOTION_WIRE_TEST:-0}" AURALIS_STORAGE_PROFILE_TEST="${AURALIS_STORAGE_PROFILE_TEST:-0}" AURALIS_STORAGE_ATTR_TEST="${AURALIS_STORAGE_ATTR_TEST:-0}" AURALIS_CARAVAN_PROOF_TEST="${AURALIS_CARAVAN_PROOF_TEST:-0}" AURALIS_DATA_DIR="$fixture/data" AURALIS_SHARED_FIELD_COMBAT=1 AURALIS_SHARED_FIELD_AUTHORITY=1 AURALIS_SHARED_FIELD_ACTIONS=1 AURALIS_PRIVATE_INSTANCES=1 AURALIS_SHARED_FIELD_SKILLS=1 AURALIS_SHARED_FIELD_AI=1 AURALIS_AUTHORED_BASIC=1 AURALIS_ENEMY_ABILITIES=1 AURALIS_AUTONOMOUS_COMBAT=1 AURALIS_PEER_APPEARANCE_WIRE=1 AURALIS_PRESENCE_READ_CACHE=1 AURALIS_SNAPSHOT_GRID=1 AURALIS_REUSE_PRESENCE_FRAME=1 AURALIS_FIELD_TUPLE_WIRE=1 AURALIS_COLLISION_PACKED_KEYS="${COLL_KEYS:-0}" taskset -c "${AURALIS_SERVER_DIAG_CPU:-7}" node "${profile_args[@]}" "$test_source/server/start.mjs" > "$fixture/stdout.log" 2> "$fixture/stderr.log") &
++(cd "$fixture" && exec env -i "PATH=$PATH" "HOME=$HOME" LC_ALL=C.UTF-8 TZ=UTC HOST=127.0.0.1 PORT=0 AURALIS_CPU_SAMPLE="$cpu_sample" AURALIS_CPU_RESULT="$fixture/cpu-summary.json" AURALIS_CPU_SOURCE="$test_source" AURALIS_CLOCK_TIMING_TEST="${AURALIS_CLOCK_TIMING_TEST:-0}" AURALIS_SNAPSHOT_INDEX_OFFSETS="${AURALIS_SNAPSHOT_INDEX_OFFSETS:-0}" AURALIS_MONSTER_ACTIVATION_GRID="${AURALIS_MONSTER_ACTIVATION_GRID:-0}" AURALIS_WALK_BOUNDS_TEST="${AURALIS_WALK_BOUNDS_TEST:-0}" AURALIS_CARAVAN_LOOKUP_TEST="${AURALIS_CARAVAN_LOOKUP_TEST:-0}" AURALIS_ACCOUNT_READ_DIAG="${AURALIS_ACCOUNT_READ_DIAG:-0}" AURALIS_PREWARM_PUBLIC_AREAS="${AURALIS_PREWARM_PUBLIC_AREAS:-0}" AURALIS_PREWARM_WORKERS="${AURALIS_PREWARM_WORKERS:-0}" AURALIS_LOOP_TAIL_TEST="$loop_tail" AURALIS_TAIL_SPANS_TEST="${AURALIS_TAIL_SPANS_TEST:-0}" AURALIS_HTTP_PATH_TEST="${AURALIS_HTTP_PATH_TEST:-0}" AURALIS_KERNEL_TIMING_TEST="${AURALIS_KERNEL_TIMING_TEST:-0}" AURALIS_EXACT_TARGET_ONCE_TEST="${AURALIS_EXACT_TARGET_ONCE_TEST:-0}" AURALIS_JOIN_PREP_TEST="${AURALIS_JOIN_PREP_TEST:-0}" AURALIS_PEER_MOTION_SHADOW_TEST="${AURALIS_PEER_MOTION_SHADOW_TEST:-0}" AURALIS_PEER_MOTION_SHADOW_SAMPLE="${AURALIS_PEER_MOTION_SHADOW_SAMPLE:-1}" AURALIS_PEER_MOTION_WIRE_TEST="${AURALIS_PEER_MOTION_WIRE_TEST:-0}" AURALIS_STORAGE_PROFILE_TEST="${AURALIS_STORAGE_PROFILE_TEST:-0}" AURALIS_SOAK_AREA_TEST="${AURALIS_SOAK_TEST:-0}" AURALIS_STORAGE_ATTR_TEST="${AURALIS_STORAGE_ATTR_TEST:-0}" AURALIS_CARAVAN_PROOF_TEST="${AURALIS_CARAVAN_PROOF_TEST:-0}" AURALIS_DATA_DIR="$fixture/data" AURALIS_SHARED_FIELD_COMBAT=1 AURALIS_SHARED_FIELD_AUTHORITY=1 AURALIS_SHARED_FIELD_ACTIONS=1 AURALIS_PRIVATE_INSTANCES=1 AURALIS_SHARED_FIELD_SKILLS=1 AURALIS_SHARED_FIELD_AI=1 AURALIS_AUTHORED_BASIC=1 AURALIS_ENEMY_ABILITIES=1 AURALIS_AUTONOMOUS_COMBAT=1 AURALIS_PEER_APPEARANCE_WIRE=1 AURALIS_PRESENCE_READ_CACHE=1 AURALIS_SNAPSHOT_GRID=1 AURALIS_REUSE_PRESENCE_FRAME=1 AURALIS_FIELD_TUPLE_WIRE=1 AURALIS_COLLISION_PACKED_KEYS="${COLL_KEYS:-0}" taskset -c "${AURALIS_SERVER_DIAG_CPU:-7}" node "${profile_args[@]}" "$test_source/server/start.mjs" > "$fixture/stdout.log" 2> "$fixture/stderr.log") &
+ p=$!
+ for i in $(seq 1 400);do
+  port="$(grep -oE 'http://127\.0\.0\.1:[0-9]+' "$fixture/stdout.log" |cut -d : -f3 || true)"
+@@ -52,7 +57,7 @@
+  done
+  [[ "$port" =~ ^[0-9]+$ ]]
+ fi
+-node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
++node -e 'const [port,fixture,accounts,n,d,m]=process.argv.slice(1);if(!port||!n||!d)throw Error("Missing ephemeral fixture");console.log(JSON.stringify({port:+port,fixture,accounts,sizes:[+n],modes:[m],duration:+d,period:250,ephemeral:true,soak:process.env.AURALIS_SOAK_TEST==="1"}))' "$port" "$d/fixture-tuple.cjs" "$fixture/login-fixtures.json" "$count" "$ms" "$mode" > "$fixture/options.json"
+ cpu_pid=0; if [[ "$cpu_sample" == 1 ]];then cpu_pid=$p;fi
+ AURALIS_CPU_SAMPLE_PID="$cpu_pid" S9_LONG=1 S11_POOL=128 S6_TEST_WIRE=1 AURALIS_TEST_SOURCE="$test_source" taskset -c "${AURALIS_CLIENT_DIAG_CPU:-8}" node "$d/load-pool.cjs" "$fixture/options.json"
+ 
+@@ -72,3 +77,9 @@
+ if [[ "${AURALIS_PEER_MOTION_SHADOW_TEST:-0}" == 1 ]]; then grep '^PEER_MOTION_SHADOW ' "$fixture/stdout.log" || true; fi
+ 
+ if [[ "${AURALIS_STORAGE_PROFILE_TEST:-0}" == 1 ]]; then grep '^STORAGE_PROFILE ' "$fixture/stdout.log"; fi
++
++if [[ "${AURALIS_SOAK_TEST:-0}" == 1 ]]; then
++ grep '^SOAK_AREA ' "$fixture/stdout.log"
++ kill "$p"; wait "$p" 2>/dev/null || true; p=''
++ AURALIS_SOAK_TEST=1 node "$d/verify-soak-storage.mjs" "$test_source" "$fixture"
++fi
+--- a/load-pool.cjs
++++ b/load-pool.cjs
+@@ -9,17 +9,22 @@
+ if (!opts.ephemeral||!Number.isInteger(opts.port)||opts.port<1024||opts.port>65535||typeof opts.fixture!=='string'||!/^auralis-http-load-[A-Za-z0-9]+$/.test(path.basename(path.dirname(process.argv[2]))))throw Error('Use a launcher-owned ephemeral fixture');
+ const fixture=require(path.resolve(opts.fixture));
+ const sizes=(opts.sizes??[10,20,40,100,200,500,1000]).filter(n=>Number.isInteger(n)&&n>=1&&n<=1000);
+-const duration=Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
++const soak=opts.soak===true&&process.env.AURALIS_SOAK_TEST==='1';
++if(opts.soak===true&&!soak)throw Error('Explicit local soak flag required');
++if(soak&&(!(sizes.length===1&&sizes[0]>=6)||!(opts.duration===1800000||opts.duration===3600000||opts.duration>=5000&&opts.duration<=60000)))throw Error('Unapproved soak bounds');
++const duration=soak?opts.duration:Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
+ const concurrency=Number(process.env.S11_POOL??64);
+ if(![64,128].includes(concurrency)||sizes.some(n=>n>100))throw Error('Pool comparison limited to 100 synthetic users and two predefined capacities');
+ const httpPath=process.env.AURALIS_HTTP_PATH_TEST==='1';
+ const agent=new http.Agent({keepAlive:true,maxSockets:concurrency,maxFreeSockets:concurrency,timeout:6000});
++const independent=new Set();
++function closeAgents(){agent.destroy();for(const a of independent)a.destroy();}
+ function request(c,payload){
+  const issued=performance.now(),issuedWall=httpPath?Date.now():0;let socketAt=issued;let connectedAt=null,requestFlushedAt=null;
+  const bytes=payload.body?JSON.stringify(payload.body):null;
+  if(typeof payload.route!=='string'||!payload.route.startsWith('/api/')) throw Error('Expected local gameplay API');
+  return new Promise(resolve=>{
+-  const q=http.request({hostname:'127.0.0.1',port:opts.port,agent,path:payload.route,method:payload.method??'POST',headers:{...(bytes?{'content-type':'application/json','content-length':Buffer.byteLength(bytes)}:{}),...(c.cookie?{cookie:c.cookie}:{}),...(payload.headers??{})}},res=>{
++  const q=http.request({hostname:'127.0.0.1',port:opts.port,agent:c.agent??agent,path:payload.route,method:payload.method??'POST',headers:{...(bytes?{'content-type':'application/json','content-length':Buffer.byteLength(bytes)}:{}),...(c.cookie?{cookie:c.cookie}:{}),...(payload.headers??{})}},res=>{
+    const headersAt=httpPath?performance.now():0,headersWall=httpPath?Date.now():0;
+    let chunks=[],rx=0;res.on('data',d=>{rx+=d.length;if(rx<=1_000_000)chunks.push(d)});
+    res.on('end',()=>{
+@@ -42,7 +47,9 @@
+      acceptedAfterIssue:!q.reusedSocket&&Number(res.headers['x-auralis-lab-accept-ms'])>=issuedWall
+       ?Number(res.headers['x-auralis-lab-accept-ms'])-issuedWall:null
+     }:null;
+-    resolve({code:res.statusCode,body,rx,...(pathTiming?{pathTiming}:{}),tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
++    const turnAt=Number(res.headers['x-auralis-lab-soak-turn-ms']);
++    const turnAtMs=Number.isSafeInteger(turnAt)&&turnAt>0?Math.max(0,Date.now()-turnAt):null;
++    resolve({code:res.statusCode,body,rx,turnAtMs,...(pathTiming?{pathTiming}:{}),tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
+    });
+    res.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
+   });
+@@ -72,6 +79,27 @@
+  const jobs=new Set(),per={},all=mk();
+  const now=performance.now(),begin=now+1000,stop=begin+duration;
+  const posGrid=fixture.mode(mode);
++ const bgRates={save:5000,chat:18000},bgCounts={save:{planned:0,skips:0,codes:{},outcomes:{}},chat:{planned:0,skips:0,codes:{},outcomes:{}}};
++ const box=Object.keys(bgRates);
++ const ages=new Uint32Array(2001);let ageMax=0,ageN=0,ageMissing=0;
++ function addAge(ms){if(ms===null||ms===undefined){ageMissing++;return;}ages[Math.min(ms,2000)]++;ageMax=Math.max(ageMax,ms);ageN++;}
++ function agePct(q){if(!ageN)return null;let n=0;for(let i=0;i<ages.length;i++){n+=ages[i];if(n>=Math.ceil(ageN*q))return i;}return null;}
++ function submitBackground(c,at){
++  for(const name of box){
++   if(c.bgNext[name]>at||c.bgNext[name]>=stop)continue;
++   const r=bgCounts[name],due=c.bgNext[name],extra=Math.min(Math.floor((at-due)/bgRates[name]),Math.max(0,Math.ceil((stop-due)/bgRates[name])-1));
++   r.planned+=1+extra;r.skips+=extra;c.bgNext[name]+=bgRates[name]*(1+extra);
++   if(c.bgPending[name]||active>=concurrency||!c.character){r.skips++;continue;}
++   const pay=fixture.background(c,name,Date.now());
++   c.bgPending[name]=true;active++;
++   let j;
++   j=request(c,pay).then(o=>{
++    const outcome=fixture.observe?.(c,pay,o)??'unknown';
++    r.codes[o.code]=(r.codes[o.code]??0)+1;r.outcomes[outcome]=(r.outcomes[outcome]??0)+1;
++   }).catch(()=>{r.codes[0]=(r.codes[0]??0)+1;}).finally(()=>{active--;c.bgPending[name]=false;jobs.delete(j);});
++   jobs.add(j);
++  }
++ }
+  const period=Number(opts.period??350);
+  if(!Number.isFinite(period)||period<72||period>5000)throw Error('Invalid diagnostic request interval');
+  const joinWindow=Number(process.env.AURALIS_JOIN_WAVE_MS??period);
+@@ -96,13 +124,15 @@
+   return row;
+  }
+ const missReason={timer:0,perPlayer:0,pool:0};
+- for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);c.run=0;c.pending=false;c.stats={};}
++ for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*joinWindow+(lateWave&&i>=residentCount?waveStartMs:0);c.run=0;c.pending=false;c.stats={};
++  if(soak){c.bgPending={};c.bgNext=Object.fromEntries(box.map(k=>[k,begin+2000+i/n*bgRates[k]]));}
++ }
+  const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
+  const startMs=Date.now()+1000;
+  while(performance.now()<stop){
+   const at=performance.now();
+   for(let i=0;i<n;i++){
+-   const c=clients[i]; if(c.next>at)continue;
++   const c=clients[i]; if(soak)submitBackground(c,at); if(c.next>at||c.next>=stop)continue;
+    const due=c.next;c.next+=period;const round=periodAt(due);round.attempted++;
+    const waveRow=lateWave&&due>=begin+waveStartMs&&due<begin+waveEndMs?(i<residentCount?wave.resident:wave.newcomer):null;
+    if(waveRow)waveRow.attempted++;
+@@ -119,6 +149,7 @@
+    let j;
+    const issuedAt=trace?Date.now():0;
+    j=request(c,pay).then(o=>{
++    if(soak)addAge(o.turnAtMs);
+     round.responses++;if(o.ms>250)round.over250++;
+     if(waveRow)waveRow.replies.push(o.ms);
+     if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
+@@ -161,7 +192,7 @@
+  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
+  waitMetrics.disable();
+  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
+-   clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
++   ...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
+ }
+ async function run(){
+  const max=Math.max(...sizes);
+@@ -175,6 +206,7 @@
+   // fixture outside the measured interval instead of opening extra sessions.
+   if(i&&i%localLoginBatch===0){console.log(JSON.stringify({kind:'login-pacing',completed:i,total:max,waitMs:localLoginWindow}));await sleep(localLoginWindow);}
+   const c=fixture.player(i,opts); let okay=true;
++  if(soak){c.agent=new http.Agent({keepAlive:true,maxSockets:3,maxFreeSockets:3,timeout:6000});independent.add(c.agent);}
+   for(const p of fixture.initialize(c,i,opts)){
+    const r=await request(c,p);if(r.code>=400||r.code===0||fixture.checkInitialize?.(c,p,r)===false){
+      const key=p.tag+':'+r.code+':'+JSON.stringify(r.body??r.message??'').slice(0,120);loginErrors[key]=(loginErrors[key]??0)+1;okay=false;break;
+@@ -233,11 +265,12 @@
+    const bad=Object.entries(r.all.codes).filter(([k])=>+k<200||+k>=400).reduce((a,[k,v])=>a+v,0);
+    r.stopReason=bad/r.all.requests>.02?'more than 2% request errors':r.all.p95>450?'p95 above 450ms':r.skip/(r.skip+r.projectedPeak)>.03?'over 3% schedule slots missed':null;
+    console.log(JSON.stringify({kind:'stage',...r}));
++   if(soak)console.log(JSON.stringify({kind:'soak-checkpoint',...await fixture.checkpoint(clients.slice(0,n),mode,opts,request)}));
+    if(r.stopReason)stop=true;
+    await sleep(1100);
+   }
+   if(stop)break;
+  }
+- agent.destroy();
+-}
+-run().catch(e=>{console.error(e.stack);agent.destroy();process.exitCode=1;});
++ closeAgents();
++}
++run().catch(e=>{console.error(e.stack);closeAgents();process.exitCode=1;});
+--- a/fixture-tuple.cjs
++++ b/fixture-tuple.cjs
+@@ -1,7 +1,8 @@
+-const fs=require('node:fs');
++const fs=require('node:fs'),crypto=require('node:crypto');
+ const {join}=require('node:path');
+ const game=join(process.env.AURALIS_TEST_SOURCE,'game/js');
+ const {unpackFieldTuples}=require(join(game,'fieldTupleWire.js'));
++const {applyFieldProgress}=require(join(game,'systems/fieldProgress.js'));
+ const appearanceEnabled=process.env.S6_TEST_WIRE==='1',entityOn=false,createEntity=null;
+ const decode=appearanceEnabled&&require(join(game,'peerAppearanceWire.js')).decodePeerAppearance;
+ const peerMotionLab=process.env.AURALIS_PEER_MOTION_CLIENT_TEST==='1';
+@@ -45,10 +46,10 @@
+ };
+ exports.tick=(c,i,n,j,mode,opts)=>{
+  const t=Date.now(), period=Math.max(72,+opts.period);
+- if(j>2 && (j+3*i)%Math.max(3,Math.round(5000/period))===11 && !opts.noSave){
++ if(!opts.soak&&j>2 && (j+3*i)%Math.max(3,Math.round(5000/period))===11 && !opts.noSave){
+   return {route:'/api/slots/1',method:'PUT',tag:'save',body:{visit:c.visit,revision:c.rev,transaction:'diag-'+t+'-'+i,character:c.character}};
+  }
+- if(j>5 && (j+7*i)%Math.max(25,Math.round(18000/period))===17&&opts.chat!==false){
++ if(!opts.soak&&j>5 && (j+7*i)%Math.max(25,Math.round(18000/period))===17&&opts.chat!==false){
+   return {route:'/api/world/chat',tag:'chat',body:{slot:1,visit:c.visit,text:'Nearby test '+i,channel:'local'}};
+  }
+  const a=j*.21+i*.12,radius=22;
+@@ -57,8 +58,8 @@
+  let tag='presence';
+  if(c.target&&opts.movesOnly!==true){
+   const target=c.target,facing=Math.atan2(target.y-c.pos.y,target.x-c.pos.x);
+-  if(t-c.lastSkill>=6500 && i%4===0){
+-   c.lastSkill=t;payload.skill={id:'archer_0',seq:++c.skillSeq,targetId:target.id,facing};tag='skill';
++  if(t-c.lastSkill>=6500 && (opts.soak||i%4===0)){
++   c.lastSkill=t;payload.skill={id:opts.soak?c.skillId:'archer_0',seq:++c.skillSeq,targetId:target.id,facing};tag='skill';
+   } else if(t-c.lastSwing>=1400){
+    c.lastSwing=t;
+    const id=++c.swingID;
+@@ -68,6 +69,30 @@
+  }
+  return {route:'/api/world/presence',tag,body:payload};
+ };
++exports.background=(c,lane,at)=>{
++ if(lane==='chat')return {route:'/api/world/chat',tag:'chat',body:{slot:1,visit:c.visit,text:'Synthetic timing note',channel:'local'}};
++ if(lane==='save')return {route:'/api/slots/1',method:'PUT',tag:'save',body:{visit:c.visit,revision:c.rev,transaction:'soak-'+at+'-'+c.id,character:c.character}};
++ throw Error('Invalid background lane');
++};
++const signature=(h,rev)=>crypto.createHash('sha256').update(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev])).digest('hex');
++exports.checkpoint=async(clients,mode,opts,req)=>{
++ const rows=[];let saveReplays=0;
++ for(let off=0;off<clients.length;off+=12)await Promise.all(clients.slice(off,off+12).map(async c=>{
++  const pay=exports.background(c,'save','final-'+Date.now());
++  const first=await req(c,pay),duplicate=await req(c,pay);
++  if(first.code!==200||!first.body?.ok||duplicate.code!==200||JSON.stringify(first.body)!==JSON.stringify(duplicate.body))throw Error('Synthetic final save replay failed');
++  saveReplays++;
++  exports.observe(c,pay,first);
++  await req(c,{route:'/api/world/leave',tag:'post-soak-leave'});
++  const r=await req(c,{route:'/api/account',method:'GET',tag:'post-soak'});
++  const h=r.body?.slots?.[0],rev=r.body?.fieldVersions?.[0];
++  if(r.code!==200||h?.classId!==c.classId||!Number.isSafeInteger(rev)||rev<c.rev)throw Error('Synthetic final account check failed');
++  rows.push({username:c.username,hash:signature(h,rev)});
++ }));
++ const file=join(require('node:path').dirname(opts.accounts),'soak-checkpoint-local.json');
++ fs.writeFileSync(file,JSON.stringify(rows),{flag:'wx',mode:0o600});
++ return {accounts:rows.length,saveReplays};
++};
+ exports.observe=(c,p,r)=>{
+  let d=r.body;
+  if(entityOn&&p.tag!=='save'&&p.tag!=='chat'&&d?.self){
+@@ -76,6 +101,7 @@
+  }
+  if(p.tag==='save'){
+   if(Number.isSafeInteger(d?.revision))c.rev=d.revision;
++  if(c.skillId&&d?.ok){if(d.receipts?.length)applyFieldProgress(c.character,d.receipts);if(d.quests)c.character.quests=d.quests;}
+   return d?.ok?'saved':r.code;
+  }
+  if(p.tag==='chat')return d?.ok?'sent':r.code;
+@@ -122,13 +148,20 @@
+  const existed=c.counts??={n:0,near:0,mon:0,stable:0,combat:0,deaths:0}
+  existed.n++;existed.near+=fr.near;existed.mon+=fr.mon;existed.stable+=+fr.stableEq;
+  if(p.tag==='strike'){if(d.combat?.ok)existed.combat++;if(d.combat?.killed)existed.deaths++;return d.combat?.ok?'accepted':d.combat?.reason??'ignored';}
+- if(p.tag==='skill')return d.skill?.ok?'accepted':d.skill?.reason??'ignored';
++ if(p.tag==='skill'){
++  if(c.skillId){c.skillAttempts=(c.skillAttempts??0)+1;if(d.skill?.ok)c.skillAccepted=(c.skillAccepted??0)+1;}
++  return d.skill?.ok?'accepted':d.skill?.reason??'ignored';
++ }
+  return 'joined';
+ };
+ exports.snapshot=clients=>{
+  const a=clients.map(c=>c.counts).filter(Boolean);
+  const result=a.reduce((n,x)=>{Object.entries(x).forEach(([k,v])=>n[k]=(n[k]??0)+v);return n;},{});
+  if(peerMotionLab)for(const c of clients)for(const k of ['deltaFrames','deltaPlayers','negotiatorHttpBytes','legacyHttpBytes','legacyFrames','deliberateDrops','recovered'])result[k]=(result[k]??0)+c[k];
++ if(clients[0]?.skillId){result.classes={};for(const c of clients){
++  const k=result.classes[c.classId]??={players:0,attempted:0,accepted:0};
++  k.players++;k.attempted+=c.skillAttempts??0;k.accepted+=c.skillAccepted??0;
++ }}
+  for(const c of clients)c.counts=null;
+  return result;
+ };
+--- a/seed.mjs
++++ b/seed.mjs
+@@ -21,6 +21,10 @@
+ const {monsterKind}=await load('game/js/monsters/monsters.js');
+ const {fieldWalkable}=await load('server/fieldNavigation.mjs');
+ const {fieldPlayerSafe}=await load('server/fieldMonsterMotion.mjs');
++const mixed=process.env.AURALIS_SOAK_TEST==='1';
++const classes=['warrior','archer','mage','paladin','assassin','cannoneer'];
++const {getSkills}=mixed?await load('game/js/skills/skillData.js'):{};
++if(mixed&&n<6)throw Error('Use all six classes');
+ const m=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const regionIds=['forest','north','ancient','desert'], perArea={}, rows={};
+  for(const area of regionIds){
+@@ -51,12 +55,16 @@
+    const camp=mode==='clustered'?area.anchors[0]:area.anchors[Math.floor(i/4)%area.anchors.length];
+    const point=camp.good[i%camp.good.length];
+    const name=(mode==='clustered'?'DiC':'DiD')+i;
+-   const character=Save.normalize(createCharacter({name,classId:'archer',region,...point,level:56,stats:{endurance:75,agility:40,strength:24,intelligence:15,luck:20},learnedSkills:{archer_0:1},skillSlots:['archer_0',null,null,null]}));
++   const classId=mixed?classes[(i+Math.floor(i/6))%classes.length]:'archer';
++   const level=mixed?({forest:26,north:37,ancient:44,desert:56}[region]):56;
++   const skillId=mixed?getSkills(classId).find(s=>s.id===classId+'_0'&&s.level<=level)?.id:'archer_0';
++   assert.ok(skillId);
++   const character=Save.normalize(createCharacter({name,classId,region,...point,level,stats:{endurance:75,agility:40,strength:24,intelligence:15,luck:20},learnedSkills:{[skillId]:1},skillSlots:[skillId,null,null,null]}));
+    Object.assign(character,{region,...point});
+    const {token}=await accounts.register({username:name,password});
+    const user=accounts.authenticate(token);
+    accounts.acceptRules(user,{version:RULES_VERSION,accept:true});
+    const created=accounts.putSlot(user,1,character);assert.equal(created.name,name);
+-   rows[mode].push({username:name,point,anchor:{x:camp.x,y:camp.y},anchorId:camp.id,region});
++   rows[mode].push({username:name,point,anchor:{x:camp.x,y:camp.y},anchorId:camp.id,region,...(mixed?{classId,skillId}:{})});
+  }
+  writeFileSync(resolve(dir,'login-fixtures.json'),JSON.stringify({rows,password}),{mode:0o600,flag:'wx'});
+--- /dev/null
++++ b/verify-soak-storage.mjs
+@@ -0,0 +1,26 @@
++import assert from 'node:assert/strict';
++import {realpathSync,readFileSync} from 'node:fs';
++import {dirname,basename,resolve,join} from 'node:path';
++import {createHash} from 'node:crypto';
++import {pathToFileURL} from 'node:url';
++if(process.env.AURALIS_SOAK_TEST!=='1')throw Error('Isolated soak flag required');
++const [project,dir]=process.argv.slice(2),fixture=realpathSync(dir);
++assert.equal(dirname(fixture),'/tmp');
++assert.match(basename(fixture),/^auralis-http-load-[A-Za-z0-9]+$/);
++const marked=JSON.parse(readFileSync(join(fixture,'soak-checkpoint-local.json'),'utf8'));
++assert.ok(marked.length>=6&&marked.length<=100);
++const dataDir=join(fixture,'data');
++const {createAccounts}=await import(pathToFileURL(resolve(project,'server/accounts.mjs')));
++createAccounts({dataDir}); // restart storage module + run its normal startup recovery
++const sha=s=>createHash('sha256').update(s).digest('hex');
++const classes=new Set();
++for(const e of marked){
++ assert.match(e.username,/^Di[CD]\d{1,3}$/);
++ assert.match(e.hash,/^[a-f0-9]{64}$/);
++ const record=JSON.parse(readFileSync(join(dataDir,sha(e.username.toLowerCase())+'.json'),'utf8')),h=record.slots[0],rev=record.fieldVersions[0];
++ const digest=sha(JSON.stringify([h.classId,h.region,h.level,h.x,h.y,h.gold,h.xp,h.exp,h.experience,h.inventory,h.equipment,rev]));
++ assert.equal(digest,e.hash,'Offline read disagrees with last authoritative response');
++ classes.add(h.classId);
++}
++assert.equal(classes.size,6);
++console.log(JSON.stringify({kind:'soak-storage-reopened',accounts:marked.length,classes:classes.size,matched:marked.length}));

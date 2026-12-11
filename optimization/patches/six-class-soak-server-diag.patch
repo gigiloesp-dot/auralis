@@ -1,0 +1,70 @@
+--- a/server/fieldClock.mjs
++++ b/server/fieldClock.mjs
+@@ -1,10 +1,12 @@
++import {performance} from 'node:perf_hooks';
++import {fieldAreaSoak} from './fieldAreaSoak.mjs';
+ import {encounterKey} from './fieldInstances.mjs';
+ 
+ // One synchronous authority turn. No HTTP objects or queued client input
+ // are retained here. The underlying per-area throttle stays in SharedMonsters.
+ export function createFieldClock({visits,frame,eligible,prepare,tickSkills,tickMonsters,failed,onError,now=Date.now,interval=100,phases=1}){
+  if(!Number.isInteger(phases)||phases<1||phases>4)throw RangeError('Invalid simulation phase count');
+- const slice=interval/phases,lanes=new Map();
++ const slice=interval/phases,lanes=new Map(),diag=fieldAreaSoak();
+  let slot=0,nextLane=0,last=-Infinity,running=false;
+  function step(){
+   const time=now();if(running||time-last<slice-3)return;
+@@ -31,12 +33,14 @@
+     }catch(error){if(!failed(error))onError(error);}
+    }
+    for(const {content,players} of areas.values()){
++    const began=diag?performance.now():0;
+     try{
+      tickSkills(content,time,players);
+      tickMonsters(content,players,time);
++     diag?.mark(content.id,began,players.length);
+     }catch(error){if(!failed(error))onError(error);}
+    }
+   }finally{running=false;}
+  }
+- return {step,start(){const timer=setInterval(step,slice);timer.unref();return ()=>clearInterval(timer);}};
++ return {step,soakPublishedAt:diag?.publishedAt,start(){const timer=setInterval(step,slice);timer.unref();return ()=>clearInterval(timer);}};
+ }
+--- /dev/null
++++ b/server/fieldAreaSoak.mjs
+@@ -0,0 +1,24 @@
++import {performance} from 'node:perf_hooks';
++const allowed=new Set(['forest','north','ancient','desert']);
++export function fieldAreaSoak(){
++ if(process.env.AURALIS_SOAK_AREA_TEST!=='1'||process.env.HOST!=='127.0.0.1'||process.env.PORT!=='0'||!/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(process.env.AURALIS_DATA_DIR??''))return null;
++ const last=new Map(),published=new Map();
++ let windows={};
++ setInterval(()=>{
++  console.log('SOAK_AREA '+JSON.stringify({at:Date.now(),areas:windows}));
++  windows={};
++ },1000).unref();
++ return {
++  publishedAt:id=>allowed.has(id)?published.get(id):undefined,
++  mark(id,began,players){
++   const key=allowed.has(id)?id:'private',at=performance.now(),previous=last.get(key);
++   const v=windows[key]??={turns:0,turnMaxMs:0,turnSumMs:0,gapMaxMs:0,gapsOver150:0,playersMax:0,reactivations:0};
++   const gap=previous===undefined?0:began-previous;
++   v.turns++;v.turnMaxMs=Math.max(v.turnMaxMs,at-began);v.turnSumMs+=at-began;v.playersMax=Math.max(v.playersMax,players);
++   if(gap>1000)v.reactivations++; // May be inactivity; report separately, never erase evidence.
++   v.gapMaxMs=Math.max(v.gapMaxMs,gap);if(gap>150)v.gapsOver150++;
++   last.set(key,began);
++   if(allowed.has(id))published.set(id,Date.now());
++  }
++ };
++}
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -823,6 +823,8 @@
+     const fieldSnapshot=field&&pose?(autonomous?field.autonomousView(effective,viewPose,a,slot,fieldTuples):field.snapshot(field.prepareSnapshot(effective,viewPose,a,slot),fieldTuples)):null;
+     const fieldState=field&&pose?(frame.fieldView?.(pose)??accounts.fieldState(a,slot,pose)):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
++    const soakTurn=pose&&fieldClock?.soakPublishedAt?.(pose.area);
++    if(soakTurn!==undefined&&soakTurn!==null)res.setHeader('X-Auralis-Lab-Soak-Turn-Ms',soakTurn);
+     return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),...(fieldTuples?{fieldTupleVersion:1}:{}),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
+    }
+    throw fail(404,'Не найдено');
