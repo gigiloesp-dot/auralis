@@ -1,0 +1,70 @@
+--- a/game/js/world/ChunkWorld.js
++++ b/game/js/world/ChunkWorld.js
+@@ -14,7 +14,7 @@
+ import {propCoversHero} from './propVisibility.js';
+ import {snowRockDrawDepth} from './snowRockFootprints.js';
+ import {blocksPoint} from '../combat/geometry.js';
+-import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurfaceArt.js';
++import {terrainAtlasAvailable,composeTerrainChunk,prepareTerrainChunkCanvas,paintTerrainChunkDetails,finishTerrainChunkCanvas} from './render/TerrainSurfaceArt.js';
+ import {paintRoadSurface} from './render/RoadSurface.js';
+ import {paintRegionalWater} from './regionalBridges.js';
+ import {ensureWorldMaterialProps,worldMaterialFrame} from './render/WorldMaterialProps.js';
+@@ -223,13 +223,24 @@
+    }
+    paintRelief(g,c,data);
+    if(textured){
++    let terrain=null;
++    if(incremental){
++     // The job owns this output canvas. Scratch rasters and decals never
++     // survive a yield, so a near chunk may safely bake synchronously.
++     yield;
++     terrain=prepareTerrainChunkCanvas(s,c,data);
++     yield;
++     paintTerrainChunkDetails(s,c,data,terrain,approved?roads:[]);
++     yield;
++    }
+     const overlay=this.decalScratch??=document.createElement('canvas');
+     // Compose from the original pixels directly. Phaser supports an
+     // unregistered canvas target; a throwaway GPU texture is not needed.
+     if(overlay.width!==data.width||overlay.height!==data.height){overlay.width=data.width;overlay.height=data.height;}
+     else overlay.getContext('2d',{willReadFrequently:true}).clearRect(0,0,overlay.width,overlay.height);
+     bakeTexture(g,overlay,data.width,data.height);
+-    composeTerrainChunk(s,c,data,sourceKey,overlay,approved?roads:[]);
++    if(terrain)finishTerrainChunkCanvas(s,sourceKey,terrain,overlay);
++    else composeTerrainChunk(s,c,data,sourceKey,overlay,approved?roads:[]);
+    }else bakeTexture(g,sourceKey,data.width,data.height);
+   }
+   g=null;
+--- a/game/js/world/render/TerrainSurfaceArt.js
++++ b/game/js/world/render/TerrainSurfaceArt.js
+@@ -197,15 +197,25 @@
+  }
+  ctx.putImageData(buf,0,0,0,0,w,h);return scratch;
+ }
+-export function composeTerrainChunk(scene,c,chunk,key,decalsCanvas,roads){
++export function prepareTerrainChunkCanvas(scene,c,chunk){
+  const {key:artKey}=GROUND_ATLASES[c.id],image=scene.textures.get(artKey).getSourceImage();
+  const atlas=tileData(image),raster=materialRaster(scene,c,chunk,atlas);
+  const canvas=document.createElement('canvas');canvas.width=chunk.width;canvas.height=chunk.height;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(raster,0,0,chunk.width,chunk.height);
+- paintTerrainDetail(ctx,c,chunk,terrainMaterialSample);
+- paintApprovedRoads(ctx,scene,c,chunk,roads);
+- ctx.drawImage(decalsCanvas,0,0);
++ return {canvas,ctx};
++}
++export function paintTerrainChunkDetails(scene,c,chunk,terrain,roads){
++ paintTerrainDetail(terrain.ctx,c,chunk,terrainMaterialSample);
++ paintApprovedRoads(terrain.ctx,scene,c,chunk,roads);
++}
++export function finishTerrainChunkCanvas(scene,key,terrain,decalsCanvas){
++ terrain.ctx.drawImage(decalsCanvas,0,0);
+  // Register once after all pixels are ready; no blank upload or refresh.
+- registerStaticCanvas(scene.textures,key,canvas);
++ registerStaticCanvas(scene.textures,key,terrain.canvas);
++}
++export function composeTerrainChunk(scene,c,chunk,key,decalsCanvas,roads){
++ const terrain=prepareTerrainChunkCanvas(scene,c,chunk);
++ paintTerrainChunkDetails(scene,c,chunk,terrain,roads);
++ finishTerrainChunkCanvas(scene,key,terrain,decalsCanvas);
+ }
