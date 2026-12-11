@@ -1,0 +1,751 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -700,6 +700,26 @@
+    if(pending.some(e=>e.id===reward.id))return false;
+    r.fieldRewards[slot]=[...pending.filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2),reward];write(r);return true;
+   },
++  commitChannelDungeonRewards(rows){
++   if(!Array.isArray(rows)||!rows.length||rows.length>4)throw Error('Invalid dungeon recipients');
++   const entries=rows.map(({account,slot,reward})=>({record:resolve(account),index:index(slot),reward}));
++   if(new Set(entries.map(e=>e.record.canonical)).size!==entries.length)throw Error('Duplicate dungeon recipient');
++   const id=entries[0].reward?.id;
++   if(typeof id!=='string'||entries.some(({record,index,reward})=>!record.slots[index]||reward.id!==id))
++    throw Error('Invalid dungeon receipt');
++   const done=entries.map(({record,index})=>(record.fieldRewards?.[index]??[]).some(e=>e.id===id));
++   if(done.every(Boolean))return false;
++   if(done.some(Boolean))throw Error('Partial dungeon receipt; refusing a second payout');
++   for(const {record,index,reward} of entries){
++    record.fieldRewards??=[[],[],[]];
++    record.fieldRewards[index]=[...(record.fieldRewards[index]??[]).filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2),reward];
++   }
++   if(entries.length===1){const r=entries[0].record;atomicWrite(file(r.canonical),r,true);return true;}
++   // Reuse LAN57's existing format for journaled dungeon account batches.
++   const journal={version:8,records:entries.map(e=>e.record)};
++   atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
++   flushTrade();return true;
++  },
+   recentFieldDamage(account,i,t=Date.now()){
+    const r=resolve(account),slot=index(i),reset=r.fieldRespawnedAt?.[slot]??0;
+  return (r.fieldRewards?.[slot]??[]).some(e=>e.at>reset&&t-e.at<4000&&(e.damage>0||e.deltaHp<0));
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -26,7 +26,7 @@
+   const {token}=await acc.login(login),a=acc.authenticate(token);
+   acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
+   const point=Array.isArray(location)?location[ids.indexOf(name)]:location;
+-  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:56,gold:100,inventory:point.inventory??[],stats:{strength:500},region:point.region??'forest',x:point.x,y:point.y})});
++  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:500},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  t.after(async()=>{if(server.exitCode===null&&server.signalCode===null){server.kill();await once(server,'exit');}await rm(data,{recursive:true,force:true});});
+@@ -45,7 +45,7 @@
+   arrive(point){location=point;visit='906-'+(++seq).toString(36);},unassign(){binding=null;},
+   async prepare(channel){return api('channels/prepare',{slot:1,channel,visit});},
+   async choose(channel,ticket){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit,ticket});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
+-  async presence(strike,epoch){return api('world/presence',{slot:1,seq:++seq,visit,area:location.region??'forest',x:location.x,y:location.y,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
++  async presence(strike,epoch,point=location){return api('world/presence',{slot:1,seq:++seq,visit,area:location.region??'forest',x:point.x,y:point.y,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
+  };
+ }
+ const hp=r=>{const m=r.field.find(v=>(v.id??v[0])===target);assert.ok(m);return {hp:m.hp??m[3],life:m.life??m[5]};};
+@@ -127,7 +127,7 @@
+  await compact.getByRole('button',{name:'Сменить CH-2'}).click();
+  await compact.getByText(/Смена через 10 сек/).waitFor();
+  await compact.getByRole('button',{name:'Отмена',exact:true}).click();
+- await compact.getByRole('button',{name:'Сменить CH-2'}).waitFor();
++ await p.waitForFunction(()=>{const b=document.querySelector('.channel-picker-compact [aria-label="Сменить CH-2"]');return Boolean(b&&!b.disabled);});
+  assert.equal(await compact.getByRole('button',{name:'Сменить CH-2'}).isEnabled(),true);
+  const started=Date.now();
+  await compact.getByRole('button',{name:'Сменить CH-2'}).click();
+@@ -333,3 +333,151 @@
+  const after=await a.presence();assert.ok(after.self);assert.equal(after.channelId,'CH-1');
+  assert.equal((await a.api('account')).fieldVersions[0],1);
+ });
++
++const entrance={region:'forest',x:955,y:2445};
++const niche='dungeon1-room-0-mob-0';
++const dungeonRequest=(a,revision,transaction,command)=>a.api('world/travel',{slot:1,visit:a.visit,revision,transaction,command});
++const enter=(a,revision=0,id='enter-cave',partyEntry='solo')=>dungeonRequest(a,revision,id,{type:'enter_dungeon',id:'dungeon1',difficulty:'easy',partyEntry});
++const out=(a,revision=1,id='exit-cave')=>dungeonRequest(a,revision,id,{type:'leave_dungeon'});
++const roomMob=r=>r.field?.find(m=>(m.id??m[0])===niche);
++test('native private dungeon entry, channel fence and exit preserve one personal visit per actor', {timeout:30000},async t=>{
++ const url=await boot(t,3,entrance);
++ const users=await Promise.all(ids.slice(0,3).map(n=>authenticate(url,n,entrance)));
++ const entered=[];
++ for(const [i,a] of users.entries()){
++  assert.ok((await a.choose(i===2?'CH-2':'CH-1')).ok);
++  assert.ok((await a.presence()).self);
++  const arrival=await enter(a);
++  assert.ok(arrival.ok,JSON.stringify(arrival));
++  assert.equal(arrival.revision,1);
++  assert.match(arrival.destination.region,/^dungeon:/);
++  assert.equal((await enter(a)).revision,1);
++  a.arrive(arrival.destination);
++  const indoors=await a.presence();assert.ok(indoors.self,JSON.stringify(indoors));
++  assert.equal(indoors.area,null);
++  assert.ok(roomMob(indoors));
++  assert.equal((await a.prepare('CH-3')).reason,'instance');
++  entered.push(arrival);
++ }
++ assert.equal(new Set(entered.map(e=>e.character.dungeonSession.visitId)).size,3);
++ for(const a of users){
++  const scene=await a.presence();assert.equal(scene.players.length,0);
++  const gone=await out(a);
++  assert.ok(gone.ok,JSON.stringify(gone));assert.equal(gone.revision,2);
++  assert.equal(gone.character.dungeonSession,null);
++  a.arrive(gone.destination);assert.ok((await a.presence()).self);
++ }
++});
++test('native party entrance moves same-channel members together and excludes a remote-channel member', {timeout:30000},async t=>{
++ const url=await boot(t,3,entrance);
++ const [a,b,c]=await Promise.all(ids.slice(0,3).map(n=>authenticate(url,n,entrance)));
++ for(const [i,user] of [a,b,c].entries()){
++  assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);assert.ok((await user.presence()).self);
++ }
++ const native=(who,action,rest={})=>who.api('world/party',{slot:1,visit:who.visit,action,...rest});
++ for(const other of [b,c]){
++  const target=(await other.presence()).self;
++  const invitation=await native(a,'partyInvite',{target});
++  assert.ok(invitation.ok,JSON.stringify(invitation));
++  const accepted=(await other.presence()).party.request;
++  assert.ok((await native(other,'partyAccept',{id:accepted.id})).ok);
++ }
++ assert.equal((await enter(b,0,'not-leader','party')).reason,'partyLeader');
++ const arrival=await enter(a,0,'party-cave-1','party');
++ assert.ok(arrival.ok,JSON.stringify(arrival));
++ assert.equal(arrival.character.dungeonSession.partySize,2);
++ const invite=(await b.presence()).partyDungeonArrival;
++ assert.ok(invite,JSON.stringify(await b.api('account')));
++ assert.equal(invite.character.dungeonSession.partyRoom,arrival.character.dungeonSession.partyRoom);
++ assert.equal((await c.api('account')).slots[0].region,'forest');
++ a.arrive(arrival.destination);b.arrive(invite.destination);
++ const sa=await a.presence(),sb=await b.presence();
++ assert.ok(sa.self&&sb.self,JSON.stringify([sa,sb]));
++ assert.equal(sb.players[0]?.id,sa.self);
++ assert.equal((await a.presence()).players[0]?.id,sb.self);
++ const sg=await out(b);assert.ok(sg.ok,JSON.stringify(sg));
++ assert.ok((await a.presence()).self);
++ assert.equal((await a.presence()).players.length,0);
++});
++
++test('native private room kill saves progress and grants one atomic reward batch to the present party', {timeout:40000},async t=>{
++ const seed={...entrance,level:12};
++ const url=await boot(t,3,seed);
++ const [a,b,c,d]=await Promise.all(ids.map(n=>authenticate(url,n,seed)));
++ for(const [i,user] of [a,b,c,d].entries()){
++  assert.ok((await user.choose(i===2?'CH-2':'CH-1')).ok);assert.ok((await user.presence()).self);
++ }
++ const invite=await a.api('world/party',{slot:1,visit:a.visit,action:'partyInvite',target:(await b.presence()).self});assert.ok(invite.ok);
++ const request=(await b.presence()).party.request;
++ assert.ok((await b.api('world/party',{slot:1,visit:b.visit,action:'partyAccept',id:request.id})).ok);
++ const entry=await enter(a,0,'party-fight-enter','party');
++ assert.ok(entry.ok,JSON.stringify(entry));
++ const guest=(await b.presence()).partyDungeonArrival;assert.ok(guest);
++ const other=await enter(c,0,'other-room-enter','solo');assert.ok(other.ok,JSON.stringify(other));
++ const same=await enter(d,0,'same-channel-other-room','solo');assert.ok(same.ok,JSON.stringify(same));
++ a.arrive(entry.destination);b.arrive(guest.destination);c.arrive(other.destination);d.arrive(same.destination);
++ const fresh=await c.presence(),independent=roomMob(fresh),sameChannel=roomMob(await d.presence());
++ assert.ok(independent?.hp>0&&sameChannel?.hp>0);
++ let seen;
++ for(const point of [
++  ...[225,280,335,390,445,500,555,610,665,700].map(x=>({x,y:300})),
++  ...[355,410,465,510,550].map(y=>({x:700,y})),
++ ]){
++  await delay(155);
++  seen=await Promise.all([a.presence(null,undefined,point),b.presence(null,undefined,point)]);
++  assert.ok(seen[0].self&&seen[1].self);
++ }
++ let mob=roomMob(seen[0]),point=seen[0].position;
++ assert.ok(mob&&mob.hp>0);
++ // Track the actual authoritative target rather than assume an idle spawn.
++ for(let i=0;i<8&&Math.hypot(mob.x-point.x,mob.y-point.y)>78;i++){
++  await delay(150);seen=await Promise.all([a.presence(null,undefined,mob),b.presence(null,undefined,mob)]);
++  mob=roomMob(seen[0]);point=seen[0].position;
++ }
++ assert.ok(mob&&Math.hypot(mob.x-point.x,mob.y-point.y)<=95,JSON.stringify({mob,point}));
++ const strike={target:niche,life:mob.life,id:1,facing:0};
++ let hit=await a.presence(strike,undefined,point);
++ assert.ok(hit.combat?.ok,JSON.stringify({combat:hit.combat,position:hit.position,mob}));
++ for(let i=0;i<14&&roomMob(hit)?.hp>0;i++){await delay(60);hit=await a.presence(null,undefined,point);}
++ assert.equal(roomMob(hit).hp,0,JSON.stringify(hit.combat));
++ const ally=await b.presence(null,undefined,point);
++ assert.equal(roomMob(ally).hp,0);
++ assert.equal(roomMob(await c.presence()).hp,independent.hp);
++ assert.equal(roomMob(await d.presence()).hp,sameChannel.hp);
++ const saves=[];
++ for(const user of [a,b]){
++  const before=await user.api('account');
++  const body={character:before.slots[0],visit:user.visit,revision:before.fieldVersions[0],transaction:'party-progress-save'};
++  const save=()=>user.api('slots/1',body,undefined,'PUT');
++  const result=await save();assert.ok(result.ok,JSON.stringify(result));
++  assert.equal(result.receipts.filter(r=>r.monster===niche).length,1);
++  assert.equal((await save()).revision,result.revision);
++  saves.push((await user.api('account')).slots[0]);
++ }
++ assert.ok(saves[0].dungeonSession.killedMinions.includes(niche));
++ assert.ok(saves[1].dungeonSession.killedMinions.includes(niche));
++ assert.ok(saves[0].gold>100);
++ assert.equal(saves[1].gold,100);
++ assert.equal((await c.api('account')).slots[0].dungeonSession.killedMinions.includes(niche),false);
++});
++
++test('lost group room confirmation keeps both actors fenced until the same admission is replayed', {timeout:30000},async t=>{
++ const url=await boot(t,3,entrance,{dropMapConfirmation:true});
++ const [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,entrance)));
++ for(const user of [a,b]){
++  assert.ok((await user.choose('CH-1')).ok);assert.ok((await user.presence()).self);
++ }
++ const invite=await a.api('world/party',{slot:1,visit:a.visit,action:'partyInvite',target:(await b.presence()).self});assert.ok(invite.ok);
++ const request=(await b.presence()).party.request;
++ assert.ok((await b.api('world/party',{slot:1,visit:b.visit,action:'partyAccept',id:request.id})).ok);
++ const attempt=()=>enter(a,0,'party-room-ambiguous','party');
++ assert.equal((await attempt()).status,503);
++ const pending=await b.presence();assert.equal(pending.status,503);assert.equal(pending.partyDungeonArrival,undefined);
++ const committed=await b.api('account');assert.equal(committed.fieldVersions[0],1);
++ const result=await attempt();assert.ok(result.ok,JSON.stringify(result));assert.equal(result.revision,1);
++ const peer=(await b.presence()).partyDungeonArrival;assert.ok(peer);
++ assert.equal(peer.character.dungeonSession.partyRoom,committed.slots[0].dungeonSession.partyRoom);
++ assert.equal(peer.revision,1);
++ a.arrive(result.destination);b.arrive(peer.destination);
++ assert.ok((await a.presence()).self);assert.equal((await b.presence()).players.length,1);
++});
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -47,7 +47,7 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{}}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,phase=async()=>{},commitDungeonKill}){
+  if(process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map();
+@@ -60,7 +60,18 @@
+   return handle?{handle,key:identityOf(handle)}:null;
+  }
+  function queue(handle,slot,receipts){
+-  for(const receipt of receipts??[])accounts.queueFieldReward(handle,slot,receipt);
++  for(const receipt of receipts??[]){
++   if(!receipt.nativeDungeonKill){accounts.queueFieldReward(handle,slot,receipt);continue;}
++   const owner=assignments.get(identityOf(handle));
++   if(!owner||owner.slot!==slot||typeof commitDungeonKill!=='function')throw Error('Missing dungeon reward owner');
++   const unique=new Set(),peers=[];
++   for(const p of receipt.peers??[]){
++    const other=assignments.get(p.key),auth=context(sessions.get(p.key));
++    if(!other||other.channel!==owner.channel||other.token!==p.epoch||other.slot!==p.slot||!auth||unique.has(p.key))continue;
++    unique.add(p.key);peers.push({account:auth.handle,slot:p.slot,key:auth.handle.username+'\0'+p.slot,level:p.level});
++   }
++   commitDungeonKill(handle,slot,receipt,owner.channel,peers);
++  }
+  }
+  function materialize(handle,slot,pose){
+   const hero=accounts.slots(handle)[slot-1],revision=accounts.fieldVersions(handle)[slot-1];
+@@ -99,7 +110,7 @@
+    const owner=assignments.get(c.key);
+    if(!owner||owner.token!==epoch)return fail('staleBinding');
+    if(!gate.activate(owner))return fail('staleBinding');
+-   if(suspended.has(c.key)||mapVisits.get(c.key)?.pending)return fail('busy');
++   if(suspended.has(c.key)||(mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup))return fail('busy');
+    return gate.commit(owner,async()=>{
+     const w=workers.get(owner.channel);
+     let response;
+@@ -147,7 +158,7 @@
+    const owner=assignments.get(c.key);
+    if(!owner||owner.token!==epoch)return fail('staleBinding');
+    if(!gate.activate(owner))return fail('staleBinding');
+-   if(suspended.has(c.key)||mapVisits.get(c.key)?.pending)return fail('busy');
++   if(suspended.has(c.key)||(mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup))return fail('busy');
+    if(owner.channel===to)return {ok:true,owner:publicOwner(owner)};
+    const from=workers.get(owner.channel),dest=workers.get(to);
+    if(!from?.alive||!dest?.alive)return fail('unavailable');
+@@ -229,13 +240,16 @@
+  const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
+  async function finishMap(operation,owner,w,record){
+   if(!record.pending)return record.result;
+-  const reset=await w.rpc('resetMap',{...route(owner),operation,hero:record.result.character}).catch(()=>null);
++  const wireOperation=owner.token+':'+operation;
++  const reset=await (record.group?.length?w.rpc('resetTeam',{operation:wireOperation,members:[{...route(owner),hero:record.result.character},...record.group]}):
++   w.rpc('resetMap',{...route(owner),operation:wireOperation,hero:record.result.character})).catch(()=>null);
+   if(!reset?.ok)return fail('unavailable');
+   try{await phase('map-reset',{world:w});}catch{return fail('unavailable');}
+   record.pending=false;
++  for(const guest of record.group??[])if(mapVisits.get(guest.key)?.pendingGroup===record)mapVisits.delete(guest.key);
+   return record.result;
+  }
+- async function mapTravel(session,epoch,request,{preview,commit}){
++ async function mapTravel(session,epoch,request,{preview,commit,guests=[]}){
+   const c=context(session);if(!c)return fail('session');
+   return exclusive(c.key,async()=>{
+    const owner=assignments.get(c.key);
+@@ -245,26 +259,50 @@
+    const requestKey=JSON.stringify([request.slot,request.visit,request.revision,request.command]);
+    if(previous?.epoch===epoch&&previous.operation===request.transaction)
+     return previous.requestKey===requestKey?finishMap(request.transaction,owner,w,previous):fail('invalid');
+-   if(previous?.pending)return fail('busy');
+-   let frozen,record;
++   if(previous?.pending||previous?.pendingGroup)return fail('busy');
++   let frozen,record;const joined=[],locked=[];
+    try{
++    for(const peer of guests){
++     const key=identityOf(peer.account),claim=assignments.get(key);
++     if(!key||key===c.key||inflight.has(key))return fail('busy');
++     if(!claim||claim.channel!==owner.channel||claim.slot!==peer.slot||!gate.activate(claim))return fail('staleBinding');
++     if(suspended.has(key)||mapVisits.get(key)?.pending||mapVisits.get(key)?.pendingGroup)return fail('busy');
++     inflight.add(key);locked.push(key);
++     const state=await w.rpc('freeze',{...route(claim),visit:peer.visit});
++     if(!state.ok)return state;
++     joined.push({key,claim,peer,state});
++     queue(peer.account,peer.slot,state.receipts);
++     const confirmed=await w.rpc('ack',{...route(claim),ids:state.receipts.map(r=>r.id)});
++     if(!confirmed.ok)return fail('unavailable');
++    }
+     frozen=await w.rpc('freeze',{...route(owner),visit:request.visit,allowCombat:true});
+     if(!frozen.ok)return frozen;
+     if(!frozen.pose)return fail('invalid');
+     queue(c.handle,owner.slot,frozen.receipts);
+     const plan=preview(frozen.pose,frozen.inCombat);
+     if(!plan.ok)return plan;
+-    const reserve=await w.rpc('reserveArrival',{...route(owner),point:plan.destination});
+-    if(!reserve.ok)return reserve;
++    if(plan.requireReserve!==false){
++     const reserve=await w.rpc('reserveArrival',{...route(owner),point:plan.destination});
++     if(!reserve.ok)return reserve;
++    }
+     const ack=await w.rpc('ack',{...route(owner),ids:frozen.receipts.map(r=>r.id)});
+     if(!ack.ok)return fail('unavailable');
+-    const result=commit(frozen.pose,frozen.inCombat,plan.destination);
++    const result=commit(frozen.pose,frozen.inCombat,plan.destination,joined.map(g=>g.peer));
+     if(!result.ok)return result;
+-    record={epoch,operation:request.transaction,requestKey,result,pending:true};
++    const moved=new Set((result.partyGuests??[]).map(g=>identityOf(g.account)));
++    record={epoch,operation:request.transaction,requestKey,result,pending:true,group:[]};
+     mapVisits.set(c.key,record);
+-    return finishMap(request.transaction,owner,w,record);
++    for(const g of joined)if(moved.has(g.key)){
++     record.group.push({...route(g.claim),hero:accounts.slots(g.peer.account)[g.peer.slot-1]});
++     mapVisits.set(g.key,{pendingGroup:record});
++    }
++    return await finishMap(request.transaction,owner,w,record);
+    }catch(e){if(e.status)throw e;return fail('unavailable');}
+-   finally{if(frozen?.ok&&!record)await w.rpc('thaw',route(owner)).catch(()=>{});}
++   finally{
++    if(frozen?.ok&&!record)await w.rpc('thaw',route(owner)).catch(()=>{});
++    for(const g of joined)if(!record?.group.some(m=>m.key===g.key))await w.rpc('thaw',route(g.claim)).catch(()=>{});
++    for(const key of locked)inflight.delete(key);
++   }
+   });
+  }
+  async function suspend(session,epoch,visit){
+@@ -272,7 +310,7 @@
+   return exclusive(c.key,async()=>{
+    const owner=assignments.get(c.key);
+    if(!owner||owner.token!==epoch||!gate.activate(owner))return fail('staleBinding');
+-   if(mapVisits.get(c.key)?.pending)return fail('busy');
++   if((mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup))return fail('busy');
+    const previous=suspended.get(c.key);
+    if(previous?.epoch===epoch)return {ok:true,pose:previous.pose};
+    const w=workers.get(owner.channel);
+@@ -294,7 +332,7 @@
+    const owner=assignments.get(c.key);
+    if(!owner||owner.token!==epoch)return fail('staleBinding');
+    const w=workers.get(owner.channel);
+-   if(mapVisits.get(c.key)?.pending)return fail('busy');
++   if((mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup))return fail('busy');
+    try{
+     const frozen=await w.rpc('freeze',route(owner));
+     if(!frozen.ok)return frozen;
+@@ -310,6 +348,7 @@
+  }
+  return {
+   join,presence,transfer,recover,leave,suspend,mapTravel,
++  settling:handle=>{const rec=mapVisits.get(identityOf(handle));return !!(rec?.pending||rec?.pendingGroup);},
+   stats:async()=>Promise.all(gate.status().channels.map(async ch=>({id:ch.id,worker:await workers.get(ch.id)?.rpc('stat',{}).catch(()=>null)??null}))),
+   stop:ch=>workers.get(ch)?.stop(),
+   close:()=>{closed=true;clearInterval(timer);return Promise.all([...workers.values()].map(w=>w.stop()));},
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -3,17 +3,17 @@
+ if(process.env.AURALIS_HANDOFF_LAB!=='1'||!process.send) throw Error('This child requires isolated lab IPC');
+ const root=pathToFileURL(resolve(process.argv[2])+'/');
+ const load=f=>import(new URL(f,root));
+-const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS}]=await Promise.all([
+- load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),
++const [{createFieldCombat},{createPresence},{createFieldClock},{makeFieldReward},{applyFieldProgress},{monsterKillXp},{REGIONS},{fieldPlayerArea}]=await Promise.all([
++ load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),
+ ]);
+ const actors=new Map(), byIdentity=new Map(), arrivals=new Map();
+ const world=createPresence({authority:true});
+ const entries=[];
+-function append(actor,r){
++function append(actor,r,{predict=true}={}){
+  if(!actor||!actor.active)return;
+  if(entries.length>=512)throw Error('World receipt backlog');
+  // Pause time and actor state are derived from the same authoritative receipts.
+- applyFieldProgress(actor.hero,[r]);
++ if(predict)applyFieldProgress(actor.hero,[r]);
+  entries.push({actor:actor.key,epoch:actor.epoch,receipt:r});
+ }
+ const field=createFieldCombat({
+@@ -21,6 +21,19 @@
+  events:{
+   receipt(p,r){const a=byIdentity.get(p.account);if(a&&(r.damage>0||r.deltaHp<0))a.lastDamage=Date.now();append(a,r);},
+   kill(p,kill,hero){
++   const actor=byIdentity.get(p.account);
++   if(kill.area.dungeon&&kill.area.instanceVisit&&actor){
++    const peers=kill.area.partyRoom?world.simulationVisits().flatMap(v=>{
++     const member=byIdentity.get(v.account);
++     if(!member?.active||member.hero.dungeonSession?.partyRoom!==kill.area.partyRoom||v.area!==kill.area.id||v.hp<=0||
++       Math.hypot(v.x-kill.x,v.y-kill.y)>450)return [];
++     return [{...identity(member),level:member.hero.level}];
++    }):[];
++    append(actor,{id:kill.receipt,at:kill.at,nativeDungeonKill:true,
++     kill:{id:kill.id,at:kill.at,x:kill.x,y:kill.y,life:kill.life,receipt:kill.receipt,kind:kill.kind,post:kill.post},
++     area:kill.area.id,visit:kill.area.instanceVisit,room:kill.area.partyRoom??null,peers},{predict:false});
++    return;
++   }
+    const r=makeFieldReward({id:kill.receipt,at:kill.at,kill,area:kill.area,hero});
+    append(byIdentity.get(p.account),{...r,xp:monsterKillXp(r.xp,r.pkMonsterLevel,hero.level,0)});
+   },
+@@ -42,6 +55,7 @@
+ clock.start();
+ 
+ const fail=reason=>({ok:false,reason});
++const normalRoom=h=>{const area=h?.dungeonSession&&fieldPlayerArea(h);return area?.dungeon&&!area.arena&&!area.siege&&!area.farmCatacomb&&area.id===h.region;};
+ const near=(p,q,r)=>p.region===q.region&&Math.hypot(p.x-q.x,p.y-q.y)<r;
+ const releaseArrival=key=>{arrivals.delete(key);};
+ function reserveArrival(a,point){
+@@ -53,8 +67,25 @@
+ }
+ const receiptList=a=>entries.filter(r=>r.actor===a.key&&r.epoch===a.epoch).map(r=>r.receipt);
+ const identity=a=>({key:a.key,epoch:a.epoch,slot:a.slot});
++function canReset(a,next,operation){
++ return a&&a.epoch===next.epoch&&a.slot===next.slot&&(a.mapOperation===operation||
++  !a.active&&!receiptList(a).length&&(Object.hasOwn(REGIONS,next.hero?.region)||normalRoom(next.hero)));
++}
++function applyMap(a,next,operation){
++ if(a.mapOperation===operation)return;
++ const old=a.visit;
++ if(old){a.staleVisits.add(old);if(a.staleVisits.size>16)a.staleVisits.delete(a.staleVisits.values().next().value);}
++ world.leave(a.account);field.leave(a.account);
++ a.hero=next.hero;a.visit=null;a.mapOperation=operation;a.active=true;a.lastDamage=-Infinity;
++}
+ function route(m){
+  switch(m.type){
++  case 'resetTeam':{
++   if(!Array.isArray(m.members)||!m.members.length||m.members.length>4||new Set(m.members.map(p=>p.key)).size!==m.members.length)return fail('invalid');
++   if(!m.members.every(next=>canReset(actors.get(next.key),next,m.operation)))return fail('unsettled');
++   for(const next of m.members)applyMap(actors.get(next.key),next,m.operation);
++   return {ok:true};
++  }
+   case 'activate':{
+    const previous=actors.get(m.key);
+    if(previous)return previous.epoch===m.epoch&&previous.slot===m.slot?{ok:true,replayed:true}:fail('alreadyBound');
+@@ -95,12 +126,8 @@
+   return reserveArrival(a,m.point);
+  }
+  if(m.type==='resetMap'){
+-  if(a.mapOperation===m.operation)return {ok:true,replayed:true};
+-  if(a.active||receiptList(a).length||!Object.hasOwn(REGIONS,m.hero?.region))return fail('unsettled');
+-  const old=a.visit;
+-  if(old){a.staleVisits.add(old);if(a.staleVisits.size>16)a.staleVisits.delete(a.staleVisits.values().next().value);}
+-  world.leave(a.account);field.leave(a.account);
+-  a.hero=m.hero;a.visit=null;a.mapOperation=m.operation;a.active=true;a.lastDamage=-Infinity;
++  if(!canReset(a,m,m.operation))return fail('unsettled');
++  applyMap(a,m,m.operation);
+   return {ok:true};
+  }
+  if(m.type==='thaw'){releaseArrival(a.key);a.active=true;return {ok:true};}
+@@ -114,12 +141,12 @@
+  if(state?.hero){
+   const known=new Set(state.receipts??[]);
+   const incoming=state.hero;
+-  applyFieldProgress(incoming,receiptList(a).filter(r=>!known.has(r.id)));
++  applyFieldProgress(incoming,receiptList(a).filter(r=>!r.nativeDungeonKill&&!known.has(r.id)));
+   a.hero=incoming;
+  }
+  const h=a.hero;
+  // Authoritative public regions only; no instance or siege admission.
+- if(!Object.hasOwn(REGIONS,h.region)||cmd.area!==h.region||a.staleVisits.has(cmd.visit)||(a.visit&&cmd.visit!==a.visit))return fail('unsupported');
++ if((!Object.hasOwn(REGIONS,h.region)&&!normalRoom(h))||cmd.area!==h.region||a.staleVisits.has(cmd.visit)||(a.visit&&cmd.visit!==a.visit))return fail('unsupported');
+  a.visit=cmd.visit;
+  const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,field.movement(a.account,a.slot,h));
+  const pose=world.pose(a.account,a.slot,a.visit);
+@@ -131,7 +158,7 @@
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit);
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+-  combat,skill,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1),
++  combat,skill,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
+--- /dev/null
++++ b/server/dungeon-journal-recovery.test.mjs
+@@ -0,0 +1,55 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,basename} from 'node:path';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {syncBuiltinESMExports} from 'node:module';
++import {createAccounts} from './accounts.mjs';
++
++const names=['JournalAlpha','JournalBeta'];
++const password='synthetic local journal sample';
++const event='native-private-test-kill';
++const reward=n=>({id:event,at:1,region:'dungeon:dungeon1:easy',instanceVisit:'synthetic-visit',encounter:'dungeon',gold:n,xp:4,drops:[]});
++async function open(data,register=false){
++ const store=createAccounts({dataDir:data});
++ const handles=[];
++ for(const username of names){
++  const login=await ({register:()=>store.register({username,password}),login:()=>store.login({username,password})})[register?'register':'login']();
++  const a=store.authenticate(login.token);
++  if(register)store.putSlot(a,1,{name:username,classId:'warrior',region:'dungeon:dungeon1:easy',gold:100});
++  handles.push(a);
++ }
++ return {store,handles};
++}
++if(process.argv[2]==='isolated-fault'){
++ const data=process.argv[3];
++ if(!basename(data).startsWith('auralis-dungeon-journal-')||!data.startsWith(tmpdir()+'/'))throw Error('Requires synthetic lab directory');
++ const {store,handles}=await open(data,true);
++ // Inject an OS crash precisely after one account rename, after the common journal is durable.
++ const rename=fs.renameSync;
++ let journal=false;
++ fs.renameSync=(src,dst)=>{
++  rename(src,dst);
++  if(basename(dst)==='.pending-player-trade.json'){journal=true;return;}
++  if(journal&&/^[0-9a-f]{64}\.json$/.test(basename(dst)))process.kill(process.pid,'SIGKILL');
++ };
++ syncBuiltinESMExports();
++ store.commitChannelDungeonRewards(handles.map((account,i)=>({account,slot:1,reward:reward(i===0?8:0)})));
++ throw Error('Crash injection did not occur');
++}else{
++ test('journaled party dungeon batch survives process death after the first account rename', {timeout:15000},async t=>{
++  const data=await mkdtemp(join(tmpdir(),'auralis-dungeon-journal-'));t.after(()=>rm(data,{recursive:true,force:true}));
++  const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'isolated-fault',data],{stdio:['ignore','pipe','inherit']});
++  const [code,signal]=await once(child,'exit');
++  assert.equal(code,null);assert.equal(signal,'SIGKILL');
++  assert.equal(fs.existsSync(join(data,'.pending-player-trade.json')),true);
++  const reopened=await open(data);
++  assert.equal(fs.existsSync(join(data,'.pending-player-trade.json')),false);
++  assert.deepEqual(reopened.handles.map(a=>reopened.store.fieldRewards(a,1).map(r=>r.id)),[[event],[event]]);
++  assert.equal(reopened.store.commitChannelDungeonRewards(reopened.handles.map((account,i)=>({account,slot:1,reward:reward(i===0?8:0)}))),false);
++ });
++}
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -111,11 +111,13 @@
+    return snapshot(row,t,view,cmd.motionWire===1);
+   },
+   projectRemote(account,slot,character,pose,channel){
+-   if(!authority||!account?.username||!pose?.id||!Number.isFinite(pose.x)||!Number.isFinite(pose.y)||pose.area!==character?.region||pose.privateArea)return false;
++   if(!authority||!account?.username||!pose?.id||!Number.isFinite(pose.x)||!Number.isFinite(pose.y)||pose.area!==character?.region)return false;
+    // This is a read-side index for LAN57 party/trade. The IPC worker owns all movement, time and combat.
+-   const username=account.username,scope=realmKey(pose.area,channel);
++   const area=pose.privateArea?fieldPlayerArea(character):null;
++   if(pose.privateArea&&(!area?.dungeon||area.id!==pose.area))return false;
++   const username=account.username,scope=realmKey(area?.partyRoom?partyDungeonScope(area):pose.privateArea?pose.area+'\0'+username:pose.area,channel);
+    const p={id:pose.id,area:pose.area,scope,slot,visit:pose.visit,x:pose.x,y:pose.y,account,
+-    channelId:channel,publicArea:true,name:character.name,seen:now(),classId:character.classId,
++    channelId:channel,publicArea:!pose.privateArea,groupDungeon:!!area?.partyRoom,name:character.name,seen:now(),classId:character.classId,
+     rating:character.pkRating??0,hp:character.hp,maxHp:character.maxHp,mp:character.mp,maxMp:character.maxMp,combatant:{level:character.level}};
+    remove(username);byAccount.set(username,p);
+    let list=byArea.get(scope);if(!list)byArea.set(scope,list=new Map());
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -55,7 +55,7 @@
+ import {resolveFieldCharacterAction} from './fieldCharacterActions.mjs';
+ import {combatAreaFor,createFieldCombat} from './fieldCombat.mjs';
+ import {createSharedMonsters} from './sharedMonsters.mjs';
+-import {instanceVisit,partyDungeonScope} from './fieldInstances.mjs';
++import {instanceVisit,partyDungeonScope,privateCombatArea} from './fieldInstances.mjs';
+ import {partyDungeonSession} from '../game/js/dungeons/partyDungeon.js';
+ import {makeFieldReward} from './fieldRewards.mjs';
+ import {updateQuestProgress} from '../game/js/quests/quests.js';
+@@ -80,12 +80,17 @@
+ const useProcessBridge=process.env.AURALIS_CHANNEL_PROCESS_LAB==='1';
+ if(useProcessBridge&&(!channels||process.env.AURALIS_HANDOFF_LAB!=='1'||!process.env.AURALIS_CHANNEL_CLOCK_FIXTURE))throw Error('Explicit isolated process lab and clock fixture required');
+ let processBridge=null;
+-const switching=new Set(),recentBridgeSwitches=new WeakMap(),bridgeSuspensions=new WeakMap(),bridgeReleased=new WeakMap();
++const switching=new Set(),recentBridgeSwitches=new WeakMap(),bridgeSuspensions=new WeakMap(),bridgeReleased=new WeakMap(),bridgeRooms=new Map();
+ const validatedChannelCapacity=new Map(channels?.status().channels.map(c=>[c.id,c.capacity]));
+ const channelAdminStatus=()=>{const {online,channels:list}=channels.status();return {online,lab:true,channels:list.map(c=>({...c,validatedCapacity:validatedChannelCapacity.get(c.id)}))};};
+ const bindingHandles=new Map(),requestFences=new WeakMap(),switchIntents=new Map();
+ const switchDelayMs=10_000;
+ const identityFor=a=>accounts.sessionAccountKey(a);
++function bridgeRoom(hero){
++ const area=hero?.dungeonSession&&fieldPlayerArea(hero);
++ return area?.dungeon&&!area.arena&&!area.siege&&!area.farmCatacomb&&area.id===hero.region?area:null;
++}
++function bridgeAreaAllowed(hero){return Object.hasOwn(REGIONS,hero?.region)||!!bridgeRoom(hero);}
+ function bindingFor(a){
+  const key=identityFor(a),b=key&&channels?.lookup(key);
+  return b&&bindingHandles.get(b.token)?.account===a?b:null;
+@@ -199,7 +204,7 @@
+  if(!unifiedBuild)throw Error('LAN57 process lab needs native online hooks');
+  let dropResetReply=process.env.AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION==='1';
+  processBridge=await createCoordinator({fixture:resolve(process.env.AURALIS_CHANNEL_CLOCK_FIXTURE),accounts,registry:channels,identityOf:identityFor,
+-  phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
++  commitDungeonKill:commitBridgeDungeonKill,phase:async name=>{if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
+  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();process.exit(0);});
+ }
+ function atService(a,s,pose,id,role){
+@@ -221,6 +226,34 @@
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
+ if(playerTrade)setInterval(()=>{try{playerTrade.sweep();}catch(e){console.error('Trade cleanup unavailable:',e.code||'storage error');}},2000).unref();
+ if(channels)setInterval(cleanExpired,2500).unref();
++function commitBridgeDungeonKill(a,slot,event,channel,peers){
++ const h=accounts.slots(a)[slot-1],raw=privateCombatArea(h,a,slot);
++ if(!raw?.dungeon||raw.id!==event.area||raw.instanceVisit!==event.visit||Boolean(raw.partyRoom)!==Boolean(event.room)||
++    raw.partyRoom&&raw.partyRoom!==event.room||bindingFor(a)?.channel!==channel||event.kill?.receipt!==event.id)
++  throw Error('Dungeon reward does not match the saved visit');
++ // Recovery can replay the signed-by-process event. Saved receipts are the idempotency key.
++ if(accounts.fieldRewards(a,slot).some(r=>r.id===event.id))return;
++ const area=realmArea(raw,channel),kill={...event.kill,area};
++ const reward=makeFieldReward({id:event.id,at:event.at,kill,area,hero:h});
++ const members=area.partyRoom?peers.filter(p=>{
++  const member=accounts.slots(p.account)[p.slot-1];
++  return member?.dungeonSession?.partyRoom===area.partyRoom&&member.region===area.id&&
++   bindingFor(p.account)?.channel===channel&&!adminGameplay.god(p.account,p.slot,h.region);
++ }):[];
++ const ownerKey=a.username+'\0'+slot,ownerIn=members.some(m=>m.key===ownerKey);
++ const xpFor=level=>monsterKillXp(reward.xp,reward.pkMonsterLevel,level,members.length);
++ const ownerLoot=ownerIn&&members.length>1?splitPartyQuestLoot(reward.drops,neededPartyQuestItems(h)):{shared:reward.drops,personal:[]};
++ const own={...reward,drops:ownerLoot.personal,xp:area.partyRoom&&!ownerIn?0:xpFor(h.level),...(area.partyRoom&&!ownerIn?{skipQuestKill:true}:{})};
++ const rows=[{account:a,slot,reward:own}];
++ for(const p of members)if(p.key!==ownerKey){
++  const peer=accounts.slots(p.account)[p.slot-1],need=neededPartyQuestItems(peer);
++  const drops=need.size?splitPartyQuestLoot(makeFieldReward({id:reward.id,at:reward.at,kill,area,hero:peer}).drops,need).personal:[];
++  const {pkMonsterLevel,...copy}=reward;
++  rows.push({account:p.account,slot:p.slot,reward:{...copy,xp:xpFor(p.level??peer.level),gold:0,drops}});
++ }
++ if(accounts.commitChannelDungeonRewards(rows))
++  sharedLoot.publish({...reward,drops:ownerLoot.shared},a,slot,{privateLoot:true,area});
++}
+ function queueKill(a,slot,kill,hero){
+  if(adminGameplay.god(a,slot,hero.region))return;
+  if(kill.area?.noEncounterRewards){
+@@ -418,8 +451,13 @@
+        const fresh=accountPayload(a);
+        return reply(res,200,{...replay.result,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
+       }
+-      if(!Object.hasOwn(REGIONS,accounts.slots(a)[slot-1]?.region)||old&&old.slot!==slot||bridgeSuspensions.has(a))return reply(res,409,{ok:false,reason:'unsupported'});
++      if(!bridgeAreaAllowed(accounts.slots(a)[slot-1])||old&&old.slot!==slot||bridgeSuspensions.has(a))return reply(res,409,{ok:false,reason:'unsupported'});
+       if(old&&old.token!==body.epoch)return reply(res,409,{ok:false,reason:'staleBinding'});
++      const savedHero=accounts.slots(a)[slot-1];
++      if(!old&&bridgeRoom(savedHero)){
++       const stamp=bridgeRooms.get(instanceVisit(savedHero));
++       if(stamp!==newId)return reply(res,409,{ok:false,reason:'instance'});
++      }
+       const destination=channels.status().channels.find(ch=>ch.id===newId);
+       if(!destination?.enabled||destination.maintenance)return reply(res,409,{ok:false,reason:destination?.maintenance?'maintenance':'disabled'});
+       if(old&&old.channel!==newId){
+@@ -840,37 +878,57 @@
+     const pose=world.pose(a,slot,body.visit);
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
+     if(processBridge){
+-     if(!['npc','return_scroll'].includes(body.command?.type))return reply(res,409,{ok:false,reason:'unsupported'});
++     if(!['npc','return_scroll','enter_dungeon','leave_dungeon'].includes(body.command?.type))return reply(res,409,{ok:false,reason:'unsupported'});
+      if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
+       throw fail(400,'Некорректное перемещение');
+      const b=bindingFor(a),projected=world.partyPlayer(a,slot);
+      if(!b||b.slot!==slot||bridgeSuspensions.has(a))return reply(res,409,{ok:false,reason:'staleBinding'});
+-     const combat=()=>accounts.recentFieldDamage(a,slot)||combatLock.remaining(a,slot,{durable:true})>0;
++     const combat=(actor=a,s=slot)=>accounts.recentFieldDamage(actor,s)||combatLock.remaining(actor,s,{durable:true})>0;
+      const same=(x,y)=>x?.region===y?.region&&x?.x===y?.x&&x?.y===y?.y;
+-     switching.add(a);
+-     if(pose)world.leave(a);
++     const command=body.command,entry=command.type==='enter_dungeon',party=entry&&playerParty?.view(a,slot);
++     const grouped=party&&party.members.length>1;
++     if(grouped&&!party.leader)return reply(res,200,{ok:false,reason:'partyLeader'});
++     if(grouped&&!['solo','party'].includes(command.partyEntry))return reply(res,200,{ok:false,reason:'partyMode'});
++     const candidates=grouped&&command.partyEntry==='party'&&pose?playerParty.peers(a,slot).filter(peer=>
++      peer.account!==a&&peer.area===pose.area&&sameRealm(peer,pose)&&!peer.privateArea&&peer.hp>0&&Math.hypot(peer.x-pose.x,peer.y-pose.y)<=300&&
++      !protectedAdmin(peer.account,peer.slot,peer.area)&&!observer.following(peer.account,peer.slot)&&!combat(peer.account,peer.slot)
++     ).slice(0,3):[];
++     if(candidates.some(g=>switching.has(g.account)))return reply(res,409,{ok:false,reason:'busy'});
++     const affected=[{account:a,slot,pose,projected},...candidates.map(g=>({...g,projected:g,pose:world.pose(g.account,g.slot,g.visit)}))];
++     for(const g of affected){switching.add(g.account);if(g.pose)world.leave(g.account);}
+      try{
+       const moved=await processBridge.mapTravel(token,b.token,body,{
++       guests:candidates,
+        preview(frozen,inCombat){
+         const {character,pending}=accounts.presenceSlot(a,slot);
+         if(!character)return {ok:false,reason:'invalid'};
+         const effective=structuredClone(character);applyFieldProgress(effective,pending);
+-        const plan=prepareFieldTravel(effective,frozen,body.command,{inCombat:inCombat||combat()});
+-        return plan.ok&&!Object.hasOwn(REGIONS,plan.destination?.region)?{ok:false,reason:'unsupported'}:plan;
++        const plan=prepareFieldTravel(effective,frozen,command,{inCombat:inCombat||combat()});
++        return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,requireReserve:command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
+        },
+-       commit(frozen,inCombat,target){
+-        return accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepareFieldTravel,frozen,{inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
++       commit(frozen,inCombat,target,guests){
++        return accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepareFieldTravel,frozen,{partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
+        }
+       });
+-      if(!moved.ok){
+-       if(pose&&projected&&moved.reason!=='unavailable'&&accounts.slots(a)[slot-1]?.region===pose.area&&channels.validate(b.accountKey,slot,b.token))
+-        world.projectRemote(a,slot,{...accounts.slots(a)[slot-1],...Object.fromEntries(['hp','maxHp','mp','maxMp'].map(k=>[k,projected[k]]))},pose,b.channel);
+-       return reply(res,moved.reason==='unavailable'?503:200,moved);
++      const guests=new Set((moved.partyGuests??[]).map(g=>g.account));
++      if(moved.ok&&bridgeRoom(moved.character)){
++       bridgeRooms.set(instanceVisit(moved.character),b.channel);
++       if(bridgeRooms.size>512)bridgeRooms.delete(bridgeRooms.keys().next().value);
+       }
+-      if(pose){playerTrade?.leave(a);chat.travel(a,slot,pose.id);}
++      for(const g of affected){
++       if(!g.pose)continue;
++       if(moved.ok&&(g.account===a||guests.has(g.account))){
++        playerTrade?.leave(g.account);chat.travel(g.account,g.slot,g.pose.id);
++       }else{
++        const saved=accounts.slots(g.account)[g.slot-1],bound=bindingFor(g.account);
++        if(g.projected&&moved.reason!=='unavailable'&&saved?.region===g.pose.area&&bound?.channel===b.channel)
++         world.projectRemote(g.account,g.slot,{...saved,...Object.fromEntries(['hp','maxHp','mp','maxMp'].map(k=>[k,g.projected[k]]))},g.pose,b.channel);
++       }
++      }
++      if(!moved.ok)return reply(res,moved.reason==='unavailable'?503:200,moved);
+       const {replayed,partyGuests:movedGuests,...safe}=moved;
+       return reply(res,200,safe);
+-     }finally{switching.delete(a);}
++     }finally{for(const g of affected)switching.delete(g.account);}
+     }
+     const follow=body.command?.type==='admin_follow';
+     const privilege=body.command?.type==='admin_teleport'||follow;
+@@ -914,6 +972,7 @@
+     const frame=Number.isInteger(slot)&&slot>=1&&slot<=3?accounts.presenceSlot(a,slot):null,player=frame?.character;
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войдите в аккаунт');
+     if(!player)throw fail(409,'Сначала создай персонажа');
++    if(processBridge&&processBridge.settling(a))return reply(res,503,{ok:false,reason:'busy'});
+     const partyArrival=partyDungeonSession(player.dungeonSession);
+     if(partyArrival&&cmd.area===partyArrival.partyArrivalFrom&&player.region!==cmd.area){
+      return reply(res,200,{partyDungeonArrival:{character:player,revision:accounts.fieldVersions(a)[slot-1],destination:{region:player.region,x:player.x,y:player.y}}});
+@@ -924,7 +983,7 @@
+     if(locked)return reply(res,409,{error:'Нельзя менять персонажа во время боя',reason:'combat',remaining:locked});
+     if(processBridge){
+      const owner=bindingFor(a);
+-     if(!owner||owner.slot!==slot||!Object.hasOwn(REGIONS,player.region)||cmd.area!==player.region||player.dungeonSession||
++     if(!owner||owner.slot!==slot||!bridgeAreaAllowed(player)||cmd.area!==player.region||
+        cmd.pvp?.toggle||cmd.pvp?.attack||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
+       return reply(res,409,{ok:false,reason:'unsupported'});
+      const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment));
+@@ -938,11 +997,14 @@
+      combatLock.observe(a,slot,accounts.pendingFieldRewards(a,slot));
+      const messages=chat.receive({world,account:a,slot,visit:cmd.visit,ack:cmd.chatAck,party:playerParty,guild:playerGuild});
+      chatTranslations.grant(a,slot,messages);
++     const scoped={...pose,channelId:owner.channel,instanceVisit:pose.privateArea?instanceVisit(player):null};
++     const ground=accounts.fieldState(a,slot,scoped);
++     if(pose.privateArea)ground.loot.push(...sharedLoot.view(a,slot,scoped));
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+       chat:messages,party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+       ...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
+-      ...(cmd.fieldTupleWire===1?{fieldTupleVersion:1}:{}),field:remote.field,...accounts.fieldState(a,slot,pose)});
++      ...(cmd.fieldTupleWire===1&&!pose.privateArea?{fieldTupleVersion:1}:{}),field:remote.field,...ground});
+     }
+     const arena=castleSiegeArea(player.region),admission=arena?siege?.admission(a,slot,arena.castle):null;
+     const pending=field?frame.pending:[];
