@@ -1,0 +1,36 @@
+--- a/entry.mjs
++++ b/entry.mjs
+@@ -1,11 +1,15 @@
+-import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
++import {fork} from 'node:child_process';
++import {once} from 'node:events';
+ import {mkdtempSync,mkdirSync,rmSync,cpSync,existsSync,readFileSync,writeFileSync} from 'node:fs';
+ import {join} from 'node:path';import {tmpdir} from 'node:os';import {spawnSync} from 'node:child_process';
+ import {createHash,randomBytes} from 'node:crypto';import assert from 'node:assert/strict';
+ if(process.env.AURALIS_WORKER_COMPOSED_TEST!=='1'||process.env.AURALIS_WORKER_ACCOUNTSTORE_TEST!=='1')throw Error('disabled unless both test flags are enabled');
+-if(!isMainThread){
+- if(workerData.kind==='public'){const f=await import('./public-fixture.mjs');parentPort.postMessage(f.simulate().event);}
+- else {const f=await import('./private-fixture.mjs');parentPort.postMessage(f.calculate(workerData.heroes));}
++if(process.argv[2]==='worker-test'){
++ if(!process.send)throw Error('No test IPC');
++ const [{kind,heroes}]=await once(process,'message');
++ const output=kind==='public'?(await import('./public-fixture.mjs')).simulate().event:(await import('./private-fixture.mjs')).calculate(heroes);
++ await new Promise((ok,bad)=>process.send(output,e=>e?bad(e):ok()));
++ process.disconnect();
+ }else{
+  const publicF=await import('./public-fixture.mjs'),privateF=await import('./private-fixture.mjs');
+  const {createAccounts}=await import('./runtime/server/accounts.mjs');
+@@ -13,8 +17,11 @@
+  const all=[...publicF.publicNames,...privateF.privateNames],password=process.env.AURALIS_SYNTHETIC_COMPOSED_ID||randomBytes(24).toString('hex');
+  const sha=s=>createHash('sha256').update(s).digest('hex');
+  function worker(kind,heroes){
+-  const w=new Worker(new URL(import.meta.url),{workerData:{kind,heroes}});
+-  return new Promise((resolve,reject)=>{w.once('message',resolve);w.once('error',reject);w.once('exit',c=>{if(c)reject(Error('worker exit '+c));});}).finally(()=>w.terminate());
++  const w=fork(new URL(import.meta.url),['worker-test'],{stdio:['ignore','inherit','inherit','ipc'],serialization:'advanced'});
++  return new Promise((resolve,reject)=>{
++   w.once('message',resolve);w.once('error',reject);w.once('exit',c=>{if(c)reject(Error('worker exit '+c));});
++   w.send({kind,heroes},err=>{if(err)reject(err);});
++  }).finally(()=>{if(w.connected)w.disconnect();});
+  }
+  async function open(dir,{fault,seed}={}){
+   const accounts=createAccounts({dataDir:dir,clock:()=>100000,workerCommitPilot:{fault}}),handles=new Map();
