@@ -1,0 +1,117 @@
+'use strict';
+// Synthetic players: ordinary authenticated game traffic only. Literal 127.0.0.1
+// guard, fresh offline fixtures, bounded in-flight concurrency, bounded stages.
+const fs=require('node:fs'),path=require('node:path');
+const http=require('node:http');
+const {performance,monitorEventLoopDelay}=require('node:perf_hooks');
+const {setTimeout:sleep}=require('node:timers/promises');
+const opts=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+if (!opts.ephemeral||!Number.isInteger(opts.port)||opts.port<1024||opts.port>65535||typeof opts.fixture!=='string'||!/^auralis-http-load-[A-Za-z0-9]+$/.test(path.basename(path.dirname(process.argv[2]))))throw Error('Use a launcher-owned ephemeral fixture');
+const fixture=require(path.resolve(opts.fixture));
+const sizes=(opts.sizes??[10,20,40,100,200,500,1000]).filter(n=>Number.isInteger(n)&&n>=1&&n<=1000);
+const duration=Math.min(process.env.S9_LONG==="1"?180000:60000,Math.max(5000,opts.duration??12000));
+const concurrency=Number(process.env.S11_POOL??64);
+if(![64,128].includes(concurrency)||sizes.some(n=>n>100))throw Error('Pool comparison limited to 100 synthetic users and two predefined capacities');
+const agent=new http.Agent({keepAlive:true,maxSockets:concurrency,maxFreeSockets:concurrency,timeout:6000});
+function request(c,payload){
+ const issued=performance.now(),bytes=payload.body?JSON.stringify(payload.body):null;
+ if(typeof payload.route!=='string'||!payload.route.startsWith('/api/')) throw Error('Expected local gameplay API');
+ return new Promise(resolve=>{
+  const q=http.request({hostname:'127.0.0.1',port:opts.port,agent,path:payload.route,method:payload.method??'POST',headers:{...(bytes?{'content-type':'application/json','content-length':Buffer.byteLength(bytes)}:{}),...(c.cookie?{cookie:c.cookie}:{}),...(payload.headers??{})}},res=>{
+   let chunks=[],rx=0;res.on('data',d=>{rx+=d.length;if(rx<=1_000_000)chunks.push(d)});
+   res.on('end',()=>{
+    let body;
+    try{body=JSON.parse(Buffer.concat(chunks).toString());}catch{}
+    const cookies=res.headers['set-cookie'];if(cookies?.length)c.cookie=cookies[0].split(';')[0];
+    resolve({code:res.statusCode,body,rx,tx:bytes?Buffer.byteLength(bytes):0,ms:performance.now()-issued,build:res.headers['x-auralis-build']});
+   });
+   res.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
+  });
+  q.setTimeout(payload.timeout??5000,()=>q.destroy(Error('timeout')));
+  q.on('error',e=>resolve({code:0,message:e.message,ms:performance.now()-issued,rx:0,tx:0}));
+  q.end(bytes??undefined);
+ });
+}
+function pct(v,q){if(!v.length)return null;return +v[Math.min(v.length-1,Math.ceil(q*v.length)-1)].toFixed(2);}
+function summary(agg){const all=agg.ms.sort((a,b)=>a-b),wait=agg.wait.sort((a,b)=>a-b);
+ return {requests:all.length,p50:pct(all,.5),p95:pct(all,.95),p99:pct(all,.99),max:pct(all,1),queueP95:pct(wait,.95),rx:agg.rx,tx:agg.tx,codes:agg.codes,action:agg.actions};}
+function mk(){return {ms:[],wait:[],rx:0,tx:0,codes:{},actions:{}}}
+function add(r,p,o,spent,detail){r.ms.push(o.ms);r.wait.push(spent);r.rx+=o.rx;r.tx+=o.tx;r.codes[o.code]=(r.codes[o.code]??0)+1;
+ const k=detail===undefined?p.tag:String(p.tag)+':'+detail;
+ r.actions[k]=(r.actions[k]??0)+1;
+}
+let active=0,skip=0;
+async function stage(clients,mode){
+ const n=clients.length;skip=0;
+ const jobs=new Set(),per={},all=mk();
+ const now=performance.now(),begin=now+1000,stop=begin+duration;
+ const posGrid=fixture.mode(mode);
+ const period=Number(opts.period??350);
+ if(!Number.isFinite(period)||period<72||period>5000)throw Error('Invalid diagnostic request interval');
+ let projectedPeak=0, maxInflight=0;const missReason={timer:0,perPlayer:0,pool:0};
+ for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*period;c.run=0;c.pending=false;c.stats={};}
+ const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
+ const startMs=Date.now()+1000;
+ while(performance.now()<stop){
+  const at=performance.now();
+  for(let i=0;i<n;i++){
+   const c=clients[i]; if(c.next>at)continue;
+   const due=c.next;c.next+=period;
+   if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;}
+   if(c.pending||active>=concurrency){skip++;missReason[c.pending?"perPlayer":"pool"]++;continue;}
+   const pay=fixture.tick(c,i,n,c.run++,mode,opts);
+   if(!pay)continue;
+   if(c.pending)throw Error('Invalid fixture concurrency');
+   c.pending=true;active++;
+   maxInflight=Math.max(maxInflight,active);
+   projectedPeak+=1;
+   let j;
+   j=request(c,pay).then(o=>{
+    const route=per[pay.tag]??=mk(),detail=fixture.observe?.(c,pay,o);
+    add(route,pay,o,at-due,detail);add(all,pay,o,at-due,detail);
+   }).catch(e=>{all.actions['fixture:'+e.message]=(all.actions['fixture:'+e.message]??0)+1;})
+   .finally(()=>{active--;c.pending=false;jobs.delete(j);});
+   jobs.add(j);
+  }
+  await sleep(3);
+ }
+ await Promise.all(jobs);
+ const elapsedMs=Date.now()-startMs;
+ waitMetrics.disable();
+ return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
+   clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
+}
+async function run(){
+ const max=Math.max(...sizes);
+ const pre=await request({},fixture.health());
+ if(!pre.code)throw Error('Server not reachable on the diagnostic listener');
+ const clients=[], loginErrors={};let k=0;
+ const t0=Date.now();
+ for(let i=0;i<max;i++){
+  const c=fixture.player(i,opts); let okay=true;
+  for(const p of fixture.initialize(c,i,opts)){
+   const r=await request(c,p);if(r.code>=400||r.code===0||fixture.checkInitialize?.(c,p,r)===false){
+     const key=p.tag+':'+r.code+':'+JSON.stringify(r.body??r.message??'').slice(0,120);loginErrors[key]=(loginErrors[key]??0)+1;okay=false;break;
+   }
+  }
+  if(okay)clients.push(c);else if(++k>=5)break;
+ }
+ console.log(JSON.stringify({kind:'initialize',checked:max,ok:clients.length,ms:Date.now()-t0,loginErrors,build:pre.build,cpu:process.version}));
+ if(clients.length<sizes[0])throw Error('Insufficient authenticated synthetic accounts for test');
+ for(const n of sizes){
+  if(n>clients.length)break;
+  let stop=false;
+  for(const mode of (opts.modes??['clustered','dispersed'])){
+   if(fixture.beforeStage)await fixture.beforeStage(clients.slice(0,n),mode,opts,request);
+   const r=await stage(clients.slice(0,n),mode);
+   const bad=Object.entries(r.all.codes).filter(([k])=>+k<200||+k>=400).reduce((a,[k,v])=>a+v,0);
+   r.stopReason=bad/r.all.requests>.02?'more than 2% request errors':r.all.p95>450?'p95 above 450ms':r.skip/(r.skip+r.projectedPeak)>.03?'over 3% schedule slots missed':null;
+   console.log(JSON.stringify({kind:'stage',...r}));
+   if(r.stopReason)stop=true;
+   await sleep(1100);
+  }
+  if(stop)break;
+ }
+ agent.destroy();
+}
+run().catch(e=>{console.error(e.stack);agent.destroy();process.exitCode=1;});
