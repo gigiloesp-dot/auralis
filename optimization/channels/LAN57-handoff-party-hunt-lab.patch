@@ -1,0 +1,298 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -81,6 +81,13 @@
+  !resolve(dataDir).startsWith(resolve(tmpdir())+sep)))throw Error('Channel lab requires loopback and an isolated temporary store');
+ const channels=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
+ const useProcessBridge=process.env.AURALIS_CHANNEL_PROCESS_LAB==='1';
++const huntBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_HUNT_LAB==='1';
++const huntLabClock=huntBridgeLab&&process.env.AURALIS_CHANNEL_HUNT_CLOCK_LAB==='1'?(function(){
++ return ()=>{const t=Number(readFileSync(resolve(dataDir,'hunt-clock.lab'),'utf8'));
++  if(!Number.isSafeInteger(t)||t<=0)throw Error('Invalid synthetic hunt clock');
++  return t;};
++})():Date.now;
++const huntBridge=new WeakMap(),huntExitMemo=new WeakMap();
+ const catacombBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_CATACOMB_LAB==='1';
+ const arenaBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_ARENA_LAB==='1';
+ if(useProcessBridge&&(!channels||process.env.AURALIS_HANDOFF_LAB!=='1'||!process.env.AURALIS_CHANNEL_CLOCK_FIXTURE))throw Error('Explicit isolated process lab and clock fixture required');
+@@ -147,7 +154,7 @@
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+ const observer=createAdminObserver(a=>adminGameplay.allowed(a));
+-const accounts=createAccounts({dataDir,bossLootWalkable:useProcessBridge&&process.env.AURALIS_BOSS_GROUP_LAB==='1'&&process.env.AURALIS_BOSS_SOLO_LAB==='1'?(region,x,y,r)=>fieldWalkable(getRegionContent(region),x,y,r):null,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,channelFor,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
++const accounts=createAccounts({dataDir,clock:huntLabClock,bossLootWalkable:useProcessBridge&&process.env.AURALIS_BOSS_GROUP_LAB==='1'&&process.env.AURALIS_BOSS_SOLO_LAB==='1'?(region,x,y,r)=>fieldWalkable(getRegionContent(region),x,y,r):null,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,channelFor,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
+ const adminPinKey=localSetting('.auralis-admin-pin-key');
+ const mfaByActor=new Map();
+ function adminMfaFor(a){
+@@ -193,12 +200,12 @@
+  return key?{key,slot}:null;
+ });
+ const trialRegistrar=getRegionContent('north').npcs.find(n=>n.id===PARTY_HUNT_REGISTRAR), trialPreview=unifiedBuild&&!!playerParty&&process.env.AURALIS_PARTY_HUNT_REGISTRATION!=='0';
+-const partyHunt=createPartyHuntRegistration({accounts,world,party:playerParty,registrar:trialRegistrar,configured:trialPreview,file:resolve(dataDir,'party-hunt-registrations.json'),pay:entry=>accounts.systemPartyHuntRegistration?.({registrationId:entry.id,bracket:entry.bracket,startsAt:entry.startAt,members:entry.members})??{ok:false,reason:'arenaUnavailable'},admit:entry=>{
++const partyHunt=createPartyHuntRegistration({accounts,world,clock:huntLabClock,party:playerParty,registrar:trialRegistrar,configured:trialPreview,file:resolve(dataDir,'party-hunt-registrations.json'),pay:entry=>accounts.systemPartyHuntRegistration?.({registrationId:entry.id,bracket:entry.bracket,startsAt:entry.startAt,members:entry.members})??{ok:false,reason:'arenaUnavailable'},admit:entry=>{
+  const result=accounts.systemPartyHuntAdmission?.({registrationId:entry.id,bracket:entry.bracket,startsAt:entry.startAt,members:entry.members});
+  if(result?.reason==='storage'||result?.reason==='mailFull')return {pending:true};
+  return result??{ok:false,reason:'arenaUnavailable'};
+ }});
+-partyHuntRuntime=createPartyHuntRuntime({registration:partyHunt,registrar:trialRegistrar,enabled:trialPreview,file:resolve(dataDir,'party-hunt-rounds.json'),award:req=>accounts.systemPartyHuntReward?.(req)});
++partyHuntRuntime=createPartyHuntRuntime({registration:partyHunt,clock:huntLabClock,registrar:trialRegistrar,enabled:trialPreview,file:resolve(dataDir,'party-hunt-rounds.json'),award:req=>accounts.systemPartyHuntReward?.(req)});
+ const currentHunt=account=>{
+  const s=[1,2,3].find(i=>world.partyPlayer(account,i));
+  const h=s&&accounts.slots(account)[s-1],st=partyHunt.view(account);
+@@ -933,6 +940,59 @@
+     if(!Number.isInteger(slot)||slot<1||slot>3||typeof body?.visit!=='string')throw fail(400,'Некорректный слот или визит');
+     const pose=world.pose(a,slot,body.visit);
+     if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
++    if(huntBridgeLab&&['party_hunt_enter','party_hunt_exit','respawn'].includes(body.command?.type)&&
++       (body.command.type==='party_hunt_enter'||huntBridge.has(a)||huntExitMemo.has(a)&&body.command.type==='party_hunt_exit')){
++     const binding=bindingFor(a),held=huntBridge.get(a),enter=body.command.type==='party_hunt_enter';
++     if(binding?.slot!==slot||bridgeSuspensions.has(a)||held&&held.epoch!==binding.token||switching.has(a))
++      return reply(res,409,{ok:false,reason:'staleBinding'});
++     if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
++      throw fail(400,'Некорректное перемещение');
++     const key=JSON.stringify([body.visit,body.revision,body.transaction,body.command]);
++     const previousExit=huntExitMemo.get(a);
++     if(!enter&&!held&&previousExit?.key===key&&previousExit.epoch===binding.token)return reply(res,200,previousExit.result);
++     if(held?.key===key&&held.result&&enter)return reply(res,200,held.result);
++     if(enter&&held||!enter&&!held)return reply(res,409,{ok:false,reason:'busy'});
++     switching.add(a);
++     try{
++      const startAt=partyHunt.view(a).registration?.startAt;
++      const nativeTravel=(hero,place,command,options)=>partyHuntRuntime.travel(hero,place,command,a,slot,options,startAt);
++      if(enter){
++       // Refuse bad tickets or distant callers before parking the source actor.
++       const frame=accounts.presenceSlot(a,slot),candidate=structuredClone(frame.character);
++       if(!candidate||!pose)return reply(res,409,{ok:false,reason:'distance'});
++       applyFieldProgress(candidate,frame.pending);
++       const check=nativeTravel(candidate,pose,body.command,{inCombat:combatLock.remaining(a,slot,{durable:true})>0});
++       if(!check.ok)return reply(res,409,check);
++       const parked=await processBridge.suspend(token,binding.token,body.visit);
++       if(!parked.ok||!parked.pose)return reply(res,503,{ok:false,reason:parked.reason??'unavailable'});
++       let committed;
++       try{
++        committed=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,nativeTravel,parked.pose,{inCombat:false});
++       }catch(error){
++        // No guessed rollback after an uncertain storage result: read the saved character first.
++        const trusted=accounts.slots(a)[slot-1];
++        if(!trusted?.partyHuntSession)await processBridge.resumeSpecial(token,binding.token,body.transaction,trusted);
++        else huntBridge.set(a,{epoch:binding.token,key});
++        throw error;
++       }
++       if(!committed.ok){
++        await processBridge.resumeSpecial(token,binding.token,body.transaction,accounts.slots(a)[slot-1]);
++        return reply(res,409,committed);
++       }
++       huntBridge.set(a,{epoch:binding.token,key,result:committed});world.leave(a);field.leave(a);playerTrade?.leave(a);
++       return reply(res,200,committed);
++      }
++      if(held.exit&&held.exit.key!==key)return reply(res,409,{ok:false,reason:'busy'});
++      const committed=held.exit?.result??accounts.travelFieldSlot(a,slot,body,applyFieldProgress,nativeTravel,pose,{inCombat:false});
++      if(!committed.ok)return reply(res,409,committed);
++      held.exit={key,result:committed};
++      const resumed=await processBridge.resumeSpecial(token,binding.token,body.transaction,committed.character);
++      if(!resumed.ok)return reply(res,503,{ok:false,reason:'unavailable'});
++      huntExitMemo.set(a,{key,epoch:binding.token,result:committed});
++      huntBridge.delete(a);world.leave(a);field.leave(a);field.resetAfflictions(a,slot);combatLock.reset(a,slot,accounts.combatResetAt(a,slot));
++      return reply(res,200,committed);
++     }finally{switching.delete(a);}
++    }
+     if(processBridge){
+      if(!['npc','return_scroll','enter_dungeon','leave_dungeon'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
+      if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
+@@ -1041,7 +1101,9 @@
+      if(liveIncidents.acknowledged(incidentTrace))res.setHeader('X-Auralis-Diag-Ack',incidentTrace.id);
+      const locked=combatLock.beforePresence(a,slot);
+     if(locked)return reply(res,409,{error:'Нельзя менять персонажа во время боя',reason:'combat',remaining:locked});
+-    if(processBridge){
++    const event=player.partyHuntSession&&huntBridgeLab?huntBridge.get(a):null;
++    const eventActive=event&&!event.exit&&event.epoch===bindingFor(a)?.token&&partyHuntRuntime.authorized(player,a,slot);
++    if(processBridge&&!eventActive){
+      const owner=bindingFor(a);
+      if(!owner||owner.slot!==slot||!bridgeAreaAllowed(player)||cmd.area!==player.region||
+        (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&!pvpSkillsLab&&cmd.pvp?.attack?.skill!=null)||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
+--- a/server/partyHuntRuntime.mjs
++++ b/server/partyHuntRuntime.mjs
+@@ -120,6 +120,6 @@
+   if(!boss&&!isPartyHuntArenaMonsterId(victimId))return false;
+   return c.r.round.record(c.entry.id,{memberKey:c.key,victimId,boss}).ok;
+  }
+- return {tick,status,area,travel,record};
++ return {tick,status,area,travel,record,authorized:(hero,a,s)=>controllerFor(hero,a,s)!==null};
+ }
+ 
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -494,6 +494,19 @@
+    }catch{return fail('unavailable');}
+   });
+  }
++ async function resumeSpecial(session,epoch,operation,hero){
++  const c=context(session);if(!c)return fail('session');
++  return exclusive(c.key,async()=>{
++   const owner=assignments.get(c.key),held=suspended.get(c.key);
++   if(!owner||owner.token!==epoch||held?.epoch!==epoch||!hero)return fail('staleBinding');
++   const worker=workers.get(owner.channel);
++   try{
++    const reply=await worker.rpc('resetMap',{...route(owner),operation:epoch+':special:'+operation,hero});
++    if(!reply.ok)return reply;
++    suspended.delete(c.key);return {ok:true};
++   }catch{return fail('unavailable');}
++  });
++ }
+  async function leave(session,epoch){
+   const c=context(session);if(!c)return fail('session');
+   return exclusive(c.key,async()=>{
+@@ -515,7 +528,7 @@
+   });
+  }
+  return {
+-  join,presence,transfer,recover,leave,suspend,mapTravel,editParty,restartEmpty,
++  join,presence,transfer,recover,leave,suspend,resumeSpecial,mapTravel,editParty,restartEmpty,
+   restarting:ch=>restarting.has(ch),
+   settling:handle=>{const rec=mapVisits.get(identityOf(handle));return !!(rec?.pending||rec?.pendingGroup);},
+   stats:async()=>Promise.all(gate.status().channels.map(async ch=>({id:ch.id,worker:await workers.get(ch.id)?.rpc('stat',{}).catch(()=>null)??null}))),
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -1,9 +1,10 @@
++import {buildPartyHuntArena} from '../game/js/world/partyHuntArena.js';
+ import {CATACOMB_ENTRANCES} from '../game/js/dungeons/catacombSystem.js';
+ import {createCatacombContent} from '../game/js/dungeons/catacombData.js';
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
++import {mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir} from 'node:os';
+@@ -23,7 +24,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,huntClock}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -43,7 +44,8 @@
+   await writeFile(join(data,'.guilds-v1.json'),JSON.stringify({version:1,guilds:[{id:'synthetic-guild',name:'Lab Guild',level:1,createdAt:Date.now(),announcement:'',members:[member],depositRank:'deputy',withdrawRank:'master',inviteRank:'deputy',kickRank:'master'}]}),{mode:0o600});
+  }
+  }
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ if(Number.isSafeInteger(huntClock))await writeFile(join(data,'hunt-clock.lab'),String(huntClock));
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState)fixtureState.stop=stop;
+  if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
+@@ -1310,7 +1312,7 @@
+  const v=frame.field?.find(o=>(o.id??o[0])===id);
+  return v?{x:v.x??v[1],y:v.y??v[2],hp:v.hp??v[3],life:v.life??v[5]}:null;
+ }
+-async function walkCatacomb(user,area,start,goal,radius=45){
++async function walkCatacomb(user,area,start,goal,radius=45,heartbeat=async()=>{}){
+  const step=45,encode=(x,y)=>x+','+y,q=[[0,0]],tree=new Map([['0,0',null]]);
+  const pos=([x,y])=>({x:start.x+x*step,y:start.y+y*step});
+  const clear=(a,b)=>Array.from({length:8},(_,i)=>(i+1)/8).every(t=>
+@@ -1334,6 +1336,7 @@
+   await delay(50+distance*1000/460);
+   frame=await user.presence(null,undefined,next);
+   assert.ok(frame.self,JSON.stringify({code:frame.status,reason:frame.reason,next,position:frame.position}));
++  await heartbeat();
+   i+=next===points[i]?1:2;
+  }
+  assert.ok(Math.hypot(frame.position.x-goal.x,frame.position.y-goal.y)<=radius+15,JSON.stringify({position:frame.position,goal,radius}));
+@@ -1467,3 +1470,95 @@
+  assert.equal(catacombMob(await b.presence(),target.id).hp,0);
+  assert.equal(catacombMob(await c.presence(),target.id).hp,outside.hp);
+ });
++
++test('Seal Hunt registers once across home channels and uses a single authorized instance and payout', {timeout:80000},async t=>{
++ const start=Date.UTC(2026,11,11,13),bracket='40-49',fixtureState={};
++ const registrar=getRegionContent('north').npcs.find(x=>x.id==='party-hunt-registrar');
++ const where={region:'north',x:registrar.x,y:registrar.y,strength:40000,endurance:9000,level:45,inventory:[{id:'partyHuntPass',rarity:'common',quantity:1}]};
++ const locations=[where,{...where,x:where.x+18},{...where,y:where.y+18},{...where,x:where.x-18}];
++ const url=await boot(t,4,locations,{huntLab:true,huntClock:start-10*60_000,fixtureState});
++ const setTime=async t=>{
++  const target=join(fixtureState.data,'hunt-clock.lab');
++  await writeFile(target+'.next',String(t));await rename(target+'.next',target);
++ };
++ const [a,b,c,outsider]=await Promise.all(ids.map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c,outsider].entries()){
++  assert.ok((await user.choose(['CH-1','CH-2','CH-1','CH-3'][i])).ok);
++  assert.ok((await user.presence()).self);
++ }
++ for(const friend of [b,c]){
++  assert.ok((await a.api('world/party',{slot:1,visit:a.visit,action:'partyInvite',target:(await friend.presence()).self})).ok);
++  const own=(await friend.presence()).party.request;
++  assert.ok((await friend.api('world/party',{slot:1,visit:friend.visit,action:'partyAccept',id:own.id})).ok);
++ }
++ const registered=await a.api('party-hunt/register',{});
++ assert.ok(registered.ok,JSON.stringify(registered));
++ assert.equal(registered.registration.size,3);
++ assert.equal((await a.api('party-hunt/register',{})).ok,false);
++ for(const user of [a,b,c])assert.equal((await user.api('account')).slots[0].inventory.some(v=>v.id==='partyHuntPass'),false);
++ assert.ok((await outsider.api('account')).slots[0].inventory.some(v=>v.id==='partyHuntPass'));
++ await setTime(start-2*60_000);
++ const entrants=[];
++ const travel=(user,revision,transaction,command)=>user.api('world/travel',{slot:1,visit:user.visit,revision,transaction,command});
++ for(const [i,user] of [a,b,c].entries()){
++  const admitted=await user.api('party-hunt/enter',{bracket});
++  assert.ok(admitted.ok,JSON.stringify(admitted));
++  const entry=await travel(user,1,'event-enter-'+i,admitted.command);
++  assert.ok(entry.ok,JSON.stringify(entry));entrants.push(entry);
++  assert.equal((await travel(user,1,'event-enter-'+i,admitted.command)).revision,entry.revision);
++  user.arrive(entry.destination);assert.ok((await user.presence()).self);
++ }
++ let lastPing=0;
++ const heartbeat=async()=>{
++  if(Date.now()-lastPing<950)return;
++  lastPing=Date.now();
++  for(const frame of await Promise.all([b.presence(),c.presence(),outsider.presence()]))
++   assert.ok(frame.self,JSON.stringify({status:frame.status,reason:frame.reason}));
++ };
++ const event=entrants[0].character.partyHuntSession;
++ assert.ok(event&&entrants.every(v=>v.character.partyHuntSession.instanceId===event.instanceId));
++ const inRoom=await a.presence();assert.equal(inRoom.players.length,2);
++ const denied=await outsider.api('world/travel',{slot:1,visit:outsider.visit,revision:0,transaction:'event-outsider',command:{type:'party_hunt_enter',bracket,instanceId:event.instanceId}});
++ assert.equal(denied.ok,false);
++ const spoof=await outsider.api('world/presence',{slot:1,visit:outsider.visit,seq:20,area:entrants[0].destination.region,x:650,y:3200});
++ assert.equal(spoof.self,undefined);
++ await setTime(start+10);
++ const hunt=buildPartyHuntArena({instanceId:event.instanceId,bracket,phase:'hunt'}),target=hunt.camps[0].spawns[0];
++ let view=await a.presence();
++ view=await walkCatacomb(a,hunt,view.position,target,55,heartbeat);
++ let m=catacombMob(view,target.id);assert.ok(m?.hp>0);
++ for(let id=1;id<=12&&m.hp;id++){
++  await a.presence({id,target:target.id,life:m.life,facing:0},undefined,m);
++  await delay(390);await heartbeat();
++  view=await a.presence(null,undefined,m);m=catacombMob(view,target.id);assert.ok(m);
++ }
++ assert.equal(m.hp,0);
++ const score=await a.api('party-hunt/state');assert.equal(score.arena?.score,1);
++ await setTime(start+8*60_000+100);
++ const finale=buildPartyHuntArena({instanceId:event.instanceId,bracket,phase:'final'}),boss=finale.bosses[0];
++ view=await a.presence(null,undefined,view.position);
++ assert.ok(view.self);
++ view=await walkCatacomb(a,finale,view.position,boss,62,heartbeat);
++ m=catacombMob(view,boss.id);assert.ok(m?.hp>0);
++ for(let id=20;id<=39;id++){
++  await a.presence({id,target:boss.id,life:m.life,facing:0},undefined,m);
++  await delay(440);await heartbeat();
++  const status=await a.api('party-hunt/state');
++  if(status.arena?.mustLeave)break;
++  view=await a.presence(null,undefined,m);m=catacombMob(view,boss.id);assert.ok(m);
++ }
++ assert.equal((await a.api('party-hunt/state')).arena?.mustLeave,true);
++ const book=JSON.parse(await readFile(join(fixtureState.data,'.player-mail-v1.json'),'utf8'));
++ const awards=book.letters.filter(v=>v.partyHuntReward);
++ assert.equal(new Set(awards.map(v=>v.recipient.owner)).size,3);
++ assert.equal(awards.length,3);
++ for(const [i,user] of [a,b,c].entries()){
++  const live=await user.presence();assert.ok(live.self,JSON.stringify({i,status:live.status,reason:live.reason}));
++  const last=await user.api('account');
++  const moved=await travel(user,last.fieldVersions[0],'event-done-'+i,{type:'party_hunt_exit'});
++  assert.ok(moved.ok,JSON.stringify(moved));assert.equal(moved.destination.region,'north');
++  assert.equal((await travel(user,last.fieldVersions[0],'event-done-'+i,{type:'party_hunt_exit'})).revision,moved.revision);
++  user.arrive(moved.destination);
++  assert.equal((await user.presence()).channelId,['CH-1','CH-2','CH-1'][i]);
++ }
++});
