@@ -1,0 +1,104 @@
+--- a/game/js/quests/quests.js
++++ b/game/js/quests/quests.js
+@@ -131,15 +131,19 @@
+  if(frontValid?inFront:questSlotOrder(hero).indexOf(id)<MAX_ACTIVE_QUESTS)return p;
+  return {...p,state:'queued',progress:Math.max(0,Math.min(p.required,Math.trunc(Number(hero.quests?.[id]?.progress)||0)))};
+ }
+-export function questsForNpc(hero,npcId){const main=accordNextQuestId(hero);return QUESTS.filter(q=>{
+- if(q.npcId!==npcId&&questTurnInNpcId(q)!==npcId)return false;
+- const state=questProgress(hero,q.id).state;
+- // Prerequisites and level gates use the same authoritative state as accepting
+- // the contract. Claimed one-time records stay saved, never become offers.
+- // Keep today's completed daily status; the existing daily epoch reopens it.
+- if(state==='locked'||state==='claimed'&&!q.daily)return false;
+- return q.npcId===npcId||questTurnInNpcId(q)===npcId&&['active','completed','queued'].includes(state);
+-}).sort((a,b)=>Number(b.id===main)-Number(a.id===main));}
++export function questsForNpc(hero,npcId){
++ const main=accordNextQuestId(hero),rows=[];
++ for(const q of QUESTS){
++  const turnIn=questTurnInNpcId(q)===npcId;
++  if(q.npcId!==npcId&&!turnIn)continue;
++  const state=questProgress(hero,q.id).state;
++  // Only ready-to-claim cards go above offers; gated and queued quests keep their rules.
++  if(state==='locked'||state==='claimed'&&!q.daily)continue;
++  if(q.npcId===npcId||turnIn&&['active','completed','queued'].includes(state))
++   rows.push({q,ready:turnIn&&state==='completed'});
++ }
++ return rows.sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.q.id===main)-Number(a.q.id===main)).map(row=>row.q);
++}
+ export const activeQuestCount=hero=>QUESTS.filter(q=>['active','completed'].includes(questProgress(hero,q.id)?.state)).length;
+ export function acceptQuestResult(hero,id='forestWolves',npcId){
+  const q=questDefinition(id);if(!q||npcId&&q.npcId!==npcId||questProgress(hero,id)?.state!=='available')return {ok:false,reason:'state'};
+--- /dev/null
++++ b/server/npc-quest-ready.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,questsForNpc,questProgress} from '../game/js/quests/quests.js';
++import {questTurnInNpcId} from '../game/js/quests/questReturnNpc.js';
++const level=56, inventory=[];
++const done=id=>({state:'completed',progress:QUESTS.find(q=>q.id===id).required||1});
++const ids=(h,npc)=>questsForNpc(h,npc).map(q=>q.id);
++test('ready rewards precede both next story and available offers',()=>{
++ const h={level,inventory,quests:{'accord-wolves':done('accord-wolves'),'accord-lantern-report':done('accord-lantern-report')}};
++ const ordered=ids(h,'oren');
++ assert.deepEqual(ordered.slice(0,3),['accord-wolves','accord-lantern-report','accord-prologue']);
++ assert.deepEqual(ids({level,inventory,quests:{}},'oren'),ordered.slice(2));
++ assert.deepEqual(h.quests,{'accord-wolves':done('accord-wolves'),'accord-lantern-report':done('accord-lantern-report')});
++});
++test('ready means claim at this NPC, not only complete in journal',()=>{
++ const q=QUESTS.find(q=>!q.daily&&!['collect','deliver'].includes(q.type)&&q.npcId!==questTurnInNpcId(q));
++ const h={level,inventory,quests:{[q.id]:done(q.id)}};
++ const target=questTurnInNpcId(q);
++ assert.equal(questProgress(h,q.id).state,'completed');
++ assert.equal(ids(h,target)[0],q.id);
++ const offers=ids({level,inventory,quests:{}},q.npcId).filter(id=>id!==q.id);
++ assert.deepEqual(ids(h,q.npcId).filter(id=>id!==q.id),offers);
++});
+--- /dev/null
++++ b/server/npc-quest-ready.browser.mjs
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ for(const variant of ['clock','quest-ready']){
++  const rows=await page.evaluate(async variant=>{
++   const {NpcPanel}=await import('/'+variant+'/game/js/ui/NpcPanel.js');
++   const {QUESTS}=await import('/'+variant+'/game/js/quests/quests.js');
++   const ready='accord-wolves',q=QUESTS.find(a=>a.id===ready),out=[];
++   for(const language of ['ru','en','es']){
++    const hero={level:56,quests:{[ready]:{state:'completed',progress:q.required}},inventory:[],region:'forest',hp:100};
++    const panel=new NpcPanel({language,hero});panel.npc={id:'oren'};
++    panel.renderQuests();
++    const [first,second]=panel.root.querySelectorAll('.npc-quest');
++    out.push({language,ids:[first.dataset.questId,second.dataset.questId],claim:!!first.querySelector('[data-quest-claim]'),
++     offer:!!second.querySelector('[data-quest-accept]')});
++   }
++   return out;
++  },variant);
++  for(const row of rows){
++   assert.deepEqual(row.ids,variant==='clock'?['accord-prologue','accord-wolves']:['accord-wolves','accord-prologue']);
++   assert.equal(row.claim,variant==='quest-ready');
++   assert.equal(row.offer,variant==='quest-ready');
++  }
++  console.log(variant,rows);
++ }
++}finally{await browser?.close();server.close();}
