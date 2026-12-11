@@ -1,0 +1,37 @@
+--- a/game/js/combat/projectiles.js
++++ b/game/js/combat/projectiles.js
+@@ -1,4 +1,4 @@
+ export const PROJECTILE_TYPES=Object.freeze({
+- arrow:{speed:480,radius:3},magic:{speed:360,radius:6},cannonball:{speed:300,radius:9,areaRadius:55}
++ arrow:{speed:480,radius:3},magic:{speed:360,radius:6},cannonball:{speed:900,radius:9,areaRadius:55}
+ });
+ export function projectileSpec(type){return PROJECTILE_TYPES[type]??PROJECTILE_TYPES.arrow;}
+--- /dev/null
++++ b/server/cannonball-speed.test.mjs
+@@ -0,0 +1,26 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {projectileSpec} from '../game/js/combat/projectiles.js';
++import {createFieldSkillRuntime} from './fieldSkillRuntime.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++for(const authoredBasics of [false,true])test('cannon flight x3, without early or duplicate damage ('+authoredBasics+')',()=>{
++ const content=getRegionContent('forest'),actor=createCharacter({name:'Gunner',classId:'cannoneer',level:20,region:'forest',x:9510,y:13720});
++ const target={id:'fixture-wolf',life:1,alive:true,kind:{level:13,defense:10,magicDefense:5},x:9695,y:13720,hp:500,maxHp:500};
++ let hits=0;const ev=[];
++ const runtime=createFieldSkillRuntime({content,actor,monsters:()=>[target],deal:()=>{hits++;return {ok:true,dealt:10};},events:e=>ev.push(e),authoredBasics});
++ assert.deepEqual(projectileSpec('cannonball'),{speed:900,radius:9,areaRadius:55});
++ assert.equal(projectileSpec('arrow').speed,480);
++ assert.equal(projectileSpec('magic').speed,360);
++ const at=2000;
++ const old=Math.random;Math.random=()=>.5;
++ try{
++  assert.equal(runtime.basic({targetId:target.id,life:1,facing:0,moving:false},at),true);
++  const event=ev.find(e=>e.type==='projectile');assert.ok(event);
++  const distance=target.x-actor.x-25;
++  assert.ok(Math.abs((event.arrivesAt-at)-1000*distance/900)<.001);
++  runtime.step(at+100);assert.equal(hits,0);
++  runtime.step(at+200);assert.equal(hits,1);
++  runtime.step(at+1000);assert.equal(hits,1);
++ }finally{Math.random=old;}
++});
