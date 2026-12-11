@@ -1,0 +1,13 @@
+--- a/area.mjs
++++ b/area.mjs
+@@ -63,8 +63,8 @@
+     before[i]=pose;
+     const target=mons.inspect(area,p.id);
+     let skill=null,basic=null;
+-    field.skill(account,1,hero,pose,null,true);
+-    if(i%2===1&&tick%19===4&&target?.hp>0){skill=field.skill(account,1,hero,pose,{id:u.skill,seq:tick,targetId:target.id,facing:0},true);if(skill?.ok){count.cast++;world.applySkillPose(account,1,visit,{...skill.cast,seq:skill.seq},skill.position);}}
++    field.skill(account,1,hero,pose,null,{autonomous:true});
++    if(i%2===1&&tick%19===4&&target?.hp>0){skill=field.skill(account,1,hero,pose,{id:u.skill,seq:tick,targetId:target.id,facing:0},{autonomous:true});if(skill?.ok){count.cast++;world.applySkillPose(account,1,visit,{...skill.cast,seq:skill.seq},skill.position);}}
+     if(i%2===0&&tick%12===2&&target?.hp>0){basic=field.basic(account,1,hero,pose,{id:tick,target:target.id,life:target.life,facing:0});if(basic?.ok){count.basic++;if(basic.kill)hooks.kill({account},basic.kill);}}
+     frames.push({view,skill,basic:basic?{ok:basic.ok,reason:basic.reason,dealt:basic.dealt,miss:basic.miss,killed:!!basic.kill}:null});
+    }
