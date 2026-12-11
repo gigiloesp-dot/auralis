@@ -102,6 +102,18 @@ async function run(){
  }
  console.log(JSON.stringify({kind:'initialize',checked:max,ok:clients.length,ms:Date.now()-t0,loginErrors,build:pre.build,cpu:process.version}));
  if(clients.length<sizes[0])throw Error('Insufficient authenticated synthetic accounts for test');
+ const gate=process.env.AURALIS_SYNTHETIC_PAIR_GATE;
+ if(gate){
+  const name=process.env.AURALIS_SYNTHETIC_PAIR_ID;
+  if(!/^\/tmp\/auralis-load-pair-[a-zA-Z0-9]+$/.test(gate)||!['offset','base'].includes(name))throw Error('Bad local pair gate');
+  fs.writeFileSync(path.join(gate,name+'.ready'),'authenticated only\n',{flag:'wx',mode:0o600});
+  const end=Date.now()+900000;
+  while(!fs.existsSync(path.join(gate,name+'.go'))){
+   if(Date.now()>end)throw Error('Local pair gate timed out');
+   await sleep(250);
+  }
+ }
+
  for(const n of sizes){
   if(n>clients.length)break;
   let stop=false;

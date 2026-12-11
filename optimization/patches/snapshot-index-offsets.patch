@@ -1,0 +1,40 @@
+--- a/server/fieldSnapshotIndex.mjs
++++ b/server/fieldSnapshotIndex.mjs
+@@ -1,6 +1,19 @@
+ const CELL=480;
+ const key=(x,y)=>x+','+y;
++const offsetsEnabled=process.env.AURALIS_SNAPSHOT_INDEX_OFFSETS==='1';
++function offsetIndex(entries){
++ const buckets=new Map(),actors=[];
++ for(const m of entries){
++  if(!Number.isFinite(m.x)||!Number.isFinite(m.y))return null;
++  const id=key(Math.floor(m.x/CELL),Math.floor(m.y/CELL));
++  let rows=buckets.get(id);
++  if(!rows)buckets.set(id,rows=[]);
++  rows.push(actors.length);actors.push(m);
++ }
++ return {buckets,actors};
++}
+ export function buildFieldSnapshotIndex(entries){
++ if(offsetsEnabled)return offsetIndex(entries);
+  const buckets=new Map();
+  let order=0;
+  for(const m of entries){
+@@ -17,6 +30,17 @@
+  if(!buckets||![x,y,radius].every(Number.isFinite)||radius<0||radius>3000)return null;
+  const x0=Math.floor((x-radius)/CELL),x1=Math.floor((x+radius)/CELL),y0=Math.floor((y-radius)/CELL),y1=Math.floor((y+radius)/CELL);
+  const found=[];
++ if(buckets.actors){
++  const {buckets:cells,actors}=buckets;
++  if(![x0,x1,y0,y1].every(Number.isSafeInteger))return null;
++  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){
++   const rows=cells.get(key(i,j));
++   if(rows)for(const offset of rows)if(keep(actors[offset]))found.push(offset);
++  }
++  found.sort((a,b)=>a-b);
++  for(let i=0;i<found.length;i++)found[i]=actors[found[i]];
++  return found;
++ }
+  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){
+   const rows=buckets.get(key(i,j));
+   if(rows)for(const row of rows)if(keep(row.m))found.push(row);
