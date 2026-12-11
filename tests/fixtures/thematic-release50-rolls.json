@@ -1,0 +1,430 @@
+{
+  "stage": "release50-with-retired-headgear",
+  "rows": [
+    {
+      "bossType": null,
+      "type": "wolf",
+      "digest": "27d0e41dcf1739903325fe433d1f8b8b0dd93b355746f7a60068f286461c6c7a"
+    },
+    {
+      "bossType": null,
+      "type": "boar",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "raider",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "bear",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "spider",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "skeleton",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "iceWolf",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "frostGolem",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "ancientSentinel",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "arcaneWisp",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "bat",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "snake",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "orc",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "elemental",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "ghost",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "scarab",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": null,
+      "type": "gargoyle",
+      "digest": "245432bf5d2707b913115b63f54bf639ef26d7b11a13d1d5231d55931808656c"
+    },
+    {
+      "bossType": "mini",
+      "type": "wolf",
+      "digest": "5ed338f124d2b32a0acb46c97638a53f3ad3c5fac1a26bb88c5d63a58099e5c8"
+    },
+    {
+      "bossType": "mini",
+      "type": "boar",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "raider",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "bear",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "spider",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "skeleton",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "iceWolf",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "frostGolem",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "ancientSentinel",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "arcaneWisp",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "bat",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "snake",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "orc",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "elemental",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "ghost",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "scarab",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "mini",
+      "type": "gargoyle",
+      "digest": "3a2231959b10cf76fb2023b4d084c042d0a7fbf1938ab0a806ba3e11dd2e953f"
+    },
+    {
+      "bossType": "world",
+      "type": "wolf",
+      "digest": "40e85c26724dd6ae7571272f2db5875559dd1db7058055f190ae13868b468141"
+    },
+    {
+      "bossType": "world",
+      "type": "boar",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "raider",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "bear",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "spider",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "skeleton",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "iceWolf",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "frostGolem",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "ancientSentinel",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "arcaneWisp",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "bat",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "snake",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "orc",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "elemental",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "ghost",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "scarab",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "world",
+      "type": "gargoyle",
+      "digest": "deb382c717c19f58d68a5abc4763053a5ac593e26b4904808c46b2c7d6e76602"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "wolf",
+      "digest": "171fa5b811a73f8f54fce602dba35b6348a6b2dca3650dd9509cc50f6a8f85f2"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "boar",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "raider",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "bear",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "spider",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "skeleton",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "iceWolf",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "frostGolem",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "ancientSentinel",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "arcaneWisp",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "bat",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "snake",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "orc",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "elemental",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "ghost",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "scarab",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "dungeon",
+      "type": "gargoyle",
+      "digest": "cebb2291c59375ec7d746aef73f9483d7a8b72d5e4290f9458a4eeadfa248d5a"
+    },
+    {
+      "bossType": "arena",
+      "type": "wolf",
+      "digest": "a708bf855eda4fc963c4546cbba375ef37c3fdadec3a65403349df783f6e883e"
+    },
+    {
+      "bossType": "arena",
+      "type": "boar",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "raider",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "bear",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "spider",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "skeleton",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "iceWolf",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "frostGolem",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "ancientSentinel",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "arcaneWisp",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "bat",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "snake",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "orc",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "elemental",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "ghost",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "scarab",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    },
+    {
+      "bossType": "arena",
+      "type": "gargoyle",
+      "digest": "501e03f66b8a7745ca6ac9cd9ca9a19eefa406eac52eaa01da7da2ed2e7183dd"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "records": [
+    {
+      "language": "ru",
+      "completed": {
+        "state": "completed",
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "waypoint": "desert-guide"
+      },
+      "restored": {
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "gold": 0
+      },
+      "claimed": {
+        "state": "claimed",
+        "gold": 732,
+        "duplicate": false,
+        "unchanged": true
+      }
+    },
+    {
+      "language": "en",
+      "completed": {
+        "state": "completed",
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "waypoint": "desert-guide"
+      },
+      "restored": {
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "gold": 0
+      },
+      "claimed": {
+        "state": "claimed",
+        "gold": 732,
+        "duplicate": false,
+        "unchanged": true
+      }
+    },
+    {
+      "language": "es",
+      "completed": {
+        "state": "completed",
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "waypoint": "desert-guide"
+      },
+      "restored": {
+        "record": {
+          "state": "completed",
+          "progress": 1
+        },
+        "gold": 0
+      },
+      "claimed": {
+        "state": "claimed",
+        "gold": 732,
+        "duplicate": false,
+        "unchanged": true
+      }
+    }
+  ],
+  "errors": [],
+  "physicalAndroid": false
+}

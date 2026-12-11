@@ -1,21 +1,111 @@
-#skills-panel{position:fixed;inset:0;z-index:16;display:flex;flex-direction:column;background:#14271efb;color:#f4e6ca;overflow:hidden}#skills-panel[hidden]{display:none}.skill-heading{display:flex;align-items:center;gap:18px;padding:10px 20px;background:#263c2e;border-bottom:1px solid #b99b60}.skill-heading h2{font-size:20px;margin:0}.skill-heading span{margin-left:auto;color:#ffdb8b}.skill-heading button,.skill-tabs button,.skill-card button{background:#364b39;color:#f7e6c7;border:1px solid #aa9265;border-radius:7px;padding:7px 12px}.skill-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:9px 16px}.skill-tabs button.active{background:#775c35;border-color:#e9cb86}.skill-list{overflow:auto;flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;padding:10px 18px;touch-action:pan-y}.skill-card{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;background:#26392f;border:1px solid #827451;border-radius:9px}.skill-icon{width:52px;height:52px;flex:none;display:grid;place-items:center;background:#433b30;border:2px solid #b3955e;border-radius:9px;font-size:29px;color:#f5d592}.skill-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.skill-info small{color:#bdb8a7}.skill-info span{font-size:11px;color:#e2c88e}.skill-card button{font-size:20px;min-width:38px}.skill-card button:disabled{opacity:.4}.skill-note{font-size:11px;color:#b5b6a5;padding:0 18px}.rpg-toolbar{position:fixed;right:70px;top:max(10px,env(safe-area-inset-top));display:flex;gap:5px;z-index:6}.rpg-toolbar button{width:43px;height:40px;border:1px solid #c3a976;border-radius:8px;background:#263c2cde;color:#f7dc9e;font-size:21px;touch-action:manipulation}.rpg-toolbar #character-btn,.rpg-toolbar #inventory-btn,.rpg-toolbar #skills-btn{position:static!important;inset:auto!important;width:43px;height:40px}.rpg-toolbar #inventory-btn svg{width:29px;height:29px}.menu-open .rpg-toolbar{display:none!important}@media(max-height:430px){.skill-heading{padding:5px 12px}.skill-heading h2{font-size:16px}.skill-list{padding:5px 12px}.skill-card{padding:5px}.skill-icon{width:39px;height:39px;font-size:23px}.rpg-toolbar{top:5px;right:62px}.rpg-toolbar button{width:36px;height:34px}.rpg-toolbar #character-btn,.rpg-toolbar #inventory-btn,.rpg-toolbar #skills-btn{width:36px;height:34px}}
+/* Shared toolbar controls remain unchanged outside the skill window. */
+.rpg-toolbar{position:fixed;right:70px;top:max(10px,env(safe-area-inset-top));display:flex;gap:5px;z-index:6}.rpg-toolbar button{width:43px;height:40px;border:1px solid #c3a976;border-radius:8px;background:#263c2cde;color:#f7dc9e;font-size:21px;touch-action:manipulation}.rpg-toolbar #character-btn,.rpg-toolbar #inventory-btn,.rpg-toolbar #skills-btn{position:static!important;inset:auto!important;width:43px;height:40px}.rpg-toolbar #inventory-btn svg{width:29px;height:29px}.menu-open .rpg-toolbar{display:none!important}@media(max-height:430px){.rpg-toolbar{top:5px;right:62px}.rpg-toolbar button{width:36px;height:34px}.rpg-toolbar #character-btn,.rpg-toolbar #inventory-btn,.rpg-toolbar #skills-btn{width:36px;height:34px}}
 
-/* 0.9.1 interactive skill details and action-slot chooser */
-#skills-panel .skill-equipped-slots{display:flex;align-items:center;gap:8px;padding:3px 18px 8px;flex:none}
-#skills-panel .skill-equipped-slots button{min-width:48px;min-height:38px;background:#344a38;color:#f6dc9f;border:1px solid #a48c60;border-radius:7px;font-size:19px}
-#skills-panel .skill-equipped-slots button.filled{background:#755a35}
-#skills-panel .skill-layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(230px,.8fr);gap:12px;padding:4px 18px 12px}
-#skills-panel .skill-list{display:flex;flex-direction:column;min-height:0;padding:0;overflow-y:auto}
-#skills-panel .skill-select{width:100%;text-align:left;cursor:pointer}
-#skills-panel .skill-select.selected{border-color:#f6d28b;background:#45533a}
-#skills-panel .skill-detail{overflow-y:auto;touch-action:pan-y;background:#23392d;border:1px solid #b99b60;border-radius:9px;padding:12px;min-height:0}
-#skills-panel .skill-detail h3{margin:7px 0;color:#f4d797}
-#skills-panel .skill-detail h4{margin:12px 0 6px;color:#f4d797}
-#skills-panel .skill-detail .skill-icon{width:45px;height:45px}
-#skills-panel .skill-stat{margin:5px 0;font-size:13px}
-#skills-panel .skill-slot-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#skills-panel .skill-slot-choices button,#skills-panel .skill-learn,#skills-panel .skill-remove{border:1px solid #a9946c;border-radius:7px;padding:8px;color:#fff0d2;background:#445b42}
-#skills-panel .skill-slot-choices button.active{background:#796039}
-#skills-panel .skill-learn{margin:8px 0;background:#496d45}
-#skills-panel .skill-remove{margin-top:8px;background:#773d35}
-@media(max-height:450px){#skills-panel .skill-layout{padding:3px 10px 6px;gap:7px;grid-template-columns:minmax(0,1fr) minmax(200px,.8fr)}#skills-panel .skill-detail{padding:7px}#skills-panel .skill-stat{margin:3px 0;font-size:12px}#skills-panel .skill-equipped-slots{padding:2px 10px}#skills-panel .skill-equipped-slots button{min-height:29px}}
+/* Reference layout: two tabs, a full-width icon tree and an on-demand card. */
+#skills-panel.skill-tree-panel{position:fixed;inset:0;width:100%;height:var(--ui-view-height,100dvh);max-height:100dvh;z-index:16;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--ui-panel,#302114);color:var(--ui-ink,#f4e6ca);border:1px solid var(--ui-gold,#b3955e);border-radius:0}
+#skills-panel.skill-tree-panel[hidden]{display:none}
+#skills-panel.skill-tree-panel .skill-heading{display:flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:2px 8px;border-bottom:1px solid #9b7d4f;background:#302015}
+#skills-panel.skill-tree-panel .skill-heading h2{margin:0;min-width:0;flex:1;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+#skills-panel.skill-tree-panel .skill-heading span{font-size:11px;color:#efd49a;white-space:nowrap}
+#skills-panel.skill-tree-panel .skill-heading button{width:44px;height:44px;min-width:44px;min-height:44px;padding:3px;flex:none}
+#skills-panel.skill-tree-panel .skill-type-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none;padding:5px 12px}
+#skills-panel.skill-tree-panel .skill-type-tabs button{min-height:36px;font-size:12px;padding:3px 8px;border:1px solid #9b7d4f;border-radius:5px}
+#skills-panel.skill-tree-panel .skill-type-tabs button.active{border-color:#edcf94;box-shadow:inset 0 0 0 1px #edcf9455}
+#skills-panel.skill-tree-panel .skill-tree{min-height:0;min-width:0;flex:1;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;padding:3px 8px}
+#skills-panel.skill-tree-panel .skill-tree-canvas{position:relative;width:100%;max-width:1100px;min-width:620px;height:178px;margin:0 auto;flex:none}
+#skills-panel.skill-tree-panel .skill-passive-canvas{height:120px}
+#skills-panel.skill-tree-panel .skill-tree-connections{position:absolute;inset:0;pointer-events:none;opacity:.55}
+#skills-panel.skill-tree-panel .skill-tree-connections svg{width:100%;height:178px;overflow:visible;fill:none}
+#skills-panel.skill-tree-panel .skill-tree-connections path{stroke:#b4955d;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:square}
+#skills-panel.skill-tree-panel .skill-tier-label{position:absolute;left:6px;max-width:calc(100% - 12px);font-size:10px;line-height:1.2;color:#c9b28a;letter-spacing:.04em;background:#302114d9;padding:0 4px}
+#skills-panel.skill-tree-panel .skill-node{position:absolute;transform:translateX(-50%);width:154px;min-height:78px;text-align:center}
+#skills-panel.skill-tree-panel .skill-node-controls{display:flex;align-items:center;justify-content:center;gap:6px}
+#skills-panel.skill-tree-panel .skill-select{position:relative;display:grid;place-items:center;min-width:48px;width:48px;min-height:48px;height:48px;padding:4px;border:2px solid #98784a;border-radius:5px;box-shadow:inset 0 0 0 1px #25180e,0 2px 4px #0006;cursor:pointer;overflow:visible}
+#skills-panel.skill-tree-panel .skill-select.selected{border-color:#f4d88b;box-shadow:0 0 0 2px #f4d88b55,inset 0 0 0 1px #25180e}
+#skills-panel.skill-tree-panel .skill-select.skill-learned{border-color:#d4b773}
+#skills-panel.skill-tree-panel .skill-select.skill-locked{filter:saturate(.15);opacity:.55;border-style:dashed}
+#skills-panel.skill-tree-panel .skill-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;color:#e3c37e}
+#skills-panel.skill-tree-panel .skill-icon svg{width:100%;height:100%}
+#skills-panel.skill-tree-panel .skill-rank{position:absolute;right:-5px;bottom:-8px;z-index:1;min-width:27px;padding:1px 3px;font-size:10px;line-height:13px;color:#ffedc3;background:#24170e;border:1px solid #9b7d4f;border-radius:3px;font-weight:700}
+#skills-panel.skill-tree-panel .skill-node-plus,#skills-panel.skill-tree-panel .skill-node-minus{flex:none;min-width:44px;width:44px;min-height:44px;height:44px;padding:0;font-size:21px;line-height:1;border:1px solid #9b7d4f;border-radius:5px;cursor:pointer}
+#skills-panel.skill-tree-panel .skill-node-level{display:inline-block;margin-top:12px;font-size:10px;line-height:1.15;color:#c9b28a;background:#302114e8}
+#skills-panel.skill-tree-panel button:disabled{opacity:.38;cursor:default}
+#skills-panel.skill-tree-panel .skill-node-plus:after,#skills-panel.skill-tree-panel .skill-node-minus:after,#skills-panel.skill-tree-panel .skill-slot-choices button:after,#skills-panel.skill-tree-panel .skill-remove:after,#skills-panel.skill-tree-panel .skill-popup-close:after{content:none!important}
+#skills-panel.skill-tree-panel .skill-draft-footer{display:flex;align-items:center;gap:8px;flex:none;min-height:42px;padding:4px 10px;border-top:1px solid #9b7d4f;background:#302015}
+#skills-panel.skill-tree-panel .skill-draft-status{font-size:10px;line-height:1.2;flex:1;min-width:0;overflow-wrap:anywhere;color:#d3bd96}
+#skills-panel.skill-tree-panel .skill-save{flex:none;min-width:94px;min-height:36px;font-size:12px;padding:4px 10px;border:1px solid #b3955e;border-radius:5px}
+/* The tree remains mounted and scrollable behind a compact transient popup. */
+#skills-panel.skill-tree-panel .skill-popup{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(290px,calc(100% - 32px));max-height:min(420px,calc(100% - 92px));min-height:110px;min-width:0;overflow:hidden;border:1px solid #c5a56a;border-radius:7px;background:var(--ui-inset,#302114);box-shadow:0 5px 18px #000b;padding:0}
+#skills-panel.skill-tree-panel .skill-popup-heading{display:flex;align-items:center;gap:6px;flex:none;min-height:44px;padding:2px 5px;background:#392718;border-bottom:1px solid #9b7d4f}
+#skills-panel.skill-tree-panel .skill-popup-heading .skill-icon{width:25px;height:25px}
+#skills-panel.skill-tree-panel .skill-popup h3{flex:1;min-width:0;margin:0;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+#skills-panel.skill-tree-panel .skill-popup-close{flex:none;min-width:44px;width:44px;min-height:44px;height:44px;padding:2px;font-size:15px}
+#skills-panel.skill-tree-panel .skill-detail-body{flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:6px 8px;overflow-wrap:anywhere}
+#skills-panel.skill-tree-panel .skill-detail-body p{font-size:11px;line-height:1.3;margin:4px 0;padding:0}
+#skills-panel.skill-tree-panel .skill-detail-body h4{font-size:12px;line-height:1.2;margin:7px 0 3px;color:#ebce94}
+#skills-panel.skill-tree-panel .skill-detail-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;padding:5px;border-top:1px solid #9b7d4f;background:#392718}
+#skills-panel.skill-tree-panel .skill-slot-choices{display:grid;grid-template-columns:repeat(4,44px);gap:6px}
+#skills-panel.skill-tree-panel .skill-slot-choices button,#skills-panel.skill-tree-panel .skill-remove{position:relative;min-width:44px;width:44px;min-height:44px;height:44px;padding:0;border:1px solid #b3955e;border-radius:5px;font-size:14px;line-height:1;overflow:hidden}
+#skills-panel.skill-tree-panel .skill-slot-choices button.active{border-color:#ffdb8e;box-shadow:inset 0 0 0 1px #ffdb8e}
+#skills-panel.skill-tree-panel .skill-slot-icon{position:absolute;display:block;width:13px;height:13px;top:2px;left:2px;opacity:.85}
+#skills-panel.skill-tree-panel .skill-slot-icon svg{width:100%;height:100%}
+#skills-panel.skill-tree-panel .skill-remove{font-size:21px;margin:0}
+#skills-panel.skill-tree-panel .skill-replace-confirm{padding:5px;margin-top:7px;border:1px solid #c5a56a;border-radius:4px;background:#4c341e}
+#skills-panel.skill-tree-panel .skill-replace-confirm button{min-height:44px;min-width:86px;margin:3px 5px 0 0;padding:3px 6px;font-size:11px}
+@media(max-height:350px){#skills-panel.skill-tree-panel .skill-type-tabs{padding:3px 10px}#skills-panel.skill-tree-panel .skill-popup{max-height:calc(100% - 86px)}#skills-panel.skill-tree-panel .skill-draft-footer{min-height:40px}}
+
+#skills-panel.skill-tree-panel{box-sizing:border-box;padding:0;inset:0;max-width:none;max-height:var(--ui-view-height,100dvh)}
+/* Small +/- artwork inside separate 44px touch regions; regions never overlap
+   the icon or one another, so a point tap cannot also open the description. */
+#skills-panel.skill-tree-panel .skill-node-plus,#skills-panel.skill-tree-panel .skill-node-minus{position:relative;isolation:isolate;border:0;background:transparent!important;font-size:18px}
+#skills-panel.skill-tree-panel .skill-node-plus:before,#skills-panel.skill-tree-panel .skill-node-minus:before{content:'';position:absolute;inset:8px;border:1px solid #9b7d4f;border-radius:3px;background:var(--ui-button,linear-gradient(#634222,#352313));z-index:-1}
+/* Override the earlier generic panel action rule: these are one compact row,
+   never a full-width removal action or four flexible pages. */
+#skills-panel.skill-tree-panel .skill-detail-actions{flex-wrap:nowrap}
+#skills-panel.skill-tree-panel .skill-detail-actions>.skill-remove{flex:0 0 44px;min-width:44px;max-width:44px;width:44px}
+
+/* AUR-208: compact artwork with separate, unchanged 44px finger targets. */
+#skills-panel.skill-tree-panel .skill-popup{box-sizing:border-box;width:min(248px,calc(100% - 24px));height:clamp(176px,55dvh,260px);max-height:calc(100% - 104px);min-height:164px}
+#skills-panel.skill-tree-panel .skill-popup-heading{min-height:44px;padding:0 4px;gap:4px}
+#skills-panel.skill-tree-panel .skill-popup-heading .skill-icon{width:20px;height:20px}
+#skills-panel.skill-tree-panel .skill-popup h3{font-size:12px}
+#skills-panel.skill-tree-panel .skill-detail-body{box-sizing:border-box;flex:1 1 0;min-height:0;padding:4px 6px;scroll-padding:4px 0 12px}
+#skills-panel.skill-tree-panel .skill-detail-body p{margin:3px 0;line-height:1.3}
+#skills-panel.skill-tree-panel .skill-detail-body>:last-child{margin-bottom:10px}
+#skills-panel.skill-tree-panel .skill-detail-body .skill-cost-summary{font-size:11px;color:#f3d99f;font-weight:600;white-space:normal}
+#skills-panel.skill-tree-panel .skill-detail-actions{position:static;box-sizing:border-box;flex:0 0 auto;min-height:50px;gap:4px;padding:3px;overflow:visible}
+#skills-panel.skill-tree-panel .skill-slot-choices{flex:none;gap:2px}
+#skills-panel.skill-tree-panel .skill-slot-choices button,#skills-panel.skill-tree-panel .skill-remove,#skills-panel.skill-tree-panel .skill-popup-close{isolation:isolate;background:transparent!important;border:0;box-shadow:none;font-size:12px}
+#skills-panel.skill-tree-panel .skill-slot-choices button:before,#skills-panel.skill-tree-panel .skill-remove:before,#skills-panel.skill-tree-panel .skill-popup-close:before{content:'';position:absolute;inset:8px;border:1px solid #b3955e;border-radius:4px;background:var(--ui-button,linear-gradient(#634222,#352313));z-index:-1}
+#skills-panel.skill-tree-panel .skill-slot-choices button.active:before{border-color:#ffdf8e;box-shadow:inset 0 0 0 1px #ffdf8e}
+#skills-panel.skill-tree-panel .skill-remove:before{background:linear-gradient(#773a2b,#471e18)}
+#skills-panel.skill-tree-panel .skill-slot-icon{width:10px;height:10px;top:2px;left:2px}
+#skills-panel.skill-tree-panel .skill-slot-number{position:relative;pointer-events:none}
+
+
+/* Compact Archer panel. Native swipe moves the two-row grid; touch hitboxes
+   stay 44px even though the control artwork and the header are smaller. */
+#skills-panel.skill-compact-panel .skill-heading{min-height:38px;padding:0 6px 0 9px;gap:6px}
+#skills-panel.skill-compact-panel .skill-heading h2{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#skills-panel.skill-compact-panel .skill-heading span{font-size:10px}
+#skills-panel.skill-compact-panel .skill-heading button{background:transparent;box-shadow:none;border:0}
+#skills-panel.skill-compact-panel .skill-heading button{height:38px;min-height:38px;font-size:16px}
+#skills-panel.skill-compact-panel .skill-compact-toolbar .skill-save{border:1px solid #9b7d4f;width:auto;height:30px;min-height:30px;min-width:0;padding:0 8px;font-size:11px;white-space:nowrap;background:#4b3320}
+#skills-panel.skill-compact-panel .skill-compact-toolbar{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 8px}
+#skills-panel.skill-compact-panel .skill-type-tabs{display:flex;gap:6px;padding:0}
+#skills-panel.skill-compact-panel .skill-type-tabs button{min-width:88px;min-height:30px;width:auto;font-size:11px;padding:2px 8px;border-radius:4px}
+#skills-panel.skill-compact-panel .skill-carousel{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;padding:0;scrollbar-width:none;scroll-padding-inline:8px}
+#skills-panel.skill-compact-panel .skill-carousel::-webkit-scrollbar{display:none}
+#skills-panel.skill-compact-panel .skill-carousel-track{display:grid;grid-template-rows:repeat(2,76px);grid-auto-flow:column;grid-auto-columns:136px;align-content:center;gap:8px 10px;box-sizing:border-box;width:max-content;max-width:none;min-width:100%;height:100%;margin:0;padding:4px 8px}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node{position:relative;transform:none;width:auto;min-height:0;box-sizing:border-box;padding:1px 0 2px;border:1px solid #8e714d;border-radius:6px;background:linear-gradient(150deg,#493425,#312218);box-shadow:inset 0 0 0 1px #dcc39820}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node-locked{border-color:#6f5e49;background:#33271c}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node:nth-child(n+3)::before{content:'';position:absolute;top:50%;right:100%;width:11px;border-top:1px solid #a486506e;pointer-events:none}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node-controls{gap:0}
+#skills-panel.skill-compact-panel .skill-carousel .skill-select{width:44px;min-width:44px;height:44px;min-height:44px;border:0;padding:0;box-shadow:none;background:transparent;isolation:isolate}
+#skills-panel.skill-compact-panel .skill-carousel .skill-select::before{content:'';position:absolute;inset:5px;border:1px solid #98784a;border-radius:4px;background:#302114;z-index:-1}
+#skills-panel.skill-compact-panel .skill-carousel .skill-select:is(.skill-learned,.selected)::before{border-color:#edcf94}
+#skills-panel.skill-compact-panel .skill-carousel .skill-icon{width:26px;height:26px}
+#skills-panel.skill-compact-panel .skill-carousel .skill-rank{right:-2px;bottom:1px;min-width:18px;padding:0 2px;font-size:9px;line-height:11px;pointer-events:none}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node-level{display:block;margin:0;background:none;color:#d0b58a;font-size:9px}
+#skills-panel.skill-compact-panel .skill-carousel .skill-node-name{display:block;margin-top:1px;padding:0 3px;color:#f1ddba;font-size:10px;font-weight:650;line-height:1.04;overflow-wrap:anywhere}
+#skills-panel.skill-compact-panel>.skill-draft-status:not([hidden]){flex:none;padding:2px 8px;background:#302015}

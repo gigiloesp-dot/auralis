@@ -1,0 +1,57 @@
+/* Keep the resources in the upper-left; chat extends 50% past them. */
+#hud{width:196px}
+#hud #hud-portrait{height:28px}
+#combat-hud-strip{display:grid;grid-template-columns:154px minmax(0,1fr);align-items:start;width:231px;gap:3px 5px;margin:5px 0 0 -34px}
+#combat-hud-strip .combat-resource-row{display:grid;gap:2px}
+#hud #combat-hud-strip .resource-bar{width:100%;height:11px;margin:0;border-radius:4px}
+#hud #combat-hud-strip .bar-text{font-size:9.5px;font-weight:750;line-height:10px;font-variant-numeric:tabular-nums}
+#hud #combat-hud-strip .bar-text:before{content:attr(data-resource);margin-right:4px;color:#fff4d9}
+#hud #hero-level{position:absolute;z-index:1;left:0;top:18px;box-sizing:border-box;width:29px;height:11px;min-width:0;font-size:8px;line-height:9px;border-radius:0 0 4px 4px;white-space:nowrap}
+#hud .hud-brand-row{display:flex;align-items:baseline;gap:7px;line-height:12px;width:100%;min-width:0}
+#hud #brand{flex:none}
+#hud #brand small{display:none}
+#hud #coords{min-width:0;font-size:9px;line-height:11px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+#hud #active-effects{position:static;width:auto;max-width:none;gap:2px;align-self:start;margin:0}
+#hud .temporary-effect{box-sizing:border-box;width:22px;height:24px}
+#hud .temporary-effect .effect-icon{width:17px;height:17px;margin:0 auto}
+#hud .temporary-effect .effect-time{font-size:8px;line-height:8px;margin-top:-1px}
+@media(max-width:670px){#hud #active-effects{grid-column:1/-1}}
+.game-chat-preview{grid-column:1/-1;box-sizing:border-box;width:100%;height:54px;min-width:44px;min-height:44px;padding:2px 3px;display:block;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:left;color:#fff4d8;touch-action:manipulation;cursor:pointer;pointer-events:auto}
+.game-chat-preview[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+.game-chat-dialog[hidden],.game-chat-form[hidden],.game-chat-form input[hidden]{display:none!important}
+.game-chat-preview:focus-visible,.game-chat-dialog :focus-visible{outline:2px solid #f5d490;outline-offset:1px}
+.chat-preview-rows{display:block;width:100%;height:48px;font:650 10px/12px system-ui,sans-serif;text-shadow:0 1px 2px #000,0 0 3px #050403,0 0 1px #050403}
+.chat-preview-rows .game-chat-line{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat-preview-rows [data-chat-message-channel=info] .game-chat-line-author{display:none}
+.game-chat-line-prefix,.game-chat-line-author{color:var(--chat-color,#f7efd1)}
+.game-chat-dialog{position:fixed;isolation:isolate;z-index:65;left:50%;top:calc(var(--chat-view-offset,0px) + var(--chat-view-height,100dvh)/2);transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;box-sizing:border-box;width:min(666px,calc(100vw - 24px));height:min(430px,calc(var(--chat-view-height,100dvh) - 24px));max-height:calc(var(--chat-view-height,100dvh) - 12px);padding:10px 12px;border:1px solid #af8d57;border-radius:12px;background:linear-gradient(#191812f7,#261c13fa);color:#fff3d3;box-shadow:0 0 0 100vmax #0b090666,0 8px 29px #05050399;font:500 13px/1.35 system-ui,sans-serif}
+.game-chat-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px}
+.game-chat-heading,.game-chat-mode{margin:0;min-width:0}
+.game-chat-heading{font:750 19px/1.12 Georgia,serif;color:#f9dd9a}
+.game-chat-mode{font:550 12px/1.2 system-ui,sans-serif;color:#d9cdb0;grid-row:2}
+.game-chat-dialog button{min-height:44px;box-sizing:border-box;border:1px solid #9a7a4f;border-radius:6px;background:#30231a;color:#fff2cf;font:650 12px/1.2 system-ui,sans-serif;touch-action:manipulation;cursor:pointer}
+.game-chat-dialog .game-chat-close{width:44px;grid-column:2;grid-row:1/3;font-size:23px}
+.game-chat-tabs{flex:none;display:flex;gap:4px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;padding:1px 1px 2px}
+.game-chat-dialog .game-chat-tab{flex:1 0 auto;min-width:44px;padding:3px 8px;color:var(--chat-color)}
+.game-chat-tab[aria-pressed=true]{border-color:#f0d093;background:#55422b;box-shadow:inset 0 -2px var(--chat-color)}
+.game-chat-history{flex:1 1 auto;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:7px 9px;border:1px solid #644c36;border-radius:7px;background:#130f0a88;scrollbar-color:#977747 #2e2018}
+.game-chat-history .game-chat-line{display:block;margin:0 0 4px;overflow-wrap:anywhere;white-space:normal}
+.game-chat-empty{margin:4px 0;color:#d8c6a9}
+.game-chat-form{display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap}
+.game-chat-form input{min-height:44px;box-sizing:border-box;min-width:0;padding:4px 8px;border:1px solid #8e6e47;border-radius:6px;background:#38271c;color:#fff3d8;font:550 16px/1.2 system-ui,sans-serif;touch-action:manipulation}
+.game-chat-form input::placeholder{color:#d4be9e}
+.game-chat-input{flex:1 1 124px}
+.game-chat-recipient{flex:0 1 110px}
+.game-chat-dialog .game-chat-send{padding:5px 12px;border-color:#deb77b;background:#68472a}
+.game-chat-status{flex:1 1 100%;color:#ffcca7;font-size:11px}
+.game-chat-status:empty{display:none}
+@media(max-height:350px){.game-chat-dialog{gap:4px;padding:6px 8px}.game-chat-history{padding:4px 6px}}
+/* Extra-short landscape (browser bars visible): reserve the joystick's tap area. */
+@media(max-height:310px) and (orientation:landscape){
+ #joy{--short-joy:min(clamp(88px,calc(100vw - 396px),136px),max(88px,calc(100dvh - 149px)));width:var(--short-joy);height:var(--short-joy)}
+}
+
+/* Experience is intentionally only a thin passive line, not a HUD card. */
+#experience{position:fixed;z-index:3;inset:auto 0 0;height:4px;background:#1a160fde;pointer-events:none}
+#experience #xpbar{display:block;width:0;height:100%;transition:width .15s linear}
+.menu-open #experience,.pause-open #experience{display:none}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="144" viewBox="0 0 48 144">
+ <defs>
+  <linearGradient id="wood"><stop stop-color="#211510"/><stop offset=".44" stop-color="#5a3826"/><stop offset=".68" stop-color="#805135"/><stop offset="1" stop-color="#342016"/></linearGradient>
+  <linearGradient id="bronze" x2="95%" y2="100%"><stop stop-color="#efbb70"/><stop offset=".35" stop-color="#9c5e33"/><stop offset=".66" stop-color="#633a23"/><stop offset="1" stop-color="#cb8a4c"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#ffdc8a" stop-opacity=".85"/><stop offset=".3" stop-color="#ffac46" stop-opacity=".61"/><stop offset=".62" stop-color="#fb7f25" stop-opacity=".28"/><stop offset="1" stop-color="#f96923" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ember" cx=".35" cy=".27" r=".75"><stop stop-color="#fff8d2"/><stop offset=".32" stop-color="#ffdb7c"/><stop offset=".68" stop-color="#ff9d39"/><stop offset="1" stop-color="#bb461b"/></radialGradient>
+ </defs>
+ <!-- Shaft, then fittings; local gameplay grip is at (22,100). -->
+ <path d="M25 42C16 50 20 57 23 66c4 10 5 18 2 32-2 12-1 24 1 36l-4 3-3-3c-1-15-2-26 0-38 2-14 3-17-2-29-4-10-6-21 2-28Z" fill="url(#wood)" stroke="#251711" stroke-width="1.2" stroke-linejoin="round"/>
+ <path d="M20 46c-3 6-1 13 3 22 5 12 4 18 2 28-2 11-2 22-1 32" fill="none" stroke="#ad7445" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/>
+ <path d="m19 76 9-2 1 11-10 3Z" fill="#60402c" stroke="#301f15" stroke-width=".8" stroke-linejoin="round"/>
+ <path d="m20 77 7-2m-7 5 8-2m-8 5 8-2m-8 5 8-2" stroke="#b18656" stroke-width="1.4" stroke-linecap="round"/>
+ <path d="m19 132 7-1 .4 3.5-2.6 2.6-3.1-1.6Z" fill="url(#bronze)" stroke="#3b251a" stroke-width=".8"/>
+ <path d="M21 43c-.5-2.5.8-4 2.8-5.8C17 37 11.6 32 11.6 24.9c0-7.9 5.3-13.7 12.5-13.7 7.1 0 12.7 5.9 12.7 13.7 0 6.8-4.4 11.5-9 12.6l-2.9 5.9Z" fill="none" stroke="#382117" stroke-width="6.1" stroke-linejoin="round"/>
+ <path d="M21 43c-.5-2.5.8-4 2.8-5.8C17 37 11.6 32 11.6 24.9c0-7.9 5.3-13.7 12.5-13.7 7.1 0 12.7 5.9 12.7 13.7 0 6.8-4.4 11.5-9 12.6l-2.9 5.9Z" fill="none" stroke="url(#bronze)" stroke-width="3.7" stroke-linejoin="round"/>
+ <path d="M13.5 22.4c1.2-5.9 4.9-9.6 10-10 4 .1 7.2 2 9.2 5" fill="none" stroke="#f1c180" stroke-width="1" stroke-linecap="round"/>
+ <path d="m19.1 43.8 7.7 2m-9-.4 8.2 2.2" fill="none" stroke="#bf8e5a" stroke-width="1.15" stroke-linecap="round"/>
+ <!-- Baked light is visible in every state and adds no emitter/render pass. -->
+ <circle cx="24" cy="24" r="13" fill="url(#glow)"/>
+ <path d="m24 13.5 0 5.4" stroke="#f4b16a" stroke-width="1.15" stroke-linecap="round"/>
+ <circle cx="24" cy="24" r="5.2" fill="url(#ember)" stroke="#ad451d" stroke-width=".75"/>
+ <path d="M21.5 22.5c.3-1.3 1.5-2.1 2.5-2" fill="none" stroke="#fff1b7" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

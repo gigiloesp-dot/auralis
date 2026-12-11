@@ -1,0 +1,16 @@
+{
+  "runtimeSource": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+  "unit": {
+    "command": "npm test",
+    "tests": 820,
+    "pass": 820,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 1773931.711407
+  },
+  "syntax": {
+    "command": "npm run check",
+    "files": 637
+  },
+  "note": "Runtime and all *.test.mjs inputs unchanged across QA-only checkpoints; browser-driver fixes are separately verified by the earned journey and CI."
+}
