@@ -1,0 +1,134 @@
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -1,4 +1,5 @@
+ import {encodePeerAppearance} from '../game/js/peerAppearanceWire.js';
++import {createPeerMotionShadow} from './peerMotionShadow.mjs';
+ import {partyDungeonScope} from './fieldInstances.mjs';
+ import {observeImpossibleMotion} from './antiCheat.mjs';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+@@ -26,9 +27,12 @@
+ 
+ export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false,appearanceWire=false}={}){
+  const byAccount=new Map(), byArea=new Map();
++ const motionShadow=process.env.AURALIS_PEER_MOTION_SHADOW_TEST==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(process.env.AURALIS_DATA_DIR??'')?createPeerMotionShadow({sampleDivisor:Number(process.env.AURALIS_PEER_MOTION_SHADOW_SAMPLE??1)}):null;
++ if(motionShadow)setInterval(()=>console.log('PEER_MOTION_SHADOW '+JSON.stringify(motionShadow.metrics())),1000).unref();
+  function remove(username){
+   const row=byAccount.get(username);if(!row)return;
+   byAccount.delete(username);
++  motionShadow?.forget(row.id);
+   const area=byArea.get(row.scope);area?.delete(username);
+   if(!area?.size)byArea.delete(row.scope);
+  }
+@@ -37,6 +41,7 @@
+   const q=row.motionSamples??(row.motionSamples=[]),last=q.at(-1),at=last?Math.max(t,last.at+1):t;
+   q.push({id:(row.motionId=(row.motionId??0)+1),at,x:row.x,y:row.y});
+   if(q.length>4)q.shift();
++  if(motionShadow)motionShadow.record(row.id,q.at(-1));
+  }
+  function snapshot(row,t,view,cmd){
+   const motionWire=cmd.motionWire===1,wire=appearanceWire&&cmd.appearanceWire===1,signatures=wire?new Map():null;
+@@ -49,6 +54,7 @@
+     swing:p.swing&&t-p.swing.at<p.swing.duration?{...p.swing,age:Math.max(0,t-p.swing.at)}:null});
+   }
+   const message={area:row.publicArea?row.area:null,self:row.id,players,...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
++  if(motionShadow&&motionWire)motionShadow.observe(row.id,players,t);
+   if(!wire)return message;
+   const state=row.appearanceWire??(row.appearanceWire={serial:0,peers:new Map()});
+   return encodePeerAppearance(state,message,cmd.appearanceAck,signatures);
+--- /dev/null
++++ b/server/peerMotionShadow.mjs
+@@ -0,0 +1,94 @@
++// Test-only shadow planner. No packet produced here is sent to a game client.
++const HISTORY=4,TTL=620;
++const bytes=value=>Buffer.byteLength(JSON.stringify(value));
++const rowFrom=s=>[s.id,s.at,Math.round(s.x*10)/10,Math.round(s.y*10)/10];
++export const emptyMotionReplica=()=>({seq:0,peers:new Map()});
++export function applyPeerMotionPlan(state,packet){
++ if(packet.base!==state.seq||!(packet.seq>state.seq))return null;
++ const peers=new Map(state.peers);
++ for(const id of packet.gone)peers.delete(id);
++ for(const [id,reset,rows] of packet.rows){
++  const prior=peers.get(id);
++  if(!reset&&!prior)return null;
++  if(!reset&&rows[0]?.[0]!==(prior.at(-1)?.[0]??0)+1)return null;
++  peers.set(id,reset?rows:prior.concat(rows).slice(-HISTORY));
++ }
++ return {seq:packet.seq,peers};
++}
++export function legacyMotionAt(rows,t){
++ const tail=rows.at(-1)?.[0];
++ return rows.filter(s=>t-s[1]<=TTL||s[0]===tail)
++  .map(s=>[s[0],Math.max(0,Math.min(9000,t-s[1])),s[2],s[3]]);
++}
++// The full incumbent player list stays in the mock new response. Encode
++// actor indices against that exact list, not against a new visibility rule.
++export function compactPeerMotionPlan(packet,visible){
++ const index=new Map(visible.map((id,i)=>[id,i]));
++ return {base:packet.base,seq:packet.seq,t:packet.t,
++  rows:packet.rows.map(([id,reset,rows])=>[index.get(id),reset,rows.map(([seq,at,x,y])=>[seq,at-packet.t,x,y])])};
++}
++export function expandPeerMotionPlan(compact,visible,acked){
++ const indices=new Set(),rows=[];
++ for(const [i,reset,newer] of compact.rows){
++  if(!Number.isInteger(i)||i<0||i>=visible.length||indices.has(i))return null;
++  indices.add(i);rows.push([visible[i],reset,newer.map(([seq,offset,x,y])=>[seq,compact.t+offset,x,y])]);
++ }
++ const keep=new Set(visible);
++ return {base:compact.base,seq:compact.seq,t:compact.t,rows,gone:[...acked.peers.keys()].filter(id=>!keep.has(id))};
++}
++export function createPeerMotionShadow({dropEvery=11,sampleDivisor=1}={}){
++ if(![1,8].includes(sampleDivisor))throw new RangeError('Unexpected fixture motion shadow sampling');
++ const actors=new Map(),viewers=new Map();
++ let frames=0,dropped=0,checks=0,mismatches=0,fullRows=0,appendRows=0,legacyBytes=0,planBytes=0,seq=0;
++ function record(id,s){
++  let rows=actors.get(id);
++  if(!rows){rows=[];actors.set(id,rows);}
++  rows.push(rowFrom(s));if(rows.length>HISTORY)rows.shift();
++ }
++ function forget(id){actors.delete(id);viewers.delete(id);}
++ function plan(t,visible,acked){
++  const seen=new Set(),rows=[];
++  for(const id of visible){
++   if(seen.has(id))throw Error('duplicate visible motion actor');
++   if(!actors.has(id))throw Error('authoritative motion was not recorded');
++   seen.add(id);
++   const full=actors.get(id),prev=acked.peers.get(id),last=prev?.at(-1)?.[0];
++   if(!prev||(last??0)<(full[0]?.[0]??1)-1||(last??0)>(full.at(-1)?.[0]??0)){
++    rows.push([id,1,full.slice()]);fullRows++;continue;
++   }
++   const newer=full.filter(s=>s[0]>(last??0));
++   if(newer.length){rows.push([id,0,newer]);appendRows++;}
++  }
++  return {base:acked.seq,seq:++seq,t,rows,gone:[...acked.peers.keys()].filter(id=>!seen.has(id))};
++ }
++ function observe(viewer,players,t){
++  if(sampleDivisor>1&&Number.parseInt(viewer.slice(-2),16)%sampleDivisor!==0)return;
++  frames++;
++  let state=viewers.get(viewer);
++  if(!state){
++   if(viewers.size>=256){mismatches++;return;}
++   state=emptyMotionReplica();
++  }
++  // Existing access/visibility decision is the only recipient authority.
++  const snapshot=players.map(p=>[p.id,p.motion]);
++  try{
++   const visible=players.map(p=>p.id),packet=plan(t,visible,state);
++   const compact=compactPeerMotionPlan(packet,visible),expanded=expandPeerMotionPlan(compact,visible,state);
++   const applied=expanded?applyPeerMotionPlan(state,expanded):null;
++   if(!applied||applied.peers.size!==snapshot.length)throw Error('motion shape mismatch');
++   for(const [id,motion] of snapshot){
++    const row=applied.peers.get(id);
++    if(!row||JSON.stringify(legacyMotionAt(row,t))!==JSON.stringify(motion))throw Error('legacy motion mismatch');
++    checks++;
++   }
++   // Exclude the common player IDs and all other unchanged fields from
++   // both wire estimates. Include each motion property's key/separator and
++   // the candidate sidecar's key/separator. No compression assumed.
++   legacyBytes+=snapshot.reduce((sum,[,motion])=>sum+bytes(motion)+10,0);
++   planBytes+=bytes(compact)+15;
++   if(dropEvery&&frames%dropEvery===0)dropped++;
++   else viewers.set(viewer,applied);
++  }catch{mismatches++;}
++ }
++ return {record,forget,observe,plan,metrics:()=>({sampleDivisor,frames,dropped,checks,mismatches,fullRows,appendRows,legacyBytes,planBytes,actors:actors.size,viewers:viewers.size})};
++}
