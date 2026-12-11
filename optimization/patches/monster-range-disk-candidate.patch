@@ -1,0 +1,21 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -11,9 +11,17 @@
+ 
+ // Reject by the bounding box first; keep the exact circular test at its edge.
+ // This also tolerates mutations made to actor coordinates by skills between ticks.
+-const withinMonsterRadius=(m,x,y,radius,exclusive=false)=>{
++const useSquaredDisk=process.env.AURALIS_SQUARED_MONSTER_DISK==='1';
++export const withinMonsterRadius=(m,x,y,radius,exclusive=false)=>{
+  const dx=m.x-x,dy=m.y-y;
+  if(Math.abs(dx)>radius||Math.abs(dy)>radius)return false;
++ // Only an interior/exterior shortcut in the bounded gameplay domain.
++ // Keep the original inclusive/exclusive comparison near the exact edge.
++ if(useSquaredDisk&&Number.isFinite(radius)&&radius>=0&&radius<=3000){
++  const rr=radius*radius,delta=dx*dx+dy*dy-rr,margin=rr*1e-12+1e-18;
++  if(delta<-margin)return true;
++  if(delta>margin)return false;
++ }
+  const d=Math.hypot(dx,dy);
+  return exclusive?d<radius:d<=radius;
+ };
