@@ -119,7 +119,10 @@ async function run(){
   let stop=false;
   for(const mode of (opts.modes??['clustered','dispersed'])){
    if(fixture.beforeStage)await fixture.beforeStage(clients.slice(0,n),mode,opts,request);
+   const pid=Number(process.env.AURALIS_CPU_SAMPLE_PID||0);
+   if(pid){if(!Number.isSafeInteger(pid)||pid<=1||!opts.ephemeral)throw Error('invalid fixture PID');process.kill(pid,'SIGUSR2');}
    const r=await stage(clients.slice(0,n),mode);
+   if(pid)process.kill(pid,'SIGUSR2');
    const bad=Object.entries(r.all.codes).filter(([k])=>+k<200||+k>=400).reduce((a,[k,v])=>a+v,0);
    r.stopReason=bad/r.all.requests>.02?'more than 2% request errors':r.all.p95>450?'p95 above 450ms':r.skip/(r.skip+r.projectedPeak)>.03?'over 3% schedule slots missed':null;
    console.log(JSON.stringify({kind:'stage',...r}));
