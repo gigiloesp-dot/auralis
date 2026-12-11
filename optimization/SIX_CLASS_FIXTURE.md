@@ -34,3 +34,29 @@ Apply `patches/six-class-travel-reconnect.patch` in the same disposable harness 
 | 25–30 | 646.30 | 347 | 0 |
 
 The first clipped second contains 113 more skips (the exact stage total is 295); the fixed-window table excludes clipped boundary buckets. This supported continuing to the 60-minute repeat on the same baseline with separate startup vs steady bins and combat coverage; it did not authorize release, change tick policy, or prove 100-user WAN/crowded/dungeon/party/economy stability.
+
+## 60-minute six-class run: world polling and persistence passed, sustained combat not qualified
+
+2026-12-11, 3600.011 seconds of measured gameplay after ordinary authentication, 100 synthetic users across four maps, CPU 4,6 server / 5 client. Same ordinary-entry tuple, independent agents and travel/reconnect workload as the 30-minute test. Change to harness only: count accepted/inactive combos and skills by class in each five-minute window; no new gameplay actions, flags or delays. No live changes.
+
+- **1,439,498 HTTP 200 / 1,439,836 scheduled active world polls**, 338 skipped, all in first 3 s, plus 164 separate intentional transition/disconnect suspensions. After 3 s: **1,438,636 of 1,438,636** scheduled active polls served without misses or responses over 250 ms. Whole-stage p95 19.59 ms, p99 34.48 ms, max 2467.44 ms, not WAN ping. Response body bytes ~17.78 GB / hour in this dispersed fixture (headers/transport excluded).
+- 4/4 public transfers and replayed transaction responses matched, 4/4 intentional 10 s outages resumed with fresh presence IDs. 71,952 independent saves and 19,988 chats, all HTTP 200, nine deliberate background suspensions separate. 100/100 save replays matched and 100/100 records matched after the separate process reopened storage (selected progress/XP, gold, inventory, position, class and revision). No evidence about host crash, disk durability or production backups from this workload.
+- Marked area-turn snapshot age p99 105 ms (20 unmarked), max 679 ms. Across the four areas there were 666 dispatch gaps over 150 ms, max 351 ms across the run, up to 327 ms in the second half. Dispatch is the existing roughly 100 ms area cadence, not every internal monster or physics tick. RSS quarter medians 635.18→659.55 MiB, peak 659.55 MiB, last 25 minutes flat in this run; not a universal leak claim.
+- Six classes all accepted skills early; across the hour 964 skills and 11,766 ordinary strikes accepted. Crucially, after minute 35 no skills were accepted in any five-minute window, archers had no accepted basic strike after minute 20, and 197,106 strikes total were rejected as inactive. The harness doesn't model routine recovery/potion replenishment and repeated movement back into viable encounters. The counts don't prove which field predicate explains each rejection. This run establishes sustained polling and tested persistence/transfer, **not sustained combat at full intended pressure**.
+
+| Minutes | Accepted basic | Accepted skills | Inactive basic | Median RSS MiB | Max sampled area dispatch gap ms |
+|---|---:|---:|---:|---:|---:|
+| 0–5 | 2478 | 659 | 14340 | 630.05 | 351 |
+| 5–10 | 1366 | 134 | 15919 | 635.18 | 299 |
+| 10–15 | 1107 | 77 | 16290 | 645.18 | 215 |
+| 15–20 | 1122 | 36 | 16289 | 646.93 | 256 |
+| 20–25 | 930 | 37 | 16481 | 646.93 | 243 |
+| 25–30 | 797 | 15 | 16678 | 646.93 | 229 |
+| 30–35 | 806 | 6 | 16692 | 646.93 | 327 |
+| 35–40 | 628 | 0 | 16886 | 659.55 | 233 |
+| 40–45 | 638 | 0 | 16883 | 659.55 | 193 |
+| 45–50 | 620 | 0 | 16878 | 659.55 | 254 |
+| 50–55 | 637 | 0 | 16885 | 659.55 | 183 |
+| 55–60 | 637 | 0 | 16885 | 659.55 | 203 |
+
+Next: improve only the synthetic player routine to maintain realistic legal active combat (server-authorized HP/MP recovery, valid targets, ordinary respawn plus routes and per-class coverage). Prove the improved fixture in small sustained tests before another 100-player load. Independently focus any subsequent A/B on verified active-area dispatch bottlenecks. No release package or authority to update live; don't repeat rejected entrance pacing.

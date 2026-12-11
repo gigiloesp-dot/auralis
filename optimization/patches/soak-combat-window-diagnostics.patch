@@ -1,0 +1,37 @@
+--- a/load-pool.cjs
++++ b/load-pool.cjs
+@@ -84,6 +84,17 @@
+  const posGrid=fixture.mode(mode);
+  const bgRates={save:5000,chat:18000},bgCounts={save:{planned:0,skips:0,codes:{},outcomes:{}},chat:{planned:0,skips:0,codes:{},outcomes:{}}};
+  const box=Object.keys(bgRates);
++ const coverageWindows=soak?Array.from({length:Math.ceil(duration/300000)},()=>({})):null;
++ function recordCombat(c,tag,detail,due){
++  if(!coverageWindows||!['skill','strike'].includes(tag)||typeof c.classId!=='string')return;
++  const w=coverageWindows[Math.floor((due-begin)/300000)];
++  if(!w)return;
++  const v=w[c.classId]??={strike:0,strikeAccepted:0,strikeInactive:0,skill:0,skillAccepted:0};
++  v[tag]++;
++  if(detail==='accepted')v[tag+'Accepted']++;
++  else if(tag==='strike'&&detail==='inactive')v.strikeInactive++;
++ }
++
+  const coverage={travelAttempted:0,travelAccepted:0,travelRejected:0,travelReplayed:0,travelArrived:0,pauses:0,reconnected:0,distinctPeerIds:0,pausedPresence:0,pausedBackground:0};
+  function lifecycle(c,i,at){
+   if(c.transit&&c.travelStarted!==true&&at>=c.travelDue&&!c.pending&&!c.bgPending.save&&!activeBlocked()){
+@@ -216,6 +227,7 @@
+      }else pathCounts.missing++;
+     }
+     const route=per[pay.tag]??=mk(),detail=fixture.observe?.(c,pay,o);
++    if(soak)recordCombat(c,pay.tag,detail,due);
+     add(route,pay,o,at-due,detail);add(all,pay,o,at-due,detail);
+    }).catch(e=>{all.actions['fixture:'+e.message]=(all.actions['fixture:'+e.message]??0)+1;})
+    .finally(()=>{active--;c.pending=false;jobs.delete(j);});
+@@ -237,7 +249,7 @@
+  if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
+  waitMetrics.disable();
+  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
+-   ...(journeys?{scenarioCoverage:coverage}:{}),...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
++   ...(journeys?{scenarioCoverage:coverage}:{}),...(coverageWindows?{combatWindows:coverageWindows}:{}),...(soak?{background:bgCounts,turnAge:{n:ageN,missing:ageMissing,p95CappedMs:agePct(.95),p99CappedMs:agePct(.99),maxMs:ageMax}}:{}),clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),clientLoopMaxMs:+(waitMetrics.max/1e6).toFixed(2),joinWindow,started,marks,periods,fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
+ }
+ async function run(){
+  const max=Math.max(...sizes);
