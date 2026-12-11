@@ -1,0 +1,435 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -139,7 +139,7 @@
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+ const observer=createAdminObserver(a=>adminGameplay.allowed(a));
+-const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,channelFor,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
++const accounts=createAccounts({dataDir,bossLootWalkable:useProcessBridge&&process.env.AURALIS_BOSS_GROUP_LAB==='1'&&process.env.AURALIS_BOSS_SOLO_LAB==='1'?(region,x,y,r)=>fieldWalkable(getRegionContent(region),x,y,r):null,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,channelFor,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
+ const adminPinKey=localSetting('.auralis-admin-pin-key');
+ const mfaByActor=new Map();
+ function adminMfaFor(a){
+@@ -1012,6 +1012,7 @@
+      const scoped={...pose,channelId:owner.channel,instanceVisit:pose.privateArea?instanceVisit(player):null};
+      const ground=accounts.fieldState(a,slot,scoped);
+      if(pose.privateArea)ground.loot.push(...sharedLoot.view(a,slot,scoped));
++     else if(bossGroupLab)ground.loot.push(...accounts.bossLootView(a,slot,scoped));
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+       chat:messages,party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -10,7 +10,9 @@
+ import {recoverWrongClassEquipment} from '../game/js/equipment/items.js';
+ import {maxResources} from '../game/js/systems/attributes.js';
+ import {applyFieldPickup,FIELD_LOOT_BATCH_LIMIT} from '../game/js/systems/fieldLoot.js';
+-import {GROUND_LOOT_LIFETIME_MS} from '../game/js/loot/groundLoot.js';
++import {LOOT_KILLER_ONLY_MS,LOOT_VIEW_RADIUS} from './sharedFieldLoot.mjs';
++import {project} from '../game/js/world/projection.js';
++import {GROUND_LOOT_LIFETIME_MS,lootPosition} from '../game/js/loot/groundLoot.js';
+ import {createHash,createHmac,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
+ import {mkdirSync,readFileSync,renameSync,readdirSync,writeFileSync,rmSync} from 'node:fs';
+ import {join,basename} from 'node:path';
+@@ -40,7 +42,7 @@
+  return rewards.filter(r=>(!r.channelId||r.channelId===pose.channelId)&&r.region===pose.area&&(r.instanceVisit??null)===(pose.instanceVisit??null)&&now-r.at<GROUND_LOOT_LIFETIME_MS&&Math.hypot(r.x-pose.x,r.y-pose.y)<950).flatMap(r=>
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.x,y:r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+-export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null}){
++export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,bossLootWalkable=null}){
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -55,14 +57,16 @@
+  const marketFile=join(dataDir,'.consignment-v1.json'),mailFile=join(dataDir,'.player-mail-v1.json');let cachedMail=null,cachedGuild=null;const guildFile=join(dataDir,'.guilds-v1.json');const tradeJournal=join(dataDir,'.pending-player-trade.json');let pendingTrade=null;
+  function atomicWrite(target,value,durable=false){const temp=target+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:durable});renameSync(temp,target)}finally{rmSync(temp,{force:true})}}
+  function write(record){atomicWrite(file(record.canonical),record);}
++ const durableLoot=new Map(),lootByOwner=new Map(),bossTurns=new Map();
+  try{pendingTrade=JSON.parse(readFileSync(tradeJournal,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  function flushTrade(){
+   if(!pendingTrade)return;
+   const admin=pendingTrade.version===7,partyTravel=pendingTrade.version===8;
+-  if(partyTravel&&(!Array.isArray(pendingTrade.records)||pendingTrade.records.length<2||pendingTrade.records.length>4||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))))throw Error('Invalid party dungeon recovery record');
++  if(partyTravel&&(!Array.isArray(pendingTrade.records)||pendingTrade.records.length<2||pendingTrade.records.length>(pendingTrade.channelBossLoot===true?FIELD_LOOT_BATCH_LIMIT+1:4)||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))))throw Error('Invalid party dungeon recovery record');
+   if(admin&&(!adminJournal||!pendingTrade.audit?.id||!Array.isArray(pendingTrade.records)||pendingTrade.records.length!==1||typeof pendingTrade.records[0]?.canonical!=='string'||!Array.isArray(pendingTrade.records[0].slots)||pendingTrade.mail&&(pendingTrade.mail.version!==1||!Array.isArray(pendingTrade.mail.letters))))throw Error('Invalid admin recovery record');
+   const combined=pendingTrade.version===5,market=pendingTrade.version===2||combined,batchMail=pendingTrade.version===6,mail=pendingTrade.version===3||batchMail,guild=pendingTrade.version===4||combined,economy=market||mail||guild;if(!admin&&!partyTravel&&((!economy&&pendingTrade.version!==1)||!Array.isArray(pendingTrade.records)||(batchMail?pendingTrade.records.length<3||pendingTrade.records.length>4||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||(!Array.isArray(pendingTrade.mail?.partyHuntRegistrations)&&!Array.isArray(pendingTrade.mail?.partyHuntAdmissions)):pendingTrade.records.length!==(economy?1:2))||mail&&(!Array.isArray(pendingTrade.mail?.letters)||pendingTrade.mail.version!==1)||market&&(!Array.isArray(pendingTrade.market?.lots)||pendingTrade.market.version!==1)||guild&&(!Array.isArray(pendingTrade.guild?.guilds)||pendingTrade.guild.version!==1)||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!economy&&pendingTrade.records[0].canonical===pendingTrade.records[1].canonical))throw Error('Invalid trade recovery record');
+   for(const record of pendingTrade.records)atomicWrite(file(record.canonical),record,true);
++  for(const record of pendingTrade.records)indexBossLoot(record);
+   if(market)atomicWrite(marketFile,pendingTrade.market,true);
+   if(mail||admin&&pendingTrade.mail){atomicWrite(mailFile,pendingTrade.mail,true);cachedMail=pendingTrade.mail;}
+   if(guild){atomicWrite(guildFile,pendingTrade.guild,true);cachedGuild=pendingTrade.guild;}
+@@ -71,6 +75,52 @@
+   rmSync(tradeJournal);pendingTrade=null;
+  }
+  flushTrade();
++ if(bossLootWalkable)for(const entry of readdirSync(dataDir,{withFileTypes:true})){
++  if(!entry.isFile()||!/^[a-f0-9]{64}\.json$/.test(entry.name))continue;
++  const r=JSON.parse(readFileSync(join(dataDir,entry.name),'utf8'));
++  indexBossLoot(r);
++ }
++ function indexBossLoot(record){
++  if(!bossLootWalkable)return;
++  const owner=fileKey(record.canonical),previous=lootByOwner.get(owner)||[];
++  for(const id of previous)durableLoot.delete(id);
++  const ids=[];
++  const now=clock();
++  for(const [stamp,plan] of Object.entries(record.labBossLootPlan??{})){
++   if(plan.partyId&&Number.isSafeInteger(plan.ordinal)&&now-plan.at<GROUND_LOOT_LIFETIME_MS)
++    bossTurns.set(plan.partyId,Math.max(bossTurns.get(plan.partyId)??0,plan.ordinal+1));
++   if(!Array.isArray(plan.placed)||now-plan.at>=GROUND_LOOT_LIFETIME_MS)continue;
++   for(const drop of plan.placed)if(drop.item.quantity>0){
++    durableLoot.set(drop.id,{owner,stamp,channel:plan.channel,ownerSlot:plan.ownerSlot,allowed:plan.allowed,witnesses:plan.witnesses,drop});
++    ids.push(drop.id);
++   }
++  }
++  if(ids.length)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
++ }
++ function lootAccess(row,account,slot,pose,now){
++  if(!pose||pose.privateArea||pose.area!==row.drop.region||pose.channelId!==row.channel||
++    now-row.drop.createdAt>=GROUND_LOOT_LIFETIME_MS)return 'missing';
++  const person=handles.has(account)?fileKey(handles.get(account))+':'+slot:null;
++  if(!person)return 'missing';
++  const allowed=row.allowed!==null?row.allowed.includes(person):
++   person===row.owner+':'+row.ownerSlot||now-row.drop.createdAt>=LOOT_KILLER_ONLY_MS&&row.witnesses.includes(person);
++  return allowed?'open':'reserved';
++ }
++ function layoutBossPlan(plan,channel,ownerSlot){
++  if(!bossLootWalkable||clock()-plan.at>=GROUND_LOOT_LIFETIME_MS)return null;
++  const refs=(items)=>items.map(p=>p.key+':'+p.slot);
++  const group=refs(plan.members);
++  const leader=plan.leader?refs([plan.leader])[0]:null;
++  const ordinal=plan.mode==='round'&&group.length&&plan.partyId?(bossTurns.get(plan.partyId)??0):null;
++  const allowed=!group.length||!plan.mode?null:ordinal!==null?[group[ordinal%group.length]]:plan.mode==='leader'&&group.includes(leader)?[leader]:group;
++  const occupied=[...durableLoot.values()].filter(r=>r.channel===channel&&r.drop.region===plan.area&&clock()-r.drop.createdAt<GROUND_LOOT_LIFETIME_MS&&Math.hypot(r.drop.x-plan.x,r.drop.y-plan.y)<350).map(r=>r.drop);
++  const placed=plan.items.map((item,n)=>{
++   const at=lootPosition(plan,occupied,{project,walkable:(x,y,r)=>bossLootWalkable(plan.area,x,y,r),seed:n})||plan;
++   const drop={id:'field-boss-'+plan.id+'-'+n,region:plan.area,x:at.x,y:at.y,item,createdAt:plan.at};
++   occupied.push(drop);return drop;
++  });
++  return {...plan,channel,ownerSlot,placed,allowed,ordinal,witnesses:refs(plan.witnesses??[])};
++ }
+  function read(id){flushTrade();try{return JSON.parse(readFileSync(file(id),'utf8'))}catch(e){if(e.code==='ENOENT')return null;throw e;}}
+  function revoke(token){const s=sessions.get(token);if(s){sessions.delete(token);handles.delete(s.handle)}}
+  const ACTIVE_SESSION_MS=60_000;
+@@ -457,6 +507,17 @@
+     }
+    };
+   },
++  bossLootView(account,i,pose,now=clock()){
++   if(!bossLootWalkable||!pose)return [];
++   const result=[];
++   for(const [id,r] of durableLoot){
++    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){durableLoot.delete(id);continue;}
++    const access=lootAccess(r,account,i,pose,now);
++    if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
++     result.push({...r.drop,canPickup:access==='open'});
++   }
++   return result;
++  },
+   fieldVersions(account){return resolve(account).fieldVersions??[0,0,0];},
+   putFieldSlot(account,i,{character,revision,transaction,lootId,lootIds}={},apply,pose=null,now=Date.now(),locationPolicy=null,syncQuests=null,sharedLoot=null){
+    if(!character||typeof character!=='object'||Array.isArray(character)||typeof character.name!=='string'||character.name.length>128||
+@@ -477,16 +538,28 @@
+    }
+    const batch=Array.isArray(lootIds);
+    const pickupIds=batch?[...new Set(lootIds.slice(0,FIELD_LOOT_BATCH_LIMIT))]:[lootId];
+-   const pickups=[],sharedChanges=[];
++   const pickups=[],sharedChanges=[],bossOwners=new Map();
+    for(const lootId of pickupIds){
+     if(typeof lootId!=='string'||lootId.length>96)continue;
++    const boss=bossLootWalkable&&lootId.startsWith('field-boss-')?durableLoot.get(lootId):null;
++    const access=boss?lootAccess(boss,account,i,pose,now):'missing';
++    let bossDrop=null;
++    if(access==='open'){
++     let carrier=boss.owner===fileKey(r.canonical)?r:bossOwners.get(boss.owner);
++     if(!carrier)carrier=JSON.parse(readFileSync(join(dataDir,boss.owner+'.json'),'utf8'));
++     if(fileKey(carrier.canonical)!==boss.owner)throw Error('Invalid durable loot owner');
++     const row=carrier.labBossLootPlan?.[boss.stamp]?.placed?.find(v=>v.id===lootId);
++     if(row?.item.quantity>0)bossDrop={row,carrier,drop:structuredClone(row)};
++    }
+     const shared=sharedLoot&&lootId.startsWith('field-shared-');
+     const sharedClaim=shared?sharedLoot.claim(lootId,account,i,pose,now):null;
+-    const drop=shared?sharedClaim.drop:fieldDrops(r.fieldRewards?.[slot]??[],pose,now).find(d=>d.id===lootId);
+-    if(!drop){pickups.push({id:lootId,ok:false,reason:sharedClaim?.reason??'missing'});continue;}
++    const drop=boss?bossDrop?.drop:shared?sharedClaim.drop:fieldDrops(r.fieldRewards?.[slot]??[],pose,now).find(d=>d.id===lootId);
++    if(!drop){pickups.push({id:lootId,ok:false,reason:sharedClaim?.reason??(access==='reserved'?'reserved':'missing')});continue;}
+     const pickup=applyFieldPickup(character,drop,pose,now,{allowPartial:batch});
+     if(pickup.ok){
+-     if(shared)sharedChanges.push([sharedClaim,pickup.remaining]);
++     if(bossDrop){
++      bossDrop.row.item.quantity=pickup.remaining??0;bossOwners.set(boss.owner,bossDrop.carrier);
++     }else if(shared)sharedChanges.push([sharedClaim,pickup.remaining]);
+      else for(const row of r.fieldRewards?.[slot]??[]){
+       const n=row.drops.findIndex((_,n)=>dropId(row,n)===lootId);
+       if(n!==-1){
+@@ -505,7 +578,20 @@
+    const result={ok:true,revision:r.fieldVersions[slot],receipts:receipts.map(({drops,credited,taken,...r})=>r),pickup,...(batch?{pickups}:{}),quests};
+    r.fieldWrites[slot]={transaction,from:revision,result};
+    // Commit the receiving account first, then update the shared drops synchronously.
+-   r.slots[slot]=character;write(r);for(const [claim,remaining] of sharedChanges)claim.consume(remaining);return result;
++   r.slots[slot]=character;
++   if(bossOwners.size){
++    bossOwners.set(fileKey(r.canonical),r);
++    const records=[...bossOwners.values()];
++    if(records.length===1){atomicWrite(file(r.canonical),r,true);indexBossLoot(r);}
++    else{
++     const journal={version:8,channelBossLoot:true,records};
++     atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
++     // This marker already owns the full inventory result.
++     for(const [claim,remaining] of sharedChanges.splice(0))claim.consume(remaining);
++     flushTrade();
++    }
++   }else write(r);
++   for(const [claim,remaining] of sharedChanges)claim.consume(remaining);return result;
+   },
+   systemCaseNotice(id,notice){
+    if(typeof id!=='string'||!/^case-[a-f0-9-]{36}-(reporter|target)$/.test(id))return {gone:true};
+@@ -724,9 +810,9 @@
+    }
+    if(lootPlan?.items?.length){
+     // Retain the roll and frozen claims on the killer record; no public claim until durable ownership is integrated.
+-    const {r,key}=entries[0];r.labBossLootPlan??={};r.labBossLootPlan[key]=lootPlan;
++    const {r,key,i}=entries[0];r.labBossLootPlan??={};r.labBossLootPlan[key]=layoutBossPlan(lootPlan,channel,i+1)??lootPlan;
+    }
+-   if(entries.length===1){const {target,r}=entries[0];atomicWrite(target,r,true);return true;}
++   if(entries.length===1){const {target,r}=entries[0];atomicWrite(target,r,true);indexBossLoot(r);return true;}
+    const journal={version:8,records:entries.map(e=>e.r)};
+    atomicWrite(tradeJournal,journal,true);pendingTrade=journal;flushTrade();return true;
+   },
+--- a/server/playerParty.mjs
++++ b/server/playerParty.mjs
+@@ -64,7 +64,7 @@
+     if(!inviter||k===key||memberships.has(key))return no('partyBusy');
+     let group=memberships.get(k);
+     if(group&&(group.leader!==k||group.members.size>=PARTY_MAX))return no('partyFull');
+-    if(!group){group={leader:k,mode:'free',members:new Map([[k,r.from]]),turn:0};memberships.set(k,group);groups.add(group);}
++    if(!group){group={id:uuid(),leader:k,mode:'free',members:new Map([[k,r.from]]),turn:0};memberships.set(k,group);groups.add(group);}
+     memberships.set(key,group);group.members.set(key,member(self));break;
+    }
+    case 'partyMode':
+@@ -92,7 +92,7 @@
+   bossRosters(identity){
+    return [...groups].map(g=>{
+     const ref=m=>identity(m.account,m.slot);
+-    return {leader:ref(g.members.get(g.leader)),mode:g.mode,members:[...g.members.values()].map(ref)};
++    return {id:g.id,leader:ref(g.members.get(g.leader)),mode:g.mode,members:[...g.members.values()].map(ref)};
+    });
+   },
+   allies(a,s,b,z){const g=state(a,s);return !!g&&g===state(b,z);},
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -7,7 +7,7 @@
+ export const fail=reason=>({ok:false,reason});
+ async function worldProcess(fixture,bossFile,{bossSolo=false,bossCrash=false,bossGroup=false}={}){
+  const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+-  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0'}
++  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
+  });
+  let serial=0,dead=false,exited=false;
+  const waiting=new Map();
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -40,7 +40,7 @@
+   ...(bossSolo?{prepareBossReward(p,kill,hero){
+    const actor=byIdentity.get(p.account);
+    if(!actor?.active||actor.hero.name!==hero.name)throw Error('Missing boss claimant');
+-   const r=makeFieldReward({id:randomUUID(),at:kill.at,kill,area:kill.area,hero});
++   const r=makeFieldReward({id:randomUUID(),at:kill.at,kill,area:kill.area,hero,...(process.env.AURALIS_BOSS_LOOT_TEST_RNG==='1'?{rng:()=>.1}:{})});
+    if(bossGroup){
+     const {group,members}=localParty(actor,kill,kill.area.id),ownerIn=members.includes(actor);
+     const need=(h)=>bossQuestDrops(h,r.drops);
+@@ -54,9 +54,13 @@
+      const {pkMonsterLevel,...copy}=r;
+      rows.push(row(a,a.hero,{...copy,drops,gold:0,xp:xp(a.hero)}));
+     }
+-    const lootPlan={id:r.id,at:r.at,area:kill.area.id,x:kill.x,y:kill.y,items:solo.shared,mode:group?.mode??null,
++    const lootPlan={id:r.id,at:r.at,area:kill.area.id,x:kill.x,y:kill.y,items:solo.shared,mode:group?.mode??null,partyId:group?.id??null,
+      leader:group?.leader?{key:hash(group.leader.key),slot:group.leader.slot}:null,
+-     members:members.map(a=>({key:hash(a.key),slot:a.slot}))};
++     members:members.map(a=>({key:hash(a.key),slot:a.slot})),
++     witnesses:world.simulationVisits().flatMap(v=>{
++      const a=byIdentity.get(v.account);
++      return a?.active&&v.area===kill.area.id&&v.hp>0&&Math.hypot(v.x-kill.x,v.y-kill.y)<=500?[{key:hash(a.key),slot:a.slot}]:[];
++     })};
+     return {groupAward:true,id:r.id,at:r.at,life:kill.life,rows,lootPlan};
+    }
+    return {id:r.id,at:r.at,life:kill.life,accountKey:hash(actor.key),
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -20,7 +20,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -34,7 +34,7 @@
+   if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:'warrior',level:point.level??56,gold:100,inventory:point.inventory??[],stats:{strength:point.strength??500},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  }
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState)fixtureState.stop=stop;
+  t.after(async()=>{await stop();if(!fixtureState||fixtureState.stop===stop)await rm(data,{recursive:true,force:true});});
+@@ -601,7 +601,7 @@
+  assert.equal((await a.api('account')).slots[0].gold,after.slots[0].gold);
+ });
+ 
+-test('native boss death freezes same-channel party experience before a worker crash', {timeout:55000},async t=>{
++test('native boss death freezes the party award and restores guarded ground loot after a worker crash', {timeout:55000},async t=>{
+  const where={region:'forest',x:8419,y:9980,strength:5000,level:22},fixtureState={},boss='forest-world-5';
+  const bossFrame=frame=>{
+   const v=frame.field?.find(v=>(v.id??v[0])===boss);
+@@ -610,7 +610,7 @@
+  };
+  // Stronger synthetic equipment stats are optional; use real gameplay results.
+  const locations=[{...where,level:35,strength:9000},{...where,x:8470,y:9970},where,where];
+- let url=await boot(t,3,locations,{fixtureState,bossSolo:true,bossGroup:true,bossCrash:true});
++ let url=await boot(t,3,locations,{fixtureState,bossSolo:true,bossGroup:true,bossCrash:true,bossLootRng:true});
+  let clients=await Promise.all(ids.slice(0,3).map((n,i)=>authenticate(url,n,locations[i])));
+  let [a,b,c]=clients;
+  for(const [i,user] of clients.entries()){
+@@ -623,8 +623,10 @@
+   const request=(await ally.presence()).party.request;
+   assert.ok((await ally.api('world/party',{slot:1,visit:ally.visit,action:'partyAccept',id:request.id})).ok);
+  }
+- assert.equal((await a.presence()).party.members.length,3);
++ const party=(await a.presence()).party;
++ assert.equal(party.members.length,3);
+  assert.ok((await a.api('world/party',{slot:1,visit:a.visit,action:'partyMode',mode:'leader'})).ok);
++ assert.ok((await a.api('world/party',{slot:1,visit:a.visit,action:'partyTransfer',id:party.members.find(x=>x.name===ids[1]).id})).ok);
+  const other=bossFrame(await c.presence());
+  let m=bossFrame(await a.presence());
+  for(let i=0;i<35;i++){
+@@ -667,4 +669,25 @@
+  assert.equal(rewards[0].xp,monsterKillXp(kind.xp,kind.level,locations[0].level,2));
+  assert.equal(rewards[1].xp,monsterKillXp(kind.xp,kind.level,locations[1].level,2));
+  assert.equal(rewards[0].gold,kind.gold);assert.equal(rewards[1].gold,0);
++ const ownerView=await a.presence(),leaderView=await b.presence(),remoteView=await c.presence();
++ const drop=leaderView.loot.find(v=>v.id.startsWith('field-boss-'+rewards[0].id));
++ assert.ok(drop?.canPickup,JSON.stringify(leaderView.loot));
++ assert.equal(ownerView.loot.find(v=>v.id===drop.id)?.canPickup,false);
++ assert.equal(remoteView.loot.some(v=>v.id===drop.id),false);
++ const pick=async(user,transaction)=>{
++  const account=await user.api('account');
++  return user.api('slots/1',{character:account.slots[0],visit:user.visit,revision:account.fieldVersions[0],transaction,lootId:drop.id},undefined,'PUT');
++ };
++ assert.equal((await pick(a,'boss-pick-owner')).pickup.reason,'reserved');
++ assert.equal((await pick(c,'boss-pick-remote')).pickup.reason,'missing');
++ const first=await pick(b,'boss-pick-leader');
++ assert.ok(first.pickup?.ok,JSON.stringify(first.pickup));
++ assert.equal((await pick(b,'boss-pick-repeat')).pickup.reason,'missing');
++ await fixtureState.stop();
++ url=await boot(t,3,locations,{fixtureState,bossSolo:true,bossGroup:true});
++ b=await authenticate(url,ids[1],locations[1]);
++ assert.ok((await b.choose('CH-1')).ok);
++ assert.equal((await b.presence()).loot.some(v=>v.id===drop.id),false);
++ const inventory=(await b.api('account')).slots[0].inventory;
++ assert.equal(inventory.filter(x=>x.id===drop.item.id).reduce((n,x)=>n+x.quantity,0),drop.item.quantity);
+ });
+--- /dev/null
++++ b/server/boss-loot-recovery.test.mjs
+@@ -0,0 +1,101 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,basename} from 'node:path';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {syncBuiltinESMExports} from 'node:module';
++import {createHash} from 'node:crypto';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
++
++const names=['LootOwner','LootPeer','LootWitness','LootAbsent'];
++const password='synthetic local boss loot sample',area='forest',at=1_900_000_000_000;
++const spot={area,channelId:'CH-1',x:8419,y:9980};
++const item={id:'hpPotion',rarity:'common',quantity:5};
++const boss='forest-world-5';
++const uuid=i=>'61bdabff-86b8-4ee7-96f5-23ebfebe8ccc'.slice(0,-1)+i;
++const value=(n)=>({id:uuid(n),at,region:area,monster:boss,bossType:'world',gold:0,xp:0,drops:[],x:spot.x,y:spot.y});
++async function open(data,register=false,now=at){
++ const store=createAccounts({dataDir:data,clock:()=>now,bossLootWalkable:()=>true});
++ const handles=[],keys=[];
++ for(const username of names){
++  const login=await ({register:()=>store.register({username,password}),login:()=>store.login({username,password})})[register?'register':'login']();
++  const account=store.authenticate(login.token);
++  if(register){
++   const hero=createCharacter({name:username,classId:'warrior',region:area,x:spot.x,y:spot.y,level:22,gold:100});
++   hero.potions={...hero.potions,hp:username===names[1]?98:0};
++   store.putSlot(account,1,{version:3,...hero});
++  }
++  handles.push(account);
++  keys.push(createHash('sha256').update(store.sessionAccountKey(account)).digest('hex'));
++ }
++ return {store,handles,keys};
++}
++function publish({store,keys},n=1,mode='leader'){
++ const reward=value(n);
++ const rows=[{accountKey:keys[0],slot:1,characterName:names[0],reward}];
++ const lootPlan={id:reward.id,area,at,x:spot.x,y:spot.y,items:[item],mode,partyId:'test-party',
++  leader:{key:keys[1],slot:1},members:[{key:keys[0],slot:1},{key:keys[1],slot:1}],
++  witnesses:[{key:keys[2],slot:1}]};
++ assert.ok(store.commitLabGroupBossReward({rows,life:n,lootPlan},spot.channelId));
++}
++if(process.argv[2]==='isolated-fault'){
++ const data=process.argv[3];
++ if(!data.startsWith(tmpdir()+'/')||!basename(data).startsWith('auralis-boss-loot-'))throw Error('Requires synthetic lab directory');
++ const lab=await open(data,true);
++ publish(lab);
++ const {store,handles:[,peer]}=lab;
++ const [drop]=store.bossLootView(peer,1,spot);
++ assert.ok(drop.canPickup);
++ const request={character:store.slots(peer)[0],revision:store.fieldVersions(peer)[0],transaction:'partial-pick',lootIds:[drop.id]};
++ fs.writeFileSync(join(data,'test-request.json'),JSON.stringify(request));
++ const rename=fs.renameSync;
++ let journal=false;
++ fs.renameSync=(src,dst)=>{
++  rename(src,dst);
++  if(basename(dst)==='.pending-player-trade.json'){journal=true;return;}
++  if(journal&&/^[0-9a-f]{64}\.json$/.test(basename(dst)))process.kill(process.pid,'SIGKILL');
++ };
++ syncBuiltinESMExports();
++ store.putFieldSlot(peer,1,request,applyFieldProgress,spot,at);
++ throw Error('Crash injection did not occur');
++}else{
++ async function dir(t){const data=await mkdtemp(join(tmpdir(),'auralis-boss-loot-'));t.after(()=>rm(data,{recursive:true,force:true}));return data;}
++ test('partial pickup survives OS death inside the shared existing journal',async t=>{
++  const data=await dir(t);
++  const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'isolated-fault',data],{stdio:['ignore','ignore','inherit']});
++  assert.deepEqual(await once(child,'exit'),[null,'SIGKILL']);
++  const {store,handles:[,peer]}=await open(data);
++  const [drop]=store.bossLootView(peer,1,spot);
++  assert.equal(drop.item.quantity,3);
++  assert.equal(store.slots(peer)[0].potions.hp,100);
++  const request=JSON.parse(fs.readFileSync(join(data,'test-request.json'),'utf8'));
++  const replay=store.putFieldSlot(peer,1,request,applyFieldProgress,spot,at);
++  assert.equal(replay.pickups[0].item.quantity,2);
++  assert.equal(replay.pickups[0].remaining,3);
++  assert.equal(store.bossLootView(peer,1,spot)[0].item.quantity,3);
++  assert.equal(store.slots(peer)[0].potions.hp,100);
++ });
++ test('group permissions, round order, and witness reservation use saved rights',async t=>{
++  const data=await dir(t);
++  let lab=await open(data,true);
++  const access=(i,delay=0,pose=spot)=>lab.store.bossLootView(lab.handles[i],1,pose,at+delay)[0]?.canPickup;
++  publish(lab,1,'round');
++  assert.equal(access(0),true);assert.equal(access(1),false);
++  lab=await open(data);
++  publish(lab,2,'round');
++  assert.equal(access(0),false);assert.equal(access(1),true);
++  publish(lab,3,'free');
++  assert.equal(access(0),true);assert.equal(access(1),true);assert.equal(access(2),false);
++  assert.equal(access(1,0,{...spot,channelId:'CH-2'}),undefined);
++  publish(lab,4,null);
++  assert.equal(access(0),true);assert.equal(access(2,59_999),false);
++  assert.equal(access(2,60_000),true);assert.equal(access(3,60_000),false);
++  assert.equal(access(2,90_000),undefined);
++ });
++}
