@@ -1,0 +1,504 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -26,10 +26,10 @@
+ import {createSharedFieldLoot} from './sharedFieldLoot.mjs';
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import http from 'node:http';
+-import {readFileSync,createReadStream} from 'node:fs';
+-import {stat} from 'node:fs/promises';
++import {readFileSync} from 'node:fs';
+ import {networkInterfaces} from 'node:os';
+-import {resolve,extname,sep} from 'node:path';
++import {resolve} from 'node:path';
++import {fail,reply,responseHeaders,requestPath,serveGameFiles} from './httpSurface.mjs';
+ import {fileURLToPath} from 'node:url';
+ import {createConnectionPolicy,createLoginLimiter} from './connectionPolicy.mjs';
+ import {createMailDelivery,createWelcomeMailer,createResetMailer} from './welcomeMail.mjs';
+@@ -56,7 +56,6 @@
+ import {makeFieldReward} from './fieldRewards.mjs';
+ import {updateQuestProgress} from '../game/js/quests/quests.js';
+ import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
+-const root=fileURLToPath(new URL('../game/',import.meta.url)).replace(/[/\\]$/,'');
+ const dataDir=process.env.AURALIS_DATA_DIR||fileURLToPath(new URL('../data/',import.meta.url));
+ const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT??8787);
+ function localSetting(file){
+@@ -203,9 +202,6 @@
+  if(enableInstances&&pose?.privateArea)pose.instanceVisit=instanceVisit(player??accounts.slots(a)[slot-1]);
+  return pose;
+ };
+-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2'};
+-const fail=(status,message)=>Object.assign(new Error(message),{status});
+-const reply=(res,status,value,headers={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});res.end(JSON.stringify(value));};
+ const cookie=(token,age,secure)=>`auralis_session=${token}; Path=/; HttpOnly; SameSite=Strict${age===null?'':'; Max-Age='+age}${secure?'; Secure':''}`;
+ async function read(req,limit){
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw fail(415,'Требуется JSON');
+@@ -221,18 +217,17 @@
+   return [[key,{id:item.id,rarity:['common','uncommon','rare','epic','legendary'].includes(item.rarity)?item.rarity:'common',refinement:Math.max(0,Math.min(13,Math.floor(Number(item.refinement)||0))),quantity:1}]];
+  }));
+ }
+-const server=http.createServer(async(req,res)=>{
++export async function gameRequest(req,res){
+  let incidentTrace=null,incidentCause='',diagnosticAllowed=false;
+  if(req.url?.startsWith('/api/')){
+   const began=healthMonitor.start();
+   res.once('finish',()=>healthMonitor.finish(res.statusCode,began));
+  }
+- if(unifiedBuild)res.setHeader('X-Auralis-Build','online-lan-57');
+- res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
++ responseHeaders(res,unifiedBuild);
+  try{
+   const connection=connectionPolicy(req);
+   if(!connection)throw fail(403,'Открой игру по домашнему адресу или по ссылке Tailscale');
+-  const url=new URL(req.url,'http://localhost'),path=decodeURIComponent(url.pathname),method=req.method;
++  const path=requestPath(req.url),method=req.method;
+   if(path.startsWith('/api/')){
+    if(!['GET','HEAD'].includes(method)&&(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==connection.origin))throw fail(403,'Открой адрес сервера напрямую');
+    if(!enableActions&&!legacyDirectOnly(connection.secure,req.socket.remoteAddress))throw fail(503,'Online server protections are unavailable.');
+@@ -739,20 +734,15 @@
+    }
+    throw fail(404,'Не найдено');
+   }
+-  if(!['GET','HEAD'].includes(method))throw fail(405,'Метод не поддерживается');
+-  const f=resolve(root,'.'+(path==='/'?'/index.html':path));
+-  if(!f.startsWith(root+sep)||!types[extname(f)]||path.split('/').some(s=>s.startsWith('.')))throw fail(404,'Не найдено');
+-  let info;try{info=await stat(f)}catch{throw fail(404,'Не найдено')}
+-  if(!info.isFile())throw fail(404,'Не найдено');
+-  res.writeHead(200,{'content-type':types[extname(f)],'content-length':info.size,'cache-control':path.startsWith('/assets/')?'public, max-age=3600':'no-store'});
+-  if(method==='HEAD')return res.end();
+-  const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
++  return await serveGameFiles(req,res,path);
+  }catch(e){if(req.aborted&&e.code==='ECONNRESET')return;if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{...(e.reason?.startsWith('adminMfa')?{reason:e.reason}:{}),error:e.status?e.message:'Ошибка сервера'});if(!e.status)console.error(e.message);}
+-});
+-server.listen(port,host,()=>{
++}
++export function listenGame(){
++const server=http.createServer(gameRequest);
++return server.listen(port,host,()=>{
+  const actual=server.address().port;
+  console.log('Auralis LAN: http://127.0.0.1:'+actual);
+  if(host==='0.0.0.0')for(const v of Object.values(networkInterfaces()).flat())if(!v.internal&&v.family==='IPv4')console.log('Для телефонов: http://'+v.address+':'+actual);
+ });
+-
+-
++}
++if(process.env.AURALIS_ISOLATED_IPC!=='1'||!process.send)listenGame();
+--- /dev/null
++++ b/server/httpSurface.mjs
+@@ -0,0 +1,25 @@
++import {createReadStream} from 'node:fs';
++import {stat} from 'node:fs/promises';
++import {resolve,extname,sep} from 'node:path';
++import {fileURLToPath} from 'node:url';
++const root=fileURLToPath(new URL('../game/',import.meta.url)).replace(/[/\\]$/,'');
++const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2'};
++export const fail=(status,message)=>Object.assign(new Error(message),{status});
++export const reply=(res,status,value,headers={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});res.end(JSON.stringify(value));};
++
++export function responseHeaders(res,unifiedBuild){
++ if(unifiedBuild)res.setHeader('X-Auralis-Build','online-lan-57');
++ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
++}
++export const requestPath=url=>decodeURIComponent(new URL(url,'http://localhost').pathname);
++export async function serveGameFiles(req,res,path){
++ const method=req.method;
++  if(!['GET','HEAD'].includes(method))throw fail(405,'Метод не поддерживается');
++  const f=resolve(root,'.'+(path==='/'?'/index.html':path));
++  if(!f.startsWith(root+sep)||!types[extname(f)]||path.split('/').some(s=>s.startsWith('.')))throw fail(404,'Не найдено');
++  let info;try{info=await stat(f)}catch{throw fail(404,'Не найдено')}
++  if(!info.isFile())throw fail(404,'Не найдено');
++  res.writeHead(200,{'content-type':types[extname(f)],'content-length':info.size,'cache-control':path.startsWith('/assets/')?'public, max-age=3600':'no-store'});
++  if(method==='HEAD')return res.end();
++  const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);
++}
+--- /dev/null
++++ b/server/isolatedGameHttp.mjs
+@@ -0,0 +1,100 @@
++// LAN57 single-channel transport experiment. Never runs against real saves.
++import http from 'node:http';
++import {fork} from 'node:child_process';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {fileURLToPath,pathToFileURL} from 'node:url';
++import {createConnectionPolicy} from './connectionPolicy.mjs';
++import {fail,reply,responseHeaders,requestPath,serveGameFiles} from './httpSurface.mjs';
++
++export const fieldFlags=['SHARED_FIELD_COMBAT','SHARED_FIELD_AUTHORITY','SHARED_FIELD_ACTIONS','PRIVATE_INSTANCES','SHARED_FIELD_SKILLS','SHARED_FIELD_AI','AUTHORED_BASIC','ENEMY_ABILITIES'];
++const workerFile=fileURLToPath(new URL('./isolatedGameWorker.mjs',import.meta.url));
++export async function startIsolatedGame({flags={},privateOrigin='',port=0,prepare=async()=>{}}={}){
++ const policy=createConnectionPolicy(privateOrigin),unified=fieldFlags.every(n=>flags[n]);
++ const data=await mkdtemp(join(tmpdir(),'auralis-single-'));
++ const env={PATH:process.env.PATH,AURALIS_ISOLATED_IPC:'1',AURALIS_DATA_DIR:data,AURALIS_PRIVATE_ORIGIN:privateOrigin,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(fieldFlags.map(name=>['AURALIS_'+name,flags[name]?'1':'0']))};
++ for(const n of ['SystemRoot','TEMP','TMP'])if(process.env[n])env[n]=process.env[n];
++ let child,serial=0,bytes=0,closing=false;
++ const active=new Map();
++ const send=(current,msg)=>{if(current?.connected)current.send(msg,()=>{});};
++ function failPending(current){
++  for(const [id,ticket] of active)if(ticket.worker===current){active.delete(id);ticket.worker=null;if(!ticket.res.headersSent&&!ticket.res.destroyed)reply(ticket.res,503,{error:'Тестовый игровой процесс недоступен'});}
++ }
++ async function startWorker(){
++  if(child)throw Error('Only one simulation owner is allowed');
++  const current=fork(workerFile,[],{env,serialization:'advanced',execArgv:[],stdio:['ignore','inherit','inherit','ipc']});child=current;
++  current.on('exit',()=>{if(child===current)child=null;failPending(current);});
++  current.on('error',()=>failPending(current));
++  current.on('disconnect',()=>failPending(current));
++  await new Promise((ok,bad)=>{
++   const timeout=setTimeout(()=>{current.kill();bad(Error('Worker startup timed out'));},15000);
++   const exit=()=>{clearTimeout(timeout);bad(Error('Worker exited before readiness'));};
++   current.once('exit',exit);current.once('error',exit);
++   current.once('message',m=>{clearTimeout(timeout);current.off('exit',exit);if(m.type==='ready')ok();else{current.kill();bad(Error('Unexpected startup response'));}});
++  });
++  current.on('message',msg=>{
++   const ticket=active.get(msg.id);if(!ticket||ticket.worker!==current||ticket.res.destroyed)return;
++   if(msg.type==='closed'){ticket.res.destroy();return;}
++   if(msg.type==='result'&&!ticket.res.headersSent){ticket.res.writeHead(msg.status,msg.headers);ticket.res.end(msg.body);}
++  });
++  return current.pid;
++ }
++ const server=http.createServer({requestTimeout:15000},async(req,res)=>{
++  responseHeaders(res,unified);
++  try{
++   if(!policy(req))throw fail(403,'Открой игру по домашнему адресу или по ссылке Tailscale');
++   const path=requestPath(req.url);
++   if(!path.startsWith('/api/'))return await serveGameFiles(req,res,path);
++   const worker=child;
++   if(!worker?.connected||active.size>=256)throw fail(503,'Тестовый игровой процесс недоступен');
++   const id=++serial,ticket={worker,res,size:0};
++   active.set(id,ticket);
++   let released=false;
++   const release=()=>{if(!released){released=true;bytes-=ticket.size;}};
++   const done=(type)=>{active.delete(id);release();send(ticket.sent?ticket.worker:null,{type,id});};
++   res.once('finish',()=>done('finished'));
++   res.once('close',()=>{if(!res.writableFinished)done('cancel')});
++   // Do not retry any game action after IPC acceptance or lost response.
++   try{
++    const chunks=[];
++    for await(const d of req.iterator({destroyOnReturn:false})){
++     if(res.destroyed||!ticket.worker)return;
++     if(ticket.size+d.length>5_360_000||bytes+d.length>32*1024*1024){
++      res.setHeader('connection','close');req.resume();throw fail(413,'Запрос слишком большой');
++     }
++     ticket.size+=d.length;bytes+=d.length;chunks.push(d);
++    }
++    if(res.destroyed||!ticket.worker)return;
++    const body=chunks.length===1?chunks[0]:Buffer.concat(chunks,ticket.size);
++    ticket.sent=true;
++    worker.send({type:'request',id,method:req.method,url:req.url,headers:req.headers,remoteAddress:req.socket.remoteAddress,body},err=>{
++     if(err&&!res.headersSent&&!res.destroyed)reply(res,503,{error:'Тестовый игровой процесс недоступен'});
++    });
++   }catch(e){if(req.aborted||res.destroyed||res.headersSent)return;throw e;}
++  }catch(e){if(!res.headersSent&&!res.destroyed)reply(res,e.status||500,{error:e.status?e.message:'Ошибка сервера'});}
++ });
++ async function stopWorker(){
++  const current=child;if(!current)return;
++  const exited=new Promise(ok=>current.once('exit',ok));
++  current.kill();await exited;
++ }
++ async function close(){
++  if(closing)return;closing=true;
++  const done=server.listening?new Promise(ok=>server.close(ok)):null;
++  server.closeAllConnections();
++  await stopWorker();await done;await rm(data,{recursive:true,force:true});
++ }
++ try{
++  await prepare(data);
++  await startWorker();
++  await new Promise((ok,bad)=>{server.once('error',bad);server.listen(port,'127.0.0.1',ok)});
++ }catch(e){await close();throw e;}
++ return {url:'http://127.0.0.1:'+server.address().port,get workerPid(){return child?.pid;},startWorker,stopWorker,close};
++}
++
++if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
++ const game=await startIsolatedGame({flags:Object.fromEntries(fieldFlags.map(n=>[n,true]))});
++ console.log('Isolated LAN57: '+game.url);
++ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await game.close()});
++}
+--- /dev/null
++++ b/server/isolatedGameWorker.mjs
+@@ -0,0 +1,46 @@
++import {EventEmitter} from 'node:events';
++import {Readable} from 'node:stream';
++import {resolve, basename} from 'node:path';
++import {tmpdir} from 'node:os';
++
++if(process.env.AURALIS_ISOLATED_IPC!=='1'||!process.send||!process.env.AURALIS_DATA_DIR||
++   resolve(process.env.AURALIS_DATA_DIR)!==resolve(tmpdir(),basename(process.env.AURALIS_DATA_DIR))||
++   !basename(process.env.AURALIS_DATA_DIR).startsWith('auralis-single-'))throw Error('Isolated IPC requires a fresh test directory');
++const {gameRequest}=await import('./start.mjs');
++const active=new Map();
++class Result extends EventEmitter{
++ headers=Object.create(null);statusCode=200;headersSent=false;destroyed=false;writableFinished=false;
++ constructor(id){super();this.id=id;}
++ setHeader(key,value){if(this.headersSent)throw Error('Headers already sent');this.headers[key.toLowerCase()]=value;}
++ writeHead(status,headers){for(const [key,value] of Object.entries(headers))this.setHeader(key,value);this.statusCode=status;this.headersSent=true;return this;}
++ end(body){
++  if(this.destroyed||this.sent)return;
++  this.sent=true;this.headersSent=true;
++  process.send({type:'result',id:this.id,status:this.statusCode,headers:this.headers,body:body??''},err=>{if(err)this.destroy()});
++ }
++ destroy(){
++  if(this.destroyed)return;
++  this.destroyed=true;
++  if(process.connected&&!this.sent)process.send({type:'closed',id:this.id},()=>{});
++  active.delete(this.id);this.emit('close');
++ }
++}
++process.on('message',async msg=>{
++ if(msg.type==='request'){
++  const req=Object.assign(Readable.from(msg.body.length?[msg.body]:[]),{method:msg.method,url:msg.url,headers:msg.headers,socket:{remoteAddress:msg.remoteAddress},aborted:false});
++  const res=new Result(msg.id);active.set(msg.id,{req,res});
++  try{await gameRequest(req,res);}
++  catch{res.destroy();}
++  if(!res.sent&&!res.destroyed)res.destroy();
++  return;
++ }
++ const current=active.get(msg.id);
++ if(!current)return;
++ if(msg.type==='finished'){
++  active.delete(msg.id);current.res.writableFinished=true;current.res.emit('finish');current.res.emit('close');
++ }else if(msg.type==='cancel'){
++  current.req.aborted=true;current.req.destroy();current.res.destroy();
++ }
++});
++process.once('disconnect',()=>process.exit(0));
++process.send({type:'ready',pid:process.pid});
+--- /dev/null
++++ b/server/isolatedGameHttp.test.mjs
+@@ -0,0 +1,162 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,resolve} from 'node:path';
++import {fileURLToPath} from 'node:url';
++import {fieldFlags,startIsolatedGame} from './isolatedGameHttp.mjs';
++import {setTimeout as delay} from 'node:timers/promises';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++const flags=Object.fromEntries(fieldFlags.map(n=>[n,true]));
++const origin='https://test-auralis.ts.net';
++const directFile=process.env.AURALIS_CHANNEL_FIXTURE?join(resolve(process.env.AURALIS_CHANNEL_FIXTURE),'server','start.mjs'):resolve(fileURLToPath(new URL('../../../auralis-lan57-fps/candidate/server/start.mjs',import.meta.url)));
++async function startDirect(t,prepare){
++ const data=await mkdtemp(join(tmpdir(),'auralis-direct-'));
++ if(prepare)await prepare(data);
++ const p=spawn(process.execPath,[directFile],{env:{PATH:process.env.PATH,PORT:'0',AURALIS_DATA_DIR:data,AURALIS_PRIVATE_ORIGIN:origin,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(fieldFlags.map(n=>['AURALIS_'+n,'1']))},stdio:['ignore','pipe','inherit']});
++ t.after(async()=>{if(p.exitCode===null&&p.signalCode===null){p.kill();await once(p,'exit');}await rm(data,{recursive:true,force:true});});
++ return await new Promise((ok,bad)=>{
++  let buf='';p.stdout.on('data',v=>{buf+=v;const url=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(url)ok(url)});p.once('exit',c=>bad(Error('Direct server exit: '+c)));
++ });
++}
++const users=['RidgeScout','EmberScout'].map((name,i)=>({name,email:'synthetic-'+i+'@example.com',password:'isolated test phrase alpha 1'}));
++function client(url){
++ return async(path,{method='GET',body,cookie,headers={}}={})=>{
++  const r=await fetch(url+path,{method,headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{'content-type':'application/json'}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
++  const h=Object.fromEntries(['set-cookie','x-auralis-build','content-type','cache-control','x-content-type-options','x-frame-options','referrer-policy'].map(k=>[k,r.headers.get(k)]));
++  const content=await r.text();
++  let payload;try{payload=JSON.parse(content);}catch{payload=content;}
++  return {status:r.status,payload,h};
++ };
++}
++async function auth(req,user){
++ const {status,payload,h}=await req('/api/login',{method:'POST',body:{identifier:user.email,password:user.password}});
++ assert.equal(status,200,JSON.stringify(payload));assert.match(h['set-cookie'],/^auralis_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict$/);
++ return {cookie:h['set-cookie'].split(';')[0],payload};
++}
++async function enter(req,user){
++ const r=await req('/api/register',{method:'POST',body:{email:user.email,password:user.password,confirmPassword:user.password,age:30}});
++ assert.equal(r.status,201,JSON.stringify(r.payload));
++ const {cookie}=await auth(req,user);
++ const rules=await req('/api/rules',{cookie});assert.equal(rules.status,200);
++ const accept=await req('/api/rules/accept',{method:'POST',cookie,body:{version:rules.payload.rules.version,accept:true}});assert.equal(accept.status,200);
++ const save=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({classId:'warrior',name:user.name}),revision:0,transaction:'first-save'}});assert.equal(save.status,200,JSON.stringify(save.payload));
++ return cookie;
++}
++async function flow(url){
++ const req=client(url),a=await enter(req,users[0]),b=await enter(req,users[1]);
++ const one=(cookie,seq)=>req('/api/world/presence',{cookie,method:'POST',body:{slot:1,seq,visit:'999-main',area:'forest',x:9510,y:13720,fieldTupleWire:1}});
++ assert.equal((await one(a,1)).status,200);
++ const second=await one(b,1),both=await one(a,2);
++ for(const r of [second,both]){assert.equal(r.status,200,JSON.stringify(r.payload));assert.ok(r.payload.self);assert.equal(r.payload.fieldTupleVersion,1);assert.equal(r.payload.players.length,1);}
++ const comparable=r=>({position:r.payload.position,field:r.payload.field.map(m=>Array.isArray(m)?[m[0],...m.slice(3)]:[m.id,m.hp,m.maxHp,m.life]),peer:r.payload.players[0].name,skill:r.payload.skill,combat:r.payload.combat});
++ const checks=[
++  await req('/',{method:'HEAD'}),await req('/js/main.js',{method:'HEAD'}),
++  await req('/data/accounts.json'),await req('/api/account'),await req('/api/absent',{cookie:a}),
++  await req('/api/world/presence',{cookie:a,method:'POST',headers:{origin:'https://invalid.example'},body:{}}),
++  await req('/api/world/presence',{cookie:a,method:'POST',body:{x:'x'.repeat(3000)}}),
++  await req('/api/login',{method:'POST',cookie:a,headers:{'x-forwarded-host':'test-auralis.ts.net','x-forwarded-proto':'https'},body:{identifier:users[0].email,password:users[0].password}}),
++  await req('/api/admin',{cookie:b}),
++ ];
++ assert.deepEqual(checks.map(r=>r.status),[200,200,404,401,404,403,413,200,403]);
++ const nextCookie=checks[7].h['set-cookie'].split(';')[0];
++ for(const r of checks)if(r.h['set-cookie']){assert.match(r.h['set-cookie'],/; Secure$/);r.h['set-cookie']=r.h['set-cookie'].replace(/=.{43};/,'=opaque;');}
++ const session=await req('/api/account',{cookie:nextCookie});assert.equal(session.status,200);
++ assert.equal(session.payload.slots[0].name,users[0].name);
++ return {session,a:nextCookie,comparison:{checks:checks.map(({status,h})=>({status,h})),snapshots:[comparable(second),comparable(both)]}};
++}
++test('isolated one-owner process matches original LAN57 HTTP surface and world snapshot, and saves survive worker exit', {timeout:30000}, async t=>{
++ const direct=await startDirect(t),split=await startIsolatedGame({flags,privateOrigin:origin});t.after(()=>split.close());
++ assert.notEqual(split.workerPid,process.pid);
++ const a=await flow(direct),b=await flow(split.url);assert.deepEqual(b.comparison,a.comparison);
++ const pid=split.workerPid;await assert.rejects(split.startWorker(),/Only one simulation owner/);
++ await split.stopWorker();
++ const req=client(split.url);
++ assert.equal((await req('/',{method:'HEAD'})).status,200);
++ assert.equal((await req('/api/session',{cookie:b.a})).status,503);
++ assert.notEqual(await split.startWorker(),pid);
++ assert.equal((await req('/api/session',{cookie:b.a})).status,401);
++ const relog=await auth(req,users[0]);
++ assert.deepEqual(relog.payload.slots,b.session.payload.slots);
++});
++
++const fighter={...users[0],name:'WolfFighter'};
++const target='forest-starter-wolves-hunt-1-mob-3';
++const spot={x:9588,y:13713};
++async function seedFight(dataDir){
++ const accounts=createAccounts({dataDir});
++ await accounts.registerEmail({email:fighter.email,password:fighter.password,confirmPassword:fighter.password,age:30});
++ const {token}=await accounts.login({email:fighter.email,password:fighter.password});
++ const a=accounts.authenticate(token);
++ accounts.acceptRules(a,{version:accounts.rulesStatus(a).version,accept:true});
++ accounts.putSlot(a,1,createCharacter({name:fighter.name,classId:'warrior',level:56,stats:{strength:500},...spot}));
++}
++async function fight(url){
++ const req=client(url),{cookie}=await auth(req,fighter);
++ let seq=0;
++ const action=async(extra={})=>{
++  const r=await req('/api/world/presence',{cookie,method:'POST',body:{slot:1,seq:++seq,visit:'998-wolves',area:'forest',...spot,fieldTupleWire:1,...extra}});
++  assert.equal(r.status,200,JSON.stringify(r.payload));return r.payload;
++ };
++ const before=await action(),find=r=>{
++  const m=r.field.find(v=>(v.id??v[0])===target);
++  assert.ok(m,'local wolf spawn visible');
++  return Array.isArray(m)?{hp:m[3],life:m[5]}:m;
++ };
++ assert.ok(find(before).hp>0);
++ const strike={id:1,target,life:find(before).life,facing:0};
++ const accepted=await action({strike});assert.equal(accepted.combat?.ok,true,JSON.stringify(accepted.combat));
++ let frame;
++ for(let i=0;i<12;i++){
++  await delay(50);frame=await action();
++  if(find(frame).hp===0)break;
++ }
++ assert.equal(find(frame).hp,0,'authoritative strike completes');
++ assert.equal(frame.battleHits.length,1);
++ const replay=await action({strike,feedbackAck:[frame.battleHits[0].id,0]});
++ assert.equal(replay.combat?.reason,'duplicate');
++ assert.equal(replay.battleHits.length,0);
++ const saved=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision:0,transaction:'after-attack'}});
++ assert.equal(saved.status,200,JSON.stringify(saved.payload));
++ const duplicate=await req('/api/slots/1',{method:'PUT',cookie,body:{character:createCharacter({name:fighter.name}),visit:'998-wolves',revision:0,transaction:'after-attack'}});
++ assert.deepEqual(duplicate.payload,saved.payload);
++}
++test('real authored hit and idempotent save through the separated local HTTP path', {timeout:30000}, async t=>{
++ await fight(await startDirect(t,seedFight));
++ const isolated=await startIsolatedGame({flags,prepare:seedFight});t.after(()=>isolated.close());
++ await fight(isolated.url);
++});
++
++test('short transport comparison, two live sessions, same offered input', {skip:process.env.AURALIS_CHANNEL_TRANSPORT_SAMPLE!=='1',timeout:45000}, async t=>{
++ const direct=await startDirect(t),split=await startIsolatedGame({flags,privateOrigin:origin});t.after(()=>split.close());
++ const targets=[direct,split.url];
++ const run=async(url,cookies,seqBase)=>{
++  const req=client(url),samples=[],start=performance.now();
++  let errors=0,bytes=0;
++  for(let i=0;i<36;i++){
++   await delay(Math.max(0,start+i*100-performance.now()));
++   await Promise.all(cookies.map(async(cookie,j)=>{
++    const then=performance.now();
++    const r=await req('/api/world/presence',{cookie,method:'POST',body:{slot:1,seq:seqBase+i,visit:'999-main',area:'forest',x:9510,y:13720,fieldTupleWire:1}});
++    samples.push(performance.now()-then);bytes+=Buffer.byteLength(JSON.stringify(r.payload));
++    if(r.status!==200||!r.payload.self)errors++;
++   }));
++  }
++  samples.sort((a,b)=>a-b);
++  return {requests:samples.length,errors,bytes,p50:+samples[35].toFixed(2),p95:+samples[68].toFixed(2),p99:+samples[71].toFixed(2)};
++ };
++ const login=await Promise.all(targets.map(async(url)=>{
++  const req=client(url);
++  return [await enter(req,users[0]),await enter(req,users[1])];
++ }));
++ const data=[];
++ for(const [iteration,p] of [0,1,1,0].entries()){
++  const metrics=await run(targets[p],login[p],iteration*100+10);
++  assert.equal(metrics.errors,0);
++  data.push({mode:p?'ipc':'direct',...metrics});
++ }
++ console.log('TRANSPORT_ABBA '+JSON.stringify(data));
++});
+--- /dev/null
++++ b/server/isolatedChannelFarm.test.mjs
+@@ -0,0 +1,72 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {setTimeout as delay} from 'node:timers/promises';
++import {startIsolatedGame,fieldFlags} from './isolatedGameHttp.mjs';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++
++const flags=Object.fromEntries(fieldFlags.map(n=>[n,true]));
++const ids=['CH-1','CH-2','CH-3','CH-4','CH-5'];
++const camp={x:9588,y:13713};
++const target='forest-starter-wolves-hunt-1-mob-3';
++const password='Only synthetic world 747!';
++async function seed(dataDir,id){
++ const accounts=createAccounts({dataDir}),email=id.toLowerCase()+'@example.com';
++ await accounts.registerEmail({email,password,confirmPassword:password,age:32});
++ const {token}=await accounts.login({email,password});
++ const account=accounts.authenticate(token);
++ accounts.acceptRules(account,{version:accounts.rulesStatus(account).version,accept:true});
++ accounts.putSlot(account,1,createCharacter({name:'Tester'+id.at(-1),classId:'warrior',level:56,stats:{strength:500},...camp}));
++}
++async function connect(game,id){
++ const email=id.toLowerCase()+'@example.com';
++ const r=await fetch(game.url+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});
++ assert.equal(r.status,200);
++ const cookie=r.headers.get('set-cookie').split(';')[0];
++ let seq=0;
++ return async(strike)=>{
++  const response=await fetch(game.url+'/api/world/presence',{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({slot:1,visit:'999-isolated',seq:++seq,area:'forest',...camp,fieldTupleWire:1,...(strike?{strike}:{})})});
++  const payload=await response.json();
++  if(response.status!==200)return {status:response.status};
++  const m=payload.field.find(v=>(v.id??v[0])===target);
++  assert.ok(m,'native forest mob in view');
++  return {status:200,peerCount:payload.players.length,hit:payload.combat,hits:payload.battleHits.length,hp:m.hp??m[3],life:m.life??m[5]};
++ };
++}
++
++// Infrastructure-only: processes own *different synthetic stores*. This deliberately does
++// not model common character ownership, inter-channel switching, or live authentication.
++test('three native world simulations are isolated; loss of process two leaves one and three running', {timeout:30000}, async t=>{
++ const catalog=new Map(ids.map((id,i)=>[id,{id,enabled:i<3,game:null}]));
++ t.after(async()=>{for(const entry of catalog.values())if(entry.game)await entry.game.close();});
++ for(const entry of catalog.values())if(entry.enabled)entry.game=await startIsolatedGame({flags,prepare:dir=>seed(dir,entry.id)});
++ const games=[...catalog.values()].filter(entry=>entry.game);
++ assert.deepEqual(games.map(e=>e.id),ids.slice(0,3));
++ assert.equal(new Set(games.map(e=>e.game.workerPid)).size,3);
++ const [a,b,c]=await Promise.all(games.map(({id,game})=>connect(game,id)));
++ const before=await Promise.all([a(),b(),c()]);
++ assert.deepEqual(before.map(x=>x.peerCount),[0,0,0]);
++ assert.ok(before.every(x=>x.hp===before[0].hp&&x.life===before[0].life));
++ assert.equal((await b({id:1,target,life:before[1].life,facing:0})).hit?.ok,true);
++ let struck;
++ for(let i=0;i<12;i++){
++  await delay(50);struck=await b();
++  if(struck.hp===0)break;
++ }
++ assert.equal(struck.hp,0);
++ assert.equal(struck.hits,1);
++ const [stillA,stillC]=await Promise.all([a(),c()]);
++ assert.equal(stillA.hp,before[0].hp);
++ assert.equal(stillC.hp,before[2].hp);
++ assert.equal(stillA.hits+stillC.hits,0);
++ const [one,two,three]=games.map(x=>x.game),working=[one.workerPid,three.workerPid],lost=two.workerPid;
++ // SIGKILL tests absence of a graceful exit or cleanup.
++ process.kill(lost,'SIGKILL');
++ for(let i=0;i<30&&two.workerPid;i++)await delay(20);
++ assert.equal(two.workerPid,undefined);
++ assert.equal((await b()).status,503);
++ assert.deepEqual((await Promise.all([a(),c()])).map(v=>v.status),[200,200]);
++ assert.deepEqual([one.workerPid,three.workerPid],working);
++ assert.notEqual(await two.startWorker(),lost);
++ const reopened=await connect(two,'CH-2');assert.equal((await reopened()).status,200);
++});
