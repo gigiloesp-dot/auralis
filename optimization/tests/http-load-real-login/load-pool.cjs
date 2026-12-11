@@ -48,7 +48,16 @@ async function stage(clients,mode){
  const posGrid=fixture.mode(mode);
  const period=Number(opts.period??350);
  if(!Number.isFinite(period)||period<72||period>5000)throw Error('Invalid diagnostic request interval');
- let projectedPeak=0, maxInflight=0;const missReason={timer:0,perPlayer:0,pool:0};
+ let projectedPeak=0, maxInflight=0;
+ const trace=process.env.AURALIS_LOOP_TAIL_TEST==='1';
+ const windows=new Map();
+ function bucket(t=Date.now()){
+  const at=Math.floor(t/1000)*1000;
+  let row=windows.get(at);
+  if(!row){row={at,requestCount:0,skipCount:0,maxMs:0,over250:0};windows.set(at,row);}
+  return row;
+ }
+const missReason={timer:0,perPlayer:0,pool:0};
  for(let i=0;i<n;i++){const c=clients[i];Object.assign(c,posGrid(c,i,n));c.next=begin+(i/n)*period;c.run=0;c.pending=false;c.stats={};}
  const waitMetrics=monitorEventLoopDelay({resolution:10});waitMetrics.enable();
  const startMs=Date.now()+1000;
@@ -57,8 +66,8 @@ async function stage(clients,mode){
   for(let i=0;i<n;i++){
    const c=clients[i]; if(c.next>at)continue;
    const due=c.next;c.next+=period;
-   if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;}
-   if(c.pending||active>=concurrency){skip++;missReason[c.pending?"perPlayer":"pool"]++;continue;}
+   if(at-c.next>=period){const slots=Math.floor((at-c.next)/period);c.next+=slots*period;skip+=slots;missReason.timer+=slots;if(trace)bucket().skipCount+=slots;}
+   if(c.pending||active>=concurrency){skip++;missReason[c.pending?"perPlayer":"pool"]++;if(trace)bucket().skipCount++;continue;}
    const pay=fixture.tick(c,i,n,c.run++,mode,opts);
    if(!pay)continue;
    if(c.pending)throw Error('Invalid fixture concurrency');
@@ -66,7 +75,9 @@ async function stage(clients,mode){
    maxInflight=Math.max(maxInflight,active);
    projectedPeak+=1;
    let j;
+   const issuedAt=trace?Date.now():0;
    j=request(c,pay).then(o=>{
+    if(trace){const w=bucket(issuedAt);w.requestCount++;w.maxMs=Math.max(w.maxMs,o.ms);if(o.ms>250)w.over250++;}
     const route=per[pay.tag]??=mk(),detail=fixture.observe?.(c,pay,o);
     add(route,pay,o,at-due,detail);add(all,pay,o,at-due,detail);
    }).catch(e=>{all.actions['fixture:'+e.message]=(all.actions['fixture:'+e.message]??0)+1;})
@@ -77,6 +88,7 @@ async function stage(clients,mode){
  }
  await Promise.all(jobs);
  const elapsedMs=Date.now()-startMs;
+ if(trace)for(const w of windows.values())console.log('CLIENT_LOOP_DIAG '+JSON.stringify(w));
  waitMetrics.disable();
  return {t0:startMs,t1:Date.now(),elapsedMs,mode,n,period,concurrency,maxInflight,skip,missReason,projectedPeak,
    clientLoopP95:+(waitMetrics.percentile(95)/1e6).toFixed(2),fixtureSummary:fixture.snapshot?.(clients),all:summary(all),per:Object.fromEntries(Object.entries(per).map(([k,v])=>[k,summary(v)]))};
