@@ -1,0 +1,23 @@
+--- a/server/partyCaravanRuntime.mjs
++++ b/server/partyCaravanRuntime.mjs
+@@ -5,12 +5,18 @@
+ import {maxResources} from '../game/js/systems/attributes.js';
+ const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
+ const no=reason=>({ok:false,reason});
++const skipUnrelatedLookup=process.env.AURALIS_CARAVAN_LOOKUP_TEST==='1';
+ const ended=s=>s==='delivered'||s==='failed';
+ export function createPartyCaravanRuntime({desk,registrar,enabled=false,clock=Date.now,award=()=>null,random=Math.random}={}){
+  const payouts=new Map(),paid=new Map();
+  function inspect(a,s,h){
+-  const q=desk.lookup(a,s),v=h?.partyCaravanSession;
+-  if(!v||h.region!==caravanAreaId(v.instanceId))return {};
++  const v=h?.partyCaravanSession;
++  // Overworld collision and combat query optional private content often.
++  // This lookup opens the account record even when its hero has no session.
++  const possible=!!v&&h.region===caravanAreaId(v.instanceId);
++  if(skipUnrelatedLookup&&!possible)return {};
++  const q=desk.lookup(a,s);
++  if(!possible)return {};
+   return {q,v,run:q.run?.id===v.instanceId?q.run:null};
+  }
+  function area(hero,a,s,{combat=false}={}){

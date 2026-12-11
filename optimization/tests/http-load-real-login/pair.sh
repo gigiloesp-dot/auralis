@@ -13,6 +13,7 @@ export AURALIS_SYNTHETIC_PAIR_GATE="$gate"
 case "${AURALIS_PAIR_CANDIDATE:-snapshot-offsets}" in
  snapshot-offsets) flag=AURALIS_SNAPSHOT_INDEX_OFFSETS ;;
  walk-bounds) flag=AURALIS_WALK_BOUNDS_TEST ;;
+ caravan-lookup) flag=AURALIS_CARAVAN_LOOKUP_TEST ;;
  *) exit 2 ;;
 esac
 env AURALIS_SYNTHETIC_PAIR_ID=offset "$flag=1" bash "$d/run.sh" "$count" "$ms" dispersed >"$gate/offset.out" & p1=$!

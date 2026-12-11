@@ -1,0 +1,46 @@
+--- a/server/accountReadScope.mjs
++++ b/server/accountReadScope.mjs
+@@ -1,5 +1,29 @@
+ import {AsyncLocalStorage} from 'node:async_hooks';
+ 
++// Read counts only. No account IDs, paths, values or HTTP payloads emitted.
++const diagnostic=process.env.AURALIS_ACCOUNT_READ_DIAG==='1'&&process.env.HOST==='127.0.0.1'&&process.env.PORT==='0'&&/^\/tmp\/auralis-http-load-[A-Za-z0-9]+\/data$/.test(process.env.AURALIS_DATA_DIR??'');
++const lanes=diagnostic?Object.fromEntries(['unscoped','scopeMiss','scopeHit'].map(k=>[k,{count:0,chars:0,samples:0,ns:0}])):null;
++const callers=diagnostic?new Map():null;
++function measuredParse(text,lane){
++ const row=lanes[lane];row.chars+=text.length;
++ if((++row.count&63)!==0)return JSON.parse(text);
++ if(lane==='scopeHit'){
++  const site=(new Error().stack??'').split('\n').slice(4,8)
++   .map(line=>line.match(/\/server\/([A-Za-z0-9._-]+\.mjs):(\d+):\d+/))
++   .filter(Boolean).map(m=>m[1]+':'+m[2]).join(' > ')||'(other)';
++  if(callers.has(site)||callers.size<30)callers.set(site,(callers.get(site)??0)+1);
++ }
++ const start=process.hrtime.bigint();
++ try{return JSON.parse(text);}
++ finally{row.ns+=Number(process.hrtime.bigint()-start);row.samples++;}
++}
++if(diagnostic){
++ let before=0;
++ setInterval(()=>{
++  const total=Object.values(lanes).reduce((n,r)=>n+r.count,0);
++  if(total!==before){before=total;console.log('ACCOUNT_JSON_DIAG '+JSON.stringify({...lanes,callers:Object.fromEntries(callers)}));}
++ },1000).unref();
++}
+ export function createAccountReadScope({limit=16}={}){
+  const local=new AsyncLocalStorage();
+  let generation=0;
+@@ -17,10 +41,10 @@
+   invalidate(){generation++;},
+   json(key,read){
+    const state=active();
+-   if(!state)return JSON.parse(read());
++   if(!state)return diagnostic?measuredParse(read(),'unscoped'):JSON.parse(read());
+    const found=state.data.get(key);
+-   if(found!==undefined)return JSON.parse(found);
+-   const raw=read(),decoded=JSON.parse(raw);
++   if(found!==undefined)return diagnostic?measuredParse(found,'scopeHit'):JSON.parse(found);
++   const raw=read(),decoded=diagnostic?measuredParse(raw,'scopeMiss'):JSON.parse(raw);
+    if(state.data.size<limit)state.data.set(key,raw);
+    return decoded;
+   }
