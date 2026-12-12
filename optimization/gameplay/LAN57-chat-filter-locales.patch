@@ -1,0 +1,59 @@
+diff --git a/server/chat-safety-locales.test.mjs b/server/chat-safety-locales.test.mjs
+new file mode 100644
+index 0000000..16868ef
+--- /dev/null
++++ b/server/chat-safety-locales.test.mjs
+@@ -0,0 +1,34 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createChatFilter,filterChat} from './chatSafety.mjs';
++test('exact explicit profanity is masked across the covered languages',()=>{
++ for(const word of [
++  'ебать','fuck','gilipollas','connard','arschloch','vaffanculo','caralho','kurwa','їбати','ყლე'
++ ])assert.equal(filterChat('«'+word.toUpperCase()+'!»'),'«****!»');
++ assert.equal(filterChat('ENCULE\u0301'),'****');
++ assert.equal(filterChat('ｆｕｃｋ'),'****');
++});
++test('spaces, punctuation-separated fragments and neutral words are not joined or censored',()=>{
++ for(const line of [
++  'con nard','ар шлох','ва ффан куло','kur wa','ყ ლე','connexion classique','Arschitektur','cassetta',
++  'guild warehouse','попутный маяк','перебраться через мост','café com leite','Dziękuję za pomoc'
++ ])assert.equal(filterChat(line),line);
++ assert.equal(createChatFilter('customword')('CustomWord and custom word'),'**** and custom word');
++});
++test('the expanded server filter is used on local, world, party, guild and private chat without rewriting player names',async()=>{
++ const {createFieldChat}=await import('./fieldChat.mjs');
++ let now=1000,seq=0;
++ const a={username:'source'},b={username:'target'};
++ const common={area:'forest',channelId:'CH-1',x:10,y:15};
++ const first={...common,id:'first',name:'PlayerOne',account:a},second={...common,id:'second',name:'PlayerTwo',account:b};
++ const lab={pose:account=>account===a?first:second,participants:()=>[first,second],playerByNick:n=>n===second.name?second:null};
++ const group={peers:()=>[first,second],allies:()=>true};
++ const chat=createFieldChat({now:()=>now,makeId:()=>String(++seq)});
++ for(const channel of ['local','world','party','guild','whisper']){
++  now+=8001;
++  const result=chat.send({world:lab,account:a,slot:1,visit:'test',name:first.name,text:'connard con nard',channel:'local'===channel||channel==='whisper'?'local':channel,recipient:channel==='whisper'?second.name:undefined,party:group,guild:group});
++  assert.equal(result.message.text,'**** con nard');assert.equal(result.message.name,first.name);
++  const [delivered]=chat.receive({world:lab,account:b,slot:1,visit:'test',party:group,guild:group});
++  assert.equal(delivered.text,'**** con nard');assert.equal(delivered.channel,channel);
++ }
++});
+diff --git a/server/chatSafety.mjs b/server/chatSafety.mjs
+index 163cae5..47fd19b 100644
+--- a/server/chatSafety.mjs
++++ b/server/chatSafety.mjs
+@@ -2,6 +2,14 @@ const groups = [
+ 'бля блядь блять бляди блядина блядский сука суки сукой суку нахуй похуй хуй хуя хуем хуйня хуйню хуёвый хуевый пизда пиздец пиздеть пиздюк ебать ебись ёбаный ебаный еблан ебанутый заебал заебала заебали долбоёб долбоеб мудак мудаки',
+ 'fuck fucking fucked fucker fuckers motherfucker shit bullshit shitty asshole assholes bitch bitches cunt cunts dickhead',
+ 'joder jodido jodida mierda mierdas gilipollas cabrón cabron cabrones coño coños puta putas puto putos hijoputa hijoputas pendejo pendeja'
++ // Curated whole-token forms; avoid ambiguous roots or ordinary words.
++ ,'putain putains connard connards connasse connasses enculé enculée enculés encules salopard salopards bordel'
++ ,'scheiße scheisse scheißdreck scheissdreck scheißkerl scheisskerl arschloch arschlöcher arschloecher hurensohn hurensöhne wichser wichserin'
++ ,'cazzo cazzi vaffanculo stronzo stronzi stronza stronze coglione coglioni fanculo'
++ ,'caralho caralhos foda foder fodido fodida porra arrombado arrombada desgraçado desgraçada'
++ ,'kurwa kurwy kurwą skurwysyn skurwysyny pierdolony pierdolona jebany jebana chuj chuja chujem'
++ ,'блядю їбати єбать їбаний їбана йобаний йобана підар їблан'
++ ,'ყლე ყლეო ყლეს ყლეზე ყლეობა სირი ნაბიჭვარი ნაბიჭვარო'
+ ];
+ const normalize = x=>x.normalize('NFKC').toLowerCase();
+ export function createChatFilter(extra=''){
