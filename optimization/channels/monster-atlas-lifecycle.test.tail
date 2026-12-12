@@ -1,0 +1,94 @@
+test('LAN57 repeated browser scene lifecycle', {timeout:140000}, async t=>{
+ const url=await boot(t,1,{x:955,y:2445,region:'forest',classId:'warrior'},{actors:ids.slice(0,1)});
+ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
+ const cdp=await p.context().newCDPSession(p);
+ const errors=[],missing=[];
+ p.on('pageerror',err=>errors.push(err.message));
+ p.on('response',async r=>{
+  const path=new URL(r.url()).pathname;
+  if(r.status()>=400&&/\/actors\/.+\.(?:webp|json)$/.test(path))missing.push([r.status(),path]);
+  if(path==='/api/world/travel'){const data=await r.json();t.diagnostic('travel '+data.ok+' '+(data.reason??''));}
+ });
+ await p.addInitScript(()=>{
+  const d=window.__atlasTest={capture:false,frames:[],seen:[]};let prev=0,last='';
+  function tick(now){
+   const s=window.Auralis?.game.scene.getScene('world'),hidden=document.querySelector('#world-loading')?.hidden;
+   if(s?.sys?.isActive()&&!s.closed){
+    const vw=s.cameras.main.worldView;let present=0,fallback=0;
+    for(const m of s.monsters?.monsters??[]){
+     if(!m.body?.visible||!m.painted||m.body.x<vw.left-60||m.body.x>vw.right+60||m.body.y<vw.top-60||m.body.y>vw.bottom+120)continue;
+     present++;if(!m.paintedActive)fallback++;
+    }
+    const row=[!!s.hero?.dungeonSession,!!hidden,present,fallback];const value=row.join(',');
+    if(value!==last){d.seen.push(row);last=value;}
+    if(d.capture&&hidden&&prev)d.frames.push(now-prev);
+   }
+   prev=now;requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+ });
+ await p.goto(url);
+ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
+ await p.locator('[data-entry=login] .entry-primary').click();
+ await p.locator('[data-entry=servers] label.entry-server').click({timeout:8000});
+ await p.locator('[data-entry=servers] .entry-primary').click();
+ await p.getByRole('button',{name:'Выбрать CH-1'}).click({timeout:15000});
+ await p.locator('[data-menu-action=continue]').click();await p.locator('.slot-row .primary').first().click();
+ let channel='CH-1';
+ const place=async(dungeon)=>p.waitForFunction(([id,inDungeon])=>{
+  const a=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null'),s=window.Auralis?.game.scene.getScene('world');
+  return a?.channel===id&&s?.sys?.isActive()&&!s.closed&&s.hero&&document.querySelector('#world-loading')?.hidden&&!!s.hero.dungeonSession===inDungeon;
+ },[channel,dungeon],{timeout:24000});
+ const mark=async(label)=>{
+  await p.waitForTimeout(800);
+  await cdp.send('HeapProfiler.collectGarbage');
+  const js=(await cdp.send('Runtime.getHeapUsage')).usedSize;
+  await p.evaluate(()=>{window.__atlasTest.frames=[];window.__atlasTest.capture=true});
+  await p.waitForTimeout(2000);
+  const m=await p.evaluate(()=>{
+   const s=window.Auralis.game.scene.getScene('world'),trace=window.__atlasTest,c=s.actorTextures,d=c.diagnostics;
+   trace.capture=false;
+   const frames=trace.frames.sort((a,b)=>a-b),keySet=new Set(s.textures.getTextureKeys());
+   return {entries:c.entries.size,pending:d.actorPending,leases:d.actorLeases,decoded:d.actorDecodedBytes,idleBytes:d.actorIdleDecodedBytes,idle:d.actorIdleAtlases,earlyReady:d.actorAtlasEarlyReady??0,textureManager:keySet.size,listeners:s.load.listenerCount('complete'),
+    fps:Math.round(1000*frames.length/frames.reduce((a,b)=>a+b,0)*100)/100,p95:Math.round(frames[Math.floor(frames.length*.95)]??0),over50:frames.filter(dt=>dt>50).length,states:trace.seen.splice(0)};
+  });
+  assert.ok(m.idle<=8&&m.idleBytes<=32*2**20,'cache must remain below idle budget');
+  assert.equal(m.pending,0,'cache must settle');
+  assert.ok(m.fps>0,'frame observation missing');
+  t.diagnostic(JSON.stringify({label,js,...m}));
+  return m;
+ };
+ await place(false);await mark('start CH-1');
+ const switches=[];
+ const sceneArt=async()=>await p.evaluate(async()=>{
+  const s=window.Auralis.game.scene.getScene('world'),signatures={};
+  for(const key of s.actorTextures.entries.keys()){
+   const tex=s.textures.get(key),src=tex.getSourceImage(),canvas=document.createElement('canvas');
+   canvas.width=src.width;canvas.height=src.height;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0);
+   const sha=await crypto.subtle.digest('SHA-256',ctx.getImageData(0,0,canvas.width,canvas.height).data);
+   signatures[key]={sha:Array.from(new Uint8Array(sha),b=>b.toString(16).padStart(2,'0')).join(''),frames:tex.getFrameNames().sort().length,width:canvas.width,height:canvas.height};
+  }
+  return signatures;
+ });
+ let testedArt=false;
+ for(const next of ['CH-2','CH-3','CH-1']){
+  await p.locator('.dungeon-interact:visible').click({timeout:8000});
+  await p.locator('.dungeon-panel:visible .dungeon-difficulties button').first().click({timeout:8000});
+  await place(true);await mark('dungeon '+channel);
+  if(!testedArt){const art=await sceneArt();t.diagnostic('art '+JSON.stringify(art));testedArt=true;}
+  const left=await p.evaluate(async()=>await window.Auralis.game.scene.getScene('world').leaveDungeon());
+  assert.ok(left?.ok,left?JSON.stringify(left):'no exit reply');
+  await place(false);await mark('leave '+channel);
+  await p.locator('#channel-hud').click();
+  await p.locator('.channel-picker-compact').getByRole('button',{name:'Сменить '+next}).click();
+  await p.locator('.channel-picker-compact').getByText(/Смена через 10 сек/).waitFor();
+  channel=next;await place(false);switches.push(await mark('switch '+next));
+ }
+ assert.ok(switches[2].entries<=switches[0].entries+2);
+ assert.ok(switches[2].listeners<=switches[0].listeners);
+ assert.deepEqual(errors,[]);
+ t.diagnostic(JSON.stringify({missing}));
+});
