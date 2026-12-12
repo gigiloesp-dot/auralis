@@ -5,10 +5,13 @@ def digest(f):
  with f.open('rb') as h:return hashlib.file_digest(h,'sha256').hexdigest()
 def ordinary(p):
  st=p.lstat()
- return not p.is_symlink() and not p.is_junction() and not bool(st.st_file_attributes&stat.FILE_ATTRIBUTE_REPARSE_POINT)
+ # POSIX uses mode bits; Windows also flags junctions and other reparse points.
+ return ((stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)) and
+         not bool(getattr(st,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT))
 mode,source,target=sys.argv[1:]
 if mode=='pack':
  base=Path(source)
+ if not ordinary(base) or not base.is_dir():raise ValueError('Unsafe backup root')
  roots=['data','game','node_modules','server']
  root_files=['package-lock.json','package.json','start-auralis-mail.ps1','START-LAN.cmd','UPDATE-AURALIS-3.cmd','UPDATE-AURALIS.cmd',
              '.auralis-admin-pin-key','.auralis-owner-account','.auralis-private-origin','.auralis-second-admin-subject','.auralis-testers']
@@ -16,14 +19,14 @@ if mode=='pack':
   found=[]
   for folder in roots:
    root=base/folder
-   assert root.is_dir() and ordinary(root),'Missing app directory or unsafe filesystem link'
+   if not ordinary(root) or not root.is_dir():raise ValueError('Missing app directory or unsafe filesystem link')
    for p in root.rglob('*'):
-    assert ordinary(p),'Unsafe filesystem link under app root'
+    if not ordinary(p):raise ValueError('Unsafe filesystem link under app root')
     if p.is_file():found.append(p.relative_to(base).as_posix())
   for n in root_files:
    p=base/n
-   if p.exists():
-    assert p.is_file() and ordinary(p),'Unsafe app startup file'
+   if os.path.lexists(p):
+    if not ordinary(p) or not p.is_file():raise ValueError('Unsafe app startup file')
     found.append(n)
   return sorted(found)
  files=scan()
