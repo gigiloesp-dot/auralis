@@ -1,0 +1,308 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -12,7 +12,7 @@
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
++import {appendFile,cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir,freemem} from 'node:os';
+@@ -32,7 +32,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,preparedHomes=false,adminHost='',huntClock,actors=ids,releaseFixture=null}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,preparedHomes=false,adminHost='',huntClock,actors=ids,releaseFixture=null,memorySample=false}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -46,7 +46,7 @@
+   acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
+   if(name===ids[0])founder=a.username;owners.push(a.username);
+   const point=Array.isArray(location)?location[actors.indexOf(name)]:location;
+-  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:point.classId??'warrior',level:point.level??56,learnedSkills:point.learnedSkills,skillSlots:point.skillSlots,gold:100,hp:point.hp,potions:point.potions,dungeonSession:point.dungeonSession,returnLocation:point.returnLocation,inventory:point.inventory??[],equipment:point.equipment??{},pkRating:point.pkRating??0,pkOrangeUntil:point.orange?Date.now()+30_000:0,stats:{strength:point.strength??500,endurance:point.endurance},region:point.region??'forest',x:point.x,y:point.y})});
++  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:point.classId??'warrior',level:point.level??56,learnedSkills:point.learnedSkills,skillSlots:point.skillSlots,gold:point.gold??100,xp:point.xp,quests:point.quests,hp:point.hp,potions:point.potions,dungeonSession:point.dungeonSession,returnLocation:point.returnLocation,inventory:point.inventory??[],equipment:point.equipment??{},pkRating:point.pkRating??0,pkOrangeUntil:point.orange?Date.now()+30_000:0,stats:{strength:point.strength??500,endurance:point.endurance},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  if(siegeLab){
+   const member=(i,rank)=>({id:'siege-member-'+i,user:owners[i],slot:1,name:ids[i],key:JSON.stringify([owners[i],1,ids[i].toLowerCase()]),rank,level:45,classId:'warrior'});
+@@ -64,7 +64,8 @@
+   if(releaseFixture.boss)await writeFile(join(data,'world-boss-respawns-v1.json'),JSON.stringify(releaseFixture.boss),{mode:0o600});
+  }
+  if(Number.isSafeInteger(huntClock))await writeFile(join(data,'hunt-clock.lab'),String(huntClock));
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_PROFILE_FILE:releaseFixture?profilePath:'',AURALIS_CHANNEL_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:releaseFixture?'0':'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_PREPARED_HOMES_LAB:preparedHomes?'1':'0',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger&&!releaseFixture?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ if(memorySample)await writeFile(join(data,'memory-sample.lab'),'2400');
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_PROFILE_FILE:releaseFixture?profilePath:'',AURALIS_CHANNEL_MEMORY_PRESSURE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_MEMORY_SAMPLE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:releaseFixture?'0':'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal==='observe'?'observe':restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_PREPARED_HOMES_LAB:preparedHomes?'1':'0',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger&&!releaseFixture?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState){fixtureState.stop=stop;fixtureState.coordinatorPid=server.pid;fixtureState.kill=async()=>{if(server.exitCode!==null||server.signalCode!==null)return;const exited=once(server,'exit');server.kill('SIGKILL');await exited;};}
+  if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
+@@ -1971,6 +1972,70 @@
+  t.diagnostic(JSON.stringify({clean,wounded,cold,playerSaved:{hp:saved.hp,mp:saved.mp,x:saved.x,y:saved.y},failedStatus:fail.status}));
+ });
+ 
++test('automatic isolated channel recovery replaces only clean exited workers',{skip:process.platform!=='linux',timeout:45000},async t=>{
++ const fixtureState={},where={x:8848,y:4114,level:15,strength:30,endurance:800,gold:12345,xp:37,
++  inventory:[{id:'wolfFang',quantity:7}],equipment:{weapon:{id:'ironSword'}},
++  quests:{'synthetic-recovery-quest':{status:'active',progress:2}}};
++ const url=await boot(t,3,where,{fixtureState,portableLedger:true,restartSignal:'observe'});
++ const [a,b,c]=await Promise.all(ids.slice(0,3).map(n=>authenticate(url,n,where)));
++ for(const [id,p] of [['CH-2',b],['CH-3',c]]){
++  assert.ok((await p.choose(id)).ok);
++  assert.ok((await p.presence()).self);
++ }
++ const observe=async()=>(await fixtureState.restart()).after.map(x=>x.worker?.pid??null);
++ const kill=async pid=>{
++  assert.ok(Number.isInteger(pid)&&pid>1&&pid!==fixtureState.coordinatorPid);
++  const proc=await readFile('/proc/'+pid+'/status','utf8');
++  assert.equal(Number(proc.match(/^PPid:\s+(\d+)/m)?.[1]),fixtureState.coordinatorPid);
++  process.kill(pid,'SIGKILL');
++ };
++ const original=await observe();
++ assert.ok(original[0]);assert.deepEqual(original.slice(3),[null,null]);
++ await kill(original[0]);
++ let replacement;
++ for(let i=0;i<32;i++){
++  const pids=await observe();assert.deepEqual(pids.slice(1),original.slice(1));
++  assert.ok((await b.presence()).self);assert.ok((await c.presence()).self);
++  if(pids[0]&&pids[0]!==original[0]){replacement=pids[0];break;}
++  await delay(250);
++ }
++ assert.ok(replacement,'clean channel did not recover automatically');
++ assert.ok((await a.choose('CH-1')).ok);
++ const target='forest-spot-006-hunt-1-mob-1';
++ const first=catacombMob(await a.presence(),target);
++ assert.ok(first?.hp>0);
++ let wounded=first;
++ for(let i=1;i<=12;i++){
++  await a.presence({id:i,target,life:first.life,facing:0},undefined,wounded);
++  await delay(350);
++  wounded=catacombMob(await a.presence(),target);
++  if(wounded?.hp<first.hp)break;
++ }
++ assert.ok(wounded?.hp>0&&wounded.hp<first.hp,'exercise a live uncommitted encounter');
++ const saved=(await a.api('account')).slots[0];
++ assert.equal(saved.gold,where.gold);assert.equal(saved.xp,where.xp);
++ assert.equal(saved.inventory.find(x=>x.id==='wolfFang')?.quantity,7);
++ assert.equal(saved.equipment.weapon?.id,'ironSword');
++ assert.deepEqual(saved.quests['synthetic-recovery-quest'],where.quests['synthetic-recovery-quest']);
++ await kill(replacement);
++ for(let i=0;i<8;i++){
++  assert.deepEqual(await observe(),[null,...original.slice(1)]);
++  assert.ok((await b.presence()).self);assert.ok((await c.presence()).self);
++  assert.equal((await a.presence()).status,503);
++  assert.equal((await a.api('channels')).channels[0].maintenance,true);
++  await delay(250);
++ }
++ // Read the same synthetic durable store from a fresh coordinator, not its RAM cache.
++ await fixtureState.stop();
++ const cold=await boot(t,3,where,{fixtureState,portableLedger:true});
++ const restored=await authenticate(cold,ids[0],where);
++ const persisted=(await restored.api('account')).slots[0];
++ for(const k of ['xp','gold','hp','mp','x','y','region','inventory','equipment','quests'])
++  assert.deepEqual(persisted[k],saved[k],k);
++ assert.equal((await restored.choose('CH-1')).reason,'maintenance');
++ assert.ok((await restored.choose('CH-2')).ok);assert.ok((await restored.presence()).self);
++});
++
+ test('durable channel fence: coordinator loss rejects only admitted channel on cold boot',{skip:process.platform!=='linux',timeout:45000},async t=>{
+  const fixtureState={},where={x:8848,y:4114,level:15,strength:30,endurance:800};
+  const options={fixtureState,durableFence:true,restartSignal:true};
+@@ -2103,6 +2168,10 @@
+   if(memory<guardFloor)halted=true;
+  },300):null;
+  if(resourceWatch)t.after(()=>clearInterval(resourceWatch));
++ const stageCount=Number(process.env.AURALIS_CHANNEL_STUDY_CHANNELS||3);
++ assert.ok([1,2,3].includes(stageCount));
++ const trace=process.env.AURALIS_CHANNEL_STUDY_TRACE;
++ const record=async(kind,data)=>{if(trace)await appendFile(trace,JSON.stringify({kind,ts:new Date().toISOString(),...data})+'\n');};
+  const actors=Array.from({length:100},(_,i)=>'Bench'+String(i).padStart(3,'0'));
+  const classes=['warrior','paladin','archer','mage','assassin','cannoneer'];
+  const regions=['forest','north','ancient','desert'];
+@@ -2127,20 +2196,41 @@
+  const full=qualifiedLoad||process.env.AURALIS_CHANNEL_FULL_GAMEPLAY==='1';
+  const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
+   arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
+- const qualification=qualifiedLoad?{profile:{version:1,channels:[34,33,33,33,33].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity})),qualification:{
++ const qualification=qualifiedLoad?{profile:{version:1,channels:[100,100,100,100,100].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity:i<3?[34,33,33][i]:34})),qualification:{
+   host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),...(process.env.AURALIS_CHANNEL_LIMITED_PROFILE_LOAD==='1'?{memoryPreset:'limited-v1'}:{}),revision:'1'.repeat(40),
+   verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
+  }}}:null;
+- const url=await boot(t,100,locations,{...(!qualifiedLoad?profile:{}),fixtureState,actors,portableLedger:true,preparedHomes:!qualifiedLoad&&process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:qualification});
++ const actualProfile=stageCount===3?qualification:null;
++ const url=await boot(t,100,[null,...locations],{...(!actualProfile?profile:{}),fixtureState,actors:['BenchOperator',...actors],portableLedger:true,preparedHomes:process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:actualProfile});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':'BenchmarkAdmin@example.com'};
++ const admin=await authenticate(url,'BenchOperator',spot,headers);
++ const activate=()=>admin.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))});
++ assert.equal((await activate()).active,true);
++ const getStats=async()=>{
++  let r=await admin.api('admin/channels');
++  if(r.status===403){assert.equal((await activate()).active,true);r=await admin.api('admin/channels');}
++  assert.equal(r.status,200);
++  return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation),online:r.online};
++ };
++ for(let i=3;i>stageCount;i--){
++  const channel='CH-'+i;
++  assert.ok((await admin.api('admin/channels',{channel,action:'drain'})).ok);
++  assert.ok((await admin.api('admin/channels',{channel,action:'finishDrain'})).ok);
++ }
++ const idle0=await getStats();
++ if(trace)await delay(10000);
++ const idle1=await getStats();
++ await record('idle',{stageCount,idle0,idle1});
++
+  const clients=[],coldAdmissions=[];
+- const one=process.env.AURALIS_CHANNEL_LOAD_MODE==='single';
++ const one=stageCount===1;
+  for(let i=0;i<actors.length;i+=4){
+   if(halted){t.skip('Stopped during preparation before memory headroom ran out');return;}
+   clients.push(...await Promise.all(actors.slice(i,i+4).map(async(name,j)=>{
+    const n=i+j,c=await authenticate(url,name,locations[n],{'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'});
+-   const selected=await c.choose('CH-'+(one?1:n%3+1));
++   const selected=await c.choose('CH-'+(n%stageCount+1));
+    assert.ok(selected.ok,JSON.stringify(selected));
+    const exact=(await c.api('account')).slots[0];assert.equal(exact.classId,locations[n].classId);
+    assert.ok(exact.skillSlots.includes(locations[n].skillId));
+@@ -2152,11 +2242,15 @@
+  }
+  const presence=await clients[0].api('channels');
+  assert.equal(presence.online,100);
+- assert.deepEqual(presence.channels.map(c=>c.online),one?[100,0,0,0,0]:[34,33,33,0,0]);
+- const owner=clients[0];
+- assert.equal((await owner.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
+- const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation)};};
+- const {workers:before}=await getStats();
++ assert.deepEqual(presence.channels.map(c=>c.online),Array.from({length:5},(_,i)=>i>=stageCount?0:Math.floor(100/stageCount)+(i<100%stageCount?1:0)));
++ const {workers:before,coordinator:beforeCoordinator}=await getStats();
++ let sampleBusy=false;
++ const sampler=trace?setInterval(()=>{
++  if(sampleBusy)return;sampleBusy=true;
++  void getStats().then(snapshot=>record('load',snapshot)).catch(e=>record('monitor-error',{message:String(e.message)})).finally(()=>{sampleBusy=false;});
++ },10000):null;
++ if(sampler)t.after(()=>clearInterval(sampler));
++ await record('entered',{count:clients.length,stageCount,initial:await getStats()});
+  const rows=[];
+  assert.ok(Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600);
+  const duration=loadSeconds*1000,sustain=process.env.AURALIS_CHANNEL_SUSTAIN_LOAD==='1';
+@@ -2211,12 +2305,22 @@
+    while(next<performance.now()-interval){next+=interval;skips++;}
+   }
+  }));
++ if(sampler)clearInterval(sampler);
+  if(halted){t.skip('Stopped before memory headroom ran out; minimum observed '+lowestFree+' MiB');return;}
+  const {coordinator,workers:after}=await getStats();
+- assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
++ assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,stageCount).map(c=>c.online),...Array(5-stageCount).fill(null)]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,coordinatorRSSMiB:Math.round(coordinator.rss/1048576),memoryPreset:coordinator.memoryPreset,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
++ const totals={profile:stageCount+' channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,coordinatorRSSMiB:Math.round(coordinator.rss/1048576),coordinatorCorePercent:Math.round((coordinator.cpuUs-beforeCoordinator.cpuUs)/duration/10),memoryPreset:coordinator.memoryPreset,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]};
++ t.diagnostic(JSON.stringify(totals));await record('completed-load',totals);
++ if(trace){
++  await delay(10000);await record('post-disconnect-10s',await getStats());
++  await delay(15000);await record('post-disconnect-25s',await getStats());
++  await delay(20000);
++  const inactive=await getStats();await record('post-disconnect',inactive);
++  if(process.env.AURALIS_CHANNEL_REQUIRE_DETACH==='1')assert.deepEqual(inactive.workers.slice(0,stageCount).map(w=>w.active),Array(stageCount).fill(0));
++  t.diagnostic('Post-disconnect: '+JSON.stringify(inactive));
++ }
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted ordinary attack for every saved class');
+  assert.equal(Object.keys(skills).length,classes.length,'Expected an accepted skill for every saved class');
+@@ -2421,3 +2525,44 @@
+  assert.deepEqual(status.channels.map(x=>Boolean(x.simulation)),[true,true,false,true,false]);
+  assert.deepEqual(JSON.parse(await readFile(join(fixtureState.data,'world-boss-respawns-v1.json'),'utf8')),dead);
+ });
++
++test('expired channel owner is saved and detached before returning through another channel',{timeout:45000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22,inventory:[{id:'potionHp',quantity:7,rarity:'common'}]};
++ const url=await boot(t,3,where,{portableLedger:true});
++ const [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-2')).ok);
++ assert.ok((await a.presence()).self);const peer=(await b.presence()).self;assert.ok(peer);
++ const old=a.binding.token;const saved=(await a.api('account')).slots[0];
++ for(let i=0;i<11;i++){await delay(2050);assert.equal((await b.presence()).self,peer);}
++ assert.equal((await b.api('channels')).channels[0].online,0);
++ const fresh=await authenticate(url,ids[0],where);
++ assert.ok((await fresh.choose('CH-2')).ok);
++ assert.ok((await fresh.presence()).self);
++ assert.notEqual(fresh.binding.token,old);
++ const now=(await fresh.api('account')).slots[0];
++ for(const k of ['name','xp','gold','hp','mp','x','y','region','inventory','equipment','quests'])assert.deepEqual(now[k],saved[k],k);
++ assert.equal((await b.presence()).self,peer);
++});
++
++test('memory pressure pauses admissions without disconnecting an existing channel player',{timeout:55000},async t=>{
++ const fixtureState={},where={region:'forest',x:8900,y:12800,level:22};
++ const url=await boot(t,3,where,{fixtureState,portableLedger:true,memorySample:true});
++ const [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ const peer=(await a.presence()).self;assert.ok(peer);
++ const signal=join(fixtureState.data,'memory-sample.lab');
++ await writeFile(signal,'600');
++ let blocked;
++ for(let i=0;i<10;i++){
++  const catalog=await b.api('channels');blocked=catalog.channels[1].admissionPaused;
++  if(blocked)break;
++  await delay(450);assert.equal((await a.presence()).self,peer);
++ }
++ assert.equal(blocked,true);
++ assert.equal((await b.choose('CH-2')).reason,'memoryPressure');
++ assert.equal((await a.presence()).self,peer);
++ await writeFile(signal,'1350');
++ for(let i=0;i<17;i++){await delay(2050);assert.equal((await a.presence()).self,peer);}
++ assert.ok((await b.choose('CH-2')).ok);
++ assert.ok((await b.presence()).self);
++});
+--- /dev/null
++++ b/server/channelMemoryPressure.test.mjs
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import {strict as assert} from 'node:assert';
++import {createChannelMemoryPressure,MiB,availableChannelHostMemory} from './channelMemoryPressure.mjs';
++
++function fixture(){
++ let time=0;
++ const guard=createChannelMemoryPressure({now:()=>time,warnMs:10,clearMs:30,memoryPreset:'limited-v1'});
++ const host=(at,available)=>{time=at;guard.sample({available:available==null?undefined:available*MiB});};
++ const worker=(at,channel,pid,rss)=>{time=at;guard.sample({lanes:[{channel,pid,rss:rss==null?undefined:rss*MiB}]});};
++ return {guard,host,worker};
++}
++test('host requires sustained warning, then blocks all channel admissions without immediate recovery',()=>{
++ const {guard,host}=fixture();
++ host(0,900);host(6,899);host(9,1050);
++ host(12,900);host(20,899);assert.equal(guard.blocked('CH-1'),false);
++ host(22,900);assert.equal(guard.reason('CH-1'),'host');assert.equal(guard.reason('CH-3'),'host');
++ host(30,1200);host(59,1300);assert.equal(guard.hostBlocked(),true);
++ host(60,1200);assert.equal(guard.hostBlocked(),false);
++});
++test('critical host pressure blocks immediately; unknown and borderline samples do not recover it',()=>{
++ const {guard,host}=fixture();
++ host(0,650);assert.equal(guard.hostBlocked(),true);
++ host(6,800);host(35,null);host(40,850);host(69,850);host(70,600);
++ assert.equal(guard.hostBlocked(),true);
++ host(75,1250);host(105,1250);assert.equal(guard.hostBlocked(),false);
++});
++test('worker pressure is independent, persists through missing data and clears on confirmed recovery',()=>{
++ const {guard,worker}=fixture();
++ worker(0,'CH-2',124,260);worker(9,'CH-2',124,260);
++ assert.equal(guard.blocked('CH-2'),false);
++ worker(10,'CH-2',124,256);assert.equal(guard.reason('CH-2'),'worker');assert.equal(guard.blocked('CH-1'),false);
++ worker(12,'CH-2',124,null);worker(20,'CH-2',124,220);worker(49,'CH-2',124,224);
++ assert.equal(guard.blocked('CH-2'),true);
++ worker(50,'CH-2',124,224);assert.equal(guard.blocked('CH-2'),false);
++});
++test('replaced and closed workers shed old pressure; host pressure still takes priority',()=>{
++ const {guard,worker,host}=fixture();
++ worker(0,'CH-1',121,384);assert.equal(guard.reason('CH-1'),'worker');
++ host(1,0);assert.equal(guard.reason('CH-1'),'host');
++ worker(2,'CH-1',122,120);assert.equal(guard.reason('CH-1'),'host');
++ host(3,1200);host(33,1200);assert.equal(guard.reason('CH-1'),null);
++ worker(35,'CH-1',122,400);guard.forget('CH-1');assert.equal(guard.reason('CH-1'),null);
++});
++test('host sampler works on this OS without additional permissions',async()=>{
++ const available=await availableChannelHostMemory();
++ assert.ok(Number.isFinite(available)&&available>=0);
++});
