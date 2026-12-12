@@ -1,0 +1,128 @@
+diff --git a/game/js/characters/CharacterEquipmentLayers.js b/game/js/characters/CharacterEquipmentLayers.js
+index a33e808..39146a1 100644
+--- a/game/js/characters/CharacterEquipmentLayers.js
++++ b/game/js/characters/CharacterEquipmentLayers.js
+@@ -12,7 +12,7 @@ import {WarriorReferenceLayers} from './WarriorReferenceLayers.js';
+ import {refinementVisual} from '../equipment/refinementVisuals.js';
+ import {RefinementEffects,placeLocal} from './RefinementEffects.js';
+ import {itemDefinition} from '../equipment/items.js';
+-import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
++import {CHARACTER_VISUAL_SLOTS} from './characterVisualSlots.js';
+ import {bodyAttachments} from './bodyAttachments.js';
+ import {equipmentHandIsRear} from './neutralHandSockets.js';
+ const COLORS={common:0x95a2ac,uncommon:0x78a87c,rare:0x719fce,epic:0xad81cb,legendary:0xe2bf62};
+@@ -29,7 +29,7 @@ const line=(g,color,width,points)=>{g.lineStyle(width,color,1).beginPath().moveT
+ export class CharacterEquipmentLayers{
+  constructor(scene,hero,entry,context=null){
+   this.hero=hero;this.entry=entry;this.scene=scene;this.destroyed=false;this.root=scene.add.container(0,0);this.slots={};
+-  for(const slot of EQUIPMENT_SLOTS.filter(slot=>slot!=='weapon'&&slot!=='amulet')){this.slots[slot]=scene.add.graphics();this.root.add(this.slots[slot]);}
++  for(const slot of CHARACTER_VISUAL_SLOTS.filter(slot=>slot!=='weapon')){this.slots[slot]=scene.add.graphics();this.root.add(this.slots[slot]);}
+   const weaponRoot=scene.add.container(0,0),primary=scene.add.graphics(),secondary=scene.add.graphics();
+   weaponRoot.add([primary,secondary]);this.root.add(weaponRoot);this.slots.weapon=weaponRoot;
+   this.weapon={root:weaponRoot,primary,secondary};this.primary=primary;this.secondary=secondary;
+@@ -179,8 +179,6 @@ export class CharacterEquipmentLayers{
+     for(const foot of [a.rightFoot,a.leftFoot])polygon(node,color,[[foot.x-w*.12,foot.y-h*.15],[foot.x+w*.12,foot.y-h*.15],[foot.x+w*.17,foot.y],[foot.x-w*.16,foot.y]]);
+    }else if(slot==='gloves'){
+     for(const hand of [a.rightHand,a.leftHand])plate(node,color,hand.x,hand.y-h*.015,w*.22,h*.09);
+-   }else if(slot==='ring'){
+-    node.lineStyle(Math.max(1,h*.018),color,1).strokeCircle(a.rightHand.x,a.rightHand.y,w*.065);
+    }else if(slot==='shield'){
+     const stowed=pose.warriorGreatsword&&state==='attack';
+     const p=stowed?a.chest:a.leftHand,cy=p.y-(stowed?0:h*.045);
+diff --git a/game/js/characters/HeroRig.js b/game/js/characters/HeroRig.js
+index 9e5110c..2160772 100644
+--- a/game/js/characters/HeroRig.js
++++ b/game/js/characters/HeroRig.js
+@@ -2,7 +2,7 @@ import {CombatStrideOverlay} from './CombatStrideOverlay.js';
+ import {paintAssassinComboTrail} from './animations/assassinElfCombo.js';
+ import {PaintedActor} from './PaintedActor.js';
+ import {ACTOR_ART} from '../assets/actorArt.js';
+-import {EQUIPMENT_SLOTS} from '../equipment/armor.js';
++import {CHARACTER_VISUAL_SLOTS} from './characterVisualSlots.js';
+ import {refinementVisual} from '../equipment/refinementVisuals.js';
+ import {RefinementEffects} from './RefinementEffects.js';
+ import {itemDefinition} from '../equipment/items.js';
+@@ -77,7 +77,6 @@ export class HeroRig{
+    if(this.classId==='paladin'){this.shield=part(this.leftForearm,0,12);this.shield.add(scene.add.ellipse(0,5,28,36,0x9c8750));this.shield.add(scene.add.ellipse(0,5,21,29,0x586b83));this.shield.add(scene.add.rectangle(0,5,4,22,0xe0d4a0));this.shield.add(scene.add.rectangle(0,1,15,4,0xe0d4a0));}
+   }
+   if(this.classId==='warrior'){this.shield=part(this.leftForearm,0,12);this.shield.add(scene.add.ellipse(0,5,25,32,0x8b7858));}
+-  this.ring=scene.add.circle(0,13,4,0xe3c172).setStrokeStyle(1,0xffe4a3).setVisible(false);this.leftForearm.add(this.ring);
+   this.weaponAccent=scene.add.circle(0,-3,4,0xb4c8ce).setVisible(false);this.sword.add(this.weaponAccent);
+   this.gearSignature='';
+   const entry=ACTOR_ART[this.classId];if(entry&&scene.actorTextures){const fallback=[...root.list];this.painted=new PaintedActor(scene,root,entry,this.hero);this.painted.ready.then(ready=>{if(ready){this.fallbackRefinementEffects?.destroy();this.fallbackRefinementEffects=null;for(const child of fallback)child.destroy();this.paintedActive=true;if(this.deathFacing!==null){this.painted.update('idle',this.deathFacing,0);this.painted.contactShadow?.setVisible(false);}}});}
+@@ -272,10 +271,9 @@ export class HeroRig{
+  destroy(){this.combatStride?.destroy();this.fallbackRefinementEffects?.destroy();this.basicEffects?.destroy?.();this.painted?.destroy();}
+  updateEquipment(){
+   const gear=this.hero?.equipment||{};
+-  const signature=JSON.stringify(EQUIPMENT_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
++  const signature=JSON.stringify(CHARACTER_VISUAL_SLOTS.map(slot=>[gear[slot]?.id,gear[slot]?.rarity]));
+   if(signature===this.gearSignature)return;this.gearSignature=signature;
+   const color=item=>({common:0x84919a,uncommon:0x66876c,rare:0x547ba4,epic:0x8b64a6,legendary:0xb79c51}[item?.rarity]||0x84919a);
+-  this.ring.setVisible(!!gear.ring);if(gear.ring)this.ring.setFillStyle(color(gear.ring));
+   this.weaponAccent.setVisible(!!gear.weapon);if(gear.weapon)this.weaponAccent.setFillStyle(color(gear.weapon));
+   this.sword.scaleX=this.sword.scaleY=1+Math.min(42,itemDefinition(gear.weapon)?.level||0)/420;
+   if(this.shield){this.shield.setVisible(this.classId==='paladin'||!!gear.shield);for(const shape of this.shield.list)if(shape.setFillStyle)shape.setFillStyle(gear.shield?color(gear.shield):0x9c8750);}
+diff --git a/game/js/characters/PaintedActor.js b/game/js/characters/PaintedActor.js
+index 8a20bed..ef579e5 100644
+--- a/game/js/characters/PaintedActor.js
++++ b/game/js/characters/PaintedActor.js
+@@ -325,7 +325,7 @@ export class PaintedActor{
+    archerGait:pace?{pace,phase:this.refreshPhase}:null,skillGesture:a.gesture},{rotation:sprite.rotation,y:0,scaleY:1+breath});
+  }
+  drawEquipment(direction,state){
+-  const g=this.gear,items=this.hero?.equipment||{},back=['nw','n','ne'].includes(direction),side=direction==='e'?1:direction==='w'?-1:direction.endsWith('e')?.7:direction.endsWith('w')?-.7:0;
++  const g=this.gear,items=this.hero?.equipment||{},side=direction==='e'?1:direction==='w'?-1:direction.endsWith('e')?.7:direction.endsWith('w')?-.7:0;
+   g.clear();g.alpha=state==='death'?.5:state==='hurt'?.65:1;g.rotation=this.sprite.rotation;const crouch=this.poseBank==='attack'?({paladin:.74,assassin:.77,archer:.85}[this.hero.classId]||1):1;g.setScale(this.entry.gearScale||1,(this.entry.gearScale||1)*(this.entry.equipmentScaleY||1)*crouch);g.y=this.sprite.y+(this.entry.gearOffsetY||0);
+   const color=i=>({common:0xa7b5bd,uncommon:0x79aa7d,rare:0x729fd1,epic:0xb68bd4,legendary:0xe9c66b}[i?.rarity]||0xa7b5bd);
+   const plate=(item,points)=>{if(!item)return;g.fillStyle(color(item),.9).lineStyle(1,0x35414b,1).beginPath().moveTo(...points[0]);for(const p of points.slice(1))g.lineTo(...p);g.closePath().fillPath().strokePath();};
+@@ -335,7 +335,6 @@ export class PaintedActor{
+   for(const dx of [-6,6])plate(items.boots,[[x+dx-4,-11],[x+dx+4,-11],[x+dx+5,-2],[x+dx-5,-2]]);
+   plate(items.chest,[[x-12,-56],[x-8,-61],[x+8,-61],[x+12,-56],[x+8,-34],[x-8,-34]]);
+   for(const dx of [-14,14])plate(items.gloves,[[x+dx-3,-40],[x+dx+3,-40],[x+dx+4,-32],[x+dx-4,-32]]);
+-  if(!back&&items.ring)g.lineStyle(1.6,color(items.ring)).strokeCircle(x-14,-32,2);
+   plate(items.shield,[[x-17,-48],[x-8,-43],[x-10,-28],[x-17,-22],[x-24,-28],[x-26,-43]]);
+   // Legacy dressed appearances keep their previous accent renderer. Neutral
+   // base bodies always use CharacterEquipmentLayers and contain no baked blade.
+diff --git a/game/js/characters/characterVisualSlots.js b/game/js/characters/characterVisualSlots.js
+new file mode 100644
+index 0000000..7676734
+--- /dev/null
++++ b/game/js/characters/characterVisualSlots.js
+@@ -0,0 +1,3 @@
++// Body art is not the equipment record. Jewelry remains equipped and keeps all
++// stat bonuses, but never allocates a world layer or invalidates body art.
++export const CHARACTER_VISUAL_SLOTS=Object.freeze(['weapon','chest','pants','gloves','boots','shield']);
+diff --git a/server/jewelry-body-art.test.mjs b/server/jewelry-body-art.test.mjs
+new file mode 100644
+index 0000000..6076d28
+--- /dev/null
++++ b/server/jewelry-body-art.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {PaintedActor} from '../game/js/characters/PaintedActor.js';
++import {HeroRig} from '../game/js/characters/HeroRig.js';
++import {CHARACTER_VISUAL_SLOTS} from '../game/js/characters/characterVisualSlots.js';
++import {EQUIPMENT_SLOTS} from '../game/js/equipment/armor.js';
++const gear={ring:{id:'fixture-ring',rarity:'legendary'},amulet:{id:'fixture-amulet',rarity:'epic'}};
++test('jewelry remains a real gear slot but does not invalidate the world body art',()=>{
++ for(const slot of Object.keys(gear)){
++  assert.ok(EQUIPMENT_SLOTS.includes(slot));
++  assert.ok(!CHARACTER_VISUAL_SLOTS.includes(slot));
++ }
++ const actor={hero:{equipment:Object.freeze(gear)},gearSignature:JSON.stringify(CHARACTER_VISUAL_SLOTS.map(()=>[null,null]))};
++ // There are no graphics handles; a body regeneration here would throw.
++ HeroRig.prototype.updateEquipment.call(actor);
++ assert.deepEqual(actor.hero.equipment,gear);
++});
++test('all eight painted directions have exactly the same draw commands with or without jewelry',()=>{
++ function sample(direction,jewelry){
++  const commands=[];
++  const shape=new Proxy({}, {get(t,k){return t[k]??((...args)=>{commands.push([k,...args]);return shape;});}});
++  const actor={hero:{classId:'warrior',equipment:{weapon:{id:'ironSword',rarity:'common'},...jewelry}},gear:shape,sprite:{rotation:0,y:0},entry:{}};
++  PaintedActor.prototype.drawEquipment.call(actor,direction,'idle');
++  assert.ok(commands.length>2,'control weapon still draws');
++  return commands;
++ }
++ for(const direction of ['n','ne','e','se','s','sw','w','nw'])assert.deepEqual(sample(direction,gear),sample(direction,{}),direction);
++});
