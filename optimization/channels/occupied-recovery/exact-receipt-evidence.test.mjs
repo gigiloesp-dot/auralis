@@ -126,21 +126,36 @@ for(let i=0;i<2;i++){
 if(!acc.commitChannelDungeonRewards(inputs))throw Error('Did not queue new dungeon payout');
 `;
 const accountFile=i=>createHash('sha256').update(credentials(i).username.toLowerCase()).digest('hex')+'.json';
-test('Exact LAN57 two-recipient dungeon journal: three process death boundaries', {skip:process.platform!=='linux'},async t=>{
+test('Exact LAN57 two-recipient dungeon journal: four process death boundaries', {skip:process.platform!=='linux'},async t=>{
  const source=await readFile(join(root,'server/accounts.mjs'),'utf8'),after='renameSync(temp,target)';
  assert.equal(source.split(after).length,2);
- const modified=source.replace(after,after+";if(process.env.LAB_DEATH_TARGET&&target.endsWith('/'+process.env.LAB_DEATH_TARGET))process.kill(process.pid,'SIGKILL')");
+ const death=(when)=>"if(process.env.LAB_DEATH_WHEN==='"+when+"'&&process.env.LAB_DEATH_TARGET&&target.endsWith('/'+process.env.LAB_DEATH_TARGET))process.kill(process.pid,'SIGKILL');";
+ const modified=source.replace(after,death('before')+after+';'+death('after'));
  const file=join(root,'server','accounts-restart-proof-lab-'+randomUUID()+'.mjs');
  await writeFile(file,modified,{flag:'wx',mode:0o600});t.after(()=>rm(file,{force:true}));
- for(const target of ['.pending-player-trade.json',accountFile(0),accountFile(1)])await t.test(target.endsWith('trade.json')?'after journal rename':target===accountFile(0)?'after first record rename':'after second record rename',async sub=>{
+ const journal='.pending-player-trade.json';
+ for(const [when,target,label] of [['before',journal,'before journal rename'],['after',journal,'after journal rename'],
+  ['after',accountFile(0),'after first record rename'],['after',accountFile(1),'after second record rename']])await t.test(label,async sub=>{
   const {dir,visit,content,characters}=await initialize(sub,2,true);
   const spawn=content.camps[0].spawns[0];
   const award={id:'native-dungeon-recovery-one',at:NOW,region:content.id,monster:spawn.id,type:spawn.type,
    encounter:'dungeon',nativeDungeonKill:true,instanceVisit:visit,channelId:'CH-1',xp:13,gold:11,drops:[],x:characters[0].x,y:characters[0].y};
   const child=spawnSync(process.execPath,['--input-type=module','-e',crashFixture],{encoding:'utf8',timeout:15000,
-   env:{PATH:process.env.PATH,LAB_MODULE:pathToFileURL(file).href,LAB_DEATH_TARGET:target,LAB_ARGUMENT:JSON.stringify({dir,password:PASSWORD,award})}});
+   env:{PATH:process.env.PATH,LAB_MODULE:pathToFileURL(file).href,LAB_DEATH_TARGET:target,LAB_DEATH_WHEN:when,LAB_ARGUMENT:JSON.stringify({dir,password:PASSWORD,award})}});
   assert.equal(child.signal,'SIGKILL',child.stderr||String(child.error));
-  await access(join(dir,'.pending-player-trade.json'));
+  if(when==='before'){
+   await assert.rejects(access(join(dir,journal)),e=>e.code==='ENOENT');
+   const fresh=reopen(dir);
+   for(let i=0;i<2;i++){
+    const actor=await auth(fresh,i),h=fresh.presenceSlot(actor,1).character;
+    assert.deepEqual(fresh.pendingFieldRewards(actor,1),[]);
+    assert.equal(h.xp,characters[i].xp);
+    assert.equal(h.gold,characters[i].gold);
+    assert.equal(storedProof(fresh,actor,award).status,'unknown');
+   }
+   return;
+  }
+  await access(join(dir,journal));
   let service=reopen(dir);let agents=await Promise.all([0,1].map(i=>auth(service,i)));
   await assert.rejects(access(join(dir,'.pending-player-trade.json')),e=>e.code==='ENOENT');
   const batch=agents.map(account=>({account,slot:1,reward:award}));
