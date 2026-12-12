@@ -1,0 +1,61 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -1,4 +1,4 @@
+-import {randomBytes} from 'node:crypto';
++import {createHash,randomBytes} from 'node:crypto';
+ import {provisionChannelEpochLedgers} from './channelBridge/bridge/channel-epoch-ledger.mjs';
+ import {hotp} from './adminMfa.mjs';
+ import {monsterDescriptors} from "../game/js/monsters/MonsterStream.js";
+@@ -12,7 +12,7 @@
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
++import {cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir} from 'node:os';
+@@ -2227,3 +2227,43 @@
+  const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8'));
+  assert.equal(audit.events.filter(e=>e.action==='admin-teleport').length,1);
+ });
++
++test('rollback rehearsal: original LAN57 opens the isolated restored channel saves',{skip:!process.env.AURALIS_CHANNEL_ROLLBACK_BASE,timeout:60000},async t=>{
++ const fixtureState={},url=await boot(t,3,spot,{fixtureState,portableLedger:true});
++ const a=await authenticate(url,ids[0]);
++ assert.ok((await a.choose('CH-1')).ok);
++ const initial=await a.api('account'),frame=await a.presence(),m=hp(frame);
++ assert.ok(m.hp>0);
++ assert.ok((await a.presence({id:1,target,life:m.life,facing:0})).combat?.ok);
++ for(let i=0;i<15;i++){await delay(100);if(hp(await a.presence()).hp===0)break;}
++ assert.equal(hp(await a.presence()).hp,0);
++ const live=await a.api('account');
++ const save=await a.api('slots/1',{visit:a.visit,revision:live.fieldVersions[0],transaction:'rollback-save-1',character:live.slots[0]},undefined,'PUT');
++ assert.ok(save.ok,JSON.stringify(save));
++ const committed=(await a.api('account')).slots[0];
++ assert.ok(committed.xp>initial.slots[0].xp);
++ assert.ok(committed.gold>=initial.slots[0].gold);
++ await fixtureState.stop();
++ const backup=await mkdtemp(join(tmpdir(),'auralis-channel-backup-')),restored=await mkdtemp(join(tmpdir(),'auralis-channel-restored-'));
++ t.after(async()=>{for(const d of [backup,restored])await rm(d,{recursive:true,force:true});});
++ const hash=async dir=>{
++  const paths=(await readdir(dir,{recursive:true,withFileTypes:true})).filter(d=>d.isFile())
++   .map(d=>join(d.parentPath,d.name)).sort();
++  return Promise.all(paths.map(async p=>[p.slice(dir.length+1),createHash('sha256').update(await readFile(p)).digest('hex')]));
++ };
++ await cp(fixtureState.data,backup,{recursive:true});
++ await cp(backup,restored,{recursive:true});
++ const manifest=await hash(fixtureState.data);assert.ok(manifest.length>=4);
++ assert.deepEqual(await hash(backup),manifest);assert.deepEqual(await hash(restored),manifest);
++ const old=spawn(process.execPath,[join(process.env.AURALIS_CHANNEL_ROLLBACK_BASE,'server','start.mjs')],{
++  env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_DATA_DIR:restored,AURALIS_DIAG_DIR:join(restored,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},
++  stdio:['ignore','pipe','inherit'],
++ });
++ t.after(async()=>{if(old.exitCode===null&&old.signalCode===null){const exited=once(old,'exit');old.kill('SIGTERM');await exited;}});
++ const oldUrl=await new Promise((ok,bad)=>{let buf='';old.stdout.on('data',d=>{buf+=d;const found=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(found)ok(found);});old.once('exit',code=>bad(Error('restored legacy process exit '+code)));});
++ const login=await fetch(oldUrl+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:ids[0].toLowerCase()+'@example.com',password:PASSWORD})});
++ assert.equal(login.status,200);
++ const previous=await (await fetch(oldUrl+'/api/account',{headers:{cookie:login.headers.get('set-cookie').split(';')[0]}})).json();
++ for(const k of ['name','xp','gold','hp','mp','x','y','region','inventory','equipment'])assert.deepEqual(previous.slots[0][k],committed[k],k);
++ t.diagnostic('Matched '+manifest.length+' files by SHA-256; character restored using the original server, without a channel runtime.');
++});
