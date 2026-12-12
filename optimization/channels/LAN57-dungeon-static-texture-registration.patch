@@ -1,0 +1,135 @@
+--- a/game/js/world/render/DungeonInteriorArt.js
++++ b/game/js/world/render/DungeonInteriorArt.js
+@@ -424,6 +424,20 @@
+  ctx.restore();paintBackdrops(ctx,content,chunk,t);ctx.restore();return true;
+ }
+ export function bakeDungeonInterior(scene,content,chunk,key){
++ // These pixels are immutable. Paint before registering so the pinned Phaser
++ // neither uploads an empty canvas nor synchronously reads its pixels.
++ const phaser=globalThis.Phaser,pool=phaser?.Display?.Canvas?.CanvasPool;
++ if(phaser?.VERSION==='3.90.0'&&pool&&typeof scene.textures.addImage==='function'){
++  if(scene.textures.exists(key)||!dungeonInteriorStyle(content))return false;
++  const canvas=pool.create(scene.textures,chunk.width,chunk.height,phaser.CANVAS,true);
++  let texture=null;
++  try{
++   const ctx=canvas.getContext('2d',{willReadFrequently:true});
++   if(!ctx||!paintDungeonInterior(ctx,content,chunk,scene.textures))return false;
++   texture=scene.textures.addImage(key,canvas);
++   return !!texture;
++  }finally{if(!texture)pool.remove(canvas);}
++ }
+  const t=scene.textures.createCanvas(key,chunk.width,chunk.height);
+  if(!t)return false;
+  if(!paintDungeonInterior(t.context,content,chunk,scene.textures)){scene.textures.remove(key);return false;}
+--- /dev/null
++++ b/server/qa-dungeon-texture-registration.mjs
+@@ -0,0 +1,109 @@
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {once} from 'node:events';
++import {join,resolve,sep} from 'node:path';
++import assert from 'node:assert/strict';
++const root=resolve('game'),s=createServer(async(req,res)=>{
++ if(req.url==='/'){res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta charset=utf-8><div id="game"></div><script src="/assets/vendor/phaser-3.90.0.min.js"></script>');return;}
++ const path=resolve(join(root,decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)));
++ if(!path.startsWith(root+sep)||!path.endsWith('.js')){res.writeHead(404).end();return;}
++ try{const source=await readFile(path);res.writeHead(200,{'content-type':'text/javascript'}).end(source);}
++ catch{res.writeHead(404).end();}
++});
++s.listen(0,'127.0.0.1');await once(s,'listening');
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ const results=[];
++ for(const renderer of ['WEBGL','CANVAS']){
++  const p=await browser.newPage({viewport:{width:740,height:360}});
++  await p.goto('http://127.0.0.1:'+s.address().port);
++  const out=await p.evaluate(async renderer=>{
++   const [{DUNGEONS,createDungeonContent},{CHUNK_SIZE:side},{bakeDungeonInterior:before},{bakeDungeonInterior:after}]=await Promise.all([
++    import('/js/dungeons/dungeonData.js'),import('/js/world/chunkGeometry.js'),
++    import('/js/world/render/DungeonInteriorArt-before-registration-lab.js'),import('/js/world/render/DungeonInteriorArt.js')]);
++   const pixels=(canvas)=>new Uint32Array(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.buffer);
++   const snapshot=renderer=>new Promise(done=>renderer.snapshot(image=>{
++    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
++    c.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0);done(pixels(c));
++   }));
++   return new Promise((resolve,reject)=>new Phaser.Game({type:Phaser[renderer],width:740,height:360,parent:'game',backgroundColor:'#221b77',banner:false,audio:{noAudio:true},scene:{
++    create(){void (async()=>{
++     const measure=[[],[]];let id=0,bytes=0;let active=null,sourceCanvasReads=0,pixelFrames=0;
++     const hook=(obj,key,group)=>{
++      const fn=obj[key];obj[key]=function(...args){
++       const sample=active;
++       if(!sample)return fn.apply(this,args);
++       const start=performance.now();try{return fn.apply(this,args);}finally{
++        sample[group]=(sample[group]||0)+performance.now()-start;
++        sample[group+'Count']=(sample[group+'Count']||0)+1;
++       }
++      };return ()=>{obj[key]=fn;};
++     };
++     const undo=[
++      hook(CanvasRenderingContext2D.prototype,'getImageData','reads'),
++      hook(Phaser.Textures.TextureSource.prototype,'update','refresh'),
++      hook(this.textures,'createCanvas','createCanvas'),
++      hook(this.textures,'addImage','addImage')
++     ];
++     if(renderer==='WEBGL')undo.push(hook(this.game.renderer,'canvasToTexture','upload'));
++     const samples=[];
++     for(const {id:dungeonId} of DUNGEONS){
++      const c=createDungeonContent(dungeonId),buckets=[[],[]];
++      for(let y=0;y<c.height;y+=side)for(let x=0;x<c.width;x+=side){
++       const chunk={x,y,width:Math.min(side,c.width-x),height:Math.min(side,c.height-y)};
++       const floor=c.walkableRects.some(r=>r.x+r.width>=x&&r.y+r.height>=y&&r.x<=x+chunk.width&&r.y<=y+chunk.height);
++       buckets[Number(floor)].push(chunk);
++      }
++      for(const chunk of buckets.flatMap(b=>b.slice(0,3)))samples.push([c,chunk]);
++     }
++     try{
++      for(const [c,chunk] of samples){
++       const keys=['before'+id,'after'+id];
++       for(const n of id%2===0?[0,1]:[1,0]){
++        const sample={};active=sample;
++        const t=performance.now(),ok=[before,after][n](this,c,chunk,keys[n]);sample.total=performance.now()-t;
++        active=null;if(!ok)throw Error('Missing dungeon '+c.id);
++        measure[n].push(sample);
++       }
++       const [a,b]=keys.map(k=>pixels(this.textures.get(k).getSourceImage()));
++       if(a.length!==b.length||a.some((pixel,i)=>pixel!==b[i]))throw Error('Baked pixels differ '+c.id+' '+chunk.x+','+chunk.y);
++       bytes+=a.byteLength;sourceCanvasReads+=2;
++       if([0,17,43,75].includes(id)){
++        const image=this.add.image(294,186,keys[0]).setScale(.83,.58).setRotation(Math.PI/4);
++        this.cameras.main.setZoom(1.02);
++        const first=await snapshot(this.game.renderer);image.setTexture(keys[1]);
++        const second=await snapshot(this.game.renderer);image.destroy();
++        if(first.length!==second.length||first.some((pixel,i)=>pixel!==second[i])||first.every(v=>v===first[0]))throw Error('Rendered pixel mismatch');
++        pixelFrames++;
++       }
++       for(const key of keys){
++        this.textures.remove(key);
++        if(this.textures.exists(key))throw Error('Texture retained '+key);
++       }
++       id++;
++      }
++      const invalidKey='unsupported-dungeon';
++      if(after(this,{},samples[0][1],invalidKey)!==false||this.textures.exists(invalidKey))throw Error('Unsupported variant must fall back without registering');
++      const preserve='preserve-existing';
++      const original=this.textures.addImage(preserve,document.createElement('canvas'));
++      if(!original||after(this,...samples[0],preserve)!==false||this.textures.get(preserve)!==original)throw Error('Existing texture replaced');
++      this.textures.remove(preserve);
++     }finally{active=null;undo.forEach(f=>f());}
++     const summary=arr=>{
++      const stat=k=>{const a=arr.map(r=>r[k]??0).sort((a,b)=>a-b);return [a[Math.floor(a.length/2)],a[Math.ceil(.95*a.length)-1],a.reduce((x,y)=>x+y,0)].map(x=>+x.toFixed(2));};
++      return Object.fromEntries(['total','reads','readsCount','refresh','refreshCount','createCanvas','createCanvasCount','addImage','addImageCount','upload','uploadCount'].map(k=>[k,stat(k)]));
++     };
++     resolve({renderer,samples:samples.length,byteCount:bytes,sourceCanvasReads,pixelFrames,before:summary(measure[0]),after:summary(measure[1])});
++    })().catch(reject);}
++   }}));
++  },renderer);
++  assert.ok(out.samples>=70&&out.pixelFrames===4);
++  assert.deepEqual([out.before.readsCount[2],out.after.readsCount[2],out.before.refreshCount[2],out.after.refreshCount[2],out.after.addImageCount[2]],
++   [out.samples,0,out.samples,0,out.samples],JSON.stringify(out));
++  if(renderer==='WEBGL')assert.deepEqual([out.before.uploadCount[2],out.after.uploadCount[2]],[out.samples*2,out.samples]);
++  results.push(out);await p.close();
++ }
++ console.log(JSON.stringify(results));
++}finally{await browser?.close();s.close();}
