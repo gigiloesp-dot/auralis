@@ -1,0 +1,550 @@
+{
+  "schema": "auralis-live-source-delta-sha256-v1",
+  "observedUtc": "2026-12-12",
+  "installedReleaseEvidence": "1c6fe2bf140aedb0de828f6bb48134533051525d",
+  "stagedSourceBase": "c59aed4feb8c2a40ad5e6b55e608864a30c66005",
+  "scope": "Installed code delta only: not a hash of the whole runtime. Gate-pier follow-up not installed.",
+  "node": "v24.11.0",
+  "memoryPreset": "limited-v1",
+  "channels": [
+    {
+      "id": "CH-1",
+      "enabled": true,
+      "capacity": 2
+    },
+    {
+      "id": "CH-2",
+      "enabled": true,
+      "capacity": 2
+    },
+    {
+      "id": "CH-3",
+      "enabled": true,
+      "capacity": 2
+    },
+    {
+      "id": "CH-4",
+      "enabled": false,
+      "capacity": 2
+    },
+    {
+      "id": "CH-5",
+      "enabled": false,
+      "capacity": 2
+    }
+  ],
+  "verifiedFiles": [
+    {
+      "path": "game/css/channel-picker.css",
+      "sha256": "7b643ebef257ed9f5d65c5c8964b65c7f278dfd8ce5841c4c0c5349280b129d0"
+    },
+    {
+      "path": "game/css/equipment-panel.css",
+      "sha256": "fbc4a7e02e29c66220b095e9c10305c0f4f93752a5d5ce37b3280b646e052a8b"
+    },
+    {
+      "path": "game/css/game-chat.css",
+      "sha256": "0a0d615ec58cb4eeaa96c12e68c6e3df980decbf5cdee6e5458fd916d6ed5764"
+    },
+    {
+      "path": "game/css/npc.css",
+      "sha256": "e592b7c4d199b91ce4622f3c8144c1780e715927465bc28427009be77e7ed9ff"
+    },
+    {
+      "path": "game/css/pvp.css",
+      "sha256": "a756d70f5e0f40ec408c8cbdd147f052d56bf3fb0ef7ba9cba9a28305b20cba2"
+    },
+    {
+      "path": "game/index.html",
+      "sha256": "0bd7db0875c99d999e2958692d5eef79a3baa1d66faad58576fb7b0edf92df73"
+    },
+    {
+      "path": "game/js/characters/CharacterEquipmentLayers.js",
+      "sha256": "b9d67052d8322691ea4d5c33c8692e3521bbe3d300f22a289872fc66ff755a71"
+    },
+    {
+      "path": "game/js/characters/HeroRig.js",
+      "sha256": "4e720022fd6bd94f4b6404ebc261c1b313228a27b775930c413277f9d5aaf514"
+    },
+    {
+      "path": "game/js/characters/PaintedActor.js",
+      "sha256": "de88d598d04909b6df9954019e9fe1ff7389e2e44081a4c8b26c3836ce874732"
+    },
+    {
+      "path": "game/js/characters/characterVisualSlots.js",
+      "sha256": "5886de713531049b069284aba3a4c24ed7bc321b8139e3ff8b550e2d229f31f4"
+    },
+    {
+      "path": "game/js/combat/geometry.js",
+      "sha256": "4b9e7568a19eb28243476fc30439c16366adaa42e31698c974697e45f8656b6c"
+    },
+    {
+      "path": "game/js/equipment/deathProtectionItems.js",
+      "sha256": "998fc626a9663cdf815e3dc7db1b198121c3384ecfc63e0cfbf490ed8be2b97d"
+    },
+    {
+      "path": "game/js/equipment/items.js",
+      "sha256": "b7ee858f2d979216b46f6f5fd846eb24e84847a51f7396e89b438304cf76220b"
+    },
+    {
+      "path": "game/js/equipment/rarity.js",
+      "sha256": "c0915e29a8642b8388c825ad75f42a8ca31529d735df5a597fc6fcbf854f56f5"
+    },
+    {
+      "path": "game/js/equipment/recoveryLootPotions.js",
+      "sha256": "c534e6ee6e517db03d0cfd3da78943d7378adc8b40062db9771d0bb441bc38ed"
+    },
+    {
+      "path": "game/js/loot/GroundLootSystem.js",
+      "sha256": "d1bbae04fc7c69d188dff1b59badbec17c7723ad542953ab4cea0a5689a02703"
+    },
+    {
+      "path": "game/js/loot/groundConsumables.js",
+      "sha256": "a7a223529d51735a8ba4dd1359a97f564c2cba4895ee2ac6b51d2dd5b357ae9f"
+    },
+    {
+      "path": "game/js/loot/groundGold.js",
+      "sha256": "3f30b73369ba10d6f73a0abe662d6a08ec72efefc1fc3e2493e65bc25abe4cf9"
+    },
+    {
+      "path": "game/js/loot/groundLoot.js",
+      "sha256": "bb05bbaa97c05bcdfd3a304fb73fbdd1428f875a7cb2fab4dabcae719d028013"
+    },
+    {
+      "path": "game/js/loot/lootChestGeometry.js",
+      "sha256": "0e21f9f6004d566042c45f6ce95d8ce61c6da0e29cd332ebbdae14eb505dbdfd"
+    },
+    {
+      "path": "game/js/monsters/MonsterStream.js",
+      "sha256": "f8287e34b0de351a7a958b6d70484139315dd05f341debc45aa81b929f59b604"
+    },
+    {
+      "path": "game/js/monsters/MonsterSystem.js",
+      "sha256": "cf119b81e65e09add91bab46bc55511291c730b9c0b0a879963bd9e44ff7a492"
+    },
+    {
+      "path": "game/js/monsters/capitalSuperBosses.js",
+      "sha256": "31e75a866e4bc0187bce4267c74e1b0be3b7a6c30bb410201db3018d1177dfb9"
+    },
+    {
+      "path": "game/js/monsters/encounterLoot.js",
+      "sha256": "fcc12426e162fdaf5a4aa09ed4b2fe72b877f3e871cfae9dc5341be92926de14"
+    },
+    {
+      "path": "game/js/monsters/loot.js",
+      "sha256": "3bca3a16b2dd0562cb5871c110f08bd57b2d44fadafed6396982bcfab0142a4e"
+    },
+    {
+      "path": "game/js/monsters/monsterAnimation.js",
+      "sha256": "f9e37109f1ceb022af27e53358e21908a0115cb07b11d60b3efb38a5edf46e9a"
+    },
+    {
+      "path": "game/js/monsters/monsterBehavior.js",
+      "sha256": "57bc935ece9a1379a0c2b1793243a72b87bee899e57ba8134a7fd7e46fbf42f3"
+    },
+    {
+      "path": "game/js/monsters/monsterDisplayNames.js",
+      "sha256": "eb29d744357eb18b900e774706d654cc9314fb6963f58d04ed263e6be5b8cf27"
+    },
+    {
+      "path": "game/js/monsters/monsterRouteSearch.js",
+      "sha256": "417b42616bb468055344b96e247a7090b11e719970d5e6f9e74441b0328bce88"
+    },
+    {
+      "path": "game/js/monsters/monsters.js",
+      "sha256": "5b76aeba9d899e3e8394557898a6250925aaa314dad8b4fa64c94722720808d0"
+    },
+    {
+      "path": "game/js/onlineAlpha.js",
+      "sha256": "0ae8bb406247bc7b14b8be15653677c0fea3dadedd4085891346c06b4b0e0581"
+    },
+    {
+      "path": "game/js/onlineEntry.js",
+      "sha256": "27de899e695854766a562bd5c8ac786a2a90ee1627f5ff688f97c1731c64e6bc"
+    },
+    {
+      "path": "game/js/quests/accordCampaign.js",
+      "sha256": "6653eefec03efe021948e795c6cfcdb41083449243554756f58286e2741be6fc"
+    },
+    {
+      "path": "game/js/quests/journal.js",
+      "sha256": "643caedbcf14a896366221184f9a07009f504398265884c2cbb938cc3c354d25"
+    },
+    {
+      "path": "game/js/quests/quests.js",
+      "sha256": "e7d00151b0ee52fd07509588779f3cdedec40b89493d4d3375b89a9964761e85"
+    },
+    {
+      "path": "game/js/quests/task10QuestStrings.js",
+      "sha256": "be3f0f6a3260b12cb4e7f4f82c885777944be73438152fdf0535097c1d226f4b"
+    },
+    {
+      "path": "game/js/systems/deathPenalty.js",
+      "sha256": "709d9860a3987e93df98ac084b1c05a26fa3d6a081a17c23ac49f55447152bd8"
+    },
+    {
+      "path": "game/js/systems/fieldLoot.js",
+      "sha256": "8f742b77ab80b2c26d4df920a8a82696e190af626cfa9b7ff04435a0bfc1c4ca"
+    },
+    {
+      "path": "game/js/systems/fieldProgress.js",
+      "sha256": "23259a65f19b9647cadc867dd33c77dfd0d1c2a87ed21ccc607bc5b77ef45674"
+    },
+    {
+      "path": "game/js/systems/pvpItemLosses.js",
+      "sha256": "e6d75e529038d2bceb17a35108e12ba984a7e38eda12aacd46d5a39a3126ca4e"
+    },
+    {
+      "path": "game/js/systems/quickItems.js",
+      "sha256": "f66034990f81e9b8e68e63ec1488657287bb8719ff9e5099890381a6c3d16f9e"
+    },
+    {
+      "path": "game/js/systems/trading.js",
+      "sha256": "2bebeabf9c5baa543c55ee120a5459ca679df4469b4a1c5ba9d5c1e027e065ff"
+    },
+    {
+      "path": "game/js/ui/AdminGameplayPanel.js",
+      "sha256": "5b4626ce99e9289a2a6c55aa995e5ce94d5fb3fbebacdc0f6c002e0a58e4480e"
+    },
+    {
+      "path": "game/js/ui/CastleSiegePanel.js",
+      "sha256": "1af3cdf600302b15f6585dc85ffc3229d983cc78071894e59ff210ed8919c4fd"
+    },
+    {
+      "path": "game/js/ui/ChannelAdminPanel.js",
+      "sha256": "1e80dfefd32006e7e7d61f23974ce5a843d4f0ce0df6ac15044510b64c01691f"
+    },
+    {
+      "path": "game/js/ui/ChannelPicker.js",
+      "sha256": "e901b1097124f495a9f2658c83935c05b82f5f1f4342f96e8d306f5bf643dc09"
+    },
+    {
+      "path": "game/js/ui/EquipmentPanel.js",
+      "sha256": "79e6a60e097532c8dd705e13071322548a69832c16e4e71471ae5e8ced232d50"
+    },
+    {
+      "path": "game/js/ui/InventoryPanel.js",
+      "sha256": "202c01655c23b07d35c26a87376ed090a3e711a198bc5e270378dda45d514133"
+    },
+    {
+      "path": "game/js/ui/MapPanel.js",
+      "sha256": "448ebd3fa9228f6f570cb8e42c9d8aff0cd1e9e0bfc828470adf71619bf0ac32"
+    },
+    {
+      "path": "game/js/ui/Menu.js",
+      "sha256": "287b5f0c1ffcc241c269afa308e3ebbc074cc76698aea84a64e119fc9dd4ad37"
+    },
+    {
+      "path": "game/js/ui/OwnerPanel.js",
+      "sha256": "ba1ba6e92de3ef203888861a4c0416004b8d8a25b02c0d552c9d73ab1dace929"
+    },
+    {
+      "path": "game/js/ui/PauseInterface.js",
+      "sha256": "d5a3d00207fe0793fc5c835d0aaf9b55a0d7479ecaad6d521dcd4a8c9104c001"
+    },
+    {
+      "path": "game/js/ui/PvpHud.js",
+      "sha256": "d9640b42d1da8519c9f1c769323f178e638f2ec74edae393660f03b2dbb55c0b"
+    },
+    {
+      "path": "game/js/ui/TargetPanel.js",
+      "sha256": "02812032791ebaa35a366460e94e60305dfaa6efe103a47b3e5c0a2d8999bba8"
+    },
+    {
+      "path": "game/js/ui/bossSpawnAnnouncement.js",
+      "sha256": "e1b730cd1cb587174c36b965bf4753e23f978a5e017dc53f638bf359ccc76ba1"
+    },
+    {
+      "path": "game/js/ui/itemIcons.js",
+      "sha256": "9e58051d7f78cadab9764915a7b1c9c652e04a407c6bfb9de002ef845661ed45"
+    },
+    {
+      "path": "game/js/ui/partyHuntAnnouncement.js",
+      "sha256": "05b070937afa241d332330b234329c59d0b9b1c01908cc58c7199c5cd7d1e622"
+    },
+    {
+      "path": "game/js/world/ChunkWorld.js",
+      "sha256": "7cd52e91d6ac5c9663b15aa5f433a8e1a0f9e82389cc065be06a40fd3b67e0a2"
+    },
+    {
+      "path": "game/js/world/WorldRuntime.js",
+      "sha256": "a515044a3fd926fabea7d596e7dbe541e2bf7749735ae7c5cb926b20c248be0a"
+    },
+    {
+      "path": "game/js/world/WorldScene.js",
+      "sha256": "f2b111d663f20de0bd4df12bdef1675e35a0c19c97b9a92bcec90a16e06a0718"
+    },
+    {
+      "path": "game/js/world/addedRegionBridges.js",
+      "sha256": "3e694c988c6caaf6b3de7973200fa8ff45e6dd90c3d81218ceb2d7c9486362b9"
+    },
+    {
+      "path": "game/js/world/castleSites.js",
+      "sha256": "3ac1fda7b5d83929befd896e733a72b588db8c53f2c691179eafcbe158d1d0ec"
+    },
+    {
+      "path": "game/js/world/chunkGeometry.js",
+      "sha256": "e391e172710323326ba24f92fcd5ad231187cdbdf65f9e4e33ab338fca33636a"
+    },
+    {
+      "path": "game/js/world/easternGiantPacks.js",
+      "sha256": "b5afbd2f558d7b604f4c902f52af488bd02c1de4156c5d8382b03d36c1c24ca8"
+    },
+    {
+      "path": "game/js/world/heroTreeSlide.js",
+      "sha256": "973f62ad1ba966cbd1361cd3536c5201f72f7d90a6e4b3255509a6efe1fb9118"
+    },
+    {
+      "path": "game/js/world/huntingZones.js",
+      "sha256": "1e7d8b4ff4168ed77d1de472aef1e5da08c9576e38e647ae8f5cbdda7d158761"
+    },
+    {
+      "path": "game/js/world/mapPresentation.js",
+      "sha256": "6d588372f9132aa7283befda6028f68042a1df5238f6cd84a27ecfaf59c4024f"
+    },
+    {
+      "path": "game/js/world/npcTravelData.js",
+      "sha256": "813692facf502bcb54767ea44357543d2081a5efd3a747d90a8b3a988d2ee51d"
+    },
+    {
+      "path": "game/js/world/pkSettlements.js",
+      "sha256": "479559f82a1969cb5ee386e1bbb3299219054881dfa8c8a9e5a97c75a329000f"
+    },
+    {
+      "path": "game/js/world/propVisibility.js",
+      "sha256": "5732088af607984b2a9cfcee373c02693f0f26412372fd02bbc39f42ffd85367"
+    },
+    {
+      "path": "game/js/world/regionContent.js",
+      "sha256": "e234f42e1ccd6f03f4b6fdeedf2dbdf8156e0f86d56273f3c420556c5f9d05fc"
+    },
+    {
+      "path": "game/js/world/regionalBridges.js",
+      "sha256": "795ba4f0a101212339cca0f7967dc96bf38046561d5b1a52a8a0732470789e41"
+    },
+    {
+      "path": "game/js/world/render/CastleSiteArt.js",
+      "sha256": "a5d347833e7f1de7450169578205cca4c4745e508bfe46997dcdeb8956416394"
+    },
+    {
+      "path": "game/js/world/render/RoadAppearance.js",
+      "sha256": "2311a4416a9caba9b7a227485cb74a4985a8036b0e5770dda6731a0eccd025b6"
+    },
+    {
+      "path": "game/js/world/render/RoadCurves.js",
+      "sha256": "ef88f670014fad0b434257e48990d0194ea10a919cf0c05e239b0a3d3fc4e476"
+    },
+    {
+      "path": "game/js/world/render/TerrainSurfaceArt.js",
+      "sha256": "f130f963a901e1589d260df1d10011d6b6b41d53a8ab6fcb089db1efa8402bf2"
+    },
+    {
+      "path": "game/js/world/render/WorldEdgeBackdrop.js",
+      "sha256": "37f5066e5551239343652bca0a0f232b31baeedb4754f14f23bd526c6508a07b"
+    },
+    {
+      "path": "game/js/world/riverhavenCitadel.js",
+      "sha256": "f4656bacb2b50a102f48265bac5ca3196c713a2c822f9fc0212ba4c3eed2880a"
+    },
+    {
+      "path": "server/accounts.mjs",
+      "sha256": "1e43b95a3228e2b15186e0e750ddf151276a55e4f98693c631e9f7bbb66d9279"
+    },
+    {
+      "path": "server/admin-hud-below-pvp.browser.mjs",
+      "sha256": "1ed4a11a00d6b580d64eb42fb3c75a1b4bc791859e52e4c4ae01266034909b10"
+    },
+    {
+      "path": "server/adminJournal.mjs",
+      "sha256": "bb1aedd56eed758002fee18bc8fa95e725b98cb21e1ad0aedbe1ebf00f538800"
+    },
+    {
+      "path": "server/antiCheat.mjs",
+      "sha256": "b24a5035de6f89796bf6ac599fa7e8f3c252d33e924250524e984b676922e743"
+    },
+    {
+      "path": "server/atlas-and-ribbon.browser.mjs",
+      "sha256": "29bb9ceda1e3010f04b55b79a1685f2e7d683f7f9f88a88cfef0f0124e013e04"
+    },
+    {
+      "path": "server/channel-registry.mjs",
+      "sha256": "f36b9f154b35a35b20d3538324fa4c94e93aebc38f62d8221c6811de83836397"
+    },
+    {
+      "path": "server/channelBridge/bridge/channel-epoch-ledger.mjs",
+      "sha256": "e07bbc07e8cb251b3a840d8b1751a4a0d526b558ce6c8801516988d0ca9b5c6c"
+    },
+    {
+      "path": "server/channelBridge/bridge/channel-home-prep.mjs",
+      "sha256": "09014bdf2b893c65e8c5780ea22e3cff53cd38ad9a80fc1873f21b20f271c468"
+    },
+    {
+      "path": "server/channelBridge/bridge/channel-singleton.mjs",
+      "sha256": "3dd16435d2c78f5275e5b2e9ebc774798b7b212de1bd709a5627c673b285f42d"
+    },
+    {
+      "path": "server/channelBridge/bridge/channel-turn-gate.mjs",
+      "sha256": "7c95cd7c8e5b2e940082b509ee2f291c8e8ba9869b6876b9d6a088b123ea7dcf"
+    },
+    {
+      "path": "server/channelBridge/bridge/channel-unclean-epoch.mjs",
+      "sha256": "ab0fc2588ca37672cccc6dc695fc7e2969439150f212d16b4b4c63203e6fbfa5"
+    },
+    {
+      "path": "server/channelBridge/bridge/coordinator.mjs",
+      "sha256": "0b38fccc2d95bac246409212ae17c3d5aa6da5a34cea1bccc112b2d32e7875bc"
+    },
+    {
+      "path": "server/channelBridge/bridge/world-child.mjs",
+      "sha256": "3c4dda89b2e4ee477ca29633d06fed8544981b4c95789f14eb84e02adeaaee3f"
+    },
+    {
+      "path": "server/channelBridge/ownership/channel-owner-gate.mjs",
+      "sha256": "e1f486416d802795018e2a3ecbb418cfbe2484335ac87ec8b3160bb8f50e666a"
+    },
+    {
+      "path": "server/channelBridge/ownership/channel-registry.mjs",
+      "sha256": "481b8674ee0affdebc554efa8dd028d5fe90abb597224c686e756cc653ce62ff"
+    },
+    {
+      "path": "server/channelCatalogFile.mjs",
+      "sha256": "44cfa759e25b098335576fe4b736743cf462bec4469aa27d509c395368444f6a"
+    },
+    {
+      "path": "server/channelMemoryPressure.mjs",
+      "sha256": "badba6ce19f09354c13b5f619cf0c902b5fc024845e48bb980340af88d746610"
+    },
+    {
+      "path": "server/channelMemoryProfile.mjs",
+      "sha256": "2099745bd7cf480461c4c029d2ed8e7781ffff6cc3aaf62cbf25ed5c36444a91"
+    },
+    {
+      "path": "server/channelReleaseProfile.mjs",
+      "sha256": "815b2452ad9c14d9c045c80aba9cebe35f1aceb49875aa135c626092594825b1"
+    },
+    {
+      "path": "server/channelScope.mjs",
+      "sha256": "723e8c8a34a2a1e3bf6f12936b651f87850bdea443475d3884b4b27a4f9afd4c"
+    },
+    {
+      "path": "server/chatSafety.mjs",
+      "sha256": "92a0af11b7f1ecf8afc355f831aaa87c2cfdb4b736a60868f6be93ec1fc6427e"
+    },
+    {
+      "path": "server/equipment-appearance-tab.browser.mjs",
+      "sha256": "05b8322b0eb6bf07bf45150189a16cffa2e922beb8c748650ebab27cc81bd377"
+    },
+    {
+      "path": "server/fieldCharacterActions.mjs",
+      "sha256": "cb552fadd9a398ecc99aa95c66709095073f591a3ca0ed73e12ef3e994cc730a"
+    },
+    {
+      "path": "server/fieldChat.mjs",
+      "sha256": "4d4a7222ea0ae09f846901d391d03371713bade2dd794a83854362f444e38c08"
+    },
+    {
+      "path": "server/fieldClock.mjs",
+      "sha256": "50a7d649fb459b8c76d004bd679f5490c95d77eff3a8408b6db91ff51ceb3406"
+    },
+    {
+      "path": "server/fieldCombat.mjs",
+      "sha256": "11baa6eadfeca41bcf49e0dd8b1f0721ffdb2d2811289b6ddc6beebe5bf1b9ae"
+    },
+    {
+      "path": "server/fieldInstances.mjs",
+      "sha256": "1ac80cc46f65b368342c1dae8d090d94d2db6640c803b00530909e32575989fd"
+    },
+    {
+      "path": "server/fieldMonsterMotion.mjs",
+      "sha256": "1a3d9e5da194c8ded0016e5fc1ee0fb7c08aa2427716e7ceb3e7bcb864deb6e6"
+    },
+    {
+      "path": "server/fieldNavigation.mjs",
+      "sha256": "ff895fb9285b803de6141891aab897b8b5a1b232d2e4f4f981a5853adbbe0228"
+    },
+    {
+      "path": "server/fieldPkGuards.mjs",
+      "sha256": "7e6b3b0da5c7c9dd906372aa3312af04c792e63ef29cb1c91045afe76d49f21f"
+    },
+    {
+      "path": "server/fieldPlayer.mjs",
+      "sha256": "c002490b6d9efa434f8a4723664e6470a199ce9369b2158a99e3bb1fdc06f802"
+    },
+    {
+      "path": "server/fieldPvp.mjs",
+      "sha256": "4f1aad9373adf4f5cea06afd91e31c09441a4b81c85d672991d278456b16b6ec"
+    },
+    {
+      "path": "server/fieldRewards.mjs",
+      "sha256": "a1d3040f3b12dfe4f0702814be31bb6c07ac5edbf863c15686b49553e83551ce"
+    },
+    {
+      "path": "server/fieldSkills.mjs",
+      "sha256": "662d4e10c0be51ce2939c51938ff86c9d81080400ade65ef20d5f7a5516041bd"
+    },
+    {
+      "path": "server/loot-chest-webgl.browser.mjs",
+      "sha256": "c50f7d7bc3d3519268dad2db8db4aa9d915d0fbb2d7707f735b48dade3e8db15"
+    },
+    {
+      "path": "server/npc-quest-cancel.browser.mjs",
+      "sha256": "a2610f0be15790352af64416e9e42be63d9ca46deeb853dd6f04ec18ae3e966d"
+    },
+    {
+      "path": "server/npc-quest-ready.browser.mjs",
+      "sha256": "d19757d0eb54df0a62700c06e0825b781207e772edd34ed85ee1e6f68af0c4c5"
+    },
+    {
+      "path": "server/partyCaravanRuntime.mjs",
+      "sha256": "653a0f68c03dc4a46aaee7dd5aa95a73d5e82baaf7e150d3c697cbefe6122eff"
+    },
+    {
+      "path": "server/partyHuntRuntime.mjs",
+      "sha256": "78aa009a377afcada93809a28641473cce0a57aa3fdfcc43031a01bccf7993c8"
+    },
+    {
+      "path": "server/playerFriends.mjs",
+      "sha256": "b254b1cf68be267b74a067fe50e13074aacd8f419176131ceb7c3bd73b7a3609"
+    },
+    {
+      "path": "server/playerGuild.mjs",
+      "sha256": "30601a3e470040241513404f034f590c3bc194dd382e195ddb6c9bdc8e092a8e"
+    },
+    {
+      "path": "server/playerParty.mjs",
+      "sha256": "75b016099441294d9c2c3057984a7717389208b7fe79e9feebc8d4410328d437"
+    },
+    {
+      "path": "server/playerTrade.mjs",
+      "sha256": "1e625eed28635d7a0b996c328ebb6365c88e3ddfb3391abc1c975d2f41e81ca9"
+    },
+    {
+      "path": "server/presence.mjs",
+      "sha256": "4532f2f18388bd11c3fe3fe7be4c8b978e4fc14d7356deb4b97eefca5f917c94"
+    },
+    {
+      "path": "server/sharedFieldLoot.mjs",
+      "sha256": "92bea8cc570766ef881d636fd55f37e03ab24b3865a4c8df35fab051cbe5fcbf"
+    },
+    {
+      "path": "server/sharedMonsters.mjs",
+      "sha256": "ab4a3a0b22b61e7fe7a9afd88d14ba201cae7f54e2d58c30966e3008c5846a52"
+    },
+    {
+      "path": "server/start.mjs",
+      "sha256": "615af36b352b7cd653af2af1af6cf11e26d03478f0efd0e009e99e4e924085ea"
+    },
+    {
+      "path": "server/trail-road-finish.browser.mjs",
+      "sha256": "f1d3fa59ea93775d812bddc26020d39d3f2d9abfa475efb3651389079cd8a2df"
+    },
+    {
+      "path": "server/world-edge-backdrop.browser.mjs",
+      "sha256": "1738d162dee9b2674a43cfff85fdbcb0bbb118ff5c5853694965cb2a87439846"
+    },
+    {
+      "path": "server/worldBossRespawns.mjs",
+      "sha256": "eb6492f8245d21157af17e318ac376a2aa570be1b9cf96d042b267b7317d9da7"
+    }
+  ]
+}
