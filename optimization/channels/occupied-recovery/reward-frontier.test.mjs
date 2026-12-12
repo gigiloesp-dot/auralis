@@ -207,3 +207,60 @@ test('Combined exact store: reward journal preserves another saved pickup proof'
   verifyCut:p=>p.stamp===stamp&&p.cut===cut&&p.accountRows===received&&p.expectedAccounts===expectedAccounts}),
   {ok:true,grantCount:1,claimed:5,remaining:0,expired:false,publishAllowed:false});
 });
+
+test('Combined exact store: pickup cut followed by another process death during reward recovery',
+ {skip:process.env.LAN57_COMBINED_PICKUP!=='1'||process.platform!=='linux'},async t=>{
+ const f=await fixture(t,2),{createSharedFieldLoot}=await import(url('server/sharedFieldLoot.mjs'));
+ const {readSharedPickupLabReceipts,inspectSharedPickupRemainder,sharedPickupLabAccountHash}=await import(url('server/channelBridge/recovery/shared-pickup-outbox-lab.mjs'));
+ const base=f.a.presenceSlot(f.accounts[0],1).character;
+ base.potions.hp=98;f.a.putSlot(f.accounts[0],1,base);
+ const epoch='isolated-combined-crash',loot={id:'combined-crash-drop',at:NOW,region:base.region,x:base.x,y:base.y,
+  instanceVisit:f.visit,drops:[{id:'hpPotion',rarity:'common',quantity:5}]};
+ const world=createSharedFieldLoot({clock:()=>NOW,sharedPickupEpochLab:epoch}),area={id:base.region,channelId:CH};
+ const [drop]=world.publish(loot,f.accounts[0],1,{privateLoot:true,area});
+ const pose={area:base.region,instanceVisit:f.visit,privateArea:true,channelId:CH,x:drop.x,y:drop.y};
+ const stamp=world.claim(drop.id,f.accounts[0],1,pose,NOW).recovery.stamp;
+ const source=await readFile(join(root,'server/accounts.mjs'),'utf8'),marker='renameSync(temp,target)';
+ assert.equal(source.split(marker).length,2);
+ const file=join(root,'server','recovery-combined-kill-lab-'+randomUUID()+'.mjs');
+ await writeFile(file,source.replace(marker,marker+";if(process.env.LAB_TARGET&&target.endsWith('/'+process.env.LAB_TARGET))process.kill(process.pid,'SIGKILL')"),
+  {mode:0o600,flag:'wx'});
+ t.after(()=>rm(file,{force:true}));
+ const pickupChild=String.raw`
+const [acc,lootMod,progress]=await Promise.all([process.env.LAB_SOURCE,process.env.LAB_LOOT,process.env.LAB_PROGRESS].map(u=>import(u)));
+const {dir,login,loot,epoch,area,pose,now}=JSON.parse(process.env.LAB_ARGUMENT);
+const a=acc.createAccounts({dataDir:dir,clock:()=>now,sharedPickupOutboxLab:true,recoveryRewardLab:true});
+const {token}=await a.login(login),person=a.authenticate(token);
+const world=lootMod.createSharedFieldLoot({clock:()=>now,sharedPickupEpochLab:epoch});
+const [drop]=world.publish(loot,person,1,{privateLoot:true,area});
+const h=a.presenceSlot(person,1);
+a.putFieldSlot(person,1,{character:h.character,revision:h.revision,transaction:'pickup-cut',lootIds:[drop.id]},
+ progress.applyFieldProgress,pose,now,null,null,world);
+`;
+ function kill(script,target,fields){
+  const child=spawnSync(process.execPath,['--input-type=module','-e',script],{encoding:'utf8',timeout:15000,
+   env:{PATH:process.env.PATH,LAB_SOURCE:pathToFileURL(file).href,LAB_LOOT:url('server/sharedFieldLoot.mjs'),LAB_PROGRESS:url('game/js/systems/fieldProgress.js'),
+    LAB_TARGET:target,LAB_ARGUMENT:JSON.stringify(fields)}});
+  assert.equal(child.signal,'SIGKILL',child.stderr||String(child.error));
+ }
+ kill(pickupChild,accountFile(0),{dir:f.dir,login:login(0),loot,epoch,area,pose,now:NOW});
+ const firstImage=await snapshot(f.dir,accountFile(0));
+ assert.equal(firstImage.slots[0].potions.hp,100);
+ assert.equal(world.view(f.accounts[0],1,pose,NOW)[0].item.quantity,5); // frozen pre-claim cut, never republished
+ const e=event(1),r=reward(f,e);
+ kill(crashScript,KEY,{dir:f.dir,event:e,reward:r,pw});
+ await access(join(f.dir,JOURNAL));
+ const start=()=>createAccounts({dataDir:f.dir,clock:()=>NOW,recoveryRewardLab:true,sharedPickupOutboxLab:true});
+ let a=start(),people=await Promise.all([0,1].map(i=>signin(a,i)));
+ assert.equal(a.commitRecoveryDungeonRewardLab(e,rows(people,r)).action,'already-queued');
+ for(const [i,p] of people.entries())credit(a,p,'post-crash-'+i);
+ a=start();people=await Promise.all([0,1].map(i=>signin(a,i)));
+ assert.equal(a.commitRecoveryDungeonRewardLab(e,rows(people,r)).action,'already-queued');
+ for(const p of people)assert.equal(a.presenceSlot(p,1).character.gold,107);
+ const persisted=await snapshot(f.dir,accountFile(0)),accountHash=sharedPickupLabAccountHash(login(0).username.toLowerCase()),expectedAccounts=[accountHash];
+ const received=[{accountHash,receipts:readSharedPickupLabReceipts(persisted)}],cut={id:'repeat-frozen-cut',channel:CH,epoch,at:NOW};
+ assert.equal(persisted.slots[0].potions.hp,100);
+ assert.deepEqual(inspectSharedPickupRemainder({stamp,initial:5,expectedAccounts,accountRows:received,cut,
+  verifyCut:p=>p.stamp===stamp&&p.cut===cut&&p.accountRows===received&&p.expectedAccounts===expectedAccounts}),
+  {ok:true,grantCount:1,claimed:2,remaining:3,expired:false,publishAllowed:false});
+});
