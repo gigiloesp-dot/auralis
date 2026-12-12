@@ -1,0 +1,97 @@
+--- a/game/js/equipment/rarity.js
++++ b/game/js/equipment/rarity.js
+@@ -19,7 +19,7 @@
+ const tables=def=>def?.slot==='weapon'?[WEAPON_ATTACK_AFFIXES,SPEED_AFFIXES]:[ARMOR_DEFENSE_AFFIXES];
+ export function legendaryAffixStats(id,def){
+  if(id===CRIT_PROTECTION_AFFIX)return supportedWard(def)?protectionValues:null;
+- if(Object.hasOwn(LEGENDARY_AFFIXES,id))return LEGENDARY_AFFIXES[id];
++ if(Object.hasOwn(LEGENDARY_AFFIXES,id))return def?.slot==='weapon'||isJewelry(def?.slot)?LEGENDARY_AFFIXES[id]:null;
+  for(const table of tables(def))if(Object.hasOwn(table,id))return table[id];
+  return null;
+ }
+@@ -27,12 +27,12 @@
+ const pick=(table,unit)=>{const keys=Object.keys(table);return keys[drawIndex(keys.length,unit)];};
+ export function rollLegendaryAffix(def,raw){
+  const unit=Math.min(1,Math.max(0,Number(raw)||0));
++ if(def?.slot!=='weapon'){
++  if(supportedWard(def)&&unit>=1-CRIT_PROTECTION_CHANCE)return CRIT_PROTECTION_AFFIX;
++  return pick(ARMOR_DEFENSE_AFFIXES,unit/(supportedWard(def)?1-CRIT_PROTECTION_CHANCE:1));
++ }
+  if(unit<SPECIAL_AFFIX_CHANCE)return AFFIX_KEYS[drawIndex(AFFIX_KEYS.length,unit/SPECIAL_AFFIX_CHANCE)];
+  const scaled=(unit-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE);
+- if(def?.slot!=='weapon'){
+-  if(supportedWard(def)&&unit>=1-CRIT_PROTECTION_CHANCE)return CRIT_PROTECTION_AFFIX;
+-  return pick(ARMOR_DEFENSE_AFFIXES,supportedWard(def)?scaled*(1-SPECIAL_AFFIX_CHANCE)/(1-SPECIAL_AFFIX_CHANCE-CRIT_PROTECTION_CHANCE):scaled);
+- }
+  // Of ordinary weapon bonuses, half are attack and half are attack speed.
+  return scaled<.5?pick(WEAPON_ATTACK_AFFIXES,scaled*2):pick(SPEED_AFFIXES,(scaled-.5)*2);
+ }
+@@ -77,18 +77,19 @@
+  if(source==='rare'||(source==='uncommon'&&def.slot!=='weapon'))return 'epic';
+  return source;
+ }
+-function legacyAffix(id){
++function legacyAffix(id,def){
+  // Old owned items and fixed merchant listings have no recorded roll; use a
+  // stable choice so opening UI, refreshing or saving cannot reroll the item.
+  let hash=2166136261;
+  for(const c of String(id||''))hash=Math.imul(hash^c.charCodeAt(0),16777619);
+- return AFFIX_KEYS[(hash>>>0)%AFFIX_KEYS.length];
++ const list=def?.slot==='weapon'?AFFIX_KEYS:Object.keys(ARMOR_DEFENSE_AFFIXES);
++ return list[(hash>>>0)%list.length];
+ }
+ export function affixFor(item,def){
+  const rarity=normalizedRarity(item?.rarity,def);
+  if(item?.affix===CRIT_PROTECTION_AFFIX&&supportedWard(def)&&['epic','legendary'].includes(rarity))return CRIT_PROTECTION_AFFIX;
+  if(rarity!=='legendary'||!def?.slot||def.slot==='helmet')return null;
+- return legendaryAffixStats(item?.affix,def)?item.affix:legacyAffix(item?.id);
++ return legendaryAffixStats(item?.affix,def)?item.affix:legacyAffix(item?.id,def);
+ }
+ export function normalizeItemRarity(item,def,{rng}={}){
+  const rarity=normalizedRarity(item?.rarity,def),result={...item,rarity};
+@@ -98,7 +99,7 @@
+    if(affix)result.affix=affix;else delete result.affix;
+   }
+  }else if(def?.slot&&def.slot!=='helmet'&&rarity==='legendary'){
+-  result.affix=legendaryAffixStats(item?.affix,def)?item.affix:(rng?rollLegendaryAffix(def,rng()):legacyAffix(item?.id));
++  result.affix=legendaryAffixStats(item?.affix,def)?item.affix:(rng?rollLegendaryAffix(def,rng()):legacyAffix(item?.id,def));
+  }else if(rarity==='epic'&&supportedWard(def)){
+   if(item?.affix===CRIT_PROTECTION_AFFIX||rng&&Number(rng())>=1-CRIT_PROTECTION_CHANCE)result.affix=CRIT_PROTECTION_AFFIX;else delete result.affix;
+  }else delete result.affix;
+--- a/server/refine-affixes.test.mjs
++++ b/server/refine-affixes.test.mjs
+@@ -6,7 +6,7 @@
+ test('existing extra weapon and armor stats gain 10% of base per rank',()=>{
+  for(const [slot,affix,stat] of [
+   ['weapon','speed5','attackSpeedBonus'],['weapon','critical20','criticalDamageBonus'],
+-  ['chest','vampirism2','lifeSteal'],['chest','pvpCriticalWard','pvpCriticalProtection']
++  ['weapon','vampirism2','lifeSteal'],['chest','pvpCriticalWard','pvpCriticalProtection']
+  ]){
+   const item={id:pick(slot),rarity:'legendary',affix};
+   const base=equipmentItemStats(item);assert.ok(base[stat]>0,slot+' '+stat);
+--- /dev/null
++++ b/server/affix-scope.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {affixFor,rollLegendaryAffix,rollJewelryAffix,regularJewelryAffixStats,normalizeItemRarity,legendaryAffixStats} from '../game/js/equipment/rarity.js';
++test('crit damage and lifesteal never roll on armor; old owned items keep identity and rank',()=>{
++ for(const slot of ['chest','pants','gloves','boots','shield']){
++  const armor={level:56,slot};
++  for(let i=0;i<1000;i++)assert.match(rollLegendaryAffix(armor,i/1000),/^(defense\d+|pvpCriticalWard)$/);
++  const old={id:'legacy-'+slot,rarity:'legendary',quantity:1,affix:'vampirism2',refinement:13};
++  const fixed=normalizeItemRarity(old,armor);
++  assert.match(fixed.affix,/^defense\d+$/);assert.equal(fixed.affix,affixFor(old,armor));
++  assert.deepEqual(normalizeItemRarity(fixed,armor),fixed);
++  assert.equal(fixed.id,old.id);assert.equal(fixed.refinement,13);assert.equal(fixed.rarity,'legendary');
++  assert.equal(legendaryAffixStats('critical20',armor),null);
++ }
++});
++test('weapon and jewelry special effects are preserved',()=>{
++ for(const affix of ['critical10','critical20','vampirism1','vampirism2']){
++  assert.ok(legendaryAffixStats(affix,{slot:'weapon',level:56}));
++  assert.ok(regularJewelryAffixStats(affix,{slot:'ring',level:56}));
++ }
++ assert.equal(rollLegendaryAffix({slot:'weapon',level:56},.01),'critical10');
++ assert.equal(rollJewelryAffix(.29),'vampirism2');
++});
