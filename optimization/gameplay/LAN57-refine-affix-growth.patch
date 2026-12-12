@@ -1,0 +1,47 @@
+--- a/game/js/equipment/items.js
++++ b/game/js/equipment/items.js
+@@ -144,9 +144,11 @@
+  const bonus=legendaryAffixStats(affixFor(item,def),def)||{},enhancement=refinementStatMultiplier(item,def);
+  const attackEnhancement=weapon?weaponRefinementAttackMultiplier(item,def):enhancement;
+  const defenseEnhancement=refinementCategory(def)==='armor'?armorRefinementDefenseMultiplier(item,def):enhancement;
+- return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*attackEnhancement+(bonus.attack||0)),
+-  defense:rounded(defense*protection*power*3*defenseEnhancement+(bonus.defense||0)),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:rounded(speed+(bonus.attackSpeedBonus||0)),criticalChance:crit,
+-  criticalDamageBonus:bonus.criticalDamageBonus||0,lifeSteal:bonus.lifeSteal||0,pvpCriticalProtection:bonus.pvpCriticalProtection||0};
++ // Each rank adds 10% of the +0 bonus, not 10 percentage points or compound growth.
++ const bonusScale=refinementCategory(def)?1+refinementRank(item)/10:1;
++ return {...base,attack:rounded((def.attack||0)*(weapon?(ATTACK_PROFILE[classId]??1):1)*power*attackEnhancement+(bonus.attack||0)*bonusScale),
++  defense:rounded(defense*protection*power*3*defenseEnhancement+(bonus.defense||0)*bonusScale),maxHpBonus:rounded(hp*power*enhancement),attackSpeedBonus:rounded((speed+(bonus.attackSpeedBonus||0))*bonusScale),criticalChance:rounded(crit*bonusScale),
++  criticalDamageBonus:rounded((bonus.criticalDamageBonus||0)*bonusScale),lifeSteal:rounded((bonus.lifeSteal||0)*bonusScale),pvpCriticalProtection:rounded((bonus.pvpCriticalProtection||0)*bonusScale)};
+ }
+ // The old weapon bonus is the floor. Jewelry and other fixed stats never roll.
+ export const WEAPON_ATTACK_SPREAD=.30;
+--- /dev/null
++++ b/server/refine-affixes.test.mjs
+@@ -0,0 +1,27 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {ITEM_DEFS,equipmentItemStats} from '../game/js/equipment/items.js';
++const pick=slot=>Object.keys(ITEM_DEFS).find(id=>ITEM_DEFS[id].slot===slot&&ITEM_DEFS[id].level>=30);
++const close=(a,b)=>assert.ok(Math.abs(a-b)<.00015,a+' vs '+b);
++test('existing extra weapon and armor stats gain 10% of base per rank',()=>{
++ for(const [slot,affix,stat] of [
++  ['weapon','speed5','attackSpeedBonus'],['weapon','critical20','criticalDamageBonus'],
++  ['chest','vampirism2','lifeSteal'],['chest','pvpCriticalWard','pvpCriticalProtection']
++ ]){
++  const item={id:pick(slot),rarity:'legendary',affix};
++  const base=equipmentItemStats(item);assert.ok(base[stat]>0,slot+' '+stat);
++  for(const refinement of [1,5,8,13]){
++   const next=equipmentItemStats({...item,refinement});
++   close(next[stat],base[stat]*(1+refinement/10));
++   close(next.criticalChance,base.criticalChance*(1+refinement/10));
++  }
++ }
++});
++test('weapon base attack and armor base defense still use the separate curves',()=>{
++ const sword={id:pick('weapon'),rarity:'rare'},chest={id:pick('chest'),rarity:'rare'};
++ const a=equipmentItemStats(sword),b=equipmentItemStats(chest);
++ close(equipmentItemStats({...sword,refinement:13}).attack/a.attack,3.209);
++ close(equipmentItemStats({...chest,refinement:13}).defense/b.defense,3.4);
++ const ring={id:'copperRing',rarity:'rare'};
++ assert.deepEqual(equipmentItemStats({...ring,refinement:13}),equipmentItemStats(ring));
++});
