@@ -1,0 +1,33 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -100,7 +100,10 @@
+  let binding=null,seq=0,visit='905-a';
+  async function api(path,body,epoch=binding?.token,method=body===undefined?'GET':'POST'){
+   const r=await fetch(url+'/api/'+path,{method,headers:{cookie,...headers,...(body===undefined?{}:{'content-type':'application/json'}),...(epoch?{'x-auralis-channel':epoch}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+-  return {status:r.status,...await r.json()};
++  const raw=await r.text();
++  const value={status:r.status,...JSON.parse(raw)};
++  Object.defineProperty(value,'benchmarkDecodedBytes',{value:Buffer.byteLength(raw)});
++  return value;
+  }
+  return {get binding(){return binding;},get visit(){return visit;},api,
+   arrive(point){location=point;visit='906-'+(++seq).toString(36);},unassign(){binding=null;},
+@@ -2236,7 +2239,8 @@
+   let r=await admin.api('admin/channels');
+   if(r.status===403){assert.equal((await activate()).active,true);r=await admin.api('admin/channels');}
+   assert.equal(r.status,200);
+-  return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation),online:r.online};
++  const monitor=await admin.api('admin/monitor?kind=benchmark-memory&limit=1');
++  return {coordinator:{...r.coordinator,...(monitor.status===200?{liveHeapMiB:monitor.health.heapMiB,httpWindowRequests:monitor.health.requests,httpWindowErrors:monitor.health.errors5xx,httpWindowP95Ms:monitor.health.p95Ms}:{monitorStatus:monitor.status})},workers:r.channels.map(c=>c.simulation),online:r.online};
+  };
+  for(let i=3;i>stageCount;i--){
+   const channel='CH-'+i;
+@@ -2303,7 +2307,7 @@
+    sample[second]=(sample[second]??0)+1;
+    rows.push({elapsed,late});
+    if(elapsed>250)over250++;slowest=Math.max(slowest,elapsed);
+-   bytesDecoded+=Buffer.byteLength(JSON.stringify(frame));
++   bytesDecoded+=frame.benchmarkDecodedBytes;
+    if(frame.status!==200||!frame.self)faults[frame.reason??frame.status]=(faults[frame.reason??frame.status]??0)+1;
+    if(frame.combat?.ok){accepted++;const k=locations[i].classId;hits[k]=(hits[k]??0)+1;}
+    if(sustain&&duration>=60000&&n>0&&(n+i)%90===0){
