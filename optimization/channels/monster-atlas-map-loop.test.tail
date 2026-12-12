@@ -1,0 +1,69 @@
+test('repeat the client render handoff for four maps in one scene', {timeout:140000},async t=>{
+ const locations={forest:{x:9944,y:13722,atlas:'forestWolf'},north:{x:16556,y:17428,atlas:'north-species-071'},ancient:{x:7964,y:14826,atlas:'ancient-species-028'},desert:{x:1060,y:11131,atlas:'desert-species-003'}};
+ const url=await boot(t,1,locations.forest,{actors:[]});
+ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
+ const cdp=await p.context().newCDPSession(p);
+ const errors=[];
+ p.on('pageerror',err=>errors.push(err.message));
+ // This test checks the actual client render handoff; network authority is not tested here.
+ await p.route(/\/js\/onlineAlpha\.js(?:\?|$)/, r=>r.fulfill({status:200,contentType:'text/javascript',body:"import './main.js';"}));
+ await p.addInitScript(point=>{
+  localStorage.setItem('auralis_save_v2_slot_1',JSON.stringify({name:'Atlas synthetic',version:3,worldLayoutVersion:2,classId:'warrior',level:56,region:'forest',hp:10000,x:point.x,y:point.y}));
+  window.__mapsTrace={report:[],intervals:[],target:'forestWolf'};
+  let prev=0,last='',shownAt=null;
+  function tick(now){
+   const d=window.__mapsTrace,s=window.Auralis?.game.scene.getScene('world'),hidden=document.querySelector('#world-loading')?.hidden;
+   if(s?.sys?.isActive()&&!s.closed){
+    const vw=s.cameras.main.worldView, actors=s.monsters?.monsters??[];let present=0,fallback=0;
+    for(const m of actors){
+     if(!m.body?.visible||!m.painted?.entry.atlasURL?.endsWith('/'+d.target+'.json')||m.body.x<vw.left-60||m.body.x>vw.right+60||m.body.y<vw.top-60||m.body.y>vw.bottom+120)continue;
+     present++;if(!m.paintedActive)fallback++;
+    }
+    const row=[s.regionContent?.id,!!hidden,present,fallback];const value=row.join(',');
+    if(value!==last){d.report.push(row);last=value;}
+    if(!hidden)shownAt=null;else shownAt??=now;
+    if(prev&&d.capture)d.intervals.push([now-prev,!hidden?'loading':now-shownAt<500?'reveal':'settled']);
+   }
+   prev=now;requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+ },locations.forest);
+ await p.goto(url);
+ await p.locator('[data-menu-action=continue]').click();await p.locator('.slot-row .primary').first().click();
+ await p.waitForFunction(()=>document.querySelector('#world-loading')?.hidden&&window.Auralis?.game.scene.getScene('world')?.regionContent?.id==='forest',{},{timeout:18000});
+ let initialScene=await p.evaluateHandle(()=>window.Auralis.game.scene.getScene('world'));
+ const rows=[];
+ for(const region of ['north','ancient','desert','forest','north','ancient','desert','forest']){
+  const point=locations[region];
+  await p.waitForFunction(()=>document.querySelector('#world-loading')?.hidden&&!window.Auralis.game.scene.getScene('world').loadingTicket,{}, {timeout:8000});
+  const moved=await p.evaluate(async ({x,y,atlas,region})=>{
+   const s=window.Auralis.game.scene.getScene('world'),d=window.__mapsTrace;
+   d.target=atlas;d.report=[];d.intervals=[];d.capture=true;
+   s.hero.hp=s.hero.maxHp=1e9; // synthetic local character, to prevent death-triggered scene reselection during measuring
+   return s.withWorldLoading(region,()=>{s.world.load({region,x,y});return true;});
+  },{...point,region});
+  assert.equal(moved,true);
+  await p.waitForFunction(id=>document.querySelector('#world-loading')?.hidden&&window.__mapsTrace.report.some(r=>r[0]===id&&r[1]&&r[2]&&r[3]===0),region,{timeout:16000});
+  await p.waitForTimeout(1400);
+  await p.waitForFunction(()=>window.Auralis.game.scene.getScene('world').actorTextures.diagnostics.actorPending===0,{},{timeout:8000});
+  const state=await p.evaluate(old=>{
+   const s=window.Auralis.game.scene.getScene('world'),d=window.__mapsTrace,a=s.actorTextures;
+   d.capture=false;
+   const metrics=['loading','reveal','settled'].map(k=>{
+    const v=d.intervals.filter(x=>x[1]===k).map(x=>x[0]).sort((a,b)=>a-b);
+    return {phase:k,n:v.length,p95:Math.round(v[Math.floor(v.length*.95)]??0),max:Math.round(v.at(-1)??0)};
+   });
+   return {sameScene:s===old,region:s.regionContent.id,entries:a.entries.size,manager:s.textures.getTextureKeys().length,listeners:s.load.listenerCount('complete'),cache:a.diagnostics,revealed:d.report.find(r=>r[0]===s.regionContent.id&&r[1]&&r[2]),metrics};
+  },initialScene);
+  await cdp.send('HeapProfiler.collectGarbage');
+  state.js=(await cdp.send('Runtime.getHeapUsage')).usedSize;
+  assert.ok(state.sameScene);
+  assert.ok(state.cache.actorIdleAtlases<=8&&state.cache.actorIdleDecodedBytes<=32*2**20);
+  assert.equal(state.cache.actorPending,0);
+  rows.push(state);t.diagnostic(JSON.stringify(state));
+ }
+ assert.deepEqual(errors,[]);
+});
