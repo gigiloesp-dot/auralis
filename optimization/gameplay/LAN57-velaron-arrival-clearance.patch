@@ -1,0 +1,47 @@
+--- a/game/js/world/riverhavenCitadel.js
++++ b/game/js/world/riverhavenCitadel.js
+@@ -7,7 +7,8 @@
+ const BASE_CITADEL=Object.freeze({
+  left:-515,right:515,top:-410,bottom:410,outerX:670,outerY:562,
+  gate:79,stairHalf:88,upperEdge:-120,stairFoot:32,levelHeight:49,
+- lowerSpawn:[107,0]
++ // Leave room for the character radius beside the enlarged fountain rim.
++ lowerSpawn:[77,0]
+ });
+ export const CITADEL=Object.freeze({...Object.fromEntries(Object.entries(BASE_CITADEL).map(([k,v])=>[k,k==='levelHeight'||k==='lowerSpawn'?v:v*S])),deckLip:32*S});
+ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+--- /dev/null
++++ b/server/velaron-arrival-clearance.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {NPCS} from '../game/js/npc/npcData.js';
++import {npcTravelOptions} from '../game/js/world/npcTravel.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++
++test('Velaron arrival clears the fountain and connects to the stairs and the east bridge',()=>{
++ const forest=getRegionContent('forest');
++ const teleport=(region,id)=>npcTravelOptions({region,hp:100},NPCS.find(n=>n.id===id));
++ for(const [region,id] of [['north','north-teleporter'],['desert','desert-teleporter']]){
++  const landing=teleport(region,id).find(r=>r.id==='receiver-forest-riverhaven');
++  assert.ok(landing,`${region} must be able to return to Velaron`);
++  assert.deepEqual([landing.x,landing.y],[8337,12800]);
++ }
++ assert.equal(worldWalkable(forest,8367,12800,18),false,'old arrival overlaps avatar clearance');
++ assert.equal(fieldWalkable(forest,8367,12800,18),false);
++ assert.equal(worldWalkable(forest,8474,12800,18),false,'fountain remains solid');
++ assert.equal(fieldWalkable(forest,8474,12800,18),false);
++ assert.equal(worldWalkable(forest,8337,12800,28,undefined,true),true);
++ assert.equal(fieldWalkable(forest,8337,12800,28),true);
++ const paths=[[[8337,12800],[8000,12800]],[[8337,12800],[8337,12680],[8610,12680],[8610,12800],[9289,12800]]];
++ for(const path of paths)for(let j=1;j<path.length;j++){
++  const [x0,y0]=path[j-1],[x1,y1]=path[j],n=Math.ceil(Math.hypot(x1-x0,y1-y0)/6);
++  for(let i=0;i<=n;i++){
++   const x=x0+(x1-x0)*i/n,y=y0+(y1-y0)*i/n;
++   assert.ok(worldWalkable(forest,x,y,18,undefined,true),`client clearance ${x},${y}`);
++   assert.ok(fieldWalkable(forest,x,y,18),`server clearance ${x},${y}`);
++  }
++ }
++});
