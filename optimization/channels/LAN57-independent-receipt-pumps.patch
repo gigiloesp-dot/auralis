@@ -1,0 +1,141 @@
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -6,6 +6,7 @@
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
+ import {availableChannelHostMemory,createChannelMemoryPressure} from '../../channelMemoryPressure.mjs';
+ import {channelMemoryArgs} from '../../channelMemoryProfile.mjs';
++import {createChannelReceiptPump} from './receipt-pump.mjs';
+ import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+@@ -82,7 +83,7 @@
+   try{fence.begin(ch);return true;}
+   catch{blockedAtStart.add(ch);return false;}
+  };
+- let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
++ let closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+  let preparation;
+  const startWorker=async(ch,crash=false)=>{
+   if(reuseMonsterHomes)preparation??=prepareHomes().catch(e=>{preparation=null;throw e;});
+@@ -524,36 +525,33 @@
+   }catch{return fail('unavailable');}
+   finally{if(replacement&&workers.get(ch)!==replacement)await replacement.stop();restarting.delete(ch);}
+  }
+- async function pump(){
+-  if(pumping||closed)return;
+-  pumping=true;
+-  try{
+-   await Promise.allSettled([...workers.entries()].map(async([channel,w])=>{
+-    if(restarting.has(channel))return;
+-    if(pvpBasic&&!await settlePvp(channel,w))return;
+-    await drainTracked(channel,w);
+-    if(!w.alive||restarting.has(channel))return;
+-    const batch=await w.rpc('drain',{}).catch(()=>null);
+-    if(!batch?.ok||closed)return;
+-    for(const group of batch.groups){
+-     const key=group.key;
+-     const owner=assignments.get(key),session=sessions.get(key);
+-     if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
+-     await exclusive(key,async()=>{
+-      const c=context(session);
+-      if(!c||assignments.get(key)!==owner)return;
+-      await gate.commit(owner,async()=>{
+-       await persistBatch(c.handle,owner.slot,group.receipts,w);
+-       await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
+-      });
+-     },'receipts');
+-    }
+-   }));
+-  }finally{pumping=false;}
+- }
++ const pumpReceipts=createChannelReceiptPump(async(channel,w)=>{
++  const current=()=>!closed&&!restarting.has(channel)&&workers.get(channel)===w;
++  if(!current())return;
++  if(pvpBasic&&!await settlePvp(channel,w))return;
++  if(!current())return;
++  await drainTracked(channel,w);
++  if(!current()||!w.alive)return;
++  const batch=await w.rpc('drain',{}).catch(()=>null);
++  if(!batch?.ok||!current())return;
++  for(const group of batch.groups){
++   if(!current())return;
++   const key=group.key;
++   const owner=assignments.get(key),session=sessions.get(key);
++   if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
++   await exclusive(key,async()=>{
++    const c=context(session);
++    if(!current()||!c||assignments.get(key)!==owner)return;
++    await gate.commit(owner,async()=>{
++     await persistBatch(c.handle,owner.slot,group.receipts,w);
++     await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
++    });
++   },'receipts');
++  }
++ });
+  // Wait for definitive OS exit. Only an unexposed epoch is safe to recreate:
+  // an empty but previously used world may still have wounded mobs or live drops.
+- // Never await worker startup on the shared receipt pump. Retry at most three
++ // Never await worker startup on the receipt pump. Retry at most three
+  // times in a minute and start at most one replacement at a time.
+  const recoveryAttempts=new Map();
+  let autoRecovery=null;
+@@ -579,7 +577,7 @@
+   }
+  }
+  const recoveryTimer=setInterval(()=>{try{recoverExited();}catch(e){console.warn('Channel worker recovery check failed:',e.code||'internal error');}},500);recoveryTimer.unref();
+- const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
++ const timer=setInterval(()=>{if(!closed)pumpReceipts(workers);},200);timer.unref();
+  // Sample outside request and tick loops. One outstanding memory RPC per worker
+  // at most; host pressure still updates if a worker is stalled.
+  let hostSampling=false;
+--- /dev/null
++++ b/server/channelBridge/bridge/receipt-pump.mjs
+@@ -0,0 +1,13 @@
++// One in-flight drain per channel. Per-account writes/fences remain the
++// caller's responsibility. A stalled worker must not block other channels.
++export function createChannelReceiptPump(drainLane){
++ const pending=new Map();
++ return (lanes)=>{
++  for(const [channel,worker] of lanes){
++   if(pending.has(channel))continue;
++   const task=Promise.resolve().then(()=>drainLane(channel,worker))
++    .catch(()=>{}).finally(()=>{if(pending.get(channel)===task)pending.delete(channel);});
++   pending.set(channel,task);
++  }
++ };
++}
+--- /dev/null
++++ b/server/channelBridge/bridge/receipt-pump.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {setImmediate as flush} from 'node:timers/promises';
++import {createChannelReceiptPump} from './receipt-pump.mjs';
++
++test('a stalled channel never suspends healthy channels or overlaps its own drains',async()=>{
++ const slow=Promise.withResolvers(),fast=Promise.withResolvers(),calls=[];
++ const workers=new Map([['CH-1','slow'],['CH-2','fast'],['CH-3','reject']]);
++ const pump=createChannelReceiptPump(async(ch,w)=>{
++  calls.push([ch,w]);
++  if(w==='slow')await slow.promise;
++  if(w==='fast'&&calls.filter(([k])=>k===ch).length===1)await fast.promise;
++  if(w==='reject')throw Error('timeout');
++ });
++ pump(workers);await flush();
++ pump(workers);await flush();
++ assert.deepEqual(calls.map(([ch])=>ch),['CH-1','CH-2','CH-3','CH-3']);
++ fast.resolve();await flush();
++ pump(workers);await flush();
++ pump(workers);await flush();
++ assert.equal(calls.filter(([ch])=>ch==='CH-1').length,1);
++ assert.equal(calls.filter(([ch])=>ch==='CH-2').length,3);
++ assert.equal(calls.filter(([ch])=>ch==='CH-3').length,4);
++ // Channel quiescence/replacement must never run overlapping drains even if
++ // the old RPC has not yet settled; the next tick uses the new worker.
++ workers.set('CH-1','replacement');
++ pump(workers);await flush();
++ assert.ok(!calls.some(([,w])=>w==='replacement'));
++ slow.resolve();await flush();
++ pump(workers);await flush();
++ assert.equal(calls.filter(([,w])=>w==='replacement').length,1);
++});
