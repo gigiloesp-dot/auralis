@@ -1,0 +1,332 @@
+diff --git a/game/js/loot/GroundLootSystem.js b/game/js/loot/GroundLootSystem.js
+index 750489a..1c7aec9 100644
+--- a/game/js/loot/GroundLootSystem.js
++++ b/game/js/loot/GroundLootSystem.js
+@@ -17,7 +17,11 @@ export class GroundLootSystem{
+  createMarker(drop){
+   const s=this.scene,p=s.project(drop.x,drop.y),root=s.add.container(p.x,p.y).setDepth((s.depthAt?.(drop.x,drop.y)??drop.x+drop.y)+2),g=s.add.graphics(),category=lootCategory(drop.item);
+   g.fillStyle(0x10170e,.18).fillEllipse(0,4,25,9);
+-  if(category==='weapon'){
++  if(category==='gold'){
++   for(const [x,y] of [[-6,1],[6,1],[0,-5]])
++    g.fillStyle(0x986127,1).fillEllipse(x,y+1,9,6)
++     .fillStyle(0xf0c766,1).fillEllipse(x,y,9,5).fillStyle(0xffe7a5,.9).fillEllipse(x-1,y-1,4,2);
++  }else if(category==='weapon'){
+    g.fillStyle(0xd5dcdf,.62).lineStyle(1,0x879397,.6);polygon(g,[[-3,0],[5,-20],[10,-26],[10,-18],[3,3]]);
+    g.lineStyle(3,0xabb8bf,.65).lineBetween(-6,-1,6,5).lineStyle(3,0xb7c2c6,.6).lineBetween(-2,3,-5,10);
+   }else if(category==='armor'){
+diff --git a/game/js/loot/groundConsumables.js b/game/js/loot/groundConsumables.js
+index a30524d..5297d72 100644
+--- a/game/js/loot/groundConsumables.js
++++ b/game/js/loot/groundConsumables.js
+@@ -1,3 +1,4 @@
++import {GROUND_GOLD_DEF,groundGoldAmount} from './groundGold.js';
+ import {LOOT_RECOVERY_POTIONS} from '../equipment/recoveryLootPotions.js';
+ import {itemDefinition,itemName,isRetiredHeadgear} from '../equipment/items.js';
+ 
+@@ -14,9 +15,9 @@ const ranges=[['forest',80,96],['north',76,93],['ancient',45,61],['desert',56,87
+ export const AUR203_CONSUMABLE_SPECIES_IDS=Object.freeze(ranges.flatMap(([region,start,end])=>Array.from({length:end-start+1},(_,i)=>region+'-species-'+String(start+i).padStart(3,'0'))));
+ const eligible=new Set(AUR203_CONSUMABLE_SPECIES_IDS);
+ export const groundConsumableDefinition=item=>Object.hasOwn(GROUND_CONSUMABLES,item?.id)?GROUND_CONSUMABLES[item.id]:null;
+-export const groundDropDefinition=item=>isRetiredHeadgear(item)?null:itemDefinition(item)||groundConsumableDefinition(item);
++export const groundDropDefinition=item=>isRetiredHeadgear(item)?null:itemDefinition(item)||groundConsumableDefinition(item)||(groundGoldAmount(item)?GROUND_GOLD_DEF:null);
+ export function groundDropName(item,language='ru'){
+- const def=groundConsumableDefinition(item);return def?(def.names[language]||def.names.ru):itemName(item,language);
++ const def=groundConsumableDefinition(item)||(groundGoldAmount(item)?GROUND_GOLD_DEF:null);return def?(def.names[language]||def.names.ru):itemName(item,language);
+ }
+ // FNV-1a over UTF-16 code units followed by a fixed avalanche. Independent salts
+ // avoid consuming ANY equipment/material/global RNG, including on later kills.
+diff --git a/game/js/loot/groundGold.js b/game/js/loot/groundGold.js
+new file mode 100644
+index 0000000..2f474ee
+--- /dev/null
++++ b/game/js/loot/groundGold.js
+@@ -0,0 +1,20 @@
++export const GROUND_GOLD_ID='fieldGold';
++export const GROUND_GOLD_CHANCE=.85;
++// This ID is deliberately not in the items catalog. A coin pile is not an
++// item that can enter any inventory, exchange, store or economic offer.
++export const GROUND_GOLD_DEF=Object.freeze({
++ slot:null,level:0,saleValue:0,currency:true,
++ names:Object.freeze({ru:'Золото',en:'Gold',es:'Oro'})
++});
++export function groundGoldAmount(item){
++ return item?.id===GROUND_GOLD_ID&&item.rarity==='common'&&Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0;
++}
++export function usesPhysicalMonsterGold(kind,area){
++ return Boolean(kind&&!kind.boss&&!kind.bossType&&area&&!area.arena&&!area.siege&&!area.partyHunt&&!area.partyCaravan&&!area.noEncounterRewards);
++}
++export function rollPhysicalMonsterGold(monster,killedAt,area,amount,roll){
++ if(!usesPhysicalMonsterGold(monster?.kind,area)||typeof monster.key!=='string'||!monster.key||monster.key.length>160||
++    !Number.isSafeInteger(killedAt)||killedAt<0||!Number.isSafeInteger(amount)||amount<=0)return null;
++ return roll(monster.key,killedAt,'ground-gold-v1')<GROUND_GOLD_CHANCE?
++  {id:GROUND_GOLD_ID,rarity:'common',quantity:amount}:null;
++}
+diff --git a/game/js/loot/groundLoot.js b/game/js/loot/groundLoot.js
+index aac39ca..737488c 100644
+--- a/game/js/loot/groundLoot.js
++++ b/game/js/loot/groundLoot.js
+@@ -1,14 +1,15 @@
++import {GROUND_GOLD_ID,groundGoldAmount} from './groundGold.js';
+ import {insertStack} from '../equipment/stacking.js';
+ import {addItem,itemDefinition,normalizeEquipmentItem} from '../equipment/items.js';
+ import {inventoryCapacity} from '../equipment/bagExpansion.js';
+ import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
+ export const LOOT_PICKUP_RADIUS=250; // Approximately 25 game meters.
+ export const GROUND_LOOT_LIFETIME_MS=90000;
+-const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix,...(typeof item.dungeonClass==='string'?{dungeonClass:item.dungeonClass}:{}),...(typeof item.starterClass==='string'?{starterClass:item.starterClass}:{}),...(item.questItem===true&&item.bound===true?{questItem:true,bound:true}:{})});
++const cleanDropItem=item=>groundGoldAmount(item)?{id:GROUND_GOLD_ID,rarity:'common',quantity:item.quantity}:normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix,...(typeof item.dungeonClass==='string'?{dungeonClass:item.dungeonClass}:{}),...(typeof item.starterClass==='string'?{starterClass:item.starterClass}:{}),...(item.questItem===true&&item.bound===true?{questItem:true,bound:true}:{})});
+ const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
+ const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+ const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;
+-export function lootCategory(item){const slot=itemDefinition(item)?.slot;return slot==='weapon'?'weapon':['chest','gloves','pants','boots','shield'].includes(slot)?'armor':'chest';}
++export function lootCategory(item){if(groundGoldAmount(item))return 'gold';const slot=itemDefinition(item)?.slot;return slot==='weapon'?'weapon':['chest','gloves','pants','boots','shield'].includes(slot)?'armor':'chest';}
+ const expired=(createdAt,now)=>timestamp(createdAt)&&now-createdAt>=GROUND_LOOT_LIFETIME_MS;
+ // Never reset source timestamps: expiry applies to every region and pending
+ // placement. Death-event tombstones remain, so reload cannot reroll a reward.
+@@ -92,6 +93,18 @@ export function pickupGroundDrop(hero,id,{save=()=>true,radius=LOOT_PICKUP_RADIU
+  if(!state.drops[id])return {ok:false,reason:'expired'};
+  const limit=Math.max(0,Math.min(LOOT_PICKUP_RADIUS,Number(radius)||0));
+  if(hero.hp<=0||hero.region!==drop.region||!Number.isFinite(hero.x)||!Number.isFinite(hero.y)||distance(hero,drop)>limit)return {ok:false,reason:'distance'};
++ const coins=groundGoldAmount(drop.item);
++ if(coins){
++  const before=hero.gold||0,next=before+coins;
++  if(!Number.isSafeInteger(before)||before<0||!Number.isSafeInteger(next))return {ok:false,reason:'full'};
++  transactions.add(hero);
++  try{
++   hero.gold=next;delete state.drops[id];
++   let committed=false;try{committed=save()!==false;}catch{}
++   if(!committed){hero.gold=before;state.drops[id]=drop;return {ok:false,reason:'save'};}
++   return {ok:true,item:{...drop.item},remaining:0};
++  }finally{transactions.delete(hero);}
++ }
+  const consumable=groundConsumableDefinition(drop.item);
+  if(consumable){
+   // A full bag also blocks resource-pouch pickup; the reward stays on ground.
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index 51caa0c..5ab49bc 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -1,3 +1,5 @@
++import {rollPhysicalMonsterGold,usesPhysicalMonsterGold} from '../loot/groundGold.js';
++import {consumableEventRoll} from '../loot/groundConsumables.js';
+ import {applyDeathXp} from '../systems/deathPenalty.js';
+ import {dungeonEntryProtected} from '../dungeons/partyDungeon.js';
+ import {monsterAttackSight} from '../combat/monsterAttackSight.js';
+@@ -464,8 +466,8 @@ export class MonsterSystem{
+    m.alive=false;m.visitKilled=!!minion;if(this.selected===m)this.selected=null;this.scene.onTargetLost?.(m);m.dyingUntil=now+monsterDeathDuration(m);
+    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
+    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
+-   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1);
+-   const drops=rollEncounterLoot(this.hero,m.kind,Math.random,this.content);drops.push(...rollTradableRecoveryPotions(m,deathAt,this.content),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
++   cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});const gold=m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1),physical=usesPhysicalMonsterGold(m.kind,this.content);if(!physical)this.hero.gold=(this.hero.gold||0)+gold;
++   const drops=rollEncounterLoot(this.hero,m.kind,Math.random,this.content);drops.push(...rollTradableRecoveryPotions(m,deathAt,this.content),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;const coins=physical?rollPhysicalMonsterGold(m,deathAt,this.content,gold,consumableEventRoll):null;if(coins)rewards.push(coins);this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
+   }
+   return true;
+  }
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 70fced0..76af9c6 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {groundGoldAmount} from './loot/groundGold.js';
+ import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+ import {createChannelPicker} from './ui/ChannelPicker.js';
+ import {unpackFieldTuples} from './fieldTupleWire.js';
+@@ -89,7 +90,9 @@ function replayAward(key,value,result){
+   if(result.quests)hero.quests=structuredClone(result.quests);
+   if(result.pvpInventory){
+    for(const [key,value] of Object.entries(result.pvpInventory))hero[key]=structuredClone(value);
+-  }else for(const pickup of pickups){
++  }
++  for(const pickup of pickups){
++   if(result.pvpInventory&&!groundGoldAmount(pickup.item))continue;
+    const granted={...pickup.drop,item:{...pickup.drop.item,quantity:pickup.item.quantity}};
+    if(!applyFieldPickup(hero,granted,pickup.pose,pickup.at).ok)fieldConflict=true;
+   }
+diff --git a/game/js/systems/fieldLoot.js b/game/js/systems/fieldLoot.js
+index 3433455..b3aed7d 100644
+--- a/game/js/systems/fieldLoot.js
++++ b/game/js/systems/fieldLoot.js
+@@ -7,6 +7,6 @@ export function applyFieldPickup(hero,drop,pose,at,{allowPartial=false}={}){
+  if(!pose||pose.area!==drop.region)return {ok:false,reason:'distance'};
+  const state={...hero,region:pose.area,x:pose.x,y:pose.y,worldState:{groundLoot:{drops:{[drop.id]:drop},pending:{},events:{},nextId:1}}};
+  const result=pickupGroundDrop(state,drop.id,{now:at,allowPartial});
+- if(result.ok){hero.inventory=state.inventory;hero.potions=state.potions;}
++ if(result.ok){hero.inventory=state.inventory;hero.potions=state.potions;hero.gold=state.gold;}
+  return result;
+ }
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index f77e109..cc0eb8c 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -3,6 +3,8 @@ import {provisionChannelEpochLedgers} from './channelBridge/bridge/channel-epoch
+ import {hotp} from './adminMfa.mjs';
+ import {monsterDescriptors} from "../game/js/monsters/MonsterStream.js";
+ import {applyFieldProgress} from "../game/js/systems/fieldProgress.js";
++import {groundGoldAmount} from '../game/js/loot/groundGold.js';
++import {consumableEventRoll} from '../game/js/loot/groundConsumables.js';
+ import {SIEGE_MAPS} from '../game/js/world/castleSiegeMaps.js';
+ import {CASTLE_SITES} from '../game/js/world/castleSites.js';
+ import {buildPartyCaravanCourse} from '../game/js/world/partyCaravanCourse.js';
+@@ -516,7 +518,7 @@ test('native private room kill saves progress and grants one atomic reward batch
+  }
+  assert.ok(saves[0].dungeonSession.killedMinions.includes(niche));
+  assert.ok(saves[1].dungeonSession.killedMinions.includes(niche));
+- assert.ok(saves[0].gold>100);
++ assert.equal(saves[0].gold,100,'monster gold remains on the ground until collected');
+  assert.equal(saves[1].gold,100);
+  assert.equal((await c.api('account')).slots[0].dungeonSession.killedMinions.includes(niche),false);
+ });
+@@ -1308,7 +1310,7 @@ test('native shared Catacomb floor shares monsters only inside the same channel
+  const credited=await a.api('slots/1',save,undefined,'PUT');
+  assert.ok(credited.ok,JSON.stringify(credited));
+  const kind=monsterKind(target,def.region),rows=credited.receipts.filter(v=>v.monster===target.id);
+- assert.equal(rows.length,1);assert.equal(rows[0].gold,kind.gold);assert.equal(rows[0].xp,monsterKillXp(kind.xp,kind.level,56,0));
++ assert.equal(rows.length,1);assert.equal(rows[0].gold,0);assert.equal(rows[0].xp,monsterKillXp(kind.xp,kind.level,56,0));
+  const stair=floor.floorLinks.find(v=>v.direction==='up');
+  const reached=await walkCatacomb(a,floor,scene.position,stair,50);assert.ok(reached.self);
+  const old=a.visit,up={type:'catacomb_floor',direction:'up'};
+@@ -1844,7 +1846,7 @@ for(const phase of ['field-before-record','field-recorded'])test('ordinary wolf
+  }else{
+   assert.equal(receipts.length,1);
+   const [reward]=receipts;
+-  assert.equal(reward.channelId,'CH-1');assert.ok(reward.xp>0);assert.ok(reward.gold>0);assert.ok(reward.drops.length>0,JSON.stringify(reward));
++  assert.equal(reward.channelId,'CH-1');assert.ok(reward.xp>0);assert.equal(reward.gold,0);assert.ok(reward.drops.length>0,JSON.stringify(reward));
+   const pose={area:'forest',channelId:'CH-1',x:reward.x,y:reward.y};
+   const loot=acc.fieldDrops(handle,1,pose);
+   assert.ok(loot.some(row=>row.id.startsWith('field-'+reward.id)));
+@@ -1900,20 +1902,35 @@ test('ordinary open-world party award survives worker loss as one scoped batch',
+  const spawn=monsterDescriptors(getRegionContent('forest')).find(m=>m.id===target);
+  const species=monsterKind(spawn,'forest'),expected=monsterKillXp(species.xp,one.pkMonsterLevel,4,2);
+  assert.equal(one.xp,expected);assert.equal(two.xp,expected);
+- assert.ok(one.gold>0);assert.equal(two.gold,0);
++ assert.equal(one.gold,0);assert.equal(two.gold,0);
+  const pose={area:'forest',channelId:'CH-1',x:one.x,y:one.y};
+  const [killer,member,remote,nonMember]=handles;
+  const loot=acc.bossLootView(killer,1,pose);
+  assert.ok(loot.length>0,JSON.stringify(one));assert.ok(loot.every(x=>x.canPickup));
+  assert.deepEqual(acc.bossLootView(member,1,pose),loot);
++ const expectedCoins=consumableEventRoll('forest:'+target,one.at,'ground-gold-v1')<.85?species.gold:0;
++ const piles=loot.filter(d=>groundGoldAmount(d.item));
++ assert.equal(piles.length,Number(expectedCoins>0));
++ if(expectedCoins){
++  const copy=acc.presenceSlot(member,1),p=piles[0];
++  const body={revision:copy.revision,transaction:'group-coin-claim',character:structuredClone(copy.character),lootId:p.id};
++  const result=acc.putFieldSlot(member,1,body,applyFieldProgress,pose,one.at+1);
++  assert.ok(result.pickup.ok,JSON.stringify(result.pickup));
++  assert.equal(groundGoldAmount(result.pickup.item),expectedCoins);
++  assert.equal(acc.presenceSlot(member,1).character.gold,copy.character.gold+expectedCoins);
++  assert.deepEqual(acc.putFieldSlot(member,1,body,applyFieldProgress,pose,one.at+1),result);
++  assert.ok(!acc.bossLootView(killer,1,pose).some(d=>d.id===p.id));
++ }
++
+  assert.equal(acc.bossLootView(remote,1,{...pose,channelId:'CH-2'}).length,0);
+  assert.ok(acc.bossLootView(nonMember,1,pose).every(x=>!x.canPickup));
+  for(const [i,h] of handles.slice(0,2).entries()){
+   const copy=acc.presenceSlot(h,1),write={revision:copy.revision,transaction:'group-award-'+i,character:structuredClone(copy.character)};
+   const result=acc.putFieldSlot(h,1,write,applyFieldProgress);
+-  assert.equal(result.receipts.filter(r=>r.id===one.id).length,1);
++  const alreadyClaimed=i===1&&expectedCoins>0;
++  assert.equal(result.receipts.filter(r=>r.id===one.id).length,alreadyClaimed?0:1);
+   assert.deepEqual(acc.putFieldSlot(h,1,write,applyFieldProgress),result);
+-  assert.equal(acc.presenceSlot(h,1).character.xp,copy.character.xp+expected);
++  assert.equal(acc.presenceSlot(h,1).character.xp,copy.character.xp+(alreadyClaimed?0:expected));
+  }
+ });
+ 
+diff --git a/server/fieldRewards.mjs b/server/fieldRewards.mjs
+index 18383fb..0be4260 100644
+--- a/server/fieldRewards.mjs
++++ b/server/fieldRewards.mjs
+@@ -1,3 +1,5 @@
++import {rollPhysicalMonsterGold,usesPhysicalMonsterGold} from '../game/js/loot/groundGold.js';
++import {consumableEventRoll} from '../game/js/loot/groundConsumables.js';
+ import {tripleGalaLoot} from '../game/js/dungeons/galaSanctum.js';
+ import {viperLoot} from '../game/js/dungeons/viperKeep.js';
+ import {rollGalaJewelryDrop} from '../game/js/loot/galaJewelryDrops.js';
+@@ -16,9 +18,12 @@ export function makeFieldReward({id,at,kill,area,hero,rng=Math.random}){
+   ...rollRefinementScrollDrop(mob,at),...rollGalaKeyPartDrop(mob,at,area),
+   ...rollCraftingMaterialDrop(mob,at,area.arena?null:(area.region||area.id))];
+  const loot=area.viperKeep?viperLoot(drops,kind.boss):area.galaSanctum?[...tripleGalaLoot(drops),...(kind.boss?rollGalaJewelryDrop(mob,at,area.galaTier,rng):[])]:drops;
++ const gold=kind.gold*(area.galaSanctum||area.viperKeep?3:1),physical=usesPhysicalMonsterGold(kind,area);
++ const coins=physical?rollPhysicalMonsterGold(mob,at,area,gold,consumableEventRoll):null;
++ if(coins)loot.push(coins);
+  return {id,at,x:kill.x??mob.x,y:kill.y??mob.y,region:area.id,monster:mob.id,type:mob.type,campId:mob.campId,
+   pkMonsterLevel:kind.level,boss:!!kind.boss,bossType:kind.bossType||null,speciesId:kind.speciesId,source:kind.names||kind.name||null,
+-  xp:kind.xp*(area.galaSanctum?3:1),gold:kind.gold*(area.galaSanctum||area.viperKeep?3:1),
++  xp:kind.xp*(area.galaSanctum?3:1),gold:physical?0:gold,
+   ...(area.instanceVisit?{instanceVisit:area.instanceVisit,encounter:area.arena?'arena':area.farmCatacomb?(area.floor===5&&kind.boss?'catacomb':null):'dungeon',respawnMs:kind.respawnMs}:area.farmCatacomb&&area.floor===5&&kind.boss?{encounter:'catacomb'}:{}),
+   drops:finalizeEncounterLoot(hero,area,mob,at,loot,rng)};
+ }
+diff --git a/server/ground-gold.test.mjs b/server/ground-gold.test.mjs
+new file mode 100644
+index 0000000..5e50063
+--- /dev/null
++++ b/server/ground-gold.test.mjs
+@@ -0,0 +1,65 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {GROUND_GOLD_ID,rollPhysicalMonsterGold} from '../game/js/loot/groundGold.js';
++import {consumableEventRoll} from '../game/js/loot/groundConsumables.js';
++import {createGroundDrops,lootCategory,pickupGroundDrop,GROUND_LOOT_LIFETIME_MS} from '../game/js/loot/groundLoot.js';
++import {itemDefinition} from '../game/js/equipment/items.js';
++import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {createAccounts} from './accounts.mjs';
++import {createSharedFieldLoot} from './sharedFieldLoot.mjs';
++import {makeFieldReward} from './fieldRewards.mjs';
++
++const kind={level:10,gold:142,xp:20},area={id:'forest',channelId:'CH-1'},at=1900000000000;
++const mob={id:'sample1',key:'forest:sample1',x:200,y:200,kind};
++const expectItem={id:GROUND_GOLD_ID,rarity:'common',quantity:142};
++const hero=()=>({...createCharacter({name:'CoinTester',region:'forest',x:200,y:200,level:12,gold:52}),inventory:[]});
++test('85 percent is independent of equipment, with neither duplicate direct gold nor a merchant item',()=>{
++ assert.deepEqual(rollPhysicalMonsterGold(mob,at,area,142,()=>.8499),expectItem);
++ assert.equal(rollPhysicalMonsterGold(mob,at,area,142,()=>.85),null);
++ assert.equal(itemDefinition(expectItem),null);assert.equal(lootCategory(expectItem),'gold');
++ for(const [atOffset,has] of [[0,true],[1,false]]){
++  let time=at+atOffset;
++  while((consumableEventRoll(mob.key,time,'ground-gold-v1')<.85)!==has)time++;
++  const r=makeFieldReward({id:'currency '+atOffset,at:time,kill:{kind,post:mob},area,hero:hero(),rng:()=>.99});
++  assert.equal(r.gold,0);assert.equal(r.drops.filter(x=>x.id===GROUND_GOLD_ID).length,Number(has));
++ }
++ const boss={...kind,boss:true,bossType:'world'};
++ assert.equal(makeFieldReward({id:'boss',at,kill:{kind:boss,post:mob},area,hero:hero(),rng:()=>.99}).gold,142);
++});
++test('coin pickup bypasses full inventory, rolls back a failed save and expires',()=>{
++ const h=hero(),bag=Array.from({length:400},(_,i)=>({id:'wolfFang',quantity:1,fixture:i}));h.inventory=bag;
++ const [id]=createGroundDrops(h,mob,[expectItem],at,{now:at}).ids;
++ assert.ok(id);
++ assert.equal(pickupGroundDrop(h,id,{now:at,save:()=>false}).reason,'save');assert.equal(h.gold,52);
++ assert.equal(pickupGroundDrop(h,id,{now:at}).ok,true);assert.equal(h.gold,194);
++ assert.equal(h.inventory,bag);assert.equal(pickupGroundDrop(h,id,{now:at}).reason,'missing');
++ const [exp]=createGroundDrops(h,mob,[expectItem],at+1,{now:at+1}).ids;
++ assert.equal(pickupGroundDrop(h,exp,{now:at+1+GROUND_LOOT_LIFETIME_MS}).reason,'expired');
++ assert.equal(h.gold,194);
++});
++test('authoritative save rejects the other channels and credits a shared pile once on retry',async t=>{
++ const dir=await mkdtemp(join(tmpdir(),'auralis-coin-claim-'));
++ t.after(async()=>rm(dir,{recursive:true,force:true}));
++ const store=createAccounts({dataDir:dir,clock:()=>at});
++ const login=await store.register({username:'CoinTester',password:'isolated test account only'});
++ const account=store.authenticate(login.token);
++ store.putSlot(account,1,hero());
++ const loot=createSharedFieldLoot({clock:()=>at});
++ const [drop]=loot.publish({id:'coins-only',at,region:'forest',x:200,y:200,drops:[expectItem]},account,1,{area});
++ assert.ok(drop);
++ const pose={area:'forest',channelId:'CH-1',x:200,y:200};
++ for(const channelId of ['CH-2','CH-3'])assert.equal(loot.claim(drop.id,account,1,{...pose,channelId},at).reason,'missing');
++ const body={character:hero(),transaction:'collect-currency',revision:0,lootIds:[drop.id,drop.id]};
++ const attempt=()=>store.putFieldSlot(account,1,body,applyFieldProgress,pose,at,null,null,loot);
++ const r=attempt();assert.equal(r.pickups.length,1);assert.equal(r.pickups[0].ok,true);
++ assert.equal(store.slots(account)[0].gold,194);
++ assert.deepEqual(attempt(),r);assert.equal(store.slots(account)[0].gold,194);
++ assert.equal(loot.claim(drop.id,account,1,pose,at).reason,'missing');
++ assert.equal(store.slots(account)[0].inventory.length,0);
++ const fresh=createAccounts({dataDir:dir,clock:()=>at}),relogin=await fresh.login({username:'CoinTester',password:'isolated test account only'});
++ assert.equal(fresh.slots(fresh.authenticate(relogin.token))[0].gold,194);
++});
