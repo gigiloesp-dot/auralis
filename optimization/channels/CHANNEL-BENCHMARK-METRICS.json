@@ -259,5 +259,135 @@
       ],
       "rssMiB": 238.9
     }
+  },
+  "2-channel-matrix.ndjson": {
+    "idle": {
+      "samples": 2,
+      "rssMinMedianMaxMiB": [
+        254.2,
+        289.1,
+        323.9
+      ],
+      "gatewayRSSMiB": [
+        97.2,
+        122.7,
+        148.3
+      ],
+      "workerRSSMiB": [
+        157.1,
+        166.3,
+        175.6
+      ],
+      "meanCPUOneLogicalCorePercent": 6.1
+    },
+    "load": {
+      "samples": 8,
+      "rssMinMedianMaxMiB": [
+        415.2,
+        446.9,
+        513.7
+      ],
+      "gatewayRSSMiB": [
+        147.4,
+        176.9,
+        241.5
+      ],
+      "workerRSSMiB": [
+        267.6,
+        270.1,
+        272.2
+      ],
+      "meanCPUOneLogicalCorePercent": 91.9
+    },
+    "sameFirst90Seconds": {
+      "samples": 8,
+      "rssMinMedianMaxMiB": [
+        415.2,
+        446.9,
+        513.7
+      ],
+      "gatewayRSSMiB": [
+        147.4,
+        176.9,
+        241.5
+      ],
+      "workerRSSMiB": [
+        267.6,
+        270.1,
+        272.2
+      ],
+      "meanCPUOneLogicalCorePercent": 91.9
+    },
+    "result": {
+      "profile": "2 channels",
+      "durationMs": 90000,
+      "clients": 100,
+      "updates": 18000,
+      "skips": 0,
+      "p50": 5.442902000002505,
+      "p95": 15.820262000001094,
+      "p99": 31.254437000003236,
+      "worst": 205.84049100000266,
+      "over250": 0,
+      "meanDecodedBytes": 14989,
+      "attempts": 3074,
+      "accepted": 2797,
+      "skills": {
+        "cannoneer": 88,
+        "assassin": 102,
+        "mage": 104,
+        "archer": 88,
+        "paladin": 93,
+        "warrior": 102
+      },
+      "skillEnd": {
+        "archer": 19,
+        "paladin": 28,
+        "warrior": 29,
+        "cannoneer": 21,
+        "assassin": 27,
+        "mage": 24
+      },
+      "stored": 198,
+      "potions": 0,
+      "respawns": 0,
+      "faults": {},
+      "workerMetrics": [
+        {
+          "active": 50,
+          "rssMiB": 133,
+          "corePercent": 25,
+          "ticks": 898,
+          "lateTicks": 0,
+          "maxTickGapMs": 176,
+          "loopP99Ms": 36
+        },
+        {
+          "active": 50,
+          "rssMiB": 139,
+          "corePercent": 32,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 162,
+          "loopP99Ms": 43
+        },
+        null,
+        null,
+        null
+      ],
+      "coordinatorRSSMiB": 252,
+      "coordinatorCorePercent": 37
+    },
+    "postDisconnect": {
+      "online": 0,
+      "workerActors": [
+        50,
+        50,
+        null,
+        null,
+        null
+      ],
+      "rssMiB": 321.5
+    }
   }
 }
