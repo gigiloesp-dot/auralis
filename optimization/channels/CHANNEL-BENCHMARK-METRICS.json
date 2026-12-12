@@ -549,23 +549,23 @@
       "meanCPUOneLogicalCorePercent": 6.2
     },
     "load": {
-      "samples": 28,
+      "samples": 60,
       "rssMinMedianMaxMiB": [
         537.7,
-        727.9,
-        754
+        744.5,
+        767.2
       ],
       "gatewayRSSMiB": [
         145.2,
-        264.8,
-        284.6
+        276.1,
+        298.9
       ],
       "workerRSSMiB": [
         392.5,
-        462.6,
-        469.5
+        468.4,
+        469.8
       ],
-      "meanCPUOneLogicalCorePercent": 128.3
+      "meanCPUOneLogicalCorePercent": 133.4
     },
     "sameFirst90Seconds": {
       "samples": 9,
@@ -586,6 +586,24 @@
       ],
       "meanCPUOneLogicalCorePercent": 116
     },
-    "status": "partial, not proof of completed 30-minute test"
+    "matureGrowth": {
+      "firstQuarterMedianMiB": 741.2,
+      "lastQuarterMedianMiB": 755.3,
+      "deltaMiB": 14.2,
+      "lastSamplesMiB": [
+        753.6,
+        752.2,
+        755.7,
+        754.5,
+        750.8,
+        756.3,
+        761.8,
+        754.9,
+        757.3,
+        756.8
+      ]
+    },
+    "status": "partial, not proof of completed 30-minute test",
+    "elapsedMinutes": 10
   }
 }
