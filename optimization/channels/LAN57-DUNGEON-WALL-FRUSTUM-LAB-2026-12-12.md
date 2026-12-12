@@ -28,3 +28,21 @@ Eight offline bound checks passed. The full actual Phaser ground-independent geo
 ## Future experiment
 
 Runtime pixel appearance must remain identical through moving camera, resize, shake, scene reload and all dungeon relief types. Effectively skipping completely exterior layers can save CPU ear clipping/submission and GPU vertex work; it will not necessarily fix the software EGL scheduler tail. Avoid arbitrary radius/draw-distance changes. Pre-tessellation is a higher-risk follow-up: reuse exact Phaser Earcut triangle order, tint/alpha, stroke joins, transforms and winding on WebGL only, leave original Canvas path rendering, and require independent pixel evidence. Pre-rendering wall chunks to raster would add texture memory/uploads and can change scaling/AA, so is not an equivalent fallback.
+
+
+## Actual LAN57: same-camera ABBA
+
+One short same-session experiment on the isolated real LAN57 server and game client with the prior terrain and 190e3f dungeon texture fixes. A fresh synthetic user entered through normal login, channel and dungeon interface. After settling, no movement and no combat input. ABBA means off, on, on, off, four 14-second windows and 700 ms settling before each. Every window held the exact same camera scroll (390,50), 9 chunks, and 9 original visible sprites without placeholders. Candidate skipped exactly one fully exterior wall layer, from 7 to 6. WebGL draw calls stayed 3; submitted triangles **6,947 → 5,717** and submitted vertices **20,841 → 17,151** (−17.7% in each pair). These are submitted vertices, not unique vertices. Nothing partially visible was clipped by the candidate.
+
+| Window | rAF intervals | Mean FPS | 1% low FPS | 0.1% low FPS | rAF p99 ms | Phaser POST_RENDER p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 off | 649 | 46.36 | 14.99 | 10.00 | 50.1 | 53.0 |
+| B1 on | 681 | 48.70 | 19.07 | 15.02 | 50.0 | 49.6 |
+| B2 on | 671 | 47.99 | 19.97 | 19.96 | 50.0 | 47.7 |
+| A2 off | 662 | 47.29 | 15.55 | 8.57 | 50.0 | 51.0 |
+| A pooled | 1,311 | 46.82 | 15.27 | 9.23 | 50.0 | 51.3 |
+| B pooled | 1,352 | 48.35 | 19.51 | 17.14 | 50.0 | 48.9 |
+
+Per-window 0.1% low uses one slowest interval; pooled 0.1% uses two per variant. Mean and 1% low improved in both within-session comparisons, but rAF p99 remained about 50 ms. The result establishes less redundant geometry at this location, not stable 60 FPS or causality for individual schedule stalls. Keep lab-only until camera-in-motion/transition artifacts, other dungeon compositions, context restoration, and actual Android timing are checked. No production service or data touched.
+
+To re-run, apply `LAN57-dungeon-static-texture-registration.patch` and the [frustum lab patch](LAN57-dungeon-wall-frustum-lab.patch) to the same sanitized candidate, use [ABBA test tail](dungeon-wall-abba.test.tail) after the shared dungeon test fixture prefix (before `test('trace readiness`). Required env: `PLAYWRIGHT_MODULE`, `CHROMIUM_BIN`, `AURALIS_FRAME_JSON`. Only the compact methods/results are in Git; no raw browser artifacts.
