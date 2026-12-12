@@ -3,7 +3,7 @@
 Status: tested candidate; not deployed. Work used a clean LAN57 Windows Smoke replay (archive SHA-256 `682319d8a4db323b2c862ad7ae47fc90a35869a8312b465e8549cdd246652d9d`), three real Node child processes, loopback and synthetic accounts only. Installed-source inventory confirmed coordinator and world-child content matched after normalizing line endings; account turn gate matched byte-for-byte.
 
 ## A/B
-In a disposable copy, hold only the first CH-1 `drain` response for 1,400 ms by awaiting in the worker's IPC handler before running the normal handler. Log monotonic receipt ordering using real drain message timestamps; count new drain requests inside the observed hold window; other RPC types were not delayed. Poll cadence was 200 ms.
+In a disposable copy, hold only the first CH-1 `drain` response for 1,400 ms by awaiting in the worker's IPC handler before running the normal handler. Log IPC drain arrival time with Date.now() alongside the beginning and end of the hold; count new drain requests inside the observed hold window; other RPC types were not delayed. Poll cadence was 200 ms.
 
 | Candidate | Observed hold | Subsequent CH-1 drains during hold | CH-2 | CH-3 | Workers reporting healthy after hold |
 | --- | ---: | ---: | ---: | ---: | ---: |
