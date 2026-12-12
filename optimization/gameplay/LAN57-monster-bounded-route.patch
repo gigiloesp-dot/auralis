@@ -1,0 +1,298 @@
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index 5ab49bc..3ddf920 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -409,6 +409,8 @@ export class MonsterSystem{
+     let target={x:tx,y:ty};
+     if(engaged||m.returning)target=steeringWaypoint(m,target,now,(a,b)=>this.sight({...a,kind:m.kind},b,profile.collisionRadius),(x,y)=>this.canOccupy(m,x,y));
+     m.facing=Math.atan2(target.y-m.y,target.x-m.x);this.move(m,target.x,target.y,speed*dt);
++    if((engaged||m.returning)&&Math.hypot(target.x-previous.x,target.y-previous.y)>=2&&speed*dt>=.5)
++     m.routeObstacle=distance(m,previous)<.08;
+    }
+    if(dt>0)for(const other of this.monsters){
+     if(other===m||!other.alive||other.active===false)continue;
+diff --git a/game/js/monsters/monsterBehavior.js b/game/js/monsters/monsterBehavior.js
+index 7d9d49b..356149f 100644
+--- a/game/js/monsters/monsterBehavior.js
++++ b/game/js/monsters/monsterBehavior.js
+@@ -1,3 +1,4 @@
++import {searchMonsterRoute} from './monsterRouteSearch.js';
+ import {patrolCampRadius,patrolRangeFactor} from './patrolTerritory.js';
+ // Small deterministic decisions for streamed monsters. Patrols never run a
+ // route search; pursuit searches only when a direct route is obstructed.
+@@ -75,35 +76,46 @@ export function monsterIntent(monster,hero,now,{visible=false,safe=false,detecti
+  return {x:target.x,y:target.y,speed:Math.min(45,monster.kind.speed*.42),engaged:false,patrol:!!monster.patrolTarget};
+ }
+ 
+-// Bounded breadth-first detour, reused for up to 900ms and never used for idle
+-// patrol. The allowed callback checks the actual ground/flight and wall rules.
++// Chasing and returning share bounded steering. Idle patrols still use
++// their authored targets and do not allocate a path.
+ export function steeringWaypoint(monster,target,now,clear,allowed){
+- if(clear(monster,target))return target;
+- if(monster.route?.length&&now<(monster.routeUntil||0)){
+-  while(monster.route.length&&distance(monster,monster.route[0])<12)monster.route.shift();
+-  if(monster.route.length&&clear(monster,monster.route[0]))return monster.route[0];
++ const guarded=monster.route?.length||monster.routeFailure||monster.routeObstacle;
++ if(!guarded&&clear(monster,target))return target;
++ const stepClear=(from,to)=>{
++  const length=distance(from,to);
++  // A continuous-looking long segment can hide a clipped corner between
++  // samples. Validate the first movement band at short distances as well.
++  for(let n=2;n<Math.min(14,length);n+=2){
++   if(!allowed(from.x+(to.x-from.x)*n/length,from.y+(to.y-from.y)*n/length))return false;
++  }
++  return clear(from,to);
++ };
++ if(guarded&&stepClear(monster,target)){
++  if(monster.route?.length)monster.route=[];
++  if(monster.routeFailure)monster.routeFailure=null;
++  if(monster.routeObstacle)monster.routeObstacle=false;
++  return target;
+  }
+- if(now<(monster.nextRouteAt||0))return monster;
+- monster.nextRouteAt=now+700;monster.routeUntil=now+1600;monster.pathSearches=(monster.pathSearches||0)+1;
+- const step=28,start={x:monster.x,y:monster.y},home={x:monster.homeX,y:monster.homeY},limit=leashRadius(monster);
+- const key=p=>Math.round((p.x-start.x)/step)+','+Math.round((p.y-start.y)/step),queue=[start],parents=new Map([[key(start),null]]);
+- let best=start,bestDistance=distance(start,target),goal=null;
+- let visited=0;
+- for(let i=0;i<queue.length&&queue.length<240;i++){
+-  visited++;
+-  const current=queue[i],toTarget=distance(current,target);
+-  if(toTarget<bestDistance){best=current;bestDistance=toTarget;}
+-  if(toTarget<step*1.5&&clear(current,target)){goal=current;break;}
+-  for(const [dx,dy]of [[step,0],[-step,0],[0,step],[0,-step],[step,step],[step,-step],[-step,step],[-step,-step]]){
+-   const next={x:current.x+dx,y:current.y+dy},id=key(next);
+-   if(parents.has(id)||distance(next,home)>limit-5||!allowed(next.x,next.y)||!clear(current,next))continue;
+-   parents.set(id,current);queue.push(next);
++ const route=monster.route,goal=monster.routeGoal;
++ if(route?.length&&goal&&distance(goal,target)<56&&now<(monster.routeUntil||0)){
++  // Do not skip a corner until the following segment really is reachable.
++  while(route.length&&distance(monster,route[0])<12){
++   if(route.length>1&&!stepClear(monster,route[1])&&distance(monster,route[0])>=2)break;
++   route.shift();
+   }
++  if(route.length&&stepClear(monster,route[0]))return route[0];
+  }
+- monster.pathNodesVisited=(monster.pathNodesVisited||0)+visited;
+- if(!goal&&bestDistance<distance(start,target)-10)goal=best;
+- if(!goal){monster.route=[];return monster;}
+- const route=[];for(let point=goal;point;point=parents.get(key(point)))route.unshift(point);
+- route.shift();monster.route=route;
+- return route[0]||monster;
++ if(now<(monster.nextRouteAt||0))return monster;
++ const failure=monster.routeFailure,unchanged=failure&&distance(monster,failure.from)<14&&distance(target,failure.target)<28;
++ if(unchanged&&now<failure.retryAt)return monster;
++ monster.nextRouteAt=now+700;monster.routeUntil=now+3800;monster.pathSearches=(monster.pathSearches||0)+1;
++ const start={x:monster.x,y:monster.y},home={x:monster.homeX,y:monster.homeY};
++ const result=searchMonsterRoute(start,target,home,leashRadius(monster),stepClear,allowed);
++ monster.pathNodesVisited=(monster.pathNodesVisited||0)+result.visited;
++ monster.route=result.points;monster.routeGoal={x:target.x,y:target.y};
++ if(!result.points.length){
++  const misses=unchanged?Math.min(4,failure.misses+1):1;
++  monster.routeFailure={from:start,target:monster.routeGoal,misses,retryAt:now+Math.min(2800,350*2**misses)};
++ }else monster.routeFailure=null;
++ return result.points[0]||monster;
+ }
+diff --git a/game/js/monsters/monsterRouteSearch.js b/game/js/monsters/monsterRouteSearch.js
+new file mode 100644
+index 0000000..c77f906
+--- /dev/null
++++ b/game/js/monsters/monsterRouteSearch.js
+@@ -0,0 +1,57 @@
++const STEP=28;
++const LIMIT=240;
++const directions=[[1,0,10],[-1,0,10],[0,1,10],[0,-1,10],[1,1,14],[1,-1,14],[-1,1,14],[-1,-1,14]];
++const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
++const earlier=(a,b)=>a.f<b.f||a.f===b.f&&(a.h<b.h||a.h===b.h&&a.serial<b.serial);
++function push(heap,node){
++ let i=heap.length;heap.push(node);
++ while(i>0){const p=(i-1)>>1;if(!earlier(node,heap[p]))break;heap[i]=heap[p];i=p;}
++ heap[i]=node;
++}
++function pop(heap){
++ const top=heap[0],last=heap.pop();
++ if(!heap.length)return top;
++ let i=0;
++ for(let j=1;j<heap.length;j=i*2+1){
++  if(j+1<heap.length&&earlier(heap[j+1],heap[j]))j++;
++  if(!earlier(heap[j],last))break;
++  heap[i]=heap[j];i=j;
++ }
++ heap[i]=last;return top;
++}
++// Deterministic bounded A* over the same terrain checks and leash as the
++// original steering. The path is never used as permission to cross a wall.
++export function searchMonsterRoute(start,target,home,leash,clear,allowed){
++ const range=Math.max(0,leash-5)**2,heap=[],known=new Map(),enterable=new Map(),visited=new Set();
++ const goalX=(target.x-start.x)/STEP,goalY=(target.y-start.y)/STEP;
++ const rate=(ix,iy)=>{const a=Math.abs(ix-goalX),b=Math.abs(iy-goalY);return 10*Math.max(a,b)+4*Math.min(a,b);};
++ const cacheKey=(ix,iy)=>ix*32768+iy;
++ let serial=0;
++ const root={x:start.x,y:start.y,ix:0,iy:0,g:0,h:rate(0,0),parent:null,serial:serial++};
++ root.f=root.h;
++ push(heap,root);known.set(0,root);
++ const initialDistance=distance(start,target);
++ let goal=null,best=root,bestDistance=initialDistance;
++ while(heap.length&&visited.size<LIMIT){
++  const cur=pop(heap),key=cacheKey(cur.ix,cur.iy);
++  if(visited.has(key)||known.get(key)!==cur)continue;
++  visited.add(key);
++  const remaining=distance(cur,target);
++  if(remaining<bestDistance){best=cur;bestDistance=remaining;}
++  if(remaining<STEP*1.5&&cur!==root&&clear(cur,target)){goal=cur;break;}
++  for(const [dx,dy,w] of directions){
++   const ix=cur.ix+dx,iy=cur.iy+dy,id=cacheKey(ix,iy),g=cur.g+w;
++   if(visited.has(id)||(known.get(id)?.g??Infinity)<=g)continue;
++   const x=start.x+ix*STEP,y=start.y+iy*STEP;
++   let permit=enterable.get(id);
++   if(permit===undefined){permit=(x-home.x)**2+(y-home.y)**2<=range&&allowed(x,y);enterable.set(id,permit);}
++   if(!permit||!clear(cur,{x,y}))continue;
++   const h=rate(ix,iy),point={x,y,ix,iy,g,h,f:g+h,serial:serial++,parent:cur};
++   known.set(id,point);push(heap,point);
++  }
++ }
++ if(!goal&&bestDistance<initialDistance-10)goal=best;
++ const points=[];
++ for(let node=goal;node?.parent;node=node.parent)points.push({x:node.x,y:node.y});
++ return {points:points.reverse(),visited:visited.size};
++}
+diff --git a/server/fieldMonsterMotion.mjs b/server/fieldMonsterMotion.mjs
+index 8ab351b..f437c08 100644
+--- a/server/fieldMonsterMotion.mjs
++++ b/server/fieldMonsterMotion.mjs
+@@ -37,7 +37,7 @@ export function tickFieldMonster(m,c,players,now,dt,onPattern=()=>{},enableAbili
+  if(!worldWalkable(c,m.x,m.y,radius)){
+   const repaired=recoverFieldMonsterFootprint(c,m,radius);
+   if(!repaired||distance(repaired,{x:m.homeX,y:m.homeY})>leash)return;
+-  Object.assign(m,repaired);m.route=null;m.patrolTarget=null;m.nextRouteAt=0;
++  Object.assign(m,repaired);m.route=null;m.routeFailure=null;m.routeObstacle=false;m.patrolTarget=null;m.nextRouteAt=0;
+  }
+  const eligible=players.filter(p=>p.hp>0&&distance(m,p)<(m.damageThreat?.has(p.id)||p.id===m.aggroPlayer?Math.max(850,2*leash+40):850));
+  const detected=eligible.filter(p=>!(safety?.get(p)??fieldPlayerSafe(c,p)));
+@@ -48,7 +48,7 @@ export function tickFieldMonster(m,c,players,now,dt,onPattern=()=>{},enableAbili
+     &&distance(p,{x:m.homeX,y:m.homeY})<=leash&&fieldMonsterAttackSight(c,m,p)) {priority=p;score=dealt;}
+  }
+  const remembered=priority||detected.find(p=>p.id===m.aggroPlayer);
+- if(priority&&m.aggroPlayer!==priority.id){m.aggroPlayer=priority.id;m.route=null;m.nextRouteAt=0;markMonsterThreat(m,priority,now,{directHit:true});}
++ if(priority&&m.aggroPlayer!==priority.id){m.aggroPlayer=priority.id;m.route=null;m.routeFailure=null;m.nextRouteAt=0;markMonsterThreat(m,priority,now,{directHit:true});}
+  const closest=detected.reduce((best,p)=>!best||distance(m,p)<distance(m,best)?p:best,null);
+  const target=remembered||closest||{x:m.homeX,y:m.homeY,hp:0};
+  const home={x:m.homeX,y:m.homeY};
+@@ -88,6 +88,7 @@ export function tickFieldMonster(m,c,players,now,dt,onPattern=()=>{},enableAbili
+  const speed=now<(m.rootUntil||0)?0:now<(m.slowUntil||0)?intent.speed*.45:intent.speed;
+  const ratio=Math.min(1,speed*dt/remaining);
+  const x=m.x+(to.x-m.x)*ratio,y=m.y+(to.y-m.y)*ratio;
+- if(fieldSegment(m,{x,y},allowed,4)){m.x=x;m.y=y;}
++ if(fieldSegment(m,{x,y},allowed,4)){m.x=x;m.y=y;if(m.routeObstacle)m.routeObstacle=false;}
++ else if(intent.engaged||intent.returning)m.routeObstacle=true;
+  else if(intent.patrol){m.patrolTarget=null;m.nextPatrolAt=now+180;}
+ }
+diff --git a/server/monster-route-stability.test.mjs b/server/monster-route-stability.test.mjs
+new file mode 100644
+index 0000000..09a71a7
+--- /dev/null
++++ b/server/monster-route-stability.test.mjs
+@@ -0,0 +1,89 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {leashRadius,steeringWaypoint} from '../game/js/monsters/monsterBehavior.js';
++import {searchMonsterRoute} from '../game/js/monsters/monsterRouteSearch.js';
++const start={x:200,y:460},goal={x:620,y:460};
++const segment=allowed=>(a,b)=>{
++ const steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/5));
++ for(let i=1;i<=steps;i++)if(!allowed(a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps))return false;
++ return true;
++};
++const terrain=size=>(x,y)=>x>=10&&x<=950&&y>=10&&y<=950&&!(x>226&&x<314&&Math.abs(y-460)<size);
++const actor=()=>({...start,homeX:start.x,homeY:start.y,kind:{boss:false},directHitPursuit:true});
++function walk(size,target=goal,duration=45_000){
++ const m=actor(),allowed=terrain(size),clear=segment(allowed);let hit=null;
++ for(let t=0;t<duration;t+=50){
++  const to=steeringWaypoint(m,target,t,clear,allowed),r=Math.hypot(to.x-m.x,to.y-m.y),f=Math.min(1,8/(r||1));
++  const next={x:m.x+(to.x-m.x)*f,y:m.y+(to.y-m.y)*f};
++  if(clear(m,next))Object.assign(m,next);
++  if(Math.hypot(target.x-m.x,target.y-m.y)<5){hit=t;break;}
++ }
++ return {m,hit};
++}
++test('ordinary monster detours around a long wall without crossing it or increasing its speed',()=>{
++ for(const size of [210,250,275,330,400]){
++  const {m,hit}=walk(size);
++  assert.ok(hit>3_000&&hit<10_000,JSON.stringify({size,hit,x:m.x,y:m.y,searches:m.pathSearches}));assert.ok(m.pathSearches<=5);
++  assert.ok(m.pathNodesVisited<=240*m.pathSearches);
++  assert.equal(leashRadius(m),2160);
++ }
++});
++test('unreachable target backs off and an opening clears stale failed-route state',()=>{
++ const {m,hit}=walk(700);
++ assert.equal(hit,null);assert.equal(m.x,start.x);assert.equal(m.y,start.y);
++ assert.ok(m.pathSearches<=20);assert.ok(m.pathNodesVisited<=240*m.pathSearches);
++ assert.equal(steeringWaypoint(m,goal,45001,()=>true,()=>true),goal);
++ assert.equal(m.routeFailure,null);
++});
++test('a changing target invalidates a second old approach, but direct paths stay cheap',()=>{
++ const m=actor(),clear=segment(terrain(300));
++ const p=steeringWaypoint(m,goal,0,clear,terrain(300));
++ assert.notDeepEqual(p,m);assert.deepEqual(m.routeGoal,goal);
++ const next={x:130,y:480},hit=steeringWaypoint(m,next,20,clear,terrain(300));
++ assert.equal(hit,next);assert.deepEqual(m.route,[]);
++ assert.equal(m.pathSearches,1);
++ for(let i=0;i<200;i++)assert.equal(steeringWaypoint(m,next,30+i*50,clear,terrain(300)),next);
++ assert.equal(m.pathSearches,1);
++});
++test('the route search contains every sampling point within the existing leash',()=>{
++ const allowed=terrain(650),clear=segment(allowed);
++ const short=searchMonsterRoute(start,goal,start,170,clear,allowed);
++ assert.ok(short.visited<=240);
++ assert.ok(short.points.every((p,i)=>Math.hypot(p.x-start.x,p.y-start.y)<=165&&clear(i?short.points[i-1]:start,p)));
++});
++test('server monsters go around a forest oak and around the actual dungeon bend while respecting entry protection',async()=>{
++ const {tickFieldMonster,markFieldThreat,fieldPlayerSafe}=await import('./fieldMonsterMotion.mjs');
++ const {fieldWalkable}=await import('./fieldNavigation.mjs');
++ const {getRegionContent}=await import('../game/js/world/regionContent.js');
++ const {createDungeonContent}=await import('../game/js/dungeons/dungeonData.js');
++ const {monsterKind}=await import('../game/js/monsters/monsters.js');
++ const {movementProfile}=await import('../game/js/monsters/movementProfiles.js');
++ const {huntingGroundAllowed}=await import('../game/js/world/huntingGround.js');
++ const forest=getRegionContent('forest'),dungeon=createDungeonContent('dungeon1');
++ for(const [area,from,to,type] of [
++  [forest,{x:9395,y:13731},{x:9492,y:13731},'forestWolf'],
++  [dungeon,{x:730,y:590},{x:1110,y:310},'skeleton'],
++  [dungeon,{x:800,y:570},{x:1120,y:300},'skeleton']
++ ]){
++  const kind=monsterKind({type,level:12},area.region??area.id),m={...from,homeX:from.x,homeY:from.y,alive:true,hp:kind.hp,kind,retaliationOnly:true};
++  const target={...to,id:'test-actor',hp:10000};
++  assert.ok(!fieldPlayerSafe(area,target));
++  const radius=Math.max(12,movementProfile(kind).collisionRadius);
++  markFieldThreat(m,target,1000,1);
++  let impact;
++  for(let t=1000;t<14000;t+=50){
++   if(t===5000||t===10000)markFieldThreat(m,target,t,1);
++   const from={x:m.x,y:m.y};
++   const hit=tickFieldMonster(m,area,[target],t,.05);
++   const dx=Math.hypot(m.x-from.x,m.y-from.y);
++   assert.ok(dx<=kind.speed*.05+1e-6);
++   assert.ok(fieldWalkable(area,m.x,m.y,radius));
++   assert.ok(huntingGroundAllowed(area,m,m.x,m.y,radius));
++   if(hit){impact=t;break;}
++  }
++  assert.ok(impact,JSON.stringify({area:area.id,from,to,x:m.x,y:m.y,searches:m.pathSearches}));
++  assert.ok(m.pathSearches>0);
++ }
++ const protectedTarget={...dungeon.entry,id:'protected',hp:10000};
++ assert.ok(fieldPlayerSafe(dungeon,protectedTarget));
++});
+diff --git a/server/sharedMonsters.mjs b/server/sharedMonsters.mjs
+index ac08b6b..c76d400 100644
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -65,7 +65,7 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+   return maps.get(key);
+  }
+  function refresh(m,t){
+-  if(!m.hp&&t>=m.respawnAt){m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
++  if(!m.hp&&t>=m.respawnAt){m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,routeGoal:null,routeFailure:null,routeObstacle:false,nextRouteAt:0,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+   return m;
+  }
+  const serialize=(m,t=now(),tuple=false)=>{
