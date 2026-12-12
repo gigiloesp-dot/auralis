@@ -1,0 +1,18 @@
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -221,6 +221,15 @@
+  travelWork=(async()=>{
+   if(!await flush())return {ok:false,reason:'storage'};
+   if(!ownsScene())return {ok:false,reason:'transition'};
++  // The pending presence may still own the server's per-character turn.
++  // Stop creating new polls via travelWork, but let the existing one finish.
++  const until=performance.now()+8000;
++  while(busy){
++   if(!ownsScene())return {ok:false,reason:'transition'};
++   if(performance.now()>=until)return {ok:false,reason:'busy'};
++   await new Promise(resolve=>setTimeout(resolve,25));
++  }
++  if(!ownsScene())return {ok:false,reason:'transition'};
+   const transaction=Date.now()+'-t'+(++nextWrite)+'-'+Math.random().toString(36).slice(2);
+   const payload={command,slot:v.slot,visit:v.id,revision:fieldVersions[v.slot-1],transaction};
+   pendingTravelSlot=String(v.slot);
