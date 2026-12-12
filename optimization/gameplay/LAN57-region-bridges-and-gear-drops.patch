@@ -1,0 +1,257 @@
+--- a/game/js/monsters/loot.js
++++ b/game/js/monsters/loot.js
+@@ -13,6 +13,15 @@
+ const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
+ const SLOTS=EQUIPMENT_SLOTS;
+ const FARM_SLOTS=SLOTS.filter(slot=>!isJewelry(slot));
++const outdoorMaps=new Set(['forest','north','ancient','desert']);
++export const ORDINARY_GEAR_ODDS=Object.freeze({common:.30,uncommon:.10,epic:.03});
++export function rollOrdinaryGearGroups(area,kind,rng=Math.random){
++ if(kind.boss||!area||area.arena||area.siege||area.partyHunt||area.partyCaravan||area.noEncounterRewards)return null;
++ const multiplier=area.farmCatacomb||kind.farmCatacomb?3:area.dungeon?2:outdoorMaps.has(area.id)?1:0;
++ if(!multiplier)return null;
++ // Independent color rolls. Catacomb probabilities total 129%, so more than one can succeed.
++ return Object.entries(ORDINARY_GEAR_ODDS).filter(([,odds])=>rng()<odds*multiplier).map(([color])=>color);
++}
+ const catalog=Object.entries(GENERATED_ITEMS);
+ const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
+ const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
+@@ -66,11 +75,11 @@
+  if(type==='wolf')for(const [id,rate]of Object.entries(MATERIAL_DROP_RATES))if(rng()<Math.min(1,rate*bonus))drops.push({id,rarity:rollRarity(rng),quantity:1});
+  return drops;
+ }
+-function equipment(level,rarity,classId,rng,slot){
++function equipment(level,rarity,classId,rng,slot,respectSlot=false){
+  const target=enemyLevel(level),minimum=Math.max(1,target-5),maximum=Math.min(GAME_CONFIG.maxLevel,target+5);
+  const optionsFor=slot=>catalog.filter(([,d])=>d.slot===slot&&d.level>=minimum&&d.level<=maximum&&(rarity!=='legendary'||(!isJewelry(d.slot)&&d.level>=LEGENDARY_ITEM_MIN_LEVEL))&&(!d.allowedClasses||d.allowedClasses.includes(classId)));
+  const selected=slot||SLOTS[index(rng,SLOTS.length)];
+- let options=optionsFor(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected))?'weapon':selected);
++ let options=optionsFor(!respectSlot&&(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected)))?'weapon':selected);
+  if(!options.length)options=optionsFor('weapon');
+  if(!options.length)return null;
+  return normalizeEquipmentItem({id:options[index(rng,options.length)][0],rarity,quantity:1},{rng});
+@@ -83,8 +92,17 @@
+  }
+  return null;
+ }
+-function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false}={},rng=Math.random,thematic=false){
+- const drops=materials(hero,type,rng),item=ordinaryEquipment(hero,level,rng,farmCatacomb);if(item)drops.push(item);
++function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false,area=null}={},rng=Math.random,thematic=false){
++ const drops=materials(hero,type,rng),groups=rollOrdinaryGearGroups(area,{boss:false,farmCatacomb},rng);
++ if(groups){
++  for(const rarity of groups){
++   const item=equipment(level,rarity,heroClass(hero),rng,rarity==='uncommon'?'weapon':FARM_SLOTS[index(rng,FARM_SLOTS.length)],true);
++   if(item)drops.push(item);
++  }
++ }else{
++  const item=ordinaryEquipment(hero,level,rng,farmCatacomb);
++  if(item)drops.push(item);
++ }
+  // New family materials roll AFTER the original equipment decision/selection,
+  // preserving the exact earlier equipment RNG result. Wolf and boss paths never
+  // enter this branch; their complete original roll sequence stays unchanged.
+@@ -120,9 +138,9 @@
+  }
+  return drops;
+ }
+-export function rollMonsterLoot(hero,kind,rng=Math.random){
++export function rollMonsterLoot(hero,kind,rng=Math.random,area=null){
+  const level=enemyLevel(kind.level),type=kind.bossType||'mini';
+- if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true},rng);
++ if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true,area},rng);
+  const table=BOSS_LOOT_TABLES[type]||BOSS_LOOT_TABLES.mini;
+  if(table.groups)return [...materials(hero,kind.loot,rng),...groupedBossEquipment(hero,level,table,rng)];
+  const drops=lootRoll(hero,{type:kind.loot,level},rng,false),rarity=rng()<table.epic?'epic':'rare',slot=table.slots[index(rng,table.slots.length)];
+--- a/game/js/monsters/encounterLoot.js
++++ b/game/js/monsters/encounterLoot.js
+@@ -3,8 +3,8 @@
+ import {rollPartyHuntPassDrop} from '../loot/partyHuntPassDrops.js';
+ // All existing equipment/material RNG tables are unchanged. The unique trophy
+ // is an additional material from this one actual world encounter only.
+-export function rollEncounterLoot(hero,kind,rng=Math.random){
+- const drops=rollMonsterLoot(hero,kind,rng);
++export function rollEncounterLoot(hero,kind,rng=Math.random,area=null){
++ const drops=rollMonsterLoot(hero,kind,rng,area);
+  return kind.bossType==='world'&&kind.encounter==='stoneGiant'?[...drops,{id:STONE_GIANT_CORE_ID,rarity:'legendary',quantity:1}]:drops;
+ }
+ 
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -466,7 +466,7 @@
+    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
+    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
+    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+monsterKillGold(m.kind,this.content);
+-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
++   const drops=rollEncounterLoot(this.hero,m.kind,Math.random,this.content);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
+   }
+   return true;
+  }
+--- a/server/fieldRewards.mjs
++++ b/server/fieldRewards.mjs
+@@ -12,7 +12,7 @@
+ export function makeFieldReward({id,at,kill,area,hero,rng=Math.random}){
+  const {kind,post}=kill;
+  const mob={...post,kind,key:area.id+':'+post.id};
+- const drops=[...rollEncounterLoot(hero,kind,rng),
++ const drops=[...rollEncounterLoot(hero,kind,rng,area),
+   ...(kind.farmCatacomb?rollFarmCatacombPotions(mob,at):rollAur203GroundConsumables(mob,at)),
+   ...rollRefinementScrollDrop(mob,at),...rollGalaKeyPartDrop(mob,at,area),
+   ...rollCraftingMaterialDrop(mob,at,area.arena?null:(area.region||area.id))];
+--- /dev/null
++++ b/server/ordinary-gear-odds.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollOrdinaryGearGroups,rollMonsterLoot} from '../game/js/monsters/loot.js';
++import {itemDefinition} from '../game/js/equipment/items.js';
++const ordinary={boss:false,level:25,loot:'none'};
++test('ordinary gear checks exact independent thresholds; chance alone is multiplied',()=>{
++ for(const [area,factor] of [[{id:'forest'},1],[{dungeon:true},2],[{farmCatacomb:true,dungeon:true},3]]){
++  for(const [delta,want] of [[-.0001,['common','uncommon','epic']],[.0001,[]]]){
++   const rolls=[.3,.1,.03].map(x=>x*factor+delta);
++   assert.deepEqual(rollOrdinaryGearGroups(area,ordinary,()=>rolls.shift()),want);
++  }
++ }
++ assert.equal(rollOrdinaryGearGroups({id:'forest'},{boss:true},()=>0),null);
++ assert.equal(rollOrdinaryGearGroups({dungeon:true,partyHunt:true},ordinary,()=>0),null);
++});
++test('three successes generate actual weapon or armor, never replace boss tables',()=>{
++ const hero={classId:'warrior'},rolls=[.5,.1,.03,.35,0, .35,0, .35,0];
++ const output=rollMonsterLoot(hero,ordinary,()=>rolls.shift()??0,{farmCatacomb:true,dungeon:true});
++ assert.deepEqual(output.map(x=>x.rarity),['common','uncommon','epic']);
++ assert.ok(output.every(item=>['weapon','shield','chest','pants','gloves','boots'].includes(itemDefinition(item)?.slot)));
++ const boss={boss:true,bossType:'world',level:35};
++ const without=rollMonsterLoot(hero,boss,()=>.99),withArea=rollMonsterLoot(hero,boss,()=>.99,{id:'forest'});
++ assert.deepEqual(withArea,without);
++});
+--- a/game/js/world/pkSettlements.js
++++ b/game/js/world/pkSettlements.js
+@@ -9,10 +9,10 @@
+ 
+ const named=(ru,en,es)=>Object.freeze({ru,en,es});
+ const camps={
+- forest:[17220,720,named('����⨥ ��� �易��','Elm Refuge','Refugio de los Olmos'),'tera'],
+- north:[1720,720,named('��娩 ��ॢ��','Quiet Pass','Paso Silencioso'),'freya'],
+- ancient:[720,720,named('��᫥���� �ਢ��','Last Rest','Ultimo Descanso'),'aster'],
+- desert:[19220,15470,named('������ � ���堭��','Dune Refuge','Refugio de las Dunas'),'sera']
++ forest:[17220,720,named('ПК-зона','PK zone','Zona PK'),'tera'],
++ north:[1720,720,named('ПК-зона','PK zone','Zona PK'),'freya'],
++ ancient:[720,720,named('ПК-зона','PK zone','Zona PK'),'aster'],
++ desert:[19220,15470,named('ПК-зона','PK zone','Zona PK'),'sera']
+ };
+ // Each entrance has two shoulder posts, not collision volumes. Outward
+ // planes keep the guards from reaching back across bends toward city streets.
+@@ -25,8 +25,8 @@
+  desert:[['approach',[2400,9596],[2534,9646],260,[[596,318],[491,395]]]]
+ };
+ const capitalIds={forest:'riverhaven',north:'frostford',ancient:'dawncamp',desert:'caravanOasis'};
+-const guardNames=named('��ࠦ���','City guard','Guardia de la ciudad');
+-const traderNames=named('��࣮��� 㡥���','Refuge merchant','Comerciante del refugio');
++const guardNames=named('Стражник','City guard','Guardia de la ciudad');
++const traderNames=named('Торговец убежища','Refuge merchant','Comerciante del refugio');
+ const noQuests={fixedSettlementShop:true,level:1,minLevel:1,maxLevel:56};
+ const cityGatePost=(region,exit,from,to,radius,x,y,index)=>{
+  const c=CAPITAL_LOCATIONS[region].center,point=([x,y])=>spreadCapitalPoint({x,y},c);
+--- a/game/css/npc.css
++++ b/game/css/npc.css
+@@ -119,8 +119,8 @@
+ .party-hunt-heading h2{margin:0}.party-hunt-heading button{flex:none;padding:4px 11px}.party-hunt-tiers{display:flex;gap:8px;padding:0;list-style:none;margin:12px 0}.party-hunt-tiers li{flex:1;text-align:center;padding:5px;border:1px solid #9a764c;border-radius:6px;color:#eddbb6}.party-hunt-tiers li[data-current]{border-color:#e9ba62;background:#8a603c88}.party-hunt-status{padding:6px 8px;border-inline-start:2px solid #c19356;background:#30221788}.party-hunt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.party-hunt-actions button{margin:0}
+ 
+ /* The viewport, not a notification panel, hides the ticker ends. */
+-.party-hunt-opening{position:fixed;z-index:1100;top:max(calc(env(safe-area-inset-top) + 16px),calc(44% - 100px));left:50%;transform:translate(-50%,-50%);width:min(78vw,620px);height:24px;overflow:hidden;pointer-events:none;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
+-.party-hunt-opening>span{display:block;position:absolute;left:100%;top:50%;width:max-content;white-space:nowrap;color:#ffe7aa;font:600 clamp(12px,2.1vw,17px)/1.15 Georgia,serif;text-shadow:0 1px 2px #100c08,0 0 4px #120e09,0 0 9px #241308;animation:party-hunt-tunnel 5.9s linear both}
++.party-hunt-opening{position:fixed;z-index:1100;top:max(calc(env(safe-area-inset-top) + 16px),calc(44% - 100px));left:50%;transform:translate(-50%,-50%);width:min(78vw,620px);height:14px;overflow:hidden;pointer-events:none;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
++.party-hunt-opening>span{display:block;position:absolute;left:100%;top:50%;width:max-content;white-space:nowrap;color:#ffe7aa;font:600 clamp(8px,1.05vw,9px)/1.15 Georgia,serif;text-shadow:0 1px 2px #100c08,0 0 4px #120e09,0 0 9px #241308;animation:party-hunt-tunnel 5.9s linear both}
+ @keyframes party-hunt-tunnel{from{left:100%;transform:translate(0,-50%)}to{left:0;transform:translate(-100%,-50%)}}
+ @media(prefers-reduced-motion:reduce){.party-hunt-opening{height:auto;overflow:visible;mask-image:none;text-align:center}.party-hunt-opening>span{position:static;width:auto;white-space:normal;animation:none}}
+ .npc-panel.auralis-party-caravan{width:min(630px,90vw);max-height:88dvh;overflow:auto}
+--- /dev/null
++++ b/server/pk-zone-labels.test.mjs
+@@ -0,0 +1,9 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {pkCampFor,PK_REFUGE_NPCS} from '../game/js/world/pkSettlements.js';
++test('four PK zones have intact local names and unchanged coordinates',()=>{
++ const rows=Object.fromEntries(['forest','north','ancient','desert'].map(id=>[id,pkCampFor(id)]));
++ assert.deepEqual(Object.values(rows).map(x=>[x.x,x.y]),[[17220,720],[1720,720],[720,720],[19220,15470]]);
++ for(const camp of Object.values(rows))assert.deepEqual(camp.names,{ru:'ПК-зона',en:'PK zone',es:'Zona PK'});
++ assert.ok(PK_REFUGE_NPCS.every(n=>!n.name.includes('\ufffd')));
++});
+--- /dev/null
++++ b/game/js/world/addedRegionBridges.js
+@@ -0,0 +1,26 @@
++const crossings={
++ north:[
++  ['snowpine-crossing',[[7400,3980],[7760,3900],[7960,3900],[8260,3900],[8500,3900],[9000,3835],[9670,3910]]],
++  ['pass-snowfields-crossing',[[7440,12450],[7710,12750],[7980,12800],[8250,12800],[8470,12800],[8760,12930],[9020,13330]]]
++ ],
++ ancient:[
++  ['eldoras-west-between-crossings',[[8110,9040],[8340,9160],[8530,9220],[8800,9220],[9040,9230],[9300,9430]]],
++  ['eldoras-city-crossing',[[8220,12040],[8425,12175],[8550,12220],[8830,12220],[9060,12220],[9290,12175],[9500,12030]]]
++ ]
++};
++const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
++function fillet(points){
++ const out=[points[0]];
++ for(let i=1;i<points.length-1;i++){
++  const a=points[i-1],q=points[i],b=points[i+1];
++  const da=Math.min(68,Math.hypot(a.x-q.x,a.y-q.y)*.25),db=Math.min(68,Math.hypot(b.x-q.x,b.y-q.y)*.25);
++  const x=lerp(q,a,da/Math.hypot(a.x-q.x,a.y-q.y)),y=lerp(q,b,db/Math.hypot(b.x-q.x,b.y-q.y));
++  for(let n=0;n<=8;n++){
++   const t=n/8;out.push(lerp(lerp(x,q,t),lerp(q,y,t),t));
++  }
++ }
++ return [...out,points.at(-1)];
++}
++export const addedRegionBridgeTrails=id=>(crossings[id]??[]).map(([name,points])=>({
++ id:id+'-'+name,secondary:true,width:76,curved:true,points:fillet(points.map(([x,y])=>({x,y})))
++}));
+--- a/game/js/world/regionContent.js
++++ b/game/js/world/regionContent.js
+@@ -1,3 +1,4 @@
++import {addedRegionBridgeTrails} from './addedRegionBridges.js';
+ import {castleSiteLayout} from './castleSites.js';
+ import {LIVE_HUNTING_TRAILS} from './liveHuntingTrails.js';
+ import {attachHuntingZones} from './huntingZones.js';
+@@ -153,7 +154,7 @@
+ export function getRegionContent(id='forest'){
+  if(!huntingCache.has(id)){
+   const shaped={...attachHuntingZones(getAuthoredRegionContent(id)),outdoorSceneryRevision:1,...(id==='forest'?{forestSpacingRevision:1}:{})};
+-  if(id==='forest')shaped.accessPaths=[...(shaped.accessPaths??[]),GREENHILLS_BRIDGE_TRAIL];
++  shaped.accessPaths=[...(shaped.accessPaths??[]),...(id==='forest'?[GREENHILLS_BRIDGE_TRAIL]:addedRegionBridgeTrails(id))];
+   const trails=(LIVE_HUNTING_TRAILS[id]??[]).filter(p=>shaped.hunting?.zones.has(p.goalId)&&!shaped.hunting.movedZones?.has(p.goalId)),castleEstate=castleSiteLayout(shaped);
+   const capitalProps=castleEstate?shaped.capitalProps?.filter(({decoration:d})=>!['dawncamp-eldoras-castle','caravanOasis-sarvel-desert-keep'].includes(d.id)):shaped.capitalProps;
+   // Original point reservations are retained only for scenery placement.
+--- /dev/null
++++ b/server/regional-bridge-sweep.test.mjs
+@@ -0,0 +1,30 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {bridgeLayout,bridgePoint,inBridgePassage} from '../game/js/world/regionalBridges.js';
++import {regionRoads,worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {addedRegionBridgeTrails} from '../game/js/world/addedRegionBridges.js';
++for(const [id,count] of [['forest',4],['north',4],['ancient',5],['desert',1]])test('4-map span and trail sweep '+id,t=>{
++ const area=getRegionContent(id),bs=bridgeLayout(area),mismatches=[],blocked=[],approach=[];
++ assert.equal(bs.length,count);
++ for(const bridge of bs)for(let u=-bridge.halfLength;u<=bridge.halfLength;u+=10){
++  const p=bridgePoint(bridge,u);
++  const server=fieldWalkable(area,p.x,p.y,12),client=worldWalkable(area,p.x,p.y,12);
++  if(server!==client)mismatches.push(p);
++  if(!(server&&client))blocked.push({bridge:bridge.id,x:Math.round(p.x),y:Math.round(p.y)});
++  assert.equal(inBridgePassage(area,p.x,p.y,12),true);
++ }
++ const newIDs=new Set(addedRegionBridgeTrails(id).map(r=>r.id));
++ for(const r of regionRoads(area).filter(r=>newIDs.has(r.id))){
++  const n=Math.max(1,Math.ceil(Math.hypot(r.to.x-r.from.x,r.to.y-r.from.y)/10));
++  for(let i=0;i<=n;i++){
++   const x=r.from.x+(r.to.x-r.from.x)*i/n,y=r.from.y+(r.to.y-r.from.y)*i/n;
++   if(!fieldWalkable(area,x,y,12)||!worldWalkable(area,x,y,12))approach.push([r.id,Math.round(x),Math.round(y)]);
++  }
++ }
++ t.diagnostic(JSON.stringify({bridges:bs.map(x=>[x.id,Math.round(x.x),Math.round(x.y)]),blocked:blocked.length,approach:approach.length,mismatches:mismatches.length}));
++ assert.equal(mismatches.length,0);
++ assert.deepEqual(blocked.slice(0,8),[]);
++ assert.deepEqual(approach.slice(0,8),[]);
++});
