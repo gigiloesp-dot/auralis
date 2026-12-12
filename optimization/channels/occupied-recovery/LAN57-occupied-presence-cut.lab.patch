@@ -1,0 +1,164 @@
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -174,6 +174,38 @@
+    if(!row||row.slot!==slot||(visit!=null&&row.visit!==visit)||now()-row.seen>=EXPIRY_MS)return null;
+    return {id:row.id,area:row.area,channelId:row.channelId,visit:row.visit,x:row.x,y:row.y,privateArea:!row.publicArea};
+   },
++  // This socketless lab preserves one authority-owned public forest visit.
++  labPublicCut(account,slot,visit){
++   const row=byAccount.get(account?.username),at=now();
++   if(!authority||row?.account!==account||row?.slot!==slot||row?.visit!==visit||
++      row.area!=='forest'||!row.publicArea||row.groupDungeon||row.special||row.swing||at<row.seen||at-row.seen>=EXPIRY_MS)return null;
++   const {account:bound,...state}=row;
++   return {version:1,owner:bound.username,at,state:structuredClone(state)};
++  },
++  labRestorePublicCut(account,slot,visit,character,s){
++   const username=account?.username,at=now(),r=s?.state,area=fieldPlayerArea(character);
++   if(!authority||!username||s?.version!==1||s.owner!==username||!r||byAccount.has(username)||
++      area?.id!=='forest'||r.area!==area.id||r.publicArea!==true||r.groupDungeon!==false||
++      r.slot!==slot||r.visit!==visit||r.channelId!==realmId(channelFor(account,slot,area))||
++      r.scope!==realmKey(area.id,r.channelId)||typeof r.id!=='string'||!/^[a-f0-9-]{36}$/.test(r.id)||
++      !Number.isSafeInteger(r.seq)||r.seq<1||![at,s.at,r.seen,r.x,r.y,r.credit].every(finite)||
++      r.seen<0||r.seen>s.at||s.at>at||at-r.seen>=EXPIRY_MS||r.credit<0||r.credit>FIELD_IDLE_CREDIT||
++      !fieldPlayerWalkable(area,r.x,r.y)||r.special||r.swing||r.hp!==character.hp||
++      !Array.isArray(r.motionSamples)||!r.motionSamples.length||r.motionSamples.length>4||
++      !r.motionSamples.every((m,i,a)=>Number.isSafeInteger(m?.id)&&m.id>0&&[m.at,m.x,m.y].every(finite)&&(!i||m.id>a[i-1].id&&m.at>a[i-1].at))||
++      r.motionId!==r.motionSamples.at(-1).id||r.x!==r.motionSamples.at(-1).x||r.y!==r.motionSamples.at(-1).y)return false;
++   if([...byAccount.values()].some(p=>p.id===r.id))return false;
++   const row={...structuredClone(r),account};
++   byAccount.set(username,row);
++   let list=byArea.get(row.scope);if(!list)byArea.set(row.scope,list=new Map());
++   list.set(username,row);
++   return true;
++  },
++  labPublicSeq(account,slot,visit){
++   const row=byAccount.get(account?.username);
++   return row?.account===account&&row.slot===slot&&row.visit===visit&&now()-row.seen<EXPIRY_MS?row.seq:null;
++  },
++
+   leave(account){if(account?.username)remove(account.username);}
+  };
+ }
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -21,7 +21,7 @@
+ };
+ const impossibleMotion=new WeakSet();
+ const lossChance=key=>process.env[key]?Number(process.env[key]):undefined;
+-const world=createPresence({authority:true,onImpossibleMotion:a=>{impossibleMotion.add(a);return false;},isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
++const world=createPresence({now:()=>recoveryLab?recoveryAt:Date.now(),authority:true,onImpossibleMotion:a=>{impossibleMotion.add(a);return false;},isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
+ const entries=[];
+ function append(actor,r,{predict=true}={}){
+  if(!actor||!actor.active)return;
+@@ -207,7 +207,7 @@
+   clockDiagnostic.last=time;clockDiagnostic.ticks++;
+   return world.simulationVisits();
+  },frame:p=>byIdentity.get(p.account)?.hero,
+- eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true&&!staffMode(p.account,p.slot)?.invisible,failed:()=>false,onError:e=>{throw e;},
++ eligible:p=>!recoveryLab&&!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true&&!staffMode(p.account,p.slot)?.invisible,failed:()=>false,onError:e=>{throw e;},
+  prepare(p,h){
+   if(!isProtected(p.account,p.slot)&&pvpSkillsLab&&h.pkPoison?.next<=Date.now()){
+    const pose=world.pose(p.account,p.slot,p.visit);
+@@ -276,30 +276,42 @@
+     if(!hit.ok||hit.kill)throw Error('lab requires nonlethal hit');
+     return hit;
+    };
+-   if(m.op==='capture'&&!a.visit){
+-    const n=lookup();if(!n||n.hp<=95)return fail('lab-target');
++   if(m.op==='move'){
++    if(a.visit&&world.labPublicSeq(a.account,a.slot,a.visit)===null)return fail('lab-visit-expired');
++    if(a.visit&&m.seq<=world.labPublicSeq(a.account,a.slot,a.visit))return fail('lab-stale-seq');
++    const view=world.input(a.account,a.slot,a.hero,{},{area:'forest',visit:m.visit,seq:m.seq,x:m.x,y:m.y});
++    const live=world.pose(a.account,a.slot,m.visit);
++    if(!live||!view.self)return fail('lab-unproven');
+     a.visit=m.visit;
+-    const pose={id:m.visit,x:n.x,y:n.y+10,hp:a.hero.hp};
++    return {ok:true,pose:live,seq:world.labPublicSeq(a.account,a.slot,a.visit),serving:false};
++   }
++   if(m.op==='capture'&&a.visit&&!a.recoveryCaptured){
++    const n=lookup();if(!n||n.hp<=95)return fail('lab-target');
++    const presence=world.labPublicCut(a.account,a.slot,a.visit);
++    if(!presence)return fail('lab-incomplete');
++    a.recoveryCaptured=true;
++    const pose={id:presence.state.id,x:presence.state.x,y:presence.state.y,hp:a.hero.hp};
+     const hit=info(n.post.id,pose,80);
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'stun',duration:500});
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'slow',duration:3200,multiplier:.55});
+-    const world=monsters.labExportDirectHit(c,n.post.id),effects=field.labCaptureAfflictions(a.account,a.slot,a.visit);
+-    if(!world||!effects)return fail('lab-incomplete');
+-    return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world,effects,pose},
++    const monsterCut=monsters.labExportDirectHit(c,n.post.id),effects=field.labCaptureAfflictions(a.account,a.slot,a.visit);
++    if(!monsterCut||!effects)return fail('lab-incomplete');
++    return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world:monsterCut,effects,pose,presence},
+       hp:hit.monster.hp,receipts:entries.length,serving:false};
+    }
+    if(m.op==='hydrate'&&!a.visit){
+     const s=m.snapshot;
+     if(s?.key!==a.key||s.slot!==a.slot||s.epoch!==a.epoch||s.visit!==m.visit||
+-       s.pose?.id!==m.visit||s.effects?.visit!==m.visit||s.at>m.at)return fail('lab-visit');
++       s.pose?.id!==s.presence?.state?.id||s.pose?.x!==s.presence?.state?.x||s.pose?.y!==s.presence?.state?.y||s.effects?.visit!==m.visit||s.at>m.at)return fail('lab-visit');
+     monsters.activate(c);
+     // A failed hydration instance must be discarded; it cannot serve traffic.
+-    if(!monsters.labImportDirectHit(c,s.world,new Set([m.visit]))||
+-       !field.labRestoreAfflictions(a.account,a.slot,a.hero.hp,m.visit,s.effects))return fail('lab-unproven');
++    if(!monsters.labImportDirectHit(c,s.world,new Set([s.pose.id]))||
++       !field.labRestoreAfflictions(a.account,a.slot,a.hero.hp,m.visit,s.effects)||
++       !world.labRestorePublicCut(a.account,a.slot,m.visit,a.hero,s.presence))return fail('lab-unproven');
+     a.visit=m.visit;
+     return {ok:true,receipts:entries.length,serving:false};
+    }
+-   if(m.op==='observe'&&a.visit===m.visit&&m.pose?.id===m.visit){
++   if(m.op==='observe'&&a.visit===m.visit&&m.pose?.id===world.pose(a.account,a.slot,a.visit)?.id){
+     const hit=info(m.monster,m.pose,15);
+     return {ok:true,hit,effects:field.effects(a.account,a.slot,a.hero),receipts:entries.length,serving:false};
+    }
+--- a/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -9,7 +9,7 @@
+ 
+ const onlyLinux={skip:process.platform!=='linux',timeout:45000};
+ const TEST_ROOT=resolve(import.meta.dirname,'../../../');
+-const KEY='fixture-recovery', EPOCH=17, VISIT='prior-synthetic-bound-visit';
++const KEY='fixture-recovery', EPOCH=17, VISIT='1000000-fixture';
+ const hash=data=>createHash('sha256').update(data).digest('hex');
+ const message=(process,event)=>new Promise((resolve,reject)=>{
+  const onExit=(_c,signal)=>{cleanup();reject(Error('worker exited: '+signal));};
+@@ -25,7 +25,7 @@
+   const id=++seq,pending=message(worker,m=>m.id===id);worker.send({id,type,...data});
+   const response=await pending;if(response.error)throw Error(response.error);return response.result;
+  };
+- assert.equal((await rpc('activate',{key:KEY,epoch:EPOCH,slot:1,hero:{region:'forest',hp:100}})).ok,true);
++ assert.equal((await rpc('activate',{key:KEY,epoch:EPOCH,slot:1,hero:{name:'Fixture',region:'forest',hp:100,x:8878,y:4114}})).ok,true);
+  const state=await rpc('stat');assert.equal(state.active,1);assert.equal(state.bound,1);assert.equal(state.receipts,0);
+  return {worker,rpc,lab:(op,data={})=>rpc('occupiedRecoveryLab',{op,key:KEY,epoch:EPOCH,visit:VISIT,at:1_000_000,...data})};
+ }
+@@ -33,6 +33,7 @@
+  const dir=mkdtempSync(join(tmpdir(),'auralis-occupied-e2e-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const control=await openWorker(t);
++ assert.equal((await control.lab('move',{seq:7,x:8878,y:4114})).ok,true);
+  const controlCut=await control.lab('capture');assert.equal(controlCut.ok,true);
+  const observe={at:1_000_550,monster:controlCut.snapshot.world.id,pose:controlCut.snapshot.pose};
+  const expected=await control.lab('observe',observe);
+@@ -40,7 +41,8 @@
+  assert.equal(expected.effects.slowMultiplier,.55);assert.equal(expected.receipts,0);
+  const controlExit=once(control.worker,'exit');control.worker.kill();await controlExit;
+  const source=await openWorker(t);
+- const capture=await source.lab('capture');assert.deepEqual(capture,controlCut);assert.equal(capture.serving,false);
++ const own=await source.lab('move',{seq:7,x:8878,y:4114});assert.equal(own.ok,true);
++ const capture=await source.lab('capture');assert.equal(capture.ok,true);assert.equal(capture.hp,controlCut.hp);assert.equal(capture.serving,false);
+  const bytes=Buffer.from(JSON.stringify(capture.snapshot)),digest=hash(bytes),file=join(dir,'occupied.lab');
+  const fd=openSync(file,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
+  const parent=openSync(dir,'r');try{fsyncSync(parent);}finally{closeSync(parent);}
+@@ -50,6 +52,10 @@
+  const replacement=await openWorker(t);assert.notEqual(replacement.worker.pid,source.worker.pid);
+  assert.equal((await replacement.lab('hydrate',{snapshot,visit:'fresh-visit',at:1_000_400})).reason,'lab-visit');
+  assert.deepEqual(await replacement.lab('hydrate',{snapshot,at:1_000_400}),{ok:true,receipts:0,serving:false});
+- assert.deepEqual(await replacement.lab('observe',observe),expected);
++ assert.deepEqual(await replacement.lab('move',{at:1_000_450,seq:7,x:8878,y:4114}),{ok:false,reason:'lab-stale-seq'});
++ assert.deepEqual(await replacement.lab('observe',{...observe,pose:capture.snapshot.pose}),expected);
++ const fresh=await replacement.lab('move',{at:1_000_650,seq:8,x:own.pose.x+2,y:own.pose.y});
++ assert.equal(fresh.ok,true);assert.equal(fresh.seq,8);assert.equal(fresh.pose.id,own.pose.id);
++ assert.equal(fresh.pose.x,own.pose.x+2);assert.equal(fresh.pose.y,own.pose.y);
+ });
+ 
