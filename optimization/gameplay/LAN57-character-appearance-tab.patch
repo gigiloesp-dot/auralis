@@ -1,0 +1,133 @@
+diff --git a/game/css/equipment-panel.css b/game/css/equipment-panel.css
+index 88181bb..7d2d4bd 100644
+--- a/game/css/equipment-panel.css
++++ b/game/css/equipment-panel.css
+@@ -66,3 +66,9 @@
+ @media(max-height:340px){#equipment-panel .stat-line{font-size:11px}#equipment-panel .equipment-face-portrait{width:44px}}
+ 
+ @media(max-width:640px){#equipment-panel .equipment-character-layout{grid-template-columns:minmax(0,1.3fr) minmax(125px,.7fr);gap:7px}#equipment-panel .equipment-cell small{font-size:9px}#equipment-panel .equipment-cell .item-art-wrap,#equipment-panel .equipment-cell .item-art,#equipment-panel .equipment-cell .empty-slot-icon{width:20px;height:20px}}
++#equipment-panel .equipment-tabs{display:flex;gap:6px;flex:none;min-height:32px}
++#equipment-panel .equipment-tab{min-width:88px;padding:4px 10px}
++#equipment-panel .equipment-tab[aria-selected=true]{border-color:#f6cb81;color:#ffe4a8;background:linear-gradient(#735132,#422b1b)}
++#equipment-panel .equipment-appearance-layout{grid-template-columns:1fr}
++#equipment-panel .equipment-appearance-layout .equipment-figure{display:block;--gear-cell:0px}
++#equipment-panel .equipment-appearance-layout .equipment-avatar-frame{width:min(380px,100%);height:100%}
+diff --git a/game/js/ui/EquipmentPanel.js b/game/js/ui/EquipmentPanel.js
+index 446f0f6..4616542 100644
+--- a/game/js/ui/EquipmentPanel.js
++++ b/game/js/ui/EquipmentPanel.js
+@@ -12,10 +12,12 @@ import {RARITY_COLORS} from './itemIcons.js';
+ export const CHARACTER_SLOTS=Object.freeze(['chest','pants','gloves','boots','weapon','amulet','ring','ring2','shield']);
+ const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ const button=(text,fn,cls)=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;};
++const tabsCopy={ru:['Экипировка','Внешность'],en:['Equipment','Appearance'],es:['Equipo','Apariencia']};
++const panelTabs=['equipment','appearance'];
+ export class EquipmentPanel extends InventoryPanel{
+  constructor(scene){const root=node('section',undefined,'equipment-panel');root.hidden=true;root.id='equipment-panel';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');document.body.append(root);super(scene,{root,bindButton:false});this.preview=null;}
+  get copy(){return equipmentText(this.language);}
+- show(){this.scene.closePanels?.(this);this.scene.controls?.reset?.();this.opened=true;this.root.hidden=false;this.selected=null;this.anchor=null;this.render();}
++ show(){this.scene.closePanels?.(this);this.scene.controls?.reset?.();this.opened=true;this.root.hidden=false;this.tab='equipment';this.selected=null;this.anchor=null;this.render();}
+  close(){super.close();this.preview?.destroy();this.preview=null;}
+  notice(message){super.notice(message);let status=this.root.querySelector('.equipment-detail-status');if(!status){status=node('p',undefined,'equipment-detail-status');status.setAttribute('role','alert');this.root.querySelector('.item-detail-body')?.prepend(status);}status.textContent=message;}
+  extraDetailActions(actions){if(this.selected?.source==='equip'){const slot=this.selected.key;if(slot==='shield'&&this.scene.hero.classId!=='paladin')return;const change=button(this.copy.change,()=>this.chooseReplacement(slot),'equipment-change');change.dataset.equipmentAction='change';actions.append(change);}}
+@@ -25,11 +27,38 @@ export class EquipmentPanel extends InventoryPanel{
+   h.inventory.forEach((item,index)=>{if(itemDefinition(item)?.slot!==equipmentItemSlot(slot))return;count++;const reason=equipmentCandidateReason(h,item,slot);const row=button('',()=>{this.closeDetail();this.selected={source:'bag',key:index,equipmentSlot:slot};this.anchor=anchor;this.renderDetail();},'equipment-candidate');row.dataset.equipmentCandidate=String(index);row.append(itemSummary(item,{language:this.language,classId:h.classId}));if(reason){row.append(node('small',this.copy[reason]||this.copy.invalid));row.disabled=true;}list.append(row);});
+   if(!count)list.append(node('p',this.copy.noCandidates));this.root.append(popup);
+  }
++ selectTab(value){
++  if(!panelTabs.includes(value)||this.tab===value)return;
++  this.preview?.destroy();this.preview=null;this.closeDetail();
++  this.tab=value;this.render();this.root.querySelector('#gear-tab-'+value)?.focus({preventScroll:true});
++ }
+  render(){
+   this.preview?.destroy();this.preview=null;const r=this.root,h=this.scene.hero,t=this.copy;r.replaceChildren();r.setAttribute('aria-label',t.title);
+   const header=node('header',undefined,'equipment-heading');header.append(node('h2',t.title+' · '+(h.name||className(h.classId,this.language))),node('span',className(h.classId,this.language)+' · Lv '+h.level),button('✕',()=>this.close(),'equipment-close'));r.append(header);
+-  const layout=node('main',undefined,'equipment-character-layout'),figure=node('section',undefined,'equipment-figure');layout.append(figure);
++  const current=panelTabs.includes(this.tab)?this.tab:'equipment',cosmetic=current==='appearance';
++  const labels=tabsCopy[this.language]??tabsCopy.ru;
++  const tabs=node('div',undefined,'equipment-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',t.title);
++  for(const [i,id] of panelTabs.entries()){
++   const tab=button(labels[i],()=>this.selectTab(id),'equipment-tab');tab.id='gear-tab-'+id;
++   tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(id===current));
++   tab.setAttribute('aria-controls','equipment-content');tab.tabIndex=id===current?0:-1;
++   tab.onkeydown=e=>{
++    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
++    e.preventDefault();this.selectTab(e.key==='Home'?panelTabs[0]:e.key==='End'?panelTabs.at(-1):panelTabs[1-i]);
++   };
++   tabs.append(tab);
++  }
++  r.append(tabs);
++  const layout=node('main',undefined,'equipment-character-layout'+(cosmetic?' equipment-appearance-layout':''));
++  layout.id='equipment-content';layout.setAttribute('role','tabpanel');layout.setAttribute('aria-labelledby','gear-tab-'+current);
++  const figure=node('section',undefined,'equipment-figure');layout.append(figure);
+   const avatarFrame=node('div',undefined,'equipment-avatar-frame'),avatar=node('img',undefined,'equipment-avatar');avatar.alt=(h.name||className(h.classId,this.language))+' · '+className(h.classId,this.language);avatar.width=320;avatar.height=260;avatar.dataset.previewClass=h.classId;const status=node('p',t.loading,'equipment-preview-status');avatarFrame.append(avatar);figure.append(avatarFrame,status);
++  if(cosmetic){
++   r.append(layout);
++   this.preview=new EquipmentPreview(this.scene,avatar,status);
++   this.preview.refresh({...h,equipment:{}}).then(ok=>{if(!ok&&this.opened&&this.preview?.image===avatar){status.hidden=false;status.textContent=t.unavailable;}});
++   return;
++  }
+   const portrait=getPortrait(h.classId),closeUp=node('span',undefined,'equipment-face-portrait');
+   closeUp.style.backgroundImage='url("'+portrait.url+'")';closeUp.style.backgroundSize=portrait.backgroundSize;closeUp.style.backgroundPosition=portrait.backgroundPosition;
+   closeUp.setAttribute('role','img');closeUp.setAttribute('aria-label',h.name||className(h.classId,this.language));figure.append(closeUp);
+diff --git a/server/equipment-appearance-tab.browser.mjs b/server/equipment-appearance-tab.browser.mjs
+new file mode 100644
+index 0000000..05b0ea4
+--- /dev/null
++++ b/server/equipment-appearance-tab.browser.mjs
+@@ -0,0 +1,55 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {resolve,sep} from 'node:path';
++const driver=process.env.AURALIS_PLAYWRIGHT,executablePath=process.env.AURALIS_CHROMIUM;
++test('equipment and base appearance tabs switch without editing the equipped items',{skip:!driver||!executablePath},async t=>{
++ const base=fileURLToPath(new URL('../game/',import.meta.url));
++ const app=createServer(async(req,res)=>{
++  try{
++   const url=new URL(req.url,'http://127.0.0.1');
++   if(url.pathname==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><link rel="stylesheet" href="/css/equipment-panel.css"><body></body>');}
++   const file=resolve(base,'.'+url.pathname);
++   if(!file.startsWith(base.endsWith(sep)?base:base+sep)){res.statusCode=404;return res.end();}
++   const kind=url.pathname.endsWith('.js')?'text/javascript':url.pathname.endsWith('.css')?'text/css':'application/octet-stream';
++   res.setHeader('content-type',kind);res.end(await readFile(file));
++  }catch{res.statusCode=404;res.end();}
++ }).listen(0,'127.0.0.1');
++ await once(app,'listening');t.after(()=>app.close());
++ const {chromium}=await import(driver);
++ const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
++ t.after(()=>browser.close());
++ for(const [w,h,language] of [[1280,720,'ru'],[740,360,'es']]){
++  const page=await browser.newPage({viewport:{width:w,height:h}});
++  await page.goto('http://127.0.0.1:'+app.address().port);
++  await page.evaluate(async language=>{
++   const {EquipmentPanel}=await import('/js/ui/EquipmentPanel.js');
++   const {EquipmentPreview}=await import('/js/ui/EquipmentPreview.js');
++   const {createCharacter}=await import('/js/characters/Character.js');
++   // Renderer is separately exercised by the existing equipment preview tests.
++   // Observe exactly which equipment each tab sends to that renderer.
++   EquipmentPreview.prototype.refresh=async function(hero){this.image.dataset.previewEquipment=JSON.stringify(hero.equipment);return true;};
++   const hero=createCharacter({name:'Tester',level:14,classId:'warrior'});
++   hero.equipment.weapon={id:'ironSword',rarity:'common',quantity:1};
++   window.testPanel=new EquipmentPanel({hero,language});window.testPanel.show();
++  },language);
++  const equipment=page.locator('#gear-tab-equipment'),appearance=page.locator('#gear-tab-appearance');
++  assert.equal(await equipment.getAttribute('aria-selected'),'true');
++  assert.equal(await page.locator('[data-equipment-slot]').count(),9);
++  await appearance.click();
++  assert.equal(await appearance.getAttribute('aria-selected'),'true');
++  assert.equal(await page.locator('[data-equipment-slot]').count(),0);
++  assert.equal(await page.locator('.equipment-avatar').getAttribute('data-preview-equipment'),'{}');
++  assert.equal(await page.evaluate(()=>window.testPanel.scene.hero.equipment.weapon.id),'ironSword');
++  const box=await page.locator('.equipment-avatar').boundingBox();
++  assert.ok(box.width>0&&box.y+box.height<=h);
++  await appearance.press('ArrowLeft');
++  assert.equal(await equipment.getAttribute('aria-selected'),'true');
++  assert.equal(await page.locator('[data-equipment-slot]').count(),9);
++  assert.ok((await page.locator('.equipment-avatar').getAttribute('data-preview-equipment')).includes('ironSword'));
++  await page.close();
++ }
++});
