@@ -1,0 +1,114 @@
+diff --git a/game/js/world/addedRegionBridges.js b/game/js/world/addedRegionBridges.js
+index 5d4e594..ce29d08 100644
+--- a/game/js/world/addedRegionBridges.js
++++ b/game/js/world/addedRegionBridges.js
+@@ -1,4 +1,12 @@
++// These connect the existing oasis track to three foot crossings. The
++// underlying channel length/depth and both major paths remain unchanged.
++export const OASIS_SIDE_CROSSINGS=Object.freeze([7710,7880,8265]);
+ const crossings={
++ desert:[
++  ['mirror-bank-west',[[11700,7600],[11872,7650],[11920,7760],[11910,7880],[11925,8110],[11928,8265],[11870,8370]]],
++  ['mirror-bank-east',[[12495,8349],[12445,8270],[12406,8160],[12395,7940],[12390,7780],[12365,7670]]],
++  ...OASIS_SIDE_CROSSINGS.map((y,i)=>['mirror-crossing-'+(i+1),[[11916,y],[12030,y],[12245,y],[12391,y]]])
++ ],
+  north:[
+   ['snowpine-crossing',[[7400,3980],[7760,3900],[7960,3900],[8260,3900],[8500,3900],[9000,3835],[9670,3910]]],
+   ['pass-snowfields-crossing',[[7440,12450],[7710,12750],[7980,12800],[8250,12800],[8470,12800],[8760,12930],[9020,13330]]]
+diff --git a/game/js/world/chunkGeometry.js b/game/js/world/chunkGeometry.js
+index 0ed22a6..f78cb39 100644
+--- a/game/js/world/chunkGeometry.js
++++ b/game/js/world/chunkGeometry.js
+@@ -11,7 +11,7 @@ import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFoo
+ import {rockObstacle,rockDrawDepth} from './rockFootprints.js';
+ import {BUILDING_CHUNK_REACH,buildingObstacle,cityBuildingDrawDepth} from './buildingFootprints.js';
+ import {blocksPoint,lineClear} from '../combat/geometry.js';
+-import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge} from './regionalBridges.js';
++import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge,oasisSideBridges} from './regionalBridges.js';
+ import {biomeSidePaths,biomeDecoration,biomeAt} from './biomes.js';
+ // Deterministic, renderer-independent descriptions. No world-sized geometry cache.
+ export const CHUNK_SIZE=512;
+@@ -157,7 +157,7 @@ function placeBuilding(content,decoration,legacy,cx,cy,nearby,city=false,neighbo
+ const bridgeCache=new WeakMap();
+ export function bridgeDescriptors(content){
+  if(content.dungeon||content.arena)return [];
+- if(content.river===false){const b=oasisBridge(content);return b?[b]:[];}
++ if(content.river===false){const b=oasisBridge(content);return b?[b,...oasisSideBridges(content)]:[];}
+  const roads=regionRoads(content),cached=bridgeCache.get(content);if(cached?.roads===roads&&cached.river===content.river)return cached.bridges;
+  const bridges=[];
+  for(const road of roads){
+diff --git a/game/js/world/regionalBridges.js b/game/js/world/regionalBridges.js
+index 5bc93ae..8daa906 100644
+--- a/game/js/world/regionalBridges.js
++++ b/game/js/world/regionalBridges.js
+@@ -1,9 +1,13 @@
+ import {project} from './projection.js';
+ import {bridgeDescriptors,riverX} from './chunkGeometry.js';
++import {OASIS_SIDE_CROSSINGS} from './addedRegionBridges.js';
+ import {terrainSurfaceHeight} from './surface.js';
+ 
+ const DESERT=Object.freeze({x:12140,y:7600+440*2450/2600,angle:Math.atan2(2450,2600),width:86,kind:'bridge'});
+ export const oasisBridge=content=>content.id==='desert'&&!content.dungeon&&!content.arena?DESERT:null;
++export const oasisSideBridges=content=>content.oasisSideBridges===1&&oasisBridge(content)?
++ OASIS_SIDE_CROSSINGS.map(y=>({x:channelX(content,y),y,angle:0,width:72,kind:'bridge'})):[];
++
+ const layouts=new WeakMap();
+ const smooth=t=>t*t*(3-2*t);
+ const bounded=(x,a,b)=>Math.max(a,Math.min(x,b));
+@@ -24,7 +28,7 @@ export function bridgeLayout(c){
+   const deck=Math.max(29,d.width/2-2,shared?Math.ceil(transverse)+29:0);
+   // A soft bend in the approaches exposes the arches in the fixed camera,
+   // but remains inside the road's walkable corridor (including hero radius).
+-  const isolated=!crossings.some(other=>other!==d&&Math.hypot(other.x-d.x,other.y-d.y)<155);
++  const isolated=d===DESERT||!crossings.some(other=>other!==d&&Math.hypot(other.x-d.x,other.y-d.y)<155);
+   const bend=isolated&&!shared?bounded(Math.tan(bearing-.11)*l/Math.PI,-Math.max(0,deck-20),Math.max(0,deck-20)):0;
+   return {...d,x,y,id:`${c.id}-bridge-${i}`,ux,uy,halfLength:l,halfDeck:deck,bend,peak:c.id==='ancient'?49:c.id==='north'?35:c.id==='desert'?50:37};
+  });layouts.set(c,all);return all;
+diff --git a/game/js/world/regionContent.js b/game/js/world/regionContent.js
+index 164828e..afb1ce0 100644
+--- a/game/js/world/regionContent.js
++++ b/game/js/world/regionContent.js
+@@ -153,7 +153,7 @@ const GREENHILLS_BRIDGE_TRAIL=Object.freeze({
+ const huntingCache=new Map();
+ export function getRegionContent(id='forest'){
+  if(!huntingCache.has(id)){
+-  const shaped={...attachHuntingZones(getAuthoredRegionContent(id)),outdoorSceneryRevision:1,...(id==='forest'?{forestSpacingRevision:1}:{})};
++  const shaped={...attachHuntingZones(getAuthoredRegionContent(id)),outdoorSceneryRevision:1,...(id==='desert'?{oasisSideBridges:1}:{}),...(id==='forest'?{forestSpacingRevision:1}:{})};
+   shaped.accessPaths=[...(shaped.accessPaths??[]),...(id==='forest'?[GREENHILLS_BRIDGE_TRAIL]:addedRegionBridgeTrails(id))];
+   const trails=(LIVE_HUNTING_TRAILS[id]??[]).filter(p=>shaped.hunting?.zones.has(p.goalId)&&!shaped.hunting.movedZones?.has(p.goalId)),castleEstate=castleSiteLayout(shaped);
+   const capitalProps=castleEstate?shaped.capitalProps?.filter(({decoration:d})=>!['dawncamp-eldoras-castle','caravanOasis-sarvel-desert-keep'].includes(d.id)):shaped.capitalProps;
+diff --git a/server/regional-bridge-sweep.test.mjs b/server/regional-bridge-sweep.test.mjs
+index a253c8d..dd4ccda 100644
+--- a/server/regional-bridge-sweep.test.mjs
++++ b/server/regional-bridge-sweep.test.mjs
+@@ -5,7 +5,7 @@ import {bridgeLayout,bridgePoint,inBridgePassage} from '../game/js/world/regiona
+ import {regionRoads,worldWalkable} from '../game/js/world/chunkGeometry.js';
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import {addedRegionBridgeTrails} from '../game/js/world/addedRegionBridges.js';
+-for(const [id,count] of [['forest',4],['north',4],['ancient',5],['desert',1]])test('4-map span and trail sweep '+id,t=>{
++for(const [id,count] of [['forest',4],['north',4],['ancient',5],['desert',4]])test('4-map span and trail sweep '+id,t=>{
+  const area=getRegionContent(id),bs=bridgeLayout(area),mismatches=[],blocked=[],approach=[];
+  assert.equal(bs.length,count);
+  for(const bridge of bs)for(let u=-bridge.halfLength;u<=bridge.halfLength;u+=10){
+@@ -28,3 +28,21 @@ for(const [id,count] of [['forest',4],['north',4],['ancient',5],['desert',1]])te
+  assert.deepEqual(blocked.slice(0,8),[]);
+  assert.deepEqual(approach.slice(0,8),[]);
+ });
++
++test('Mirror Oasis preserves the original bridge, bank profile and water barriers between crossings',async()=>{
++ const {riverBlocked}=await import('../game/js/world/chunkGeometry.js');
++ const {channelX,channelHalfWidth}=await import('../game/js/world/regionalBridges.js');
++ const c=getRegionContent('desert'),plain={...c,oasisSideBridges:0};
++ assert.deepEqual(bridgeLayout(c)[0],bridgeLayout(plain)[0]);
++ assert.equal(bridgeLayout(plain).length,1);
++ for(let y=7580;y<=8460;y+=5){
++  assert.equal(channelX(c,y),channelX(plain,y));
++  assert.equal(channelHalfWidth(c,y),channelHalfWidth(plain,y));
++ }
++ for(const y of [7795,7953,8140,8323])assert.ok(riverBlocked(c,channelX(c,y),y,12),'unintended ford at '+y);
++ for(const b of bridgeLayout(c)){
++  assert.equal(riverBlocked(c,b.x,b.y,12),false);
++  assert.equal(worldWalkable(c,b.x,b.y,12),true);
++  assert.equal(fieldWalkable(c,b.x,b.y,12),true);
++ }
++});
