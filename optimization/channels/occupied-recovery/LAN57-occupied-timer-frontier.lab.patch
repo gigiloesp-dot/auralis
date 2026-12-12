@@ -1,0 +1,110 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -971,6 +971,34 @@
+   },
+   // Isolated AccountStore lab: queue + frontier through the SAME v8 journal.
+   // Not called by LAN57 runtime, not a permission to reopen quarantined worlds.
++  // Opt-in isolated lab only. Uses the existing v8 receipt/frontier journal.
++  commitRecoveryTimedDamageLab(account,slot,event,intent,receipt){
++   if(!recoveryRewardLab)throw Error('Recovery reward lab disabled');
++   const record=resolve(account),i=index(slot),hero=record.slots[i];
++   if(!hero||hero.region!=='forest'||slot!==intent?.slot||record.canonical!==intent.owner||
++      hero.name!==intent.character||event?.epoch!==intent.epoch||event?.channel!==intent.channel||
++      !/^timed-poison-[a-f0-9]{64}$/.test(intent.id)||receipt?.id!==intent.id||receipt?.channelId!==intent.channel||
++      !Number.isSafeInteger(receipt.at)||receipt.at!==intent.due||receipt.region!==hero.region||
++      !Number.isFinite(receipt.damage)||receipt.damage<=0||receipt.damage!==intent.damage||
++      !Array.isArray(receipt.drops)||receipt.drops.length||Object.keys(receipt).length!==6)
++    return {ok:false,reason:'invalid-timed-intent'};
++   flushTrade();
++   const payload=[record.canonical,slot,hero.name,intent,receipt];
++   if(Buffer.byteLength(JSON.stringify(payload))>32768)return {ok:false,reason:'timed-intent-cap'};
++   const previous=readRewardFrontier(event.channel),checked=rewardFrontierDecision(previous,event,valueDigest(payload));
++   if(!checked.ok||checked.action==='already-queued')return checked;
++   record.fieldRewards??=[[],[],[]];
++   const pending=record.fieldRewards[i]??[];
++   if(pending.some(e=>e.id===receipt.id))return {ok:false,reason:'receipt-without-frontier'};
++   const retained=pending.filter(e=>!e.credited||receipt.at-e.at<GROUND_LOOT_LIFETIME_MS*2);
++   if(retained.length>=512)return {ok:false,reason:'reward-queue-cap'};
++   record.fieldRewards[i]=[...retained,receipt];
++   const journal={version:8,records:[record],recoveryRewardFrontier:{previous,next:checked.next}};
++   if(Buffer.byteLength(JSON.stringify(journal))>16*1024*1024)return {ok:false,reason:'recovery-journal-cap'};
++   atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
++   flushTrade();
++   return {ok:true,action:'queued'};
++  },
+   commitRecoveryDungeonRewardLab(event,rows){
+    if(!recoveryRewardLab)throw Error('Recovery reward lab disabled');
+    if(!Array.isArray(rows)||!rows.length||rows.length>4)throw Error('Invalid recovery reward recipients');
+--- a/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -8,13 +8,15 @@
+ import {createHash} from 'node:crypto';
+ 
+ import {accountReceiptEvidence} from './exact-receipt-evidence.mjs';
++import {initialRewardFrontier,rewardId} from '../../rewardFrontier.mjs';
++import {GROUND_LOOT_LIFETIME_MS} from '../../../game/js/loot/groundLoot.js';
+ import {createAccounts} from '../../accounts.mjs';
+ import {createCharacter} from '../../../game/js/characters/Character.js';
+ import {applyFieldProgress} from '../../../game/js/systems/fieldProgress.js';
+ 
+ const onlyLinux={skip:process.platform!=='linux',timeout:45000};
+ const TEST_ROOT=resolve(import.meta.dirname,'../../../');
+-const KEY='fixturerecovery', EPOCH=17, VISIT='1000000-fixture';
++const KEY='fixturerecovery', EPOCH=1, VISIT='1000000-fixture';
+ const hash=data=>createHash('sha256').update(data).digest('hex');
+ const message=(process,event)=>new Promise((resolve,reject)=>{
+  const onExit=(_c,signal)=>{cleanup();reject(Error('worker exited: '+signal));};
+@@ -83,13 +85,17 @@
+  const durableReceipt={...receipt,channelId:'CH-1'};
+  assert.equal(frame.key,KEY);assert.equal(frame.epoch,EPOCH);assert.equal(frame.slot,1);
+  const storeDir=join(dir,'accounts');mkdirSync(storeDir,'0700');
++ const frontierFile=join(storeDir,'.recovery-reward-frontier-CH-1.json');
+  const clock=()=>firstDue;
+- let accounts=createAccounts({dataDir:storeDir,clock});
++ let accounts=createAccounts({dataDir:storeDir,clock,recoveryRewardLab:true});
++ writeFileSync(frontierFile,JSON.stringify(initialRewardFrontier('CH-1')),{flag:'wx',mode:0o600});
+  const credentials={username:'FixtureRecovery',password:'only-a-synthetic-account-fixture'};
+  let auth=accounts.authenticate((await accounts.register(credentials)).token);
+  assert.equal(accounts.sessionAccountKey(auth),KEY);
+  accounts.putSlot(auth,1,{...createCharacter({name:'Fixture',classId:'warrior',level:10,region:'forest',x:8878,y:4114}),hp:100,version:3});
+- assert.equal(accounts.queueFieldReward(auth,1,durableReceipt,{durable:true}),true);
++ const issuerEvent={channel:'CH-1',ordinal:1,epoch:EPOCH,id:rewardId('CH-1',EPOCH,1)};
++ const intent={...snapshot.plannedPoison,owner:KEY,character:'Fixture',slot:1,epoch:EPOCH,channel:'CH-1'};
++ assert.deepEqual(accounts.commitRecoveryTimedDamageLab(auth,1,issuerEvent,intent,durableReceipt),{ok:true,action:'queued'});
+  const {character,revision}=accounts.presenceSlot(auth,1);
+  const write={character,revision,transaction:'poison-recovery-original-save'};
+  const saved=accounts.putFieldSlot(auth,1,write,applyFieldProgress,null,firstDue);
+@@ -97,9 +103,9 @@
+  assert.equal(accounts.presenceSlot(auth,1).character.hp,88);
+  // Kill actual worker after settlement but before any acknowledgment.
+  const replacementExit=once(replacement.worker,'exit');replacement.worker.kill('SIGKILL');assert.equal((await replacementExit)[1],'SIGKILL');
+- accounts=createAccounts({dataDir:storeDir,clock});
++ accounts=createAccounts({dataDir:storeDir,clock,recoveryRewardLab:true});
+  auth=accounts.authenticate((await accounts.login(credentials)).token);
+- assert.equal(accounts.queueFieldReward(auth,1,durableReceipt,{durable:true}),false);
++ assert.deepEqual(accounts.commitRecoveryTimedDamageLab(auth,1,issuerEvent,intent,durableReceipt),{ok:true,action:'already-queued'});
+  assert.deepEqual(accounts.putFieldSlot(auth,1,write,()=>assert.fail('save replay reapplied damage'),null,firstDue),saved);
+  const reopened=accounts.presenceSlot(auth,1);
+  assert.equal(reopened.character.hp,88);assert.equal(reopened.pending.length,0);
+@@ -114,6 +120,21 @@
+  assert.equal(proof(laneKey,expectedDue.id).verify(JSON.stringify({...expectedDue,damage:13})).state,'conflict');
+  assert.equal(proof(laneKey,expectedDue.id+'-missing').state,'unknown');
+  assert.equal(accountReceiptEvidence(laneMap,()=>({...getFrozen(),revision:lane.revision+1}))(laneKey,expectedDue.id).state,'unknown');
++ // Exercise actual AccountStore retention, then reopen again. Absence of the
++ // ordinary row must never be treated as permission to grant original damage.
++ const expiry=firstDue+GROUND_LOOT_LIFETIME_MS*2+1;
++ assert.equal(accounts.queueFieldReward(auth,1,{id:'retention-sentinel',at:expiry,region:'forest',drops:[]},{durable:true}),true);
++ accounts=createAccounts({dataDir:storeDir,clock:()=>expiry,recoveryRewardLab:true});
++ auth=accounts.authenticate((await accounts.login(credentials)).token);
++ assert.equal(accounts.fieldRewards(auth,1).some(r=>r.id===durableReceipt.id),false);
++ const accountFile=join(storeDir,hash(KEY)+'.json');
++ const savedBytes=readFileSync(accountFile), frontierBytes=readFileSync(frontierFile);
++ assert.equal(JSON.parse(frontierBytes).through,1);
++ assert.deepEqual(accounts.commitRecoveryTimedDamageLab(auth,1,issuerEvent,intent,durableReceipt),{ok:true,action:'already-queued'});
++ assert.deepEqual(accounts.commitRecoveryTimedDamageLab(auth,1,issuerEvent,{...intent,damage:13},{...durableReceipt,damage:13}),{ok:false,reason:'receipt-conflict'});
++ assert.equal(accounts.presenceSlot(auth,1).character.hp,88);
++ assert.equal(accounts.presenceSlot(auth,1).pending.some(r=>r.id===durableReceipt.id),false);
++ assert.deepEqual(readFileSync(accountFile),savedBytes);assert.deepEqual(readFileSync(frontierFile),frontierBytes);
+  const overdue=await openWorker(t);
+  assert.deepEqual(await overdue.lab('hydrate',{snapshot,at:firstDue}),{ok:false,reason:'lab-unproven'});
+  assert.equal((await overdue.rpc('stat')).receipts,0);
