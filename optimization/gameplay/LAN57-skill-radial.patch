@@ -1,0 +1,112 @@
+--- /dev/null
++++ b/game/js/ui/skillAvailabilityIcon.js
+@@ -0,0 +1,24 @@
++export function skillVisualState(readyIn,cooldown,noMana,locked){
++ if(noMana)return {mode:'no-mana',percent:0};
++ if(locked)return {mode:'locked',percent:0};
++ if(!(readyIn>0))return {mode:'ready',percent:100};
++ const total=Math.max(.001,Number(cooldown)||readyIn,readyIn);
++ return {mode:'cooldown',percent:2*Math.floor(50*(1-readyIn/total))};
++}
++export function paintSkillIcon(button,skill,index,state){
++ const key=skill?.id??'empty-'+index;
++ if(button.dataset.iconState!==key){
++  const gray=document.createElement('span'),color=document.createElement('span');
++  gray.className='skill-icon-muted';color.className='skill-icon-color';
++  for(const node of [gray,color]){
++   node.setAttribute('aria-hidden','true');
++   if(skill?.iconSvg)node.innerHTML=skill.iconSvg;
++   else node.textContent=skill?.icon??String(index+1);
++  }
++  button.replaceChildren(gray,color);
++  button.dataset.iconState=key;
++ }
++ if(button.dataset.skillVisual!==state.mode)button.dataset.skillVisual=state.mode;
++ const percent=state.percent+'%';
++ if(button.style.getPropertyValue('--skill-restored')!==percent)button.style.setProperty('--skill-restored',percent);
++}
+--- a/game/js/ui/BattleHud.js
++++ b/game/js/ui/BattleHud.js
+@@ -1,3 +1,4 @@
++import {paintSkillIcon,skillVisualState} from './skillAvailabilityIcon.js';
+ import {isPkSafe} from '../world/pkSafety.js';
+ import {pvpNotice} from './PvpHud.js';
+ import {nextTarget} from './targetCycle.js';
+@@ -87,7 +88,7 @@
+   if(next.kind==='player'){if(player.panel.selected?.id!==next.target.id)player.panel.select(next.target);return;}
+   if(system.selected!==next.target||player?.panel.selected){player?.panel.select(null);s.cancelBasicAttack();system.select(next.target,s.playNow);}
+  }
+- update(){const s=this.scene,h=s.hero,key=h.classId+':'+s.language;if(this.skillKey!==key){this.skillKey=key;if(this.targetCycleButton){const label=({ru:"Сменить цель",en:"Switch target",es:"Cambiar objetivo"})[s.language]||"Switch target";this.targetCycleButton.title=label;this.targetCycleButton.setAttribute("aria-label",label);}this.skillList=getSkills(h.classId,s.language);}const skills=this.skillList,ids=normalizeSkillSlots(h);document.querySelectorAll('#skills .skill').forEach((b,i)=>{const skill=skills.find(k=>k.id===ids[i]),remaining=skill?s.monsters.skillRemaining(skill.id,s.playNow):0;const iconState=skill&&remaining<=0&&skill.iconSvg?skill.id:String(remaining>0?Math.ceil(remaining):i+1);if(b.dataset.iconState!==iconState){if(skill&&remaining<=0&&skill.iconSvg)b.innerHTML=skill.iconSvg;else b.textContent=remaining>0?Math.ceil(remaining):skill?skill.icon:i+1;b.dataset.iconState=iconState;}b.title=skill?skill.name:text('emptySkill',s.language)+' '+(i+1);b.setAttribute('aria-label',b.title);const unavailable=s.world?.eventWaiting?.()||!skill||remaining>0||h.mp<activeSkillCosts(skill,h).mana||h.hp<=0;const state=String(unavailable);if(b.getAttribute('aria-disabled')!==state)b.setAttribute('aria-disabled',state);});for(const [resource,b]of Object.entries(this.buttons)){const left=Math.max(0,Math.ceil(((this.potionState.readyAt||0)-s.playNow)/1000));b.title=potionDescription(resource,s.language);b.querySelector('.potion-count').textContent=String(h.potions?.[resource]||0);const timer=b.querySelector('.potion-cooldown');timer.hidden=!left;timer.textContent=left?String(left):'';b.disabled=h.hp<=0||left>0||!(h.potions?.[resource]>0)||h[resource]>=h[resource==='hp'?'maxHp':'maxMp'];}this.updateQuickItems();}
++ update(){const s=this.scene,h=s.hero,key=h.classId+':'+s.language;if(this.skillKey!==key){this.skillKey=key;if(this.targetCycleButton){const label=({ru:"Сменить цель",en:"Switch target",es:"Cambiar objetivo"})[s.language]||"Switch target";this.targetCycleButton.title=label;this.targetCycleButton.setAttribute("aria-label",label);}this.skillList=getSkills(h.classId,s.language);}const skills=this.skillList,ids=normalizeSkillSlots(h);document.querySelectorAll('#skills .skill').forEach((b,i)=>{const skill=skills.find(k=>k.id===ids[i]),remaining=skill?s.monsters.skillRemaining(skill.id,s.playNow):0;const costs=skill?activeSkillCosts(skill,h):null,locked=!!s.world?.eventWaiting?.()||!skill||h.hp<=0,noMana=!!skill&&h.mp<costs.mana;paintSkillIcon(b,skill,i,skillVisualState(remaining,costs?.cooldown,noMana,locked));b.title=skill?skill.name:text('emptySkill',s.language)+' '+(i+1);b.setAttribute('aria-label',b.title);const unavailable=locked||remaining>0||noMana;const state=String(unavailable);if(b.getAttribute('aria-disabled')!==state)b.setAttribute('aria-disabled',state);});for(const [resource,b]of Object.entries(this.buttons)){const left=Math.max(0,Math.ceil(((this.potionState.readyAt||0)-s.playNow)/1000));b.title=potionDescription(resource,s.language);b.querySelector('.potion-count').textContent=String(h.potions?.[resource]||0);const timer=b.querySelector('.potion-cooldown');timer.hidden=!left;timer.textContent=left?String(left):'';b.disabled=h.hp<=0||left>0||!(h.potions?.[resource]>0)||h[resource]>=h[resource==='hp'?'maxHp':'maxMp'];}this.updateQuickItems();}
+  updateQuickItems(){
+   const s=this.scene,h=s.hero,t=quickItemText(s.language),entries=normalizeQuickItemSlots(h);
+   for(const [i,{b,art,count,timer}] of this.quickButtons.entries()){
+--- a/game/css/world.css
++++ b/game/css/world.css
+@@ -13,3 +13,9 @@
+ /* Same 120px minimap width, now circular and moved to the top-right. */
+ #minimap{width:120px;height:120px;top:max(6px,env(safe-area-inset-top));right:max(70px,calc(env(safe-area-inset-right) + 66px));border-radius:50%;border:2px solid #a98a53;box-shadow:0 2px 12px #000a;overflow:hidden}
+ @media(max-height:330px){#minimap{width:120px;height:120px;top:max(4px,env(safe-area-inset-top))}}
++
++#skills .skill .skill-icon-muted,#skills .skill .skill-icon-color{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
++#skills .skill .skill-icon-muted{filter:grayscale(1);opacity:.7}
++#skills .skill .skill-icon-color{mask-image:conic-gradient(#000 0 var(--skill-restored,100%),transparent var(--skill-restored,100%) 100%)}
++#skills .skill[data-skill-visual="ready"] .skill-icon-muted{visibility:hidden}
++#skills .skill[data-skill-visual="no-mana"] .skill-icon-color,#skills .skill[data-skill-visual="locked"] .skill-icon-color{visibility:hidden}
+--- /dev/null
++++ b/server/skill-radial.test.mjs
+@@ -0,0 +1,12 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {skillVisualState as s} from '../game/js/ui/skillAvailabilityIcon.js';
++test('skill shows grayscale without mana, even if cooldown finished',()=>{
++ assert.deepEqual(s(0,10,true,false),{mode:'no-mana',percent:0});
++ assert.deepEqual(s(2,10,true,false),{mode:'no-mana',percent:0});
++ assert.deepEqual(s(0,10,false,false),{mode:'ready',percent:100});
++});
++test('radial color recovers clockwise while the duration decreases',()=>{
++ assert.deepEqual([15,10,7.5,5,.05,0].map(t=>s(t,10,false,false).percent),[0,0,24,50,98,100]);
++ assert.deepEqual(s(0,10,false,true),{mode:'locked',percent:0});
++});
+--- /dev/null
++++ b/server/skill-radial.browser.mjs
+@@ -0,0 +1,39 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ await page.addStyleTag({path:'game/css/world.css'});
++ const rows=await page.evaluate(async()=>{
++  const {paintSkillIcon,skillVisualState}=await import('/skill-radial/game/js/ui/skillAvailabilityIcon.js');
++  const root=document.createElement('div');root.id='skills';const button=document.createElement('button');button.className='skill';root.append(button);document.body.append(root);
++  const icon={id:'fixture',iconSvg:'<svg viewBox="0 0 10 10"><circle fill="red" cx="5" cy="5" r="4"/></svg>'};
++  return [[0,false],[7.5,false],[5,false],[0,true],[0,false]].map(([left,noMana])=>{
++   paintSkillIcon(button,icon,0,skillVisualState(left,10,noMana,false));
++   const c=getComputedStyle(button.querySelector('.skill-icon-color'));
++   return {mode:button.dataset.skillVisual,p:button.style.getPropertyValue('--skill-restored'),visible:c.visibility,text:button.textContent,mask:c.maskImage};
++  });
++ });
++ assert.deepEqual(rows.map(r=>[r.mode,r.p,r.visible,r.text]),[
++  ['ready','100%','visible',''],['cooldown','24%','visible',''],['cooldown','50%','visible',''],
++  ['no-mana','0%','hidden',''],['ready','100%','visible','']
++ ]);
++ assert.ok(rows.every(r=>r.mask.includes('conic-gradient')));
++ console.log(rows.map(r=>[r.mode,r.p,r.visible]));
++}finally{await browser?.close();server.close();}
