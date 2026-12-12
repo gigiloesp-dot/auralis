@@ -1,0 +1,200 @@
+diff --git a/game/js/monsters/MonsterStream.js b/game/js/monsters/MonsterStream.js
+index 10d4ccd..7d9b15d 100644
+--- a/game/js/monsters/MonsterStream.js
++++ b/game/js/monsters/MonsterStream.js
+@@ -8,7 +8,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ // Monster residency follows the projected camera footprint. The environment
+ // keeps its existing, independent chunk policy. Hysteresis avoids edge churn.
+ export const MONSTER_STREAM_POLICY=Object.freeze({loadRadius:350,unloadRadius:500,loadPadding:96,unloadPadding:192});
+-const extents=m=>(m.bossType||m.kind?.boss)?{half:160,tall:320}:{half:72,tall:160};
++const extents=m=>(m.outdoorGiant||m.kind?.outdoorGiant)?{half:216,tall:480}:(m.bossType||m.kind?.boss)?{half:160,tall:320}:{half:72,tall:160};
+ function outdoorCampSpawns(content,camp){
+  if(!content.outdoorCampReinforcements)return camp.spawns;
+  const offsets=OUTDOOR_CAMP_REINFORCEMENT_OFFSETS[camp.id];
+@@ -29,6 +29,7 @@ export class MonsterStream{
+   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(leashRadius({kind:{farmCatacomb:content.farmCatacomb},catacombRangedPursuit:true,directHitPursuit:true,fixedLeash:fixedTrialLeash(content)}),...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
+   this.project=options.project||((x,y)=>project(x,y,content.height||0));
+   this.descriptors=monsterDescriptors(content);
++  this.giantPadding=this.descriptors.some(d=>d.outdoorGiant)?{half:216,tall:480}:{half:160,tall:320};
+   this.created=0;this.removed=0;
+   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
+  }
+@@ -51,7 +52,7 @@ export class MonsterStream{
+   const margin=this.maxLeash;
+   if(!view){const r=500+margin;return {minX:Math.floor((this.hero.x-r)/CELL),maxX:Math.floor((this.hero.x+r)/CELL),minY:Math.floor((this.hero.y-r)/CELL),maxY:Math.floor((this.hero.y+r)/CELL)};}
+   const pad=MONSTER_STREAM_POLICY.loadPadding,origin=this.project(this.hero.x,this.hero.y),corners=[];
+-  for(const x of [view.x-pad-160,view.x+view.width+pad+160])for(const y of [view.y-pad,view.y+view.height+pad+320]){const d=unproject(x-origin.x,y-origin.y);corners.push({x:this.hero.x+d.x,y:this.hero.y+d.y});}
++  for(const x of [view.x-pad-this.giantPadding.half,view.x+view.width+pad+this.giantPadding.half])for(const y of [view.y-pad,view.y+view.height+pad+this.giantPadding.tall]){const d=unproject(x-origin.x,y-origin.y);corners.push({x:this.hero.x+d.x,y:this.hero.y+d.y});}
+   return {minX:Math.floor((Math.min(this.hero.x-350,...corners.map(p=>p.x))-margin)/CELL),maxX:Math.floor((Math.max(this.hero.x+350,...corners.map(p=>p.x))+margin)/CELL),minY:Math.floor((Math.min(this.hero.y-350,...corners.map(p=>p.y))-margin)/CELL),maxY:Math.floor((Math.max(this.hero.y+350,...corners.map(p=>p.y))+margin)/CELL)};
+  }
+  discoveryNeeded(now,view){
+diff --git a/game/js/monsters/monsterAnimation.js b/game/js/monsters/monsterAnimation.js
+index d08d784..37eb806 100644
+--- a/game/js/monsters/monsterAnimation.js
++++ b/game/js/monsters/monsterAnimation.js
+@@ -185,8 +185,9 @@ export function paintMonsterAnimation(m,now,point,depth,travel=0,tactic=null){
+  m.body.scaleY=base*pose.sy;
+  m.body.setPosition(point.x+pose.dx*base,point.y-p.elevation+pose.dy*(state==='death'&&p.fall==='drop'?1:base));
+  if(m.body.depth!==depth)m.body.setDepth(depth);
+- m.shadow.scaleX=(p.flight?.72:1)*pose.shadowScale*MONSTER_DISPLAY_SCALE;
+- m.shadow.scaleY=MONSTER_DISPLAY_SCALE;
++ const shadowScale=MONSTER_DISPLAY_SCALE*(m.kind.outdoorGiant?3:1);
++ m.shadow.scaleX=(p.flight?.72:1)*pose.shadowScale*shadowScale;
++ m.shadow.scaleY=shadowScale;
+  m.shadow.alpha=(p.flight?.24:.35)*pose.shadowFade;
+  m.shadow.setPosition(point.x,point.y+5);
+  if(m.shadow.depth!==depth-1)m.shadow.setDepth(depth-1);
+diff --git a/game/js/monsters/monsters.js b/game/js/monsters/monsters.js
+index 4c9eaf8..8dd54e8 100644
+--- a/game/js/monsters/monsters.js
++++ b/game/js/monsters/monsters.js
+@@ -108,5 +108,14 @@ export function monsterKind(descriptor,homeRegion=descriptor.region){
+   // all attacks, including scripted abilities, inherit the same base attack.
+   balanced.attack/=2.5;
+  }
++ if(descriptor.outdoorGiant===true&&!balanced.boss&&!descriptor.dungeonId){
++  const n=balanced.names??{ru:balanced.name};
++  const commonRu=n.ru??balanced.name;
++  const ru=(descriptor.giantFeminine?'Гигантская ':'Гигантский ')+commonRu.charAt(0).toLocaleLowerCase('ru')+commonRu.slice(1);
++  balanced.names={ru,en:'Giant '+(n.en??commonRu),es:(n.es??commonRu)+' gigante'};
++  balanced.name=ru;balanced.outdoorGiant=true;
++  balanced.visualScale*=3;
++  balanced.hp*=4;balanced.attack*=2;balanced.xp*=5;
++ }
+  return balanced;
+ }
+diff --git a/game/js/world/huntingZones.js b/game/js/world/huntingZones.js
+index bdd38ab..1c5d1e2 100644
+--- a/game/js/world/huntingZones.js
++++ b/game/js/world/huntingZones.js
+@@ -2,6 +2,7 @@ import {HUNTING_REDISTRIBUTION_FOREST_NORTH} from './huntingRedistributionForest
+ import {HUNTING_REDISTRIBUTION_ANCIENT_DESERT} from './huntingRedistributionAncientDesert.js';
+ const REDISTRIBUTED={...HUNTING_REDISTRIBUTION_FOREST_NORTH,...HUNTING_REDISTRIBUTION_ANCIENT_DESERT};
+ import {CAPITAL_ENCOUNTER_MOVES} from './capitalEncounterMoves.js';
++import {appendEastGiantPacks} from './easternGiantPacks.js';
+ import {HUNTING_LAYOUT} from './huntingLayoutData.js';
+ 
+ export function huntingCamps(content){
+@@ -38,5 +39,5 @@ export function attachHuntingZones(content){
+  // The full authored roster and its geometry stay unchanged so that
+  // scenery, path geometry, and the old quest catalog remain deterministic.
+  const bosses=moves?.bosses.size?(content.bosses||[]).map(b=>{const p=moves.bosses.get(b.id);return p?{...b,x:p[0],y:p[1]}:b;}):content.bosses;
+- return {...content,bosses,hunting:{desk:layout.desk,zones,packs,movedZones,reserve:content.camps.filter(p=>!zones.has(p.id))}};
++ return {...content,bosses,hunting:{desk:layout.desk,zones,packs:appendEastGiantPacks(content.id,packs),movedZones,reserve:content.camps.filter(p=>!zones.has(p.id))}};
+ }
+diff --git a/game/js/world/easternGiantPacks.js b/game/js/world/easternGiantPacks.js
+new file mode 100644
+index 0000000..dcb793e
+--- /dev/null
++++ b/game/js/world/easternGiantPacks.js
+@@ -0,0 +1,46 @@
++// Fixed placements, selected on the north-east sides of maps 3 and 4.
++// Keep authored packs untouched. Each added pack has two giants and two normal actors.
++const LAYOUT={
++ ancient:[
++  ['ancient-spot-018-hunt-9',11728,6887,0],
++  ['ancient-spot-002-hunt-1',13881,7194,0],
++  ['ancient-spot-000-hunt-1',7690,3149,0],
++  ['ancient-spot-026-hunt-1',7797,6313,0],
++  ['ancient-spot-036-hunt-1',11630,1235,1],
++  ['ancient-spot-004-hunt-1',11060,2478,0],
++  ['ancient-spot-006-hunt-1',9186,4153,1],
++  ['ancient-spot-016-hunt-1',11371,5856,0],
++  ['ancient-spot-037-hunt-1',12714,4068,0],
++  ['ancient-spot-038-hunt-1',10329,1101,0],
++  ['ancient-spot-040-hunt-1',13203,2643,0],
++ ],
++ desert:[
++  ['desert-spot-047-hunt-1',10386,9085,0],
++  ['desert-spot-017-hunt-1',14416,9706,0],
++  ['desert-spot-023-hunt-1',19025,2154,0],
++  ['desert-spot-038-hunt-1',12196,7104,0],
++  ['desert-spot-004-hunt-1',15688,3791,0],
++  ['desert-spot-007-hunt-1',14011,6881,0],
++  ['desert-spot-015-hunt-1',15012,1221,0],
++  ['desert-spot-033-hunt-1',16323,1884,0],
++  ['desert-spot-042-hunt-1',19381,6047,1],
++  ['desert-spot-045-hunt-1',14844,6523,0],
++  ['desert-spot-065-hunt-1',10908,3319,0],
++ ],
++};
++const offsets=[[-108,-55],[-45,61],[45,-61],[108,55]];
++export function appendEastGiantPacks(region,packs){
++ const rows=LAYOUT[region];if(!rows)return packs;
++ const byId=new Map(packs.map(p=>[p.id,p]));
++ const additions=rows.map(([source,x,y,feminine])=>{
++  const home=byId.get(source),id=source+"-eastern-giants";
++  if(!home||home.spawns.length<4)throw Error("Missing authored giant source "+source);
++  const spawns=offsets.map(([dx,dy],i)=>{
++   const {type,level,speciesId,plannedSpeciesId}=home.spawns[i];
++   return {id:id+"-mob-"+(i+1),type,level,speciesId,plannedSpeciesId,x:x+dx,y:y+dy,
++    ...(i<2?{outdoorGiant:true,giantFeminine:feminine===1}:{})};
++  });
++  return {id,huntZoneId:id,region,type:home.type,speciesId:home.speciesId,level:home.level,x,y,radius:235,spawns};
++ });
++ return [...packs,...additions];
++}
+diff --git a/server/eastern-giant-packs.test.mjs b/server/eastern-giant-packs.test.mjs
+new file mode 100644
+index 0000000..f1de310
+--- /dev/null
++++ b/server/eastern-giant-packs.test.mjs
+@@ -0,0 +1,58 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {monsterDescriptors} from '../game/js/monsters/MonsterStream.js';
++import {monsterKind,monsterMaxHp} from '../game/js/monsters/monsters.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {fieldSettlementSafe} from './fieldPkGuards.mjs';
++import {createSharedMonsters} from './sharedMonsters.mjs';
++import {monsterKillXp} from '../game/js/systems/progression.js';
++const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
++const giantCamp=c=>c.id.endsWith('-eastern-giants');
++test('the first two maps remain unchanged and new 2+2 packs span about 30% of species on maps 3 and 4',()=>{
++ for(const [id,total,n] of [['forest',2414,0],['north',2602,0],['ancient',2325,11],['desert',2525,11]]){
++  const c=getRegionContent(id),ds=monsterDescriptors(c),p=c.hunting.packs,giants=p.filter(giantCamp),old=p.filter(x=>!giantCamp(x));
++  assert.equal(giants.length,n);
++  assert.equal(ds.length,total);
++  assert.equal(new Set(ds.map(q=>q.id)).size,total);
++  if(!n)continue;
++  const species=a=>a.spawns[0].speciesId??a.spawns[0].plannedSpeciesId;
++  assert.equal(new Set(giants.map(species)).size,n);
++  assert.equal(Math.round(new Set(old.map(species)).size*.30),n);
++  for(const g of giants){
++   assert.ok(g.x>c.width/2&&g.y<c.height/2);
++   assert.equal(g.spawns.length,4);assert.equal(g.spawns.filter(s=>s.outdoorGiant===true).length,2);
++   assert.ok(p.every(x=>x===g||dist(x,g)>=300));
++   assert.ok(g.spawns.every(x=>worldWalkable(c,x.x,x.y,18)&&fieldWalkable(c,x.x,x.y,18)&&!fieldSettlementSafe(c,x)));
++  }
++ }
++});
++test('new giants reuse the same species and carry exact appearance, health, attack and kill XP factors',()=>{
++ for(const id of ['ancient','desert']){
++  const c=getRegionContent(id);
++  for(const d of monsterDescriptors(c).filter(d=>d.outdoorGiant)){
++   const a=monsterKind(d,id),b=monsterKind({...d,outdoorGiant:false},id);
++   assert.equal(a.boss,b.boss);assert.equal(Boolean(a.boss),false);
++   assert.equal(a.family,b.family);assert.equal(a.speciesId,b.speciesId);assert.equal(a.level,b.level);
++   assert.equal(a.visualScale,b.visualScale*3);
++   assert.equal(monsterMaxHp(a,c),monsterMaxHp(b,c)*4);
++   assert.equal(a.attack,b.attack*2);assert.equal(a.xp,b.xp*5);
++   assert.equal(a.gold,b.gold);
++   assert.equal(monsterKillXp(a.xp,d.level,d.level),5*monsterKillXp(b.xp,d.level,d.level));
++   assert.match(a.names.ru,/^Гигантск(?:ий|ая) /);assert.match(a.names.en,/^Giant /);assert.match(a.names.es,/ gigante$/);
++  }
++ }
++});
++test('server monsters expose the giant health and one ordinary kill receipt in the same species',()=>{
++ const c=getRegionContent('desert'),d=monsterDescriptors(c).find(x=>x.outdoorGiant);
++ const m=createSharedMonsters({now:()=>1700000000000});
++ const a=m.inspect(c,d.id);
++ assert.equal(a.maxHp,monsterMaxHp(monsterKind(d,'desert'),c));
++ const first=m.resolveStrike(c,{id:d.id,life:a.life,attacker:'synthetic-fighter',damage:1});
++ assert.ok(first.ok);assert.equal(first.monster.hp,a.hp-1);
++ const kill=m.resolveStrike(c,{id:d.id,life:a.life,attacker:'synthetic-fighter',damage:a.hp});
++ assert.ok(kill.ok&&kill.kill);assert.equal(Boolean(kill.kill.kind.boss),false);
++ assert.equal(kill.kill.kind.xp,monsterKind({...d,outdoorGiant:false},'desert').xp*5);
++ assert.equal(m.resolveStrike(c,{id:d.id,life:a.life,attacker:'synthetic-fighter',damage:1}).reason,'stale');
++});
