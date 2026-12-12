@@ -1,0 +1,38 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -90,7 +90,7 @@
+   if(!bossLootWalkable)return;
+   const owner=fileKey(record.canonical),previous=lootByOwner.get(owner)||[];
+   for(const id of previous)durableLoot.delete(id);
+-  const ids=[];
++  const ids=new Set();
+   const now=clock();
+   for(const [stamp,plan] of Object.entries(record.labBossLootPlan??{})){
+    if(plan.partyId&&Number.isSafeInteger(plan.ordinal)&&now-plan.at<GROUND_LOOT_LIFETIME_MS)
+@@ -98,10 +98,10 @@
+    if(!Array.isArray(plan.placed)||now-plan.at>=GROUND_LOOT_LIFETIME_MS)continue;
+    for(const drop of plan.placed)if(drop.item.quantity>0){
+     durableLoot.set(drop.id,{owner,stamp,channel:plan.channel,ownerSlot:plan.ownerSlot,allowed:plan.allowed,witnesses:plan.witnesses,drop});
+-    ids.push(drop.id);
++    ids.add(drop.id);
+    }
+   }
+-  if(ids.length)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
++  if(ids.size)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
+  }
+  function lootAccess(row,account,slot,pose,now){
+   if(!pose||pose.privateArea||pose.area!==row.drop.region||pose.channelId!==row.channel||
+@@ -558,7 +558,12 @@
+    if(!bossLootWalkable||!pose)return [];
+    const result=[];
+    for(const [id,r] of durableLoot){
+-    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){durableLoot.delete(id);continue;}
++    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){
++     durableLoot.delete(id);
++     const ids=lootByOwner.get(r.owner);
++     if(ids?.delete(id)&&!ids.size)lootByOwner.delete(r.owner);
++     continue;
++    }
+     const access=lootAccess(r,account,i,pose,now);
+     if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
+      result.push({...r.drop,canPickup:access==='open'});
