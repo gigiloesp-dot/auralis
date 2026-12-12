@@ -1,0 +1,97 @@
+test('LAN57 real dungeon frametime causes and percentiles', {timeout:140000}, async t=>{
+ const url=await boot(t,1,{x:955,y:2445,region:'forest',classId:'warrior'},{actors:ids.slice(0,1)});
+ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,
+  args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
+ const cdp=await p.context().newCDPSession(p);
+ const errors=[],missing=[];
+ p.on('pageerror',err=>errors.push(err.message));
+ p.on('response',r=>{if(r.status()>=400&&/\/actors\/.+\.(?:webp|json)(?:[?]|$)/.test(r.url()))missing.push([r.status(),new URL(r.url()).pathname]);});
+ await p.addInitScript(()=>{
+  const trace=window.__frameTrace={runs:[],current:null,decodes:[],long:[],deployed:false};
+  const real=Image.prototype.decode;
+  Image.prototype.decode=function(...args){
+   const start=performance.now(),src=this.src;
+   let result;try{result=real.apply(this,args);}catch(e){trace.decodes.push([start,performance.now(),src.startsWith('blob:')?'blob':src,e.name]);throw e;}
+   return result.then(value=>{trace.decodes.push([start,performance.now(),src.startsWith('blob:')?'blob':src,'ok']);return value;},error=>{trace.decodes.push([start,performance.now(),src.startsWith('blob:')?'blob':src,error.name]);throw error;});
+  };
+  performance.setResourceTimingBufferSize(8000);
+  try{new PerformanceObserver(list=>{for(const r of list.getEntries())trace.long.push([r.startTime,r.duration]);}).observe({type:'longtask',buffered:true});}catch{}
+  const hook=(obj,key,name)=>{
+   if(typeof obj?.[key]!=='function'||obj[key].__frametime)return;
+   const fn=obj[key], wrap=function(...args){const active=trace.current;if(!active)return fn.apply(this,args);const start=performance.now();try{return fn.apply(this,args);}finally{active.code.push([name,start,performance.now()]);}};
+   wrap.__frametime=true;obj[key]=wrap;
+  };
+  window.__installFrameHooks=()=>{
+   const s=window.Auralis.game.scene.getScene('world');
+   hook(s.world,'load','WorldRuntime.load');
+   for(const [obj,key,name] of [[s.world.chunkWorld,'update','ChunkWorld.update'],[s.world.chunkWorld,'build','ChunkWorld.build'],[s.monsters,'update','MonsterSystem.update']])
+    if(obj)hook(Object.getPrototypeOf(obj),key,name);
+   hook(s.textures,'addAtlas','Texture.addAtlas');hook(s.textures,'addAtlasJSONHash','Texture.addAtlasJSONHash');hook(s.textures,'addAtlasJSONArray','Texture.addAtlasJSONArray');
+   hook(s,'update','WorldScene.update');hook(s.world,'update','WorldRuntime.update');
+  };
+  let prev=0;
+  function tick(now){
+   const a=trace.current,s=window.Auralis?.game.scene.getScene('world'),hidden=document.querySelector('#world-loading')?.hidden;
+   if(a){
+    if(!a.reveal&&s?.hero?.dungeonSession&&hidden&&s?.sys?.isActive()){
+     a.reveal=performance.now();performance.mark('ATLAS|'+a.tag+'|reveal');
+     const vw=s.cameras.main.worldView;let present=0,fallback=0;
+     for(const m of s.monsters?.monsters??[]){
+      if(!m.body?.visible||!m.painted||m.body.x<vw.left-60||m.body.x>vw.right+60||m.body.y<vw.top-60||m.body.y>vw.bottom+120)continue;
+      present++;if(!m.paintedActive)fallback++;
+     }
+     a.art=[present,fallback];a.cache=s.actorTextures?.diagnostics;
+    }
+    if(prev>=a.start&&prev&&now>prev) a.frames.push([prev,now,!a.reveal?'loading':now-a.reveal<500?'reveal':now-a.reveal<2500?'warm':'settled']);
+   }
+   prev=now;requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+ });
+ await p.goto(url);
+ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
+ await p.locator('[data-entry=login] .entry-primary').click();
+ await p.locator('[data-entry=servers] label.entry-server').click({timeout:8000});
+ await p.locator('[data-entry=servers] .entry-primary').click();
+ await p.getByRole('button',{name:'Выбрать CH-1'}).click({timeout:15000});
+ await p.locator('[data-menu-action=continue]').click();await p.locator('.slot-row .primary').first().click();
+ await p.waitForFunction(()=>document.querySelector('#world-loading')?.hidden&&window.Auralis?.game.scene.getScene('world')?.hero,{},{timeout:19000});
+ await p.evaluate(()=>window.__installFrameHooks());
+ if (process.env.AURALIS_CHROMIUM_TRACE==='1')
+  await cdp.send('Tracing.start',{categories:'devtools.timeline,disabled-by-default-devtools.timeline,v8,disabled-by-default-v8.gc,blink.user_timing,cc,gpu',transferMode:'ReturnAsStream'});
+ for(let i=0;i<2;i++){
+  await p.locator('.dungeon-interact:visible').click({timeout:8000});
+  await p.evaluate(tag=>{
+   const t=window.__frameTrace;
+   const run={tag,start:performance.now(),reveal:null,frames:[],code:[]};t.current=run;t.runs.push(run);
+   performance.mark('ATLAS|'+tag+'|tap');
+  },String(i));
+  await p.locator('.dungeon-panel:visible .dungeon-difficulties button').first().click({timeout:8000});
+  await p.waitForFunction(()=>window.__frameTrace.current?.reveal,{},{timeout:15000});
+  await p.waitForTimeout(Number(process.env.AURALIS_DUNGEON_WINDOW_MS??22000));
+  await p.evaluate(()=>{const t=window.__frameTrace,a=t.current;a.end=performance.now();t.current=null;performance.mark('ATLAS|'+a.tag+'|end')});
+  const left=await p.evaluate(async()=>await window.Auralis.game.scene.getScene('world').leaveDungeon());
+  assert.ok(left?.ok,left?JSON.stringify(left):'no exit reply');
+  await p.waitForFunction(()=>{
+   const s=window.Auralis?.game.scene.getScene('world');
+   return s?.hero&&!s.hero.dungeonSession&&document.querySelector('#world-loading')?.hidden&&!s.loadingTicket;
+  },null,{timeout:15000});
+ }
+ const data=await p.evaluate(()=>({
+  ...window.__frameTrace,resources:performance.getEntriesByType('resource').filter(r=>r.name.includes('/actors/')||r.name.includes('/api/world/travel')).map(r=>[new URL(r.name).pathname,r.startTime,r.responseEnd,r.transferSize,r.initiatorType,r.responseStart])
+ }));
+ assert.ok(data.runs.every(r=>r.art[0]===9&&r.art[1]===0),JSON.stringify(data.runs.map(r=>r.art)));
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ await writeFile(process.env.AURALIS_FRAME_JSON,JSON.stringify(data));
+ if(process.env.AURALIS_CHROMIUM_TRACE==='1'){
+  const ended=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
+  await cdp.send('Tracing.end');const {stream}=await ended;
+  let eof=false;
+  while(!eof){const v=await cdp.send('IO.read',{handle:stream});eof=v.eof;await appendFile(process.env.AURALIS_NATIVE_TRACE,v.data);}
+  await cdp.send('IO.close',{handle:stream});
+ }
+ t.diagnostic(JSON.stringify(data.runs.map(r=>({tag:r.tag,frames:r.frames.length,art:r.art,cache:r.cache}))));
+});
