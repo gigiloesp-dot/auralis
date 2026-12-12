@@ -1,0 +1,185 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -52,6 +52,7 @@
+ import {createAdminJournal} from './adminJournal.mjs';
+ import {createEconomyAudit} from './economyAudit.mjs';
+ import {validateBugReport,createBugReports} from './bugReports.mjs';
++import {openChannelEpochLedger} from './channelBridge/bridge/channel-epoch-ledger.mjs';
+ import {parseIncidentHeaders,createIncidentJournal} from './incidentJournal.mjs';
+ import {createHealthMonitor} from './healthMonitor.mjs';
+ import {createAdminCases} from './adminCases.mjs';
+@@ -256,6 +257,7 @@
+  let pvpCrash=pvpBasicLab&&process.env.AURALIS_CHANNEL_PVP_CRASH_LAB==='1';
+  let guardCrash=pvpBasicLab&&process.env.AURALIS_CHANNEL_PK_GUARD_LAB==='1'&&process.env.AURALIS_CHANNEL_PK_GUARD_CRASH_LAB==='1';
+  processBridge=await createCoordinator({fixture:clockRoot,accounts,registry:channels,identityOf:identityFor,
++  epochStore:process.env.AURALIS_CHANNEL_DURABLE_LEDGER_LAB==='1'?openChannelEpochLedger(dataDir):undefined,
+   epochDirectory:process.platform==='linux'&&process.env.AURALIS_CHANNEL_DURABLE_FENCE_LAB==='1'?dataDir:undefined,
+   bossDirectory:resolve(dataDir,'channel-worlds'),bossSolo:bossSoloLab,bossGroup:bossGroupLab,arenaLab:arenaBridgeLab,catacombLab:catacombBridgeLab,commitFarmKill:commitBridgeFarmKill,pvpBasic:pvpBasicLab,pvpSkills:pvpSkillsLab,pvpAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.storedAllies(a,s,b,z),pkGuards:pvpBasicLab&&process.env.AURALIS_CHANNEL_PK_GUARD_LAB==='1',pvpLoss:pvpBasicLab&&process.env.AURALIS_CHANNEL_PVP_LOSS_LAB==='1',bossCrash:bossSoloLab&&process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1',commitDungeonKill:commitBridgeDungeonKill,
+   checkpointSafe:(h,place)=>checkpointLab&&place?.area===h?.region&&Object.hasOwn(REGIONS,h?.region)&&
+@@ -492,7 +494,7 @@
+    if(channels){
+     if(method==='GET'&&path==='/api/channels'){
+      const registry=channels.status();
+-     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))?{...c,maintenance:true}:c)}:registry);
++     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>c.enabled&&(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))?{...c,maintenance:true,status:'maintenance'}:c)}:registry);
+     }
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -1,4 +1,5 @@
+ import {randomBytes} from 'node:crypto';
++import {provisionChannelEpochLedgers} from './channelBridge/bridge/channel-epoch-ledger.mjs';
+ import {hotp} from './adminMfa.mjs';
+ import {monsterDescriptors} from "../game/js/monsters/MonsterStream.js";
+ import {applyFieldProgress} from "../game/js/systems/fieldProgress.js";
+@@ -31,10 +32,11 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,adminHost='',huntClock,actors=ids}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,adminHost='',huntClock,actors=ids}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
++ if(portableLedger)provisionChannelEpochLedgers(data,['CH-1','CH-2','CH-3','CH-4','CH-5']);
+  const acc=createAccounts({dataDir:data});
+  let founder;const owners=[];
+  for(const name of actors){
+@@ -57,7 +59,7 @@
+  }
+  }
+  if(Number.isSafeInteger(huntClock))await writeFile(join(data,'hunt-clock.lab'),String(huntClock));
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState){fixtureState.stop=stop;fixtureState.coordinatorPid=server.pid;fixtureState.kill=async()=>{if(server.exitCode!==null||server.signalCode!==null)return;const exited=once(server,'exit');server.kill('SIGKILL');await exited;};}
+  if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
+@@ -2157,3 +2159,20 @@
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted attack for every class');
+ });
++
++test('portable channel ledger fences occupied world on cold boot without discarding in-flight state',{timeout:50000},async t=>{
++ const fixtureState={},where={region:'forest',x:8900,y:12800,level:22};
++ const opts={fixtureState,portableLedger:true};
++ const url=await boot(t,3,where,opts);
++ const a=await authenticate(url,ids[0],where);
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await a.presence()).self);
++ await fixtureState.kill();
++ const cold=await boot(t,3,where,opts);
++ const b=await authenticate(cold,ids[1],where);
++ const catalog=await b.api('channels');
++ assert.deepEqual(catalog.channels.map(c=>c.status),['maintenance','free','free','disabled','disabled']);
++ assert.equal((await b.choose('CH-1')).reason,'maintenance');
++ assert.ok((await b.choose('CH-2')).ok);
++ assert.ok((await b.presence()).self);
++});
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -50,14 +50,14 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,epochStore,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false}){
+  if(process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+  if(bossSolo&&!bossDirectory)throw Error('Solo boss lab needs its own synthetic timer directory');
+  const restarting=new Set(),bossDrains=new Map(),entering=new Map(),pvpDrains=new Map(),pvpConfirmed=new Map(),pvpRejected=new Map();
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),turns=createChannelTurnGate(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map(),interrupted=new Map(),quarantined=new Set();
+- const fence=epochDirectory?openChannelUncleanEpoch(epochDirectory):null;
++ const fence=epochStore??(epochDirectory?openChannelUncleanEpoch(epochDirectory):null);
+  const blockedAtStart=new Set();
+  const beginSession=ch=>{
+   if(!fence)return true;
+@@ -432,7 +432,7 @@
+   const spec=gate.status().channels.find(c=>c.id===ch);
+   if(!registry||!spec)return fail('invalidRequest');
+   if(closed||partyEditing||restarting.has(ch))return fail('busy');
+-  if(blockedAtStart.has(ch)||quarantined.has(ch))return fail('unverifiedWorld');
++  if(blockedAtStart.has(ch)||quarantined.has(ch)||fence?.previous(ch))return fail('unverifiedWorld');
+   if(action==='drain')return registry.beginDrain(ch);
+   if(action==='cancelDrain')return registry.cancelDrain(ch);
+   if(action==='maintenance'||action==='cancelMaintenance')return registry.maintenance(ch,action==='maintenance');
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-epoch-ledger.mjs
+@@ -0,0 +1,46 @@
++import {openSync,closeSync,writeFileSync,readFileSync,lstatSync,fstatSync,fsyncSync,writeSync,constants} from 'node:fs';
++import {join} from 'node:path';
++
++const header=id=>'AURALIS-CHANNEL-EPOCH/2 '+id+'\n',maxBytes=131072;
++function fileFor(directory,id){
++ if(!/^CH-[1-9][0-9]{0,3}$/.test(id))throw Error('invalid channel epoch id');
++ return join(directory,'.world-epoch-v2-'+id);
++}
++// Explicit synthetic-store bootstrap only. Normal startup never treats a
++// missing or invalid journal as a clean world and never overwrites a file.
++export function provisionChannelEpochLedgers(directory,ids){
++ for(const id of ids)writeFileSync(fileFor(directory,id),header(id)+'C\n',{flag:'wx',mode:0o600,flush:true});
++}
++
++export function openChannelEpochLedger(directory){
++ const own=new Set();
++ const read=(id,change)=>{
++  const path=fileFor(directory,id);
++  if(!lstatSync(path).isFile())throw Error('invalid channel epoch file');
++  const fd=openSync(path,(change?constants.O_RDWR:constants.O_RDONLY)|(constants.O_NOFOLLOW??0));
++  try{
++   const st=fstatSync(fd);
++   if(!st.isFile()||st.size>maxBytes)throw Error('invalid channel epoch size');
++   const raw=readFileSync(fd,'utf8');
++   if(!raw.startsWith(header(id)))throw Error('invalid channel epoch header');
++   // Exactly one C, followed by alternating D/C records; torn writes,
++   // duplicate writes and incomplete appends are all fail-closed.
++   const rows=raw.slice(header(id).length);
++   if(!/^C\n(?:D\nC\n)*(?:D\n)?$/.test(rows)||raw.length!==st.size)throw Error('invalid channel epoch records');
++   const clean=rows.endsWith('C\n');
++   if(change){
++    if(clean!==(change==='D')||st.size+2>maxBytes)throw Error('unsafe channel epoch transition');
++    const data=Buffer.from(change+'\n');
++    if(writeSync(fd,data,0,data.length,st.size)!==data.length)throw Error('partial channel epoch record');
++    fsyncSync(fd);
++   }
++   return clean;
++  }finally{closeSync(fd);}
++ };
++ return {
++  previous(id){try{return !read(id)&&!own.has(id);}catch{return true;}},
++  begin(id){if(!own.has(id)){read(id,'D');own.add(id);}},
++  finish(id){if(own.has(id)){read(id,'C');own.delete(id);}},
++  owns:id=>own.has(id),
++ };
++}
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-epoch-ledger.test.mjs
+@@ -0,0 +1,27 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {appendFileSync,mkdtempSync,renameSync,rmSync} from 'node:fs';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {openChannelEpochLedger,provisionChannelEpochLedgers} from './channel-epoch-ledger.mjs';
++function store(t){const dir=mkdtempSync(join(tmpdir(),'auralis-epochs-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;}
++test('open epoch survives process state loss; clean drain retains the original journal',t=>{
++ const dir=store(t);provisionChannelEpochLedgers(dir,['CH-1','CH-2']);
++ assert.throws(()=>provisionChannelEpochLedgers(dir,['CH-1']),{code:'EEXIST'});
++ const a=openChannelEpochLedger(dir);assert.equal(a.previous('CH-1'),false);
++ a.begin('CH-1');
++ const other=openChannelEpochLedger(dir);
++ assert.equal(other.previous('CH-1'),true);
++ assert.equal(other.previous('CH-2'),false);
++ assert.throws(()=>other.begin('CH-1'),/unsafe/);
++ other.finish('CH-1');assert.equal(other.previous('CH-1'),true);
++ a.finish('CH-1');assert.equal(openChannelEpochLedger(dir).previous('CH-1'),false);
++});
++test('torn, missing, or moved journal denies admission without modifying other epochs',t=>{
++ const dir=store(t);provisionChannelEpochLedgers(dir,['CH-1','CH-2','CH-4']);
++ const file=id=>join(dir,'.world-epoch-v2-'+id);
++ appendFileSync(file('CH-1'),'D');renameSync(file('CH-2'),file('CH-3'));
++ const led=openChannelEpochLedger(dir);
++ assert.equal(led.previous('CH-1'),true);assert.equal(led.previous('CH-2'),true);assert.equal(led.previous('CH-3'),true);assert.equal(led.previous('CH-4'),false);
++ assert.throws(()=>led.begin('CH-1'));assert.throws(()=>led.begin('CH-2'));
++});
