@@ -1,0 +1,92 @@
+diff --git a/game/js/systems/experienceBoostPolicy.js b/game/js/systems/experienceBoostPolicy.js
+new file mode 100644
+index 0000000..7f0cf82
+--- /dev/null
++++ b/game/js/systems/experienceBoostPolicy.js
+@@ -0,0 +1,48 @@
++// Standalone rules for a future, explicitly approved XP booster integration.
++// Do not use this module in live rewards until the mixed-buff rule is settled.
++const definitions={
++ xpLeaves3:{leaves:3, percent:30, durationMs:3_600_000, survivesDeath:false, vip:false},
++ xpLeaves4:{leaves:4, percent:40, durationMs:3_600_000, survivesDeath:true, vip:true},
++ xpLeaves5:{leaves:5, percent:50, durationMs:10_800_000, survivesDeath:true, vip:true},
++ xpLeaves7:{leaves:7, percent:70, durationMs:10_800_000, survivesDeath:true, vip:null},
++};
++export const XP_BOOSTS=Object.freeze(Object.fromEntries(Object.entries(definitions).map(([id,e])=>[id,Object.freeze(e)])));
++function time(now){
++ if(!Number.isSafeInteger(now)||now<0||now>Number.MAX_SAFE_INTEGER-10_800_000)throw new RangeError('Bad boost evaluation time');
++ return now;
++}
++export function normalizeXpBoosts(saved,now){
++ now=time(now);
++ const result={};
++ if(!saved||typeof saved!=='object')return result;
++ for(const [id,def] of Object.entries(XP_BOOSTS)){
++  const end=Object.hasOwn(saved,id)?saved[id]:undefined;
++  if(Number.isSafeInteger(end)&&end>now&&end<=now+def.durationMs)result[id]=end;
++ }
++ return result;
++}
++export function onXpBoostDeath(saved,now){
++ const active=normalizeXpBoosts(saved,now);
++ for(const id of Object.keys(active))if(!XP_BOOSTS[id].survivesDeath)delete active[id];
++ return active;
++}
++export function previewXpBoost(saved,id,now){
++ const active=normalizeXpBoosts(saved,now);
++ if(!Object.hasOwn(XP_BOOSTS,id))return {ok:false,reason:'unknown'};
++ if(Object.hasOwn(active,id))return {ok:false,reason:'alreadyActive'};
++ if(Object.keys(active).length){
++  // Concurrency for 30/40/50 is requested. The applicable base and mixed-buff
++  // formula are not. 70% compatibility hasn't been specified either.
++  return {ok:false,reason:id==='xpLeaves7'||Object.hasOwn(active,'xpLeaves7')?'compatibilityPending':'stackFormulaPending'};
++ }
++ return {ok:true,active:{...active,[id]:now+XP_BOOSTS[id].durationMs}};
++}
++export function evaluateSingleXpBoost(base,saved,earnedAt){
++ if(!Number.isSafeInteger(base)||base<0)return {ok:false,reason:'badBase'};
++ const active=Object.keys(normalizeXpBoosts(saved,earnedAt));
++ if(active.length>1)return {ok:false,reason:'stackFormulaPending'};
++ if(!active.length)return {ok:true,xp:base,percent:0};
++ const percent=XP_BOOSTS[active[0]].percent;
++ const amount=BigInt(base)*BigInt(100+percent)/100n;
++ return {ok:true,xp:Number(amount>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):amount),percent};
++}
+diff --git a/server/experience-boost-policy.test.mjs b/server/experience-boost-policy.test.mjs
+new file mode 100644
+index 0000000..b8fcd18
+--- /dev/null
++++ b/server/experience-boost-policy.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {XP_BOOSTS, normalizeXpBoosts, onXpBoostDeath, previewXpBoost, evaluateSingleXpBoost} from '../game/js/systems/experienceBoostPolicy.js';
++import {monsterKillXp} from '../game/js/systems/progression.js';
++const at=1_700_000_000_000;
++test('all four confirmed single boosters have correct duration and integer XP',()=>{
++ const expected=[['xpLeaves3',30,1],['xpLeaves4',40,1],['xpLeaves5',50,3],['xpLeaves7',70,3]];
++ for(const [id,pct,hrs] of expected){
++  assert.equal(XP_BOOSTS[id].percent,pct);
++  const x=previewXpBoost({},id,at);
++  const expires=at+hrs*3_600_000;
++  assert.deepEqual(x,{ok:true,active:{[id]:expires}});
++  const base=monsterKillXp(107,25,25,2);
++  assert.deepEqual(evaluateSingleXpBoost(base,x.active,expires-1),{ok:true,xp:Math.floor(base*(100+pct)/100),percent:pct});
++  assert.deepEqual(evaluateSingleXpBoost(base,x.active,expires),{ok:true,xp:base,percent:0});
++ }
++});
++test('only the 30% effect ends on death and invalid saves cannot prolong boosts',()=>{
++ const saved={xpLeaves3:at+10,xpLeaves4:at+20,xpLeaves5:at+30,xpLeaves7:at+40,injected:at+50};
++ assert.deepEqual(onXpBoostDeath(saved,at),{xpLeaves4:at+20,xpLeaves5:at+30,xpLeaves7:at+40});
++ assert.equal(saved.xpLeaves3,at+10);
++ assert.deepEqual(normalizeXpBoosts({xpLeaves3:Infinity,xpLeaves4:at+3_600_001,xpLeaves5:'1700000000001',xpLeaves7:at},at),{});
++ assert.equal(evaluateSingleXpBoost(Number.MAX_SAFE_INTEGER,{xpLeaves7:at+1},at).xp,Number.MAX_SAFE_INTEGER);
++});
++test('does not silently invent mixed formulas or 70% compatibility',()=>{
++ const active=previewXpBoost({},'xpLeaves4',at).active;
++ assert.equal(previewXpBoost(active,'xpLeaves4',at).reason,'alreadyActive');
++ assert.equal(previewXpBoost(active,'xpLeaves3',at).reason,'stackFormulaPending');
++ assert.equal(previewXpBoost(active,'xpLeaves7',at).reason,'compatibilityPending');
++ assert.equal(previewXpBoost(active,'constructor',at).reason,'unknown');
++ assert.equal(evaluateSingleXpBoost(100,{...active,xpLeaves3:at+500},at).reason,'stackFormulaPending');
++});
