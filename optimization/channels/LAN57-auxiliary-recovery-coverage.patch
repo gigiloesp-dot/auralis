@@ -1,0 +1,171 @@
+--- a/server/sharedFieldLoot.mjs
++++ b/server/sharedFieldLoot.mjs
+@@ -20,6 +20,22 @@
+  const allowed=(row,who,now)=>row.partyPickup?row.partyPickup.has(who):row.owner===who||now-row.drop.createdAt>=LOOT_KILLER_ONLY_MS&&row.witnesses.has(who);
+  return {
+   sweep,
++  // Read-only inventory for recovery planning, not a checkpoint or pickup proof.
++  // Never exports player identifiers, item contents, or references to live rows.
++  recoveryCoverage(channelId,now=clock()){
++   if(typeof channelId!=='string'||!/^CH-[1-9][0-9]{0,3}$/.test(channelId)||!Number.isFinite(now))
++    throw TypeError('Invalid loot recovery inventory scope');
++   let publicRows=0,privateRows=0,expiredRows=0,partyAssignedRows=0,witnessRows=0;
++   for(const row of byId.values()){
++    if(row.channelId!==channelId)continue;
++    if(now-row.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){expiredRows++;continue;}
++    if(row.privateLoot)privateRows++;else publicRows++;
++    if(row.partyPickup)partyAssignedRows++;
++    if(row.witnesses.size)witnessRows++;
++   }
++   return {channelId,now,publicRows,privateRows,expiredRows,partyAssignedRows,witnessRows,
++    killDedupEntriesGlobal:kills.size,isRecoveryProof:false};
++  },
+   publish(reward,owner,slot,{privateLoot=false,participants=[],area,partyPickup}={}){
+    const who=identity(owner,slot),now=clock();
+    if(!who||!reward?.drops?.length||!Number.isFinite(reward.at)||now-reward.at>=GROUND_LOOT_LIFETIME_MS||kills.has(reward.id))return [];
+--- /dev/null
++++ b/server/channelBridge/recovery/auxiliary-world-coverage.mjs
+@@ -0,0 +1,53 @@
++// Validation only. This module has no caller in the production coordinator.
++// A passing coverage check is not authorization to reopen a channel.
++const scopes=Object.freeze({
++ dungeonVisitBindings:Object.freeze({owner:'coordinator',modes:['retained','snapshot','verified-empty']}),
++ dungeonLivingState:Object.freeze({owner:'worker',modes:['snapshot','verified-empty']}),
++ catacombLivingState:Object.freeze({owner:'worker',modes:['snapshot','verified-empty']}),
++ dungeonAndFarmOutbox:Object.freeze({owner:'worker',modes:['snapshot','verified-empty']}),
++ specialVisitBindings:Object.freeze({owner:'coordinator',modes:['retained','snapshot','verified-empty']}),
++ huntRoundAndArena:Object.freeze({owner:'coordinator',modes:['retained','reconciled','verified-empty']}),
++ caravanRunAndRewards:Object.freeze({owner:'coordinator',modes:['retained','snapshot','verified-empty']}),
++ siegeRoundAndOccupants:Object.freeze({owner:'coordinator',modes:['retained','reconciled','verified-empty']}),
++ coordinatorGroundLoot:Object.freeze({owner:'coordinator',modes:['retained','reconciled','verified-empty']}),
++ accountRewardAndPickupBarrier:Object.freeze({owner:'accounts',modes:['reconciled']}),
++});
++export const auxiliaryWorldScopeIds=Object.freeze(Object.keys(scopes));
++const isChannel=id=>typeof id==='string'&&/^CH-[1-9][0-9]{0,3}$/.test(id);
++const isText=s=>typeof s==='string'&&s.length>0&&s.length<=160;
++const isSeq=s=>Number.isSafeInteger(s)&&s>=0;
++const validCut=c=>!!c&&isChannel(c.channel)&&isText(c.epoch)&&isText(c.coordinatorId)&&isSeq(c.sequence);
++
++export function inspectAuxiliaryWorldCoverage({cut,observations,verify}={}){
++ const blockers=[],records=new Map(),output=()=>({coverageComplete:!blockers.length,mayReopen:false,blockers});
++ if(!validCut(cut)){blockers.push({reason:'invalidCut'});return output();}
++ const expected=Object.freeze({channel:cut.channel,epoch:cut.epoch,coordinatorId:cut.coordinatorId,sequence:cut.sequence});
++ if(!Array.isArray(observations)||observations.length>auxiliaryWorldScopeIds.length){
++  blockers.push({reason:'invalidEvidence'});return output();
++ }
++ for(const row of observations){
++  if(!row||!Object.hasOwn(scopes,row.scope)){blockers.push({reason:'unknownScope'});continue;}
++  if(records.has(row.scope)){blockers.push({scope:row.scope,reason:'duplicateEvidence'});continue;}
++  records.set(row.scope,row);
++ }
++ for(const scope of auxiliaryWorldScopeIds){
++  const row=records.get(scope),{owner,modes}=scopes[scope];
++  if(!row){blockers.push({scope,reason:'missingEvidence'});continue;}
++  if(row.owner!==owner||!modes.includes(row.mode)||!isText(row.proof)){
++   blockers.push({scope,reason:'wrongOwnerOrEvidenceKind'});continue;
++  }
++  if(row.channel!==expected.channel||row.epoch!==expected.epoch||row.coordinatorId!==expected.coordinatorId||row.sequence!==expected.sequence){
++   blockers.push({scope,reason:'differentCut'});continue;
++  }
++  let accepted=false;
++  try{
++   // Avoid treating a raw IPC DTO, a self-report, or a Promise as proof.
++   const proof=Object.freeze({scope,owner,mode:row.mode,proof:row.proof,...expected});
++   const result=typeof verify==='function'&&verify(proof,expected);
++   if(result instanceof Promise)void result.catch(()=>{});
++   accepted=result===true;
++  }catch{}
++  if(!accepted)blockers.push({scope,reason:'unverifiedEvidence'});
++ }
++ return output();
++}
+--- /dev/null
++++ b/server/channelBridge/recovery/auxiliary-world-coverage.test.mjs
+@@ -0,0 +1,87 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {auxiliaryWorldScopeIds,inspectAuxiliaryWorldCoverage as inspect} from './auxiliary-world-coverage.mjs';
++import {createSharedFieldLoot} from '../../sharedFieldLoot.mjs';
++import {makePartyHuntRound} from '../../partyHuntRound.mjs';
++import {GROUND_LOOT_LIFETIME_MS} from '../../../game/js/loot/groundLoot.js';
++const cut={channel:'CH-2',epoch:'world-epoch',coordinatorId:'coordinator-generation',sequence:10};
++const owners=['coordinator','worker','worker','worker','coordinator','coordinator','coordinator','coordinator','coordinator','accounts'];
++const rows=()=>auxiliaryWorldScopeIds.map((scope,i)=>({scope,owner:owners[i],mode:i===9?'reconciled':'verified-empty',proof:'fixture-'+i,...cut}));
++const trusted=row=>row.proof==='fixture-'+auxiliaryWorldScopeIds.indexOf(row.scope);
++test('fresh coverage cannot reopen a channel; raw or async claims cannot satisfy verification',()=>{
++ const observations=rows();
++ assert.deepEqual(inspect({cut,observations,verify:trusted}),{coverageComplete:true,mayReopen:false,blockers:[]});
++ assert.equal(inspect({cut,observations}).blockers.length,observations.length);
++ assert.equal(inspect({cut,observations,verify:async()=>true}).blockers.length,observations.length);
++ assert.equal(inspect({cut,observations,verify:async()=>{throw Error('not synchronous');}}).blockers.length,observations.length);
++ assert.equal(inspect({cut,observations,verify:()=>{throw Error('test failed');}}).blockers.length,observations.length);
++});
++test('unknown, duplicate, missing, wrong owner, missing ledger, cross-channel and stale boundaries fail closed',()=>{
++ const observations=rows();
++ assert.ok(inspect({cut:{...cut,channel:'CH-0'},observations,verify:trusted}).blockers.some(x=>x.reason==='invalidCut'));
++ for(const suffix of [
++  {...observations[9],mode:'verified-empty'},
++  {...observations[9],channel:'CH-1'},
++  {...observations[9],epoch:'older'},
++  {...observations[9],sequence:9},
++  {...observations[9],coordinatorId:'older'},
++  {...observations[9],owner:'coordinator'},
++  {...observations[9],scope:'unknown'},
++  observations[0],
++ ]){
++  const c=inspect({cut,observations:[...observations.slice(0,-1),suffix],verify:trusted});
++  assert.equal(c.coverageComplete,false);assert.equal(c.mayReopen,false);
++ }
++ assert.equal(inspect({cut,observations:observations.slice(0,9),verify:trusted}).blockers[0].reason,'missingEvidence');
++});
++test('real shared ground loot inventory is read-only, scoped, expires without mutation, and never proof',()=>{
++ let now=1000;
++ const loot=createSharedFieldLoot({clock:()=>now});
++ const a={username:'testa'},b={username:'testb'};
++ const reward=(id,region,visit)=>({id,region,instanceVisit:visit,at:now,x:270,y:300,drops:[{id:'coin',quantity:5}]});
++ const ra={id:'forest',channelId:'CH-2'}, rb={id:'forest',channelId:'CH-1'}, rd={id:'dungeon:dungeon1:easy',channelId:'CH-2'};
++ const p=loot.publish(reward('public','forest',null),a,1,{area:ra,
++  participants:[{x:270,y:300,hp:100,account:b,slot:1}],partyPickup:()=>[a.username+'\0'+1]})[0];
++ loot.publish(reward('not-same-channel','forest',null),b,1,{area:rb});
++ const privateDrop=loot.publish(reward('private',rd.id,'visit-b'),a,1,{area:rd,privateLoot:true})[0];
++ const pose={area:'forest',channelId:'CH-2',x:p.x,y:p.y};
++ const before=loot.view(a,1,pose);
++ assert.deepEqual(loot.recoveryCoverage('CH-2'),{channelId:'CH-2',now,publicRows:1,privateRows:1,expiredRows:0,partyAssignedRows:1,witnessRows:1,killDedupEntriesGlobal:3,isRecoveryProof:false});
++ assert.deepEqual(loot.view(a,1,pose),before);
++ assert.equal(loot.claim(p.id,b,1,pose).reason,'reserved');
++ let claim=loot.claim(p.id,a,1,pose);claim.consume(2);
++ assert.equal(loot.view(a,1,pose)[0].item.quantity,2);
++ assert.equal(loot.recoveryCoverage('CH-2').publicRows,1);
++ claim=loot.claim(p.id,a,1,pose);claim.consume(0);
++ assert.equal(loot.recoveryCoverage('CH-2').publicRows,0);
++ assert.equal(loot.claim(privateDrop.id,a,1,{...pose,area:rd.id,privateArea:true,instanceVisit:'wrong'}).reason,'missing');
++ now+=GROUND_LOOT_LIFETIME_MS;
++ assert.equal(loot.recoveryCoverage('CH-2').expiredRows,1);
++ assert.equal(loot.recoveryCoverage('CH-2').killDedupEntriesGlobal,3);
++ loot.sweep();
++ assert.equal(loot.recoveryCoverage('CH-2').expiredRows,0);
++ assert.equal(loot.recoveryCoverage('CH-2').killDedupEntriesGlobal,0);
++ assert.throws(()=>loot.recoveryCoverage('none'),TypeError);
++});
++test('installed Hunt round payload restores accepted kills and pending payout IDs, not arena actors',()=>{
++ const startAt=1000,huntMs=100,bossMs=80;let now=1010,durable;
++ const entries=[{id:'synthetic-party',startAt,bracket:'30-39',members:['a','b','c'].map(key=>({key,level:35}))}];
++ const setup=(restored=null,award=()=>false)=>makePartyHuntRound({
++  startAt,entries,clock:()=>now,huntMs,bossMs,restored,persist:value=>{durable=JSON.parse(JSON.stringify(value));},award,
++ });
++ const before=setup();
++ assert.equal(before.record('synthetic-party',{memberKey:'a',victimId:'monster-7'}).score,1);
++ const resumed=setup(durable);
++ assert.equal(resumed.record('synthetic-party',{memberKey:'a',victimId:'monster-7'}).reason,'objective');
++ now=1110;
++ assert.ok(resumed.record('synthetic-party',{memberKey:'a',victimId:'boss-A',boss:true}).ok);
++ assert.equal(resumed.pendingRewards(),3);
++ assert.deepEqual(Object.keys(durable).sort(),['payouts','ranked','teams']);
++ const keys=durable.payouts.map(([id])=>id);
++ const delivered=[];
++ const after=setup(durable,id=>{delivered.push(id);return true;});
++ after.advance();after.advance();
++ assert.deepEqual(delivered,keys);
++ assert.equal(after.pendingRewards(),0);
++ assert.equal(after.record('synthetic-party',{memberKey:'a',victimId:'boss-A',boss:true}).reason,'objective');
++});
