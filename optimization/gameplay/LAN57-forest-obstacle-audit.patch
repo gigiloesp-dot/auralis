@@ -1,0 +1,53 @@
+diff --git a/server/forest-obstacle-audit.test.mjs b/server/forest-obstacle-audit.test.mjs
+new file mode 100644
+index 0000000..90a56a3
+--- /dev/null
++++ b/server/forest-obstacle-audit.test.mjs
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {describeChunk,CHUNK_SIZE,worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {blocksPlayerPoint} from '../game/js/combat/geometry.js';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
++import {stepFieldPlayer} from './fieldPlayer.mjs';
++import {channelX,channelHalfWidth,inBridgePassage} from '../game/js/world/regionalBridges.js';
++
++test('forest authored solids match client/server collision and water is blocked off bridge decks',t=>{
++ const a=getRegionContent('forest'),cached=new Map(),kindCount={};
++ const read=(c,x,y)=>{const k=x+':'+y;if(!cached.has(k))cached.set(k,describeChunk(c,x,y));return cached.get(k);};
++ const client=(x,y)=>worldWalkable(a,x,y,12,read,true);
++ let probes=0,steps=0,water=0;
++ for(let cy=0;cy<Math.ceil(a.height/CHUNK_SIZE);cy++)for(let cx=0;cx<Math.ceil(a.width/CHUNK_SIZE);cx++){
++  for(const o of read(a,cx,cy).obstacles){
++   if(!o.kind||o.kind==='spawn'||!Number.isFinite(o.x)||!Number.isFinite(o.y))continue;
++   kindCount[o.kind]=(kindCount[o.kind]??0)+1;
++   const samples=[[o.x,o.y]];
++   if(o.polygons)for(const poly of o.polygons)for(let i=0;i<poly.length;i+=Math.max(1,Math.floor(poly.length/4)))samples.push([poly[i].x,poly[i].y]);
++   for(const [x,y] of samples)if(blocksPlayerPoint(o,x,y,12)){
++    assert.equal(client(x,y),false,`${o.kind} at ${x},${y} client`);
++    assert.equal(fieldPlayerWalkable(a,x,y,12),false,`${o.kind} at ${x},${y} server`);
++    probes++;
++   }
++   if(!/Wall|wall|House|house|Tower/.test(o.kind)||kindCount[o.kind]>140||!blocksPlayerPoint(o,o.x,o.y,12))continue;
++   for(const h of [
++    {x:(o.minX??o.x-o.r)-30,y:o.y},{x:(o.maxX??o.x+o.r)+30,y:o.y},
++    {x:o.x,y:(o.minY??o.y-o.r)-30},{x:o.x,y:(o.maxY??o.y+o.r)+30}
++   ]){
++    if(!client(h.x,h.y)||!fieldPlayerWalkable(a,h.x,h.y))continue;
++    const pos=stepFieldPlayer(a,{...h,hp:100},{x:o.x,y:o.y},150);
++    assert.ok(!blocksPlayerPoint(o,pos.x,pos.y,12),`${o.kind} at ${o.x},${o.y} swept motion`);
++    steps++;
++   }
++  }
++ }
++ for(let y=64;y<a.height-64;y+=80){
++  const center=channelX(a,y),half=channelHalfWidth(a,y);
++  if(half<24||inBridgePassage(a,center,y,12))continue;
++  assert.equal(client(center,y),false,`forest river client y=${y}`);
++  assert.equal(fieldPlayerWalkable(a,center,y),false,`forest river server y=${y}`);
++  water++;
++ }
++ assert.ok(probes>=37_000&&steps>=190&&water>=180,JSON.stringify({probes,steps,water}));
++ t.diagnostic(JSON.stringify({kindCount,obstacleProbes:probes,sweptObstacles:steps,waterProbes:water}));
++});
