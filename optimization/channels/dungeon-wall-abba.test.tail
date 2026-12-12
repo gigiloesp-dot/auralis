@@ -1,0 +1,73 @@
+test('LAN57 dungeon entrance frozen-input ABBA offscreen walls', {timeout:140000},async t=>{
+ const url=await boot(t,1,{x:955,y:2445,region:'forest',classId:'warrior'},{actors:ids.slice(0,1)});
+ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ t.after(()=>b.close());
+ const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
+ const errors=[];p.on('pageerror',err=>errors.push(err.message));
+ await p.addInitScript(()=>{
+  const lab=globalThis.__AURALIS_DUNGEON_WALL_CULL_LAB={enabled:false,culled:0};
+  const trace=window.__wallABBA={samples:{},draws:{},seen:{},phase:null,lastCull:0,gimbal:[],tallies:[]};
+  let prev=0,lastPaint=0;
+  window.wallPhase=(phase,enable)=>{
+   lab.enabled=enable;trace.phase=phase;lastPaint=0;prev=0;trace.lastCull=lab.culled;
+   if(phase!==null){trace.samples[phase]=[];trace.draws[phase]=[];trace.seen[phase]=[];if(enable)performance.mark(phase);}
+  };
+  window.startWallCounters=()=>{
+   const scene=window.Auralis.game.scene.getScene('world'),gl=scene.game.renderer.gl;
+   let draws=0,triangles=0,vertices=0;
+   for(const [name,index] of [['drawArrays',2],['drawElements',1]]){
+    const original=gl?.[name];
+    if(typeof original==='function')gl[name]=function(...args){
+     if(trace.phase){draws++;if(args[0]===gl.TRIANGLES){triangles+=args[index]/3;vertices+=args[index];}}
+     return original.apply(this,args);
+    };
+   }
+   scene.game.events.on(window.Phaser.Core.Events.POST_RENDER,()=>{
+    if(!trace.phase){draws=0;triangles=0;vertices=0;return;}
+    const now=performance.now(),camera=scene.cameras.main;
+    if(lastPaint)trace.draws[trace.phase].push([lastPaint,now,draws,triangles,vertices,lab.culled-trace.lastCull,camera.renderList.filter(obj=>obj.getData?.('dungeonStone')).length,camera.scrollX,camera.scrollY]);
+    draws=0;triangles=0;vertices=0;lastPaint=now;trace.lastCull=lab.culled;
+   });
+  };
+  let last='';
+  function tick(now){
+   const s=window.Auralis?.game.scene.getScene('world'),phase=trace.phase;
+   if(phase&&s?.hero?.dungeonSession){
+    if(prev&&now>prev)trace.samples[phase].push(now-prev);
+    const v=s.cameras.main.worldView, actors=s.monsters.monsters.filter(m=>m.body?.visible&&m.painted&&m.body.x>=v.left-60&&m.body.x<=v.right+60&&m.body.y>=v.top-60&&m.body.y<=v.bottom+120);
+    const state=[actors.length,actors.filter(m=>!m.paintedActive).length,s.hero.hp>0,s.world.chunkWorld.chunks.size];
+    const value=phase+':'+state.join(',');if(value!==last){trace.seen[phase].push(state);last=value;}
+   }
+   prev=now;requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+ });
+ await p.goto(url);
+ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
+ await p.locator('[data-entry=login] .entry-primary').click();
+ await p.locator('[data-entry=servers] label.entry-server').click({timeout:8000});
+ await p.locator('[data-entry=servers] .entry-primary').click();
+ await p.getByRole('button',{name:'Выбрать CH-1'}).click({timeout:15000});
+ await p.locator('[data-menu-action=continue]').click();await p.locator('.slot-row .primary').first().click();
+ await p.waitForFunction(()=>document.querySelector('#world-loading')?.hidden&&window.Auralis?.game.scene.getScene('world')?.hero,{},{timeout:19000});
+ await p.locator('.dungeon-interact:visible').click({timeout:8000});
+ await p.locator('.dungeon-panel:visible .dungeon-difficulties button').first().click({timeout:8000});
+ await p.waitForFunction(()=>document.querySelector('#world-loading')?.hidden&&!!window.Auralis?.game.scene.getScene('world')?.hero?.dungeonSession,{},{timeout:19000});
+ await p.waitForTimeout(3000);await p.evaluate(()=>window.startWallCounters());
+ const length=Number(process.env.AURALIS_WALL_WINDOW_MS??14000);
+ for(const [phase,enable] of [['A1',false],['B1',true],['B2',true],['A2',false]]){
+  await p.evaluate(e=>window.wallPhase(null,e),enable);await p.waitForTimeout(700);
+  await p.evaluate(([s,e])=>window.wallPhase(s,e),[phase,enable]);await p.waitForTimeout(length);
+ }
+ await p.evaluate(()=>window.wallPhase(null,false));
+ const results=await p.evaluate(()=>window.__wallABBA);
+ await writeFile(process.env.AURALIS_FRAME_JSON,JSON.stringify(results));
+ assert.ok(Object.values(results.samples).every(s=>s.length>=100));
+ const steady=Object.values(results.draws).flat();
+ assert.ok(steady.every(r=>r[7]===steady[0][7]&&r[8]===steady[0][8]),'camera must be settled/same');
+ assert.ok(Object.values(results.seen).flat().every(r=>!r[1]&&r[2]),JSON.stringify(results.seen));
+ assert.ok(results.draws.B1.some(r=>r[5]>0)&&results.draws.B2.some(r=>r[5]>0),'measurable culling expected in each B window');
+ assert.deepEqual(errors,[]);
+ t.diagnostic(JSON.stringify({seen:results.seen,dungeonWallLayers:Object.fromEntries(Object.entries(results.draws).map(([k,rs])=>[k,[...new Set(rs.map(r=>r[6]))]]))}));
+});
