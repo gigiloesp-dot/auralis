@@ -1,0 +1,261 @@
+--- a/game/js/combat/geometry.js
++++ b/game/js/combat/geometry.js
+@@ -56,3 +56,8 @@
+  }
+  return result;
+ }
++
++const NATURAL_PLAYER_MARGIN=new Set(['oak','pine','cypress','palm','charredTree','snowPine','rock','lavaRock','snowRock','cactus','cliff']);
++export const playerClearance=o=>NATURAL_PLAYER_MARGIN.has(o.kind)?5:3;
++export const blocksPlayerPoint=(o,x,y,radius)=>blocksPoint(o,x,y,radius+playerClearance(o));
++export const playerLineClear=(a,b,obstacles=[],radius=12)=>!obstacles.some(o=>blocksLine(o,a,b,radius+playerClearance(o)));
+--- a/game/js/world/chunkGeometry.js
++++ b/game/js/world/chunkGeometry.js
+@@ -10,7 +10,7 @@
+ import {reportedSnowRockObstacle,reportedSnowRockClearances} from './snowRockFootprints.js';
+ import {rockObstacle,rockDrawDepth} from './rockFootprints.js';
+ import {BUILDING_CHUNK_REACH,buildingObstacle,cityBuildingDrawDepth} from './buildingFootprints.js';
+-import {blocksPoint,lineClear} from '../combat/geometry.js';
++import {blocksPoint,blocksPlayerPoint,lineClear} from '../combat/geometry.js';
+ import {bridgeLayout,channelHalfWidth,channelX,inBridgePassage,oasisBridge} from './regionalBridges.js';
+ import {biomeSidePaths,biomeDecoration,biomeAt} from './biomes.js';
+ // Deterministic, renderer-independent descriptions. No world-sized geometry cache.
+@@ -349,13 +349,14 @@
+  if(content.dungeon&&!dungeonFloorContains(content,x,y,radius))return false;
+  return !riverBlocked(content,x,y,radius);
+ }
+-export function worldWalkable(content,x,y,radius=12,readChunk=describeChunk){
++export function worldWalkable(content,x,y,radius=12,readChunk=describeChunk,playerPadding=false){
+  if(!terrainWalkable(content,x,y,radius))return false;
+  // A boulder's visible base may extend through a chunk boundary. In
+  // North, volcanic and snow rock ground traces can reach 144 units from
+  // the owning centre; the former 120 let the authority miss those edges.
+  const regionalReach=content.id==='north'?160:120;
+- const reach=content.dungeon?60:content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:Math.max(regionalReach,cityGeometryReach(content,x,y));
+- for(let cy=Math.max(0,Math.floor((y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((x+radius+reach)/CHUNK_SIZE));cx++)if(readChunk(content,cx,cy,x,y,radius).obstacles.some(o=>blocksPoint(o,x,y,radius)))return false;
++ const extra=playerPadding?5:0,block=playerPadding?blocksPlayerPoint:blocksPoint;
++ const reach=extra+(content.dungeon?60:content.id==='forest'&&content.climateRevision?BUILDING_CHUNK_REACH:Math.max(regionalReach,cityGeometryReach(content,x,y)));
++ for(let cy=Math.max(0,Math.floor((y-radius-reach)/CHUNK_SIZE));cy<=Math.min(Math.ceil(content.height/CHUNK_SIZE)-1,Math.floor((y+radius+reach)/CHUNK_SIZE));cy++)for(let cx=Math.max(0,Math.floor((x-radius-reach)/CHUNK_SIZE));cx<=Math.min(Math.ceil(content.width/CHUNK_SIZE)-1,Math.floor((x+radius+reach)/CHUNK_SIZE));cx++)if(readChunk(content,cx,cy,x,y,radius+extra).obstacles.some(o=>block(o,x,y,radius)))return false;
+  return true;
+ }
+--- a/game/js/world/heroTreeSlide.js
++++ b/game/js/world/heroTreeSlide.js
+@@ -1,4 +1,4 @@
+-import {lineClear} from '../combat/geometry.js';
++import {playerLineClear} from '../combat/geometry.js';
+ 
+ const STEP=4;
+ const PLAYER_RADIUS=12;
+@@ -20,7 +20,7 @@
+ export function moveHeroWithObstacleSlide(hero,dx,dy,isWalkable,obstacles=[],radius=PLAYER_RADIUS,onPoint=null){
+  const distance=Math.hypot(dx,dy);
+  if(!distance||!Number.isFinite(distance))return;
+- const reach=distance+radius,nearby=obstacles.filter(o=>{
++ const reach=distance+radius+5,nearby=obstacles.filter(o=>{
+   if(o.polygons)return hero.x>=o.minX-reach&&hero.x<=o.maxX+reach&&hero.y>=o.minY-reach&&hero.y<=o.maxY+reach;
+   return o.r>0&&Math.abs(hero.x-o.x)<=reach+o.r&&Math.abs(hero.y-o.y)<=reach+o.r;
+  });
+@@ -38,7 +38,7 @@
+  }
+ 
+  const steps=Math.ceil(distance/STEP),sx=dx/steps,sy=dy/steps,step=distance/steps;
+- const blockerInPath=(from,to)=>nearby.find(o=>!lineClear(from,to,[o],radius));
++ const blockerInPath=(from,to)=>nearby.find(o=>!playerLineClear(from,to,[o],radius));
+  const tryStep=(mx,my)=>{
+   if(Math.abs(mx)+Math.abs(my)<1e-7)return false;
+   const to={x:hero.x+mx,y:hero.y+my};
+--- a/game/js/world/ChunkWorld.js
++++ b/game/js/world/ChunkWorld.js
+@@ -388,6 +388,9 @@
+   // chunk can be outside the camera or awaiting its ground texture.
+   return worldWalkable(this.content,x,y,radius,(c,cx,cy)=>this.chunks.get(cx+','+cy)?.data??describeChunk(c,cx,cy));
+  }
++ isPlayerWalkable(x,y,radius=12){
++  return worldWalkable(this.content,x,y,radius,(c,cx,cy)=>this.chunks.get(cx+','+cy)?.data??describeChunk(c,cx,cy),true);
++ }
+  isFlightWalkable(x,y,radius=12){const c=this.content;if(!Number.isFinite(x)||!Number.isFinite(y)||x<radius||y<radius||x>c.width-radius||y>c.height-radius)return false;if(c.dungeon&&!dungeonFloorContains(c,x,y,radius))return false;return !blockingObstacles(this.obstacles,{movementProfile:'bat'}).some(o=>blocksPoint(o,x,y,radius));}
+  get diagnostics(){return {loadedChunks:this.chunks.size,chunkTextures:this.chunks.size,prefetchPending:!!this.pending,syncChunkLoads:this.syncChunkLoads||0,syncChunkMaxMs:this.syncChunkMaxMs||0,prefetchMaxSliceMs:this.prefetchMaxSlice||0,objects:[...this.chunks.values()].reduce((n,c)=>n+c.objects.length,0)};}
+  destroy(){this.cancelPending();for(const key of [...this.chunks.keys()])this.unload(key);this.waterMotion?.destroy();this.restoreBackground?.();this.restoreBackground=null;}
+--- a/game/js/world/WorldRuntime.js
++++ b/game/js/world/WorldRuntime.js
+@@ -54,9 +54,9 @@
+   this.chunkWorld=new ChunkWorld(s,c);
+   if(c.siege)this.siegeArt=new CastleSiegeMapArt(s,c);
+   this.gateGuards=new GateGuardActors(s,c);
+-  if(!this.isWalkable(h.x,h.y)){
++  if(!this.chunkWorld.isPlayerWalkable(h.x,h.y)){
+    const spawn=c.entry||c.spawn||HERO_START,origin={x:h.x,y:h.y};
+-   const recovered=recoverPosition(origin,(x,y)=>Math.hypot(x-origin.x,y-origin.y)<=420?this.isWalkable(x,y):worldWalkable(c,x,y),spawn);
++   const recovered=recoverPosition(origin,(x,y)=>Math.hypot(x-origin.x,y-origin.y)<=420?this.chunkWorld.isPlayerWalkable(x,y):worldWalkable(c,x,y,12,undefined,true),spawn);
+    h.x=recovered.x;h.y=recovered.y;
+   }
+   const p=s.project(h.x,h.y);s.body.setPosition(p.x,p.y);s.cameras.main.setBounds(0,0,(c.width+c.height)*Math.SQRT1_2,(c.width+c.height)*Math.SQRT1_2/2);s.cameras.main.centerOn(p.x,p.y);
+@@ -71,7 +71,7 @@
+   s.attackCycle&&(s.attackCycle.startedAt=-Infinity);s.controls?.reset();s.refreshHud();s.battleHud?.update();s.mapPanel?.close();s.save();
+  }
+  eventWaiting(){return this.content?.partyHunt?.phase==='waiting'||!!(this.content?.partyCaravan&&this.scene.hero.partyCaravanSession?.startAt&&(!this.caravan?.state||this.caravan.state.waiting));}
+- tickTerrain(dt){this.onlineMovementCorrection.advance(this.scene.hero,dt,(x,y,r)=>this.isWalkable(x,y,r));this.terrainEffects.update(dt,this.content.terrainRoads);}
++ tickTerrain(dt){this.onlineMovementCorrection.advance(this.scene.hero,dt,(x,y,r)=>this.chunkWorld.isPlayerWalkable(x,y,r));this.terrainEffects.update(dt,this.content.terrainRoads);}
+  update(flush=false){
+   const s=this.scene,c=this.content,h=s.hero;this.syncPartyHunt();this.caravan?.tick();
+   const escort=this.caravan?.state;if(escort?.waiting&&escort!==this.lastEscortClock){this.lastEscortClock=escort;this.eventCountdown.sync(escort.startsAt,escort.serverTime);}
+@@ -139,7 +139,7 @@
+  occludes(target,options){return this.chunkWorld.occludes(target,options);}
+  isFlightWalkable(x,y,r=12){return this.chunkWorld.isFlightWalkable(x,y,r);}
+  isWalkable(x,y,r=12){return this.chunkWorld.isWalkable(x,y,r);}
+- move(axis,speed,dt){if(this.eventWaiting())return this.scene.facing;const dir=screenDirection(axis.x,axis.y),h=this.scene.hero,dx=dir.x*speed*dt,dy=dir.y*speed*dt;moveHeroWithObstacleSlide(h,dx,dy,(x,y,r)=>(!window.AuralisOnline||this.onlineMovementCorrection.permitsPredictionStep(h,x,y))&&this.isWalkable(x,y,r),this.chunkWorld.obstacles,12,window.AuralisOnline?this.onlineMovementCorrection.recordPoint:null);return Math.atan2(dir.y,dir.x);}
++ move(axis,speed,dt){if(this.eventWaiting())return this.scene.facing;const dir=screenDirection(axis.x,axis.y),h=this.scene.hero,dx=dir.x*speed*dt,dy=dir.y*speed*dt;moveHeroWithObstacleSlide(h,dx,dy,(x,y,r)=>(!window.AuralisOnline||this.onlineMovementCorrection.permitsPredictionStep(h,x,y))&&this.chunkWorld.isPlayerWalkable(x,y,r),this.chunkWorld.obstacles,12,window.AuralisOnline?this.onlineMovementCorrection.recordPoint:null);return Math.atan2(dir.y,dir.x);}
+  travel(){const p=activeGroundPassages(this.content).find(p=>p.id===this.portal?.id);if(window.AuralisAuthorityTravel&&p)return window.AuralisAuthorityTravel(this.scene,{type:'ground',id:p.id});if(!p||this.scene.panelsOpen()||this.scene.hero.hp<=0||Math.hypot(p.x-this.scene.hero.x,p.y-this.scene.hero.y)>=140)return false;if(p.toRegion==='arena')this.scene.hero.returnLocation={region:this.scene.hero.region,x:p.x,y:p.y+80};else if(this.content.arena)this.scene.hero.returnLocation=null;this.load({region:p.toRegion,x:p.toX,y:p.toY});return true;}
+  travelFromNpc(npcId,receiverId){
+   if(window.AuralisAuthorityTravel)return window.AuralisAuthorityTravel(this.scene,{type:'npc',service:npcId,destination:receiverId});
+--- a/server/fieldNavigation.mjs
++++ b/server/fieldNavigation.mjs
+@@ -48,6 +48,7 @@
+  return result;
+ }
+ export const fieldWalkable=(area,x,y,radius=12)=>worldWalkable(area,x,y,radius,readChunk);
++export const fieldPlayerWalkable=(area,x,y,radius=12)=>worldWalkable(area,x,y,radius,readChunk,true);
+ export const FIELD_MONSTER_ATTACK_RADIUS=12;
+ const TREES=new Set(['oak','pine','cypress','palm','charredTree','snowPine']);
+ 
+--- a/server/fieldPlayer.mjs
++++ b/server/fieldPlayer.mjs
+@@ -1,4 +1,4 @@
+-import {lineClear} from '../game/js/combat/geometry.js';
++import {playerLineClear} from '../game/js/combat/geometry.js';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+ import {CASTLE_SITES} from '../game/js/world/castleSites.js';
+ import {maxResources} from '../game/js/systems/attributes.js';
+@@ -12,7 +12,7 @@
+ import {commitReturnScroll} from '../game/js/world/returnScrollTravel.js';
+ import {enterDungeon,leaveDungeon,dungeonContentForHero,dungeonExitPortalState} from '../game/js/dungeons/dungeonSystem.js';
+ import {catacombDefinition,enterCatacomb,isCatacombVisit,restoredCatacombContent,useCatacombAction} from '../game/js/dungeons/catacombSystem.js';
+-import {fieldWalkable,fieldMoveObstacles} from './fieldNavigation.mjs';
++import {fieldWalkable,fieldPlayerWalkable,fieldMoveObstacles} from './fieldNavigation.mjs';
+ 
+ export const fieldPlayerArea=hero=>castleSiegeArea(hero?.region)|| (Object.hasOwn(REGIONS,hero?.region)?getRegionContent(hero.region):hero?.region==='arena'?generateArenaContent(hero):isCatacombVisit(hero?.dungeonSession)?restoredCatacombContent(hero):dungeonContentForHero(hero));
+ const valid=(p)=>[p?.x,p?.y].every(Number.isFinite);
+@@ -20,21 +20,21 @@
+ // A client can request a destination inside its current map, but the
+ // authoritative point is integrated in real movement increments. This
+ // routine does not grant map changes, respawns or teleport positions.
+-export function stepFieldPlayer(content,character,request,budget,isWalkable=fieldWalkable){
++export function stepFieldPlayer(content,character,request,budget,isWalkable=fieldPlayerWalkable){
+  const from={x:character.x,y:character.y};
+  if(!valid(from)||!valid(request)||!Number.isFinite(budget)||budget<=0||character.hp<=0)return from;
+  const dx=request.x-from.x,dy=request.y-from.y,len=Math.hypot(dx,dy);
+  if(len<.01)return from;
+  const f=Math.min(1,Math.min(300,budget)/len);
+  const to={x:from.x+dx*f,y:from.y+dy*f};
+- const obstacles=isWalkable===fieldWalkable&&Number.isFinite(content?.width)&&Number.isFinite(content?.height)?fieldMoveObstacles(content,from,to):[];
++ const obstacles=isWalkable===fieldPlayerWalkable&&Number.isFinite(content?.width)&&Number.isFinite(content?.height)?fieldMoveObstacles(content,from,to):[];
+  moveHeroWithObstacleSlide(from,dx*f,dy*f,(x,y,r)=>isWalkable(content,x,y,r),obstacles);
+  return from;
+ }
+ 
+ // Replay short client path hints around obstacles. These are never trusted
+ // as movement: validate the entire swept footprint and spend full arc length.
+-export function stepFieldTrail(content,from,destination,trail,budget,isWalkable=fieldWalkable,getObstacles=fieldMoveObstacles){
++export function stepFieldTrail(content,from,destination,trail,budget,isWalkable=fieldPlayerWalkable,getObstacles=fieldMoveObstacles){
+  if(!valid(from)||!valid(destination)||!valid(trail)||from.hp<=0||!Number.isFinite(budget)||budget<=0||Math.hypot(trail.x-from.x,trail.y-from.y)>2
+    ||!Array.isArray(trail.points)||!trail.points.length||trail.points.length>39)return null;
+  if(trail.points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))return null;
+@@ -46,7 +46,7 @@
+   if(len<.001)continue;
+   const possible=Math.min(len,allowance-spent);if(possible<=.001)break;
+   const n=Math.ceil(possible/2),tip={x:x+dx*possible/len,y:y+dy*possible/len};
+-  if(!lineClear({x,y},tip,obstacles,12))return spent>0?{x,y,spent}:null;
++  if(!playerLineClear({x,y},tip,obstacles,12))return spent>0?{x,y,spent}:null;
+   for(let i=1;i<=n;i++){
+    const d=i*possible/n,to={x:x+dx*d/len,y:y+dy*d/len};
+    if(!isWalkable(content,to.x,to.y,12))return spent>0?{x,y,spent}:null;
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -1,7 +1,7 @@
+ import {partyDungeonScope} from './fieldInstances.mjs';
+ import {observeImpossibleMotion} from './antiCheat.mjs';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+-import {fieldWalkable} from './fieldNavigation.mjs';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
+ import {recoverCapitalExpansionPoint} from '../game/js/world/capitalJoinRecovery.js';
+ import {recoverPosition} from '../game/js/world/recoverPosition.js';
+ import {randomUUID} from 'node:crypto';
+@@ -67,10 +67,10 @@
+     const same=row&&row.scope===scope&&row.slot===slot,anchor=same&&authority?row:null;
+     remove(username);
+     const stored={x:clamp(originX,20,area.width-20),y:clamp(originY,20,area.height-20)};
+-    let origin=authority&&!anchor&&publicArea&&character.hp>0?recoverCapitalExpansionPoint(area,stored,fieldWalkable):stored;
+-    if(authority&&!anchor&&character.hp>0&&!fieldWalkable(area,origin.x,origin.y)){
++    let origin=authority&&!anchor&&publicArea&&character.hp>0?recoverCapitalExpansionPoint(area,stored,fieldPlayerWalkable):stored;
++    if(authority&&!anchor&&character.hp>0&&!fieldPlayerWalkable(area,origin.x,origin.y)){
+      const fallback=area.entry??area.spawn??stored;
+-     origin=recoverPosition(origin,(x,y)=>fieldWalkable(area,x,y),fallback);
++     origin=recoverPosition(origin,(x,y)=>fieldPlayerWalkable(area,x,y),fallback);
+     }
+     row={id:randomUUID(),area:area.id,publicArea:!!publicArea,groupDungeon:!!area.partyRoom,scope,slot,visit:cmd.visit,seq:0,x:anchor?.x??origin.x,y:anchor?.y??origin.y,seen:t,credit:anchor?.credit??(authority?0:slack)};
+     byAccount.set(username,row);
+--- a/game/js/world/riverhavenCitadel.js
++++ b/game/js/world/riverhavenCitadel.js
+@@ -105,12 +105,8 @@
+   add('house-'+i,'capitalHouse',x,y,104,75,51,'cottage-'+i%3);
+  for(const [i,x,y] of [[0,334,-151],[1,216,-153],[2,435,165],[3,-210,257],[4,156,246],[5,-204,-231]])
+   add('stall-'+i,'capitalStall',x,y,61,44,41,'citadel-stall-'+i);
+- // The approved fountain is pinned to absolute world coordinates; keep the
+- // southern edge clear of the straight main gate-to-stairs walking line.
+- add('fountain','capitalFountain',(8474-c.x)/S,(12750-c.y)/S,108,46,100,'citadel-fountain-cascade');
+- // Small objects are off travel lines and give the lanes a distinct rhythm.
+- for(const [i,x,y] of [[0,435,225],[1,440,-244],[2,-258,-135],[3,-262,257],[4,62,148],[5,30,-195],[6,235,288],[7,-435,146]])
+-  add('planter-'+i,'capitalPlanter',x,y,47,37,24,'citadel-planter');
++ // Center beneath the stairs. Both sides retain a separate walking lane.
++ add('fountain','capitalFountain',(8474-c.x)/S,0,108,46,100,'citadel-fountain-cascade');
+  return {...content,riverhavenCitadel:c,capital:{townId:town.id,x:c.x,y:c.y,halfSize:650*S},capitalProps:props,capitalClearedScenery:new Set()};
+ }
+ // Annotated atlas positions, in the unscaled Velaron ground plan.
+--- /dev/null
++++ b/server/velaron-clearance.test.mjs
+@@ -0,0 +1,45 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {blocksPlayerPoint,blocksPoint,playerClearance} from '../game/js/combat/geometry.js';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
++import {stepFieldPlayer} from './fieldPlayer.mjs';
++const a=getRegionContent('forest');
++const w=(x,y)=>worldWalkable(a,x,y,12,undefined,true);
++test('Velaron fountain is centered, passes both side lanes and no planters remain',()=>{
++ const f=a.capitalProps.find(p=>p.decoration.id==='riverhaven-capital-fountain');
++ assert.equal(f.decoration.y,a.riverhavenCitadel.y);
++ assert.ok(f.decoration.x>a.riverhavenCitadel.x+44.8);
++ assert.ok(!a.capitalProps.some(p=>p.decoration.kind==='capitalPlanter'));
++ function lane(points){
++  for(let n=1;n<points.length;n++){
++   const [x,y]=points[n-1],[u,v]=points[n],steps=Math.ceil(Math.hypot(u-x,v-y)/4);
++   for(let i=0;i<=steps;i++){
++    const xx=x+(u-x)*i/steps,yy=y+(v-y)*i/steps;
++    assert.ok(w(xx,yy),`blocked ${xx} ${yy}`);assert.ok(fieldPlayerWalkable(a,xx,yy));
++   }
++  }
++ }
++ for(const y of [12670,12920])lane([[8310,12800],[8345,y],[8650,y],[8750,12800],[9080,12800]]);
++ assert.equal(w(f.decoration.x,f.decoration.y),false);
++});
++test('player-only 0.5m natural and 0.3m building margins with no gaps at the first gate',()=>{
++ assert.equal(playerClearance({kind:'oak'}),5);
++ assert.equal(playerClearance({kind:'capitalTower'}),3);
++ const tree={x:0,y:0,r:11,kind:'oak'};
++ assert.equal(blocksPoint(tree,25,0,12),false);
++ assert.equal(blocksPlayerPoint(tree,25,0,12),true);
++ const towers=a.capitalProps.filter(p=>p.decoration.id.includes('gate-tower-'));
++ assert.equal(towers.length,2);
++ for(const {obstacle:o} of towers){
++  for(const [x,y] of [[o.x,o.y],[o.minX-11,o.y],[o.maxX+11,o.y],[o.x,o.minY-11],[o.x,o.maxY+11]]){
++   assert.equal(w(x,y),false);assert.equal(fieldPlayerWalkable(a,x,y),false);
++  }
++  const start={x:o.minX-30,y:o.y,hp:100};
++  assert.ok(w(start.x,start.y));
++  const result=stepFieldPlayer(a,start,{x:o.x+25,y:o.y},150);
++  assert.ok(result.x<o.minX-13);
++ }
++ assert.equal(w(8995,12800),true);
++});
