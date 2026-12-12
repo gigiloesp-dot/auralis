@@ -1,0 +1,118 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -305,7 +305,14 @@
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
+   hasPendingChannelJournal(){try{flushTrade();}catch{return true;}return pendingTrade!==null;},
+   sessionAccountKey(account){return handles.get(account)??null;},
+-  slots(account){return resolve(account).slots},
++  slots(account){return resolve(account).slots},
++  // One fresh disk snapshot for the public view. Never retain a mutable
++  // account object across requests or change write/journal semantics.
++  readAccountView(account,{field=false,actions=false}={}){
++   const record=resolve(account);
++   return {slots:record.slots,...(field?{fieldVersions:record.fieldVersions??[0,0,0],
++    ...(actions?{storage:record.fieldStorage??[],fieldTradeVersions:record.fieldTradeVersions??[0,0,0]}:{})}:{})};
++  },
+   presenceSlot(account,i){
+    const record=resolve(account),slot=index(i);
+    return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -180,7 +180,10 @@
+  journal('anti-cheat',{target:player?.name,detail:signal});
+  console.warn(JSON.stringify({event:'anti-cheat-disconnect',signal,at:new Date().toISOString()}));
+ }});
+-const accountPayload=a=>({rules:accounts.rulesStatus(a),...(channels?{channelsEnabled:true,channelAdmin:accounts.isPrimaryAdmin(a)}:{}),username:a.username,slots:accounts.slots(a),operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a),fieldTradeVersions:accounts.fieldTradeVersions(a)}:{})}:{})});
++const accountPayload=a=>{
++ const v=accounts.readAccountView(a,{field:!!field,actions:enableActions});
++ return {rules:accounts.rulesStatus(a),...(channels?{channelsEnabled:true,channelAdmin:accounts.isPrimaryAdmin(a)}:{}),username:a.username,slots:v.slots,operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:v.fieldVersions,authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:v.storage,fieldTradeVersions:v.fieldTradeVersions}:{})}:{})};
++};
+ const mailDelivery=createMailDelivery();
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+--- /dev/null
++++ b/server/account-view-disk-reads.test.mjs
+@@ -0,0 +1,38 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,basename} from 'node:path';
++import {syncBuiltinESMExports} from 'node:module';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('one fresh account read exposes the same view as four independent reads without retaining shared objects',async t=>{
++ const dir=await mkdtemp(join(tmpdir(),'auralis-qa-account-view-'));
++ t.after(()=>rm(dir,{recursive:true,force:true}));
++ const a=createAccounts({dataDir:dir});
++ const input={email:'view-fixture@example.com',password:'only synthetic account-view probe'};
++ await a.registerEmail({...input,confirmPassword:input.password,age:30});
++ const {token}=await a.login(input),h=a.authenticate(token);
++ a.putSlot(h,1,{version:3,...createCharacter({name:'BenchView',classId:'warrior',level:4,gold:100})});
++ let total=0;const actual=fs.readFileSync;
++ fs.readFileSync=(p,...args)=>{if(typeof p==='string'&&p.startsWith(dir)&&/^[a-f0-9]{64}\.json$/.test(basename(p)))total++;return actual(p,...args);};
++ syncBuiltinESMExports();
++ try{
++  const before=()=>({slots:a.slots(h),fieldVersions:a.fieldVersions(h),storage:a.fieldStorage(h),fieldTradeVersions:a.fieldTradeVersions(h)});
++  const after=()=>a.readAccountView(h,{field:true,actions:true});
++  let previous,snapshot;
++  for(let i=0;i<100;i++)previous=before();
++  assert.equal(total,400);
++  total=0;
++  for(let i=0;i<100;i++)snapshot=after();
++  assert.equal(total,100);
++  assert.deepEqual(snapshot,previous);
++  assert.equal(snapshot.slots[0].gold,100);
++  snapshot.slots[0].gold=9999;
++  assert.equal(after().slots[0].gold,100);
++  assert.deepEqual(a.readAccountView(h),{slots:previous.slots});
++  assert.deepEqual(a.readAccountView(h,{field:true}),{slots:previous.slots,fieldVersions:previous.fieldVersions});
++  t.diagnostic('100 account views: 400 → 100 synchronous reads/JSON parses (75% fewer for that handler, not whole server).');
++ }finally{fs.readFileSync=actual;syncBuiltinESMExports();}
++});
+--- /dev/null
++++ b/server/account-view-http.test.mjs
+@@ -0,0 +1,42 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {mkdtemp,cp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join,resolve} from 'node:path';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('exact old and new HTTP account views are byte identical', {timeout:30000,skip:!process.env.AURALIS_ACCOUNT_VIEW_BASE},async t=>{
++ const root=await mkdtemp(join(tmpdir(),'auralis-qa-account-http-'));
++ t.after(()=>rm(root,{recursive:true,force:true}));
++ const fixture=join(root,'fixture');
++ const a=createAccounts({dataDir:fixture});
++ const input={email:'view-fixture@example.com',password:'only synthetic account-view http probe'};
++ await a.registerEmail({...input,confirmPassword:input.password,age:30});
++ const {token}=await a.login(input),h=a.authenticate(token);
++ a.acceptRules(h,{version:a.rulesStatus(h).version,accept:true});
++ a.putSlot(h,1,{version:3,...createCharacter({name:'BenchView',classId:'warrior',level:4,gold:100})});
++ async function snapshot(base,num){
++  const dir=join(root,'http-'+num);await cp(fixture,dir,{recursive:true});
++  const proc=spawn(process.execPath,[join(base,'server/start.mjs')],{
++   env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_DATA_DIR:dir,AURALIS_DIAG_DIR:join(dir,'diag'),
++    AURALIS_SHARED_FIELD_COMBAT:'1',AURALIS_SHARED_FIELD_AUTHORITY:'1',AURALIS_SHARED_FIELD_ACTIONS:'1',AURALIS_PRIVATE_INSTANCES:'1'},
++   stdio:['ignore','pipe','inherit'],windowsHide:true
++  });
++  const done=once(proc,'exit');
++  try{
++   const url=await new Promise((ok,no)=>{let buf='';proc.stdout.on('data',d=>{buf+=d;const found=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(found)ok(found);});proc.once('exit',c=>no(Error('server exited with '+c)));});
++   const login=await fetch(url+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});
++   assert.equal(login.status,200);await login.arrayBuffer();
++   const cookie=login.headers.get('set-cookie').split(';')[0];
++   const r=await fetch(url+'/api/account',{headers:{cookie}});
++   assert.equal(r.status,200);
++   return await r.text();
++  }finally{proc.kill();await done;}
++ }
++ const old=await snapshot(resolve(process.env.AURALIS_ACCOUNT_VIEW_BASE),1);
++ const now=await snapshot(resolve('.'),2);
++ assert.equal(now,old);
++ assert.equal(JSON.parse(now).slots[0].gold,100);
++});
