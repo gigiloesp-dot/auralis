@@ -1,0 +1,7 @@
+# Exact LAN57 timed hero afflictions (lab only)
+
+The field Map contains poison/slow and a raw WeakMap in monsterStun.js stores stun plus post-stun immunity. The HUD snapshot is insufficient: it projects remaining time, drops the poison next-tick cursor, and omits the immunity deadline while stun is active. The lab codec preserves those fields across a fresh actual field-affliction instance, bound to the exact previous owner/slot/visit and same authoritative HP. Capture/restore uses the same nonregressing absolute clock; it does not extend durations to grant free uptime. Cross-host or untrusted clock changes are not qualified.
+
+If a poison tick is already due (even if the poison expired since capture), import refuses it with no partial state write or damage callback. An authoritative combat receipt ledger must settle the ambiguity first. The exact fieldCombat implementation emits poison damage through a separate callback; this lab does not modify that callback, weapon/skill cooldowns, other buffs, or account state. The restored visit identity must be independently verified by the coordinator before any future use.
+
+Run only on synthetic exact source: `node --test server/field-affliction-checkpoint.lab.test.mjs` (3/3 passed under Node 24); reverse patch validated through git apply. Original field source SHA-256 `75ec1cdfd8a7b411d11ff0ac1aab85571e0f72889970982ea8d9d649a12993ac`; monsterStun source `b895961a419a11b09c3cae4abf70a9e5fc899ba915ecb278264e6a65951d182c`. No IPC, activation, real saves, or production quarantine changes.

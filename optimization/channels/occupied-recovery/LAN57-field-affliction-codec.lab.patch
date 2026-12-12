@@ -1,0 +1,120 @@
+--- a/server/fieldAfflictions.mjs
++++ b/server/fieldAfflictions.mjs
+@@ -1,5 +1,5 @@
+ import {applyHeroAffliction,tickHeroAfflictions,heroMovementMultiplier} from '../game/js/monsters/movementProfiles.js';
+-import {monsterStunRemaining} from '../game/js/combat/monsterStun.js';
++import {monsterStunRemaining,labReadMonsterStun,labWriteMonsterStun} from '../game/js/combat/monsterStun.js';
+ 
+ export function createFieldAfflictions(){
+  const entries=new Map(),key=(account,slot)=>account.username+'\0'+slot;
+@@ -21,6 +21,39 @@
+    const {poison,slow}=row.monsterAfflictions||{};
+    return {stun:monsterStunRemaining(row,now),poison:Math.max(0,(poison?.until||0)-now),slow:Math.max(0,(slow?.until||0)-now),slowMultiplier:slow?.multiplier??1};
+   },
++  // Only for the isolated codec. The caller must supply independently verified
++  // prior visit ownership, not a new session or IDs read back from the record.
++  labCapture(account,slot,visit,now){
++   const row=entries.get(key(account,slot));
++   if(typeof visit!=='string'||!visit||!row||now<row.seen||now-row.seen>12000)return null;
++   const stun=labReadMonsterStun(row,now);if(stun===undefined)return null;
++   const effects=row.monsterAfflictions??{};
++   if(Object.keys(effects).some(k=>k!=='poison'&&k!=='slow'))return null;
++   return {version:1,owner:key(account,slot),visit,at:now,seen:row.seen,hp:row.hp,
++    stun,poison:effects.poison?{...effects.poison}:null,slow:effects.slow?{...effects.slow}:null};
++  },
++  labRestore(account,slot,visit,hp,now,s){
++   const id=key(account,slot);
++   if(entries.has(id)||s?.version!==1||s.owner!==id||typeof visit!=='string'||!visit||visit!==s.visit||
++      !Number.isFinite(hp)||hp<=0||s.hp!==hp||![now,s.at,s.seen].every(n=>Number.isFinite(n)&&n>=0)||
++      now<s.at||s.at<s.seen||now-s.seen>12000)return false;
++   const row={hp,seen:s.seen},effects={};
++   if(s.poison!==null){
++    const p=s.poison;
++    if(!p||![p.until,p.next,p.damage].every(n=>Number.isFinite(n)&&n>0)||
++       (p.next<p.until&&p.next<=now))return false; // due poison needs authoritative receipt evidence
++    if(now<p.until)effects.poison={until:p.until,next:p.next,damage:p.damage};
++   }
++   if(s.slow!==null){
++    const q=s.slow;if(!q||!Number.isFinite(q.until)||q.until<=0||
++      !Number.isFinite(q.multiplier)||q.multiplier<.25||q.multiplier>1)return false;
++    if(now<q.until)effects.slow={until:q.until,multiplier:q.multiplier};
++   }
++   if(s.stun&&s.stun.lastNow>s.at)return false;
++   if(!labWriteMonsterStun(row,s.stun,now))return false;
++   row.monsterAfflictions=effects;entries.set(id,row);return true;
++  },
++
+   clear(account,slot){entries.delete(key(account,slot));}
+  };
+ }
+--- a/game/js/combat/monsterStun.js
++++ b/game/js/combat/monsterStun.js
+@@ -47,3 +47,20 @@
+  const remaining=Math.max(0,state.until-state.lastNow);
+  return {active:remaining>0,remaining,immuneRemaining:remaining>0?0:Math.max(0,state.immuneUntil-state.lastNow)};
+ }
++
++/* Internal recovery lab: raw snapshot, unlike the UI timer, retains immunity. */
++export function labReadMonsterStun(hero,now){
++ const s=states.get(hero);
++ if(!alive(hero)||!clock(now)||(s&&now<s.lastNow))return undefined;
++ return !s||now>=s.immuneUntil?null:{...s};
++}
++export function labWriteMonsterStun(hero,s,now){
++ if(!alive(hero)||!clock(now)||states.has(hero))return false;
++ if(s===null)return true;
++ if(!s||![s.until,s.immuneUntil,s.lastNow].every(clock)||now<s.lastNow||
++    s.immuneUntil-s.until!==MONSTER_STUN_IMMUNITY_MS||s.lastNow>=s.immuneUntil||
++    s.until-s.lastNow>MONSTER_STUN_MAX_MS)return false;
++ if(now<s.immuneUntil)states.set(hero,{until:s.until,immuneUntil:s.immuneUntil,lastNow:now});
++ return true;
++}
++
+--- /dev/null
++++ b/server/field-affliction-checkpoint.lab.test.mjs
+@@ -0,0 +1,45 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {createFieldAfflictions} from './fieldAfflictions.mjs';
++const a={username:'fixture'}, p={account:a,slot:1,hp:100}, visit='synthetic-visit';
++const t0=100000;
++const restore=(sink,s,at)=>sink.labRestore(a,1,visit,100,at,s);
++const freeze=(source,at)=>JSON.parse(JSON.stringify(source.labCapture(a,1,visit,at)));
++test('real afflictions preserve stun, immunity, slow and the next eligible poison tick',()=>{
++ const source=createFieldAfflictions(),sink=createFieldAfflictions();
++ for(const status of [{type:'stun',duration:500},{type:'slow',duration:3200,multiplier:.55},{type:'poison',duration:4200,damage:12}])
++  source.apply(p,status,t0);
++ const snapshot=freeze(source,t0+200);
++ assert.equal(restore(sink,snapshot,t0+400),true);
++ assert.equal(sink.speed(a,1,100,t0+450),0);
++ for(const x of [t0+600,t0+1100,t0+1440,t0+1550]){
++  const expected=[],actual=[];
++  source.tick(a,1,100,x,damage=>expected.push(damage));
++  sink.tick(a,1,100,x,damage=>actual.push(damage));
++  assert.deepEqual(actual,expected);
++  assert.deepEqual(sink.snapshot(a,1,100,x),source.snapshot(a,1,100,x));
++  if(x===t0+600){source.apply(p,{type:'stun',duration:600},x);sink.apply(p,{type:'stun',duration:600},x);assert.equal(sink.speed(a,1,100,x),.55);}
++  if(x===t0+1550){sink.apply(p,{type:'stun',duration:600},x);assert.equal(sink.speed(a,1,100,x),0);}
++ }
++});
++test('refuses due poison even after expiration; no callback, no replay, no partial write',()=>{
++ const source=createFieldAfflictions(),sink=createFieldAfflictions();
++ source.apply(p,{type:'poison',duration:3000,damage:12},t0);
++ const snapshot=freeze(source,t0+200);
++ assert.equal(restore(sink,snapshot,t0+1000),false);
++ assert.equal(restore(sink,snapshot,t0+3100),false);
++ const hits=[];sink.tick(a,1,100,t0+3200,v=>hits.push(v));
++ assert.deepEqual(hits,[]);assert.equal(sink.snapshot(a,1,100,t0+3200),null);
++});
++test('refuses clock regression, wrong owner/visit, changed HP or corrupt stun',()=>{
++ const source=createFieldAfflictions(),sink=createFieldAfflictions();
++ source.apply(p,{type:'stun',duration:500},t0);
++ const s=freeze(source,t0+200);
++ assert.equal(restore(sink,s,t0+199),false);
++ assert.equal(sink.labRestore(a,1,'fresh-visit',100,t0+300,s),false);
++ assert.equal(sink.labRestore({username:'else'},1,visit,100,t0+300,s),false);
++ assert.equal(sink.labRestore(a,1,visit,99,t0+300,s),false);
++ assert.equal(restore(sink,{...s,stun:{...s.stun,immuneUntil:t0+900}},t0+300),false);
++ assert.equal(sink.snapshot(a,1,100,t0+300),null);
++});
++
