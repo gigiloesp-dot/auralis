@@ -1,0 +1,29 @@
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 680bb4a..a14cc96 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2365,7 +2365,7 @@ test('character slot deletion only after channel leaves and saves ownership',{ti
+ });
+ 
+ test('owner teleport preserves channel and rejects an unprivileged or blocked request',{timeout:35000},async t=>{
+- const where={region:'forest',x:8900,y:12800,level:22},fixtureState={},adminHost='channels-fixture.ts.net';
++ const where={...spot,region:'forest',level:22,strength:1,endurance:4000},fixtureState={},adminHost='channels-fixture.ts.net';
+  const url=await boot(t,3,where,{fixtureState,adminHost,portableLedger:true});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
+@@ -2380,9 +2380,13 @@ test('owner teleport preserves channel and rejects an unprivileged or blocked re
+  assert.equal((await command(b,point,'non-owner',vb)).status,403);
+  assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
+  assert.equal((await command(a,{...point,x:-5},'target-blocked',va)).reason,'blocked');
+- const moved=await command(a,point,'allowed-teleport',va);
++ const attack=await a.presence({id:1,target,life:hp(await a.presence()).life,facing:0});
++ assert.ok(attack.combat?.ok,JSON.stringify(attack.combat));
++ assert.ok(attack.combatLock>0,'test must enter actual server combat before teleport');
++ const revision=(await a.api('account')).fieldVersions[0];
++ const moved=await command(a,point,'allowed-teleport',revision);
+  assert.ok(moved.ok,JSON.stringify(moved));assert.deepEqual(moved.destination,point);
+- const retry=await command(a,point,'allowed-teleport',va);
++ const retry=await command(a,point,'allowed-teleport',revision);
+  assert.deepEqual(retry,moved);
+  a.arrive(point);
+  assert.ok((await a.presence()).self);
