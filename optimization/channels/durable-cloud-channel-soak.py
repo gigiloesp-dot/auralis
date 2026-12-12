@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run the isolated LAN57 100-client test with overwriting Git checkpoints.
+"""Run the isolated LAN57 100-client test with minute telemetry outside Git.
 
-Requires a separately qualified runner, private synthetic workspace and gh auth.
+Requires a qualified runner, a private persistent mount, and gh auth.
 Never use the working Windows server or the retired Dot runner.
 """
 import argparse
@@ -22,11 +22,13 @@ REPO = "gigiloesp-dot/auralis"
 BRANCH = "optimization/auralis-channels"
 SAMPLES = ("idle", "entered", "load", "completed-load", "post-disconnect")
 WALL_HEADROOM = 300
+HEARTBEAT_SECONDS = 60
+MAX_SNAPSHOTS = 70  # One hour plus setup/teardown + one terminal marker.
 
 
 def checkpoint(trace, run_id, duration, started, wall_elapsed, exit_code, failure=None):
     counts = collections.Counter()
-    first_load = last_load = None
+    first_load = last_load = last_sample = None
     peak_rss = 0
     peak_heap = 0
     result = {}
@@ -45,6 +47,14 @@ def checkpoint(trace, run_id, duration, started, wall_elapsed, exit_code, failur
             mem = row["coordinator"]
             peak_rss = max(peak_rss, mem["rss"] + sum(w["rss"] for w in row["workers"] if w))
             peak_heap = max(peak_heap, mem.get("liveHeapMiB", 0))
+            last_sample = {
+                "coordinator": {key: mem[key] for key in (
+                    "rss", "cpuUs", "liveHeapMiB", "httpWindowRequests", "httpWindowErrors", "httpWindowP95Ms"
+                ) if key in mem},
+                "workers": [{key: worker[key] for key in (
+                    "active", "rss", "cpuUs", "ticks", "lateTicks", "loopP99Ms"
+                ) if key in worker} for worker in row["workers"] if worker],
+            }
         elif kind == "completed-load":
             result = {k: row[k] for k in (
                 "clients", "durationMs", "updates", "skips", "p95", "p99", "worst", "over250",
@@ -70,9 +80,76 @@ def checkpoint(trace, run_id, duration, started, wall_elapsed, exit_code, failur
         "testExitCode": exit_code, "firstSampleUtc": first_load, "lastSampleUtc": last_load,
         "samples": counts["load"], "peakSummedRssMiB": round(peak_rss / 2**20, 2),
         "peakCoordinatorUsedHeapMiB": peak_heap or None, "noActiveActorsAfterIdle": detached,
-        "admitted": bool(counts["entered"]), "measurement": result or None,
+        "admitted": bool(counts["entered"]), "measurement": result or None, "lastSample": last_sample,
         "scope": "synthetic 100 clients, 3 channels, 4 maps, 500 ms polls; not true-client capacity",
     }
+
+
+def valid_run_id(value):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{15,55}", value):
+        raise ValueError("Unsafe run ID")
+    return value
+
+
+def report_bytes(report):
+    payload = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode()
+    if len(payload) > 4096:
+        raise ValueError("Checkpoint exceeds 4 KiB")
+    return payload
+
+
+def fsync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class Timeline:
+    """Atomic minute snapshots on an independently qualified persistent mount."""
+
+    def __init__(self, root, run_id):
+        self.folder = root / valid_run_id(run_id)
+        self.folder.mkdir(mode=0o700)  # Existing run IDs are never resumed or overwritten.
+        fsync_directory(root)
+        self.next = 0
+
+    def append(self, report):
+        if self.next >= MAX_SNAPSHOTS:
+            raise OSError("Telemetry snapshot limit reached")
+        payload = report_bytes(report)
+        target = self.folder / f"{self.next:03d}.json"
+        fd, scratch = tempfile.mkstemp(prefix=".pending-", dir=self.folder)
+        try:
+            with os.fdopen(fd, "wb") as file:
+                file.write(payload)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(scratch, target)
+            fsync_directory(self.folder)
+        finally:
+            Path(scratch).unlink(missing_ok=True)
+        self.next += 1
+
+
+def preflight_storage(root, candidate, scratch):
+    """Reject same scratch filesystem; mount lifetime/restore are verified separately."""
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise OSError("Telemetry root is not a directory")
+    if root.stat().st_dev in (candidate.stat().st_dev, scratch.stat().st_dev):
+        raise OSError("Telemetry root must be on a separate persistent filesystem")
+    matched = []
+    for row in Path("/proc/self/mountinfo").read_text().splitlines():
+        details, info = row.split(" - ", 1)
+        mount_name = details.split()[4]
+        mount_path = Path(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), mount_name))
+        if root == mount_path or mount_path in root.parents:
+            matched.append((len(mount_path.parts), info.split()[0]))
+    if not matched or max(matched)[1] in {"tmpfs", "ramfs", "overlay", "rootfs"}:
+        raise OSError("Telemetry mount is absent or ephemeral; use independently verified persistent storage")
+    return root
 
 
 def gh(args, body=None):
@@ -84,13 +161,9 @@ def gh(args, body=None):
 
 
 def publish(report, *, fresh=False):
-    name = report["id"]
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{15,55}", name):
-        raise ValueError("Unsafe run ID")
+    name = valid_run_id(report["id"])
     api = f"repos/{REPO}/contents/optimization/channels/soak-checkpoints/{name}.json"
-    payload = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode()
-    if len(payload) > 4096:
-        raise ValueError("Checkpoint exceeds 4 KiB")
+    payload = report_bytes(report)
     old = gh([api, "-X", "GET", "-f", f"ref={BRANCH}"])
     body = {"branch": BRANCH, "message": f"LAN57 soak {name}: {report['status']}", "content": base64.b64encode(payload).decode()}
     if old.returncode == 0:
@@ -110,6 +183,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--telemetry-root", required=True, type=Path,
+                        help="Private mount verified recoverable after runner replacement")
     parser.add_argument("--duration", required=True, choices=[90, 1800, 3600], type=int)
     parser.add_argument("--runner-lease-sec", required=True, type=int,
                         help="Verified remaining lifetime of independent runner; never guess")
@@ -120,6 +195,11 @@ def main():
         parser.error("Use a source-verified sanitized Linux replay only")
     if not (args.candidate / "server/channel-lab.test.mjs").is_file():
         parser.error("Test fixture is missing")
+    try:
+        valid_run_id(args.run_id)
+        telemetry_root = preflight_storage(args.telemetry_root, args.candidate, Path(tempfile.gettempdir()))
+    except (OSError, ValueError) as err:
+        parser.error(str(err))
     def interrupted(*_):
         raise KeyboardInterrupt('Benchmark supervisor was interrupted')
     signal.signal(signal.SIGTERM, interrupted)
@@ -130,8 +210,11 @@ def main():
         def report(code=None, failure=None):
             content = traces.read_text(encoding="utf-8") if traces.exists() else ""
             return checkpoint(content, args.run_id, args.duration, started, time.monotonic()-start, code, failure)
-        # A confirmed durable running marker is required before launching any load.
-        publish(report(), fresh=True)
+        # Confirm both the private timeline and one Git start checkpoint before any load.
+        timeline = Timeline(telemetry_root, args.run_id)
+        initial = report()
+        timeline.append(initial)
+        publish(initial, fresh=True)
         env = {**{k:os.environ[k] for k in ('PATH', 'HOME', 'TMPDIR', 'TZ', 'LANG') if k in os.environ},
                "AURALIS_RUN_CHANNEL_LOAD": "1", "AURALIS_CHANNEL_FULL_GAMEPLAY": "1",
                "AURALIS_CHANNEL_STUDY_CHANNELS": "3", "AURALIS_CHANNEL_MIN_START_FREE_MIB": "3000",
@@ -148,14 +231,14 @@ def main():
             try:
                 while process.poll() is None:
                     try:
-                        process.wait(timeout=60)
+                        process.wait(timeout=HEARTBEAT_SECONDS)
                     except subprocess.TimeoutExpired:
                         try:
-                            publish(report())
+                            timeline.append(report())
                             misses = 0
-                        except (RuntimeError, subprocess.TimeoutExpired):
+                        except (OSError, ValueError):
                             misses += 1
-                            print("Checkpoint unavailable; will retry", file=sys.stderr)
+                            print("Private telemetry unavailable; will retry", file=sys.stderr)
                             if misses >= 2:
                                 raise RuntimeError("Lost durable storage twice; stop this benchmark")
             except BaseException:
@@ -169,12 +252,18 @@ def main():
                 except subprocess.TimeoutExpired:
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
+                interrupted_result = report(process.returncode, "interrupted")
                 try:
-                    publish(report(process.returncode, "interrupted"))
+                    timeline.append(interrupted_result)
+                except (OSError, ValueError):
+                    print("Private telemetry unavailable for terminal snapshot", file=sys.stderr)
+                try:
+                    publish(interrupted_result)
                 except (RuntimeError, subprocess.TimeoutExpired):
-                    print("Last remote running record is stale; this run did not complete", file=sys.stderr)
+                    print("Git start checkpoint is stale; this run did not complete", file=sys.stderr)
                 raise
             final = report(process.returncode)
+        timeline.append(final)
         publish(final)
         return 0 if final["status"] == "passed" else 1
 
