@@ -549,23 +549,23 @@
       "meanCPUOneLogicalCorePercent": 6.2
     },
     "load": {
-      "samples": 121,
+      "samples": 179,
       "rssMinMedianMaxMiB": [
         537.7,
-        760.5,
-        794.2
+        771.4,
+        807
       ],
       "gatewayRSSMiB": [
         145.2,
-        283.8,
+        286,
         305.7
       ],
       "workerRSSMiB": [
         392.5,
-        469.8,
-        489.6
+        489,
+        503.6
       ],
-      "meanCPUOneLogicalCorePercent": 135.2
+      "meanCPUOneLogicalCorePercent": 136.2
     },
     "sameFirst90Seconds": {
       "samples": 9,
@@ -587,23 +587,101 @@
       "meanCPUOneLogicalCorePercent": 116
     },
     "matureGrowth": {
-      "firstQuarterMedianMiB": 751.2,
-      "lastQuarterMedianMiB": 775.4,
-      "deltaMiB": 24.2,
+      "firstQuarterMedianMiB": 752.1,
+      "lastQuarterMedianMiB": 793,
+      "deltaMiB": 40.8,
       "lastSamplesMiB": [
-        771.4,
-        770,
-        771.2,
-        781.4,
-        774.3,
-        776,
-        776.6,
-        769.2,
-        770,
-        778.9
+        790.1,
+        804.9,
+        795.5,
+        807,
+        784.1,
+        801.8,
+        791.7,
+        787.5,
+        790,
+        803.4
       ]
     },
-    "status": "partial, not proof of completed 30-minute test",
-    "elapsedMinutes": 20
+    "result": {
+      "profile": "3 channels",
+      "durationMs": 1800000,
+      "clients": 100,
+      "updates": 360000,
+      "skips": 0,
+      "p50": 9.418835999909788,
+      "p95": 24.377677999902517,
+      "p99": 41.12226300011389,
+      "worst": 216.39658800000325,
+      "over250": 0,
+      "meanDecodedBytes": 13073,
+      "attempts": 60128,
+      "accepted": 54073,
+      "skills": {
+        "cannoneer": 1721,
+        "assassin": 1931,
+        "mage": 1901,
+        "archer": 1882,
+        "paladin": 1929,
+        "warrior": 2280
+      },
+      "skillEnd": {
+        "mage": 466,
+        "archer": 478,
+        "paladin": 495,
+        "warrior": 584,
+        "cannoneer": 420,
+        "assassin": 470
+      },
+      "stored": 3998,
+      "potions": 249,
+      "respawns": 0,
+      "faults": {},
+      "workerMetrics": [
+        {
+          "active": 34,
+          "rssMiB": 160,
+          "corePercent": 25,
+          "ticks": 17974,
+          "lateTicks": 0,
+          "maxTickGapMs": 174,
+          "loopP99Ms": 38
+        },
+        {
+          "active": 33,
+          "rssMiB": 178,
+          "corePercent": 25,
+          "ticks": 17972,
+          "lateTicks": 0,
+          "maxTickGapMs": 189,
+          "loopP99Ms": 43
+        },
+        {
+          "active": 33,
+          "rssMiB": 165,
+          "corePercent": 23,
+          "ticks": 17973,
+          "lateTicks": 0,
+          "maxTickGapMs": 129,
+          "loopP99Ms": 37
+        },
+        null,
+        null
+      ],
+      "coordinatorRSSMiB": 282,
+      "coordinatorCorePercent": 63
+    },
+    "postDisconnect": {
+      "online": 0,
+      "workerActors": [
+        34,
+        33,
+        33,
+        null,
+        null
+      ],
+      "rssMiB": 621.5
+    },
+    "status": "completed, passed baseline telemetry build; no deployment qualification"
   }
 }
