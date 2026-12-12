@@ -1,0 +1,100 @@
+--- a/game/js/ui/PlayerExchange.js
++++ b/game/js/ui/PlayerExchange.js
+@@ -30,7 +30,7 @@
+    this.target.style.left=pos.left+'px';this.target.style.top=pos.top+'px';this.target.style.width=pos.width+'px';};
+   window.addEventListener('resize',this.position);this.position();
+   this.modal.addEventListener('pointerdown',e=>e.stopPropagation());
+-  this.block=e=>{if(this.opened&&!this.modal.contains(e.target)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();}};
++  this.block=e=>{if(this.opened&&!this.modal.contains(e.target)&&!this.requests.contains(e.target)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();}};
+   this.modalKeys=e=>e.stopPropagation();this.modal.addEventListener('keydown',this.modalKeys);this.modal.addEventListener('keyup',this.modalKeys);
+   this.events=['pointerdown','pointerup','pointermove','click','touchstart','touchend','wheel','contextmenu','keydown','keyup'];
+   for(const type of this.events)document.addEventListener(type,this.block,{capture:true,passive:false});
+@@ -129,7 +129,7 @@
+    actions.append(btn(t[9],()=>this.call(tradePrompt?'accept':'friendAccept',friend&&!tradePrompt?{id:friend.id}:{})),btn(t[10],()=>this.call(tradePrompt?'cancel':'friendDecline',friend&&!tradePrompt?{id:friend.id}:{})));
+    this.requests.append(actions);
+   }
+-  this.requests.hidden=(!tradePrompt&&!friend&&!party&&!guild)||!!(trade&&trade.phase!=='invited');
++  this.requests.hidden=!tradePrompt&&!friend&&!party&&!guild;
+  }
+  offer(entries,gold=this.trade?.own.gold??0){return this.call('offer',{entries,gold});}
+  details(line){
+--- a/game/css/player-exchange.css
++++ b/game/css/player-exchange.css
+@@ -30,8 +30,8 @@
+ .trade-side{padding:7px;border:1px solid #97714480;border-radius:8px;min-width:0}.trade-locked{border-color:#a9d57f;box-shadow:inset 0 0 10px #8ac1534d}.trade-locked h3{color:#d5eea1}.trade-slot{position:relative;min-width:0}.trade-slot .trade-cell{width:100%;aspect-ratio:1.55}.trade-slot .trade-remove{position:absolute;top:2px;right:2px;padding:0;width:24px;min-height:24px;color:#ffe1b9}.trade-details{min-height:32px;font-size:.81em;padding:3px 4px;color:#ffe6ad}.trade-details>small{display:block;color:#ecd3a2}.trade-backpack .item-art-wrap{display:block;width:27px;height:27px;margin:auto}.trade-backdrop .item-art-wrap svg{max-width:48px;max-height:48px}
+ @media(max-height:430px){.trade-slot .trade-cell{aspect-ratio:auto;height:clamp(34px,11dvh,52px)}.trade-dialog{max-height:96dvh}.trade-header,.trade-footer{padding-block:3px}.trade-sides{padding:4px 0}.trade-side{padding:4px}.trade-details{min-height:22px}}
+ .trade-dialog:has(.trade-keypad .auralis-game-keys:not([hidden])){display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);column-gap:9px}.trade-dialog:has(.trade-keypad .auralis-game-keys:not([hidden]))>*{grid-column:1}.trade-dialog:has(.trade-keypad .auralis-game-keys:not([hidden]))>.trade-keypad{grid-column:2;grid-row:1/span 5;align-self:center}
+-.social-requests{z-index:90;position:fixed;top:max(12%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(280px,76vw);padding:7px 10px 8px;border:1px solid #bc9159;border-radius:9px;background:#281a12f2;box-shadow:0 6px 16px #0008;color:#ffe9bd;font:650 13px/1.25 system-ui,sans-serif;touch-action:manipulation}
+-.social-requests[hidden],body.pause-open .social-requests,body:has(.game-chat-dialog:not([hidden])) .social-requests{display:none!important}.social-requests p{margin:0 0 6px;overflow-wrap:anywhere}.social-request-actions{display:flex;justify-content:flex-end;gap:6px}.social-request-actions button{min-height:33px;padding:3px 8px;border:1px solid #a87b45;border-radius:6px;background:#452c1d;color:inherit;font:inherit;cursor:pointer}.social-request-actions button:first-child{background:#69502c}
++.social-requests{z-index:9100;position:fixed;top:max(12%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(280px,76vw);padding:7px 10px 8px;border:1px solid #bc9159;border-radius:9px;background:#281a12f2;box-shadow:0 6px 16px #0008;color:#ffe9bd;font:650 13px/1.25 system-ui,sans-serif;touch-action:manipulation}
++.social-requests[hidden]{display:none!important}.social-requests p{margin:0 0 6px;overflow-wrap:anywhere}.social-request-actions{display:flex;justify-content:flex-end;gap:6px}.social-request-actions button{min-height:33px;padding:3px 8px;border:1px solid #a87b45;border-radius:6px;background:#452c1d;color:inherit;font:inherit;cursor:pointer}.social-request-actions button:first-child{background:#69502c}
+ .social-target .social-target-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.social-target .social-target-hp{display:block;margin:4px 0 0;padding:2px 3px;border-radius:4px;background:linear-gradient(to right,#943a33 0 var(--target-hp),#32201c var(--target-hp) 100%);font:700 11px/1.2 system-ui,sans-serif;color:#fff4d8;text-shadow:0 1px 2px #190c06}
+ 
+ /* Backpack rows keep the icon, full label and stack count inside the button. */
+--- /dev/null
++++ b/server/social-overlay.browser.mjs
+@@ -0,0 +1,64 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ for(const css of ['npc','market','player-exchange','game-chat'])await page.addStyleTag({path:'game/css/'+css+'.css'});
++ await page.evaluate(async()=>{
++  const {PlayerExchange}=await import('/social-overlay/game/js/ui/PlayerExchange.js');
++  const {PauseInterface}=await import('/social-overlay/game/js/ui/PauseInterface.js');
++  const calls=[],list=[{name:'Дружище'}],scene={language:'ru',gameChat:{openWhisper:name=>calls.push(['whisper',name])}};
++  const request=async(action,data)=>{
++   calls.push([action,data]);if(action==='friendRemove')list.length=0;
++   return action==='list'?{ok:true,friends:list}:{ok:true};
++  };
++  const x=new PlayerExchange({scene},request,()=>{});
++  scene.onlinePlayerSelection={panel:x};
++  window.qa={x,calls};
++  const shop=document.createElement('section');shop.className='npc-panel auralis-market';shop.textContent='Market';shop.hidden=true;document.body.append(shop);
++  const pause=new PauseInterface({scene:{getScene:()=>scene,isPaused:()=>false}},{lang:'ru',root:document.createElement('div'),hide(){}});
++  pause.showReadOnly('friends');
++ });
++ await page.getByText('Дружище',{exact:true}).click();
++ await page.getByRole('button',{name:'В отряд',exact:true}).click();
++ assert.ok(await page.evaluate(()=>qa.calls.some(([k,v])=>k==='partyInvite'&&v.name==='Дружище')));
++ await page.getByText('Удалить из друзей',{exact:true}).click();
++ await page.getByText('Подтвердить удаление?',{exact:true}).click();
++ await page.getByText('Дружище',{exact:true}).waitFor({state:'detached'});
++ await page.evaluate(()=>{document.querySelector('.auralis-market').hidden=false;document.querySelector('.pause-panel').hidden=true});
++ for(const kind of ['guild','party','friend','trade']){
++  const shown=await page.evaluate(kind=>{
++   const {x}=qa;
++   x.guildRequest=kind==='guild'?{id:'one',inviter:'Альфа',name:'Гильдия'}:null;
++   x.partyRequest=kind==='party'?{id:'one',name:'Альфа'}:null;
++   x.friendRequest=kind==='friend'?{id:'one',name:'Альфа'}:null;
++   x.trade=kind==='trade'?{id:'one',phase:'invited',role:'responder',other:{name:'Альфа'}}:null;
++   document.body.classList.add('pause-open');
++   x.modal.hidden=kind!=='friend';
++   x.renderRequests();
++   const b=x.requests.querySelector('button').getBoundingClientRect();
++   return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.social-requests')===x.requests;
++  },kind);
++  assert.ok(shown,kind);
++  await page.locator('.social-requests button').first().click();
++ }
++ const requests=await page.evaluate(()=>qa.calls.map(([k])=>k));
++ assert.ok(['guildAccept','partyAccept','friendAccept','accept'].every(k=>requests.includes(k)),JSON.stringify(requests));
++ console.log(requests);
++}finally{await browser?.close();server.close();}
