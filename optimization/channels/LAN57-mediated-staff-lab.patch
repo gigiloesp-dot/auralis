@@ -1,0 +1,233 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -196,6 +196,12 @@
+ const report=createSupportReports({journal:supportJournal,accounts});
+ const adminGameplay=createAdminGameplay(a=>accounts.isAdmin(a),a=>supportThreads.active(a));
+ const protectedAdmin=(a,s,area)=>adminGameplay.god(a,s,area)||observer.invisible(a,s);
++const workerStaff=(a,s,area)=>adminGameplay.allowed(a)?{staff:true,god:adminGameplay.god(a,s,area),invisible:observer.invisible(a,s)}:null;
++const setWorkerStaff=async(token,a,s,visit,area,override)=>{
++ const binding=bindingFor(a);
++ if(!binding||binding.slot!==s)return {ok:false,reason:'staleBinding'};
++ return processBridge.staffMode(token,binding.token,visit,{...workerStaff(a,s,area),...override});
++};
+ const observedTarget=(a,s)=>world.observationTarget(a,s);
+ const observedFor=(viewer,slot)=>(a,s)=>{const target=observedTarget(a,s),own=world.pose(viewer,slot,null);return target&&sameRealm(own??{channelId:channelFor(viewer,slot)},target)?target:null;};
+ const operatorInMode=a=>accounts.isOperator(a)&&(!accounts.isAdmin(a)||adminGameplay.allowed(a));
+@@ -719,6 +725,11 @@
+      const pose=world.pose(a,slot,visit),hero=accounts.slots(a)[slot-1];
+      if(body.god&&(!publicGameplayArea(hero)||hero.hp<=0||!pose||pose.privateArea||pose.area!==hero.region))throw fail(409,'Режим бога доступен только на открытой карте.');
+      if(body.god&&(field.inCombat(a,slot)||accounts.recentFieldDamage(a,slot)||combatLock.remaining(a,slot,{durable:true})>0))throw fail(409,'Дождись окончания боя.');
++     if(processBridge){
++      if(observer.following(a,slot))return reply(res,409,{ok:false,reason:'observer'});
++      const updated=await setWorkerStaff(token,a,slot,visit,hero?.region,{god:body.god});
++      if(!updated.ok||accounts.authenticate(token)!==a||!adminGameplay.allowed(a))return reply(res,409,updated.ok?{ok:false,reason:'staleBinding'}:updated);
++     }
+      const god=adminGameplay.toggle(a,slot,body.god);
+      logAdmin(a,god?'admin-god-on':'admin-god-off',{target:hero?.name??''});
+      return reply(res,200,{god});
+@@ -731,6 +742,10 @@
+       return reply(res,200,{following:false,invisible:observer.invisible(a,slot)});
+      }
+      if(path==='/api/admin/invisible'&&body.active===false){
++      if(processBridge){
++       const updated=await setWorkerStaff(token,a,slot,visit,accounts.slots(a)[slot-1]?.region,{invisible:false});
++       if(!updated.ok)return reply(res,409,updated);
++      }
+       observer.setInvisible(a,slot,false);logAdmin(a,'admin-invis-off',{});
+       return reply(res,200,{invisible:false});
+      }
+@@ -739,6 +754,10 @@
+      if(field?.inCombat(a,slot)||combatLock.remaining(a,slot,{durable:true})>0)throw fail(409,'Дождись окончания боя.');
+      if(path==='/api/admin/invisible'){
+       if(body.active!==true)throw fail(400,'Некорректный режим.');
++      if(processBridge){
++       const updated=await setWorkerStaff(token,a,slot,visit,hero.region,{invisible:true});
++       if(!updated.ok||accounts.authenticate(token)!==a||!adminGameplay.allowed(a))return reply(res,409,updated.ok?{ok:false,reason:'staleBinding'}:updated);
++      }
+       observer.setInvisible(a,slot,true);playerTrade?.leave(a);field?.leave(a);
+       logAdmin(a,'admin-invis-on',{target:hero.name});
+       return reply(res,200,{invisible:true});
+@@ -1214,12 +1233,12 @@
+     if(processBridge&&!eventActive){
+      const owner=bindingFor(a);
+      if(!owner||owner.slot!==slot||!bridgeAreaAllowed(player)||cmd.area!==player.region||
+-       (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&!pvpSkillsLab&&cmd.pvp?.attack?.skill!=null)||protectedAdmin(a,slot,player.region)||observer.following(a,slot))
++       (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&!pvpSkillsLab&&cmd.pvp?.attack?.skill!=null)||observer.following(a,slot))
+       return reply(res,409,{ok:false,reason:'unsupported'});
+      const target=pvpSkillsLab&&cmd.pvp?.attack?.skill!=null?world.partyById(cmd.pvp.attack.id):null;
+      const guildKeys=target?.channelId===owner.channel&&target.account!==a&&playerGuild?.storedAllies(a,slot,target.account,target.slot)?
+       [identityFor(target.account)+'\0'+target.slot]:[];
+-     const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment),guildKeys);
++     const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment),guildKeys,()=>workerStaff(a,slot,player.region));
+      if(!remote?.ok)return reply(res,remote?.reason==='unavailable'?503:409,remote??{ok:false,reason:'unavailable'});
+      validateFence(requestFences.get(req)); // Drop a late snapshot after losing the binding.
+      const {visibility,pose,resources,skill,combat}=remote;
+@@ -1235,7 +1254,8 @@
+      if(pose.privateArea||sharedFarm(player))ground.loot.push(...sharedLoot.view(a,slot,scoped));
+      else if(bossGroupLab)ground.loot.push(...accounts.bossLootView(a,slot,scoped));
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+-      chat:messages,party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
++      chat:messages,...(adminGameplay.allowed(a)?{adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:false,adminObserve:null}:{}),
++      party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+       ...(pvpBasicLab?{pvp:remote.pvp,...(remote.guards?{guards:remote.guards}:{})}:{}),...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
+       ...(cmd.fieldTupleWire===1&&!pose.privateArea?{fieldTupleVersion:1}:{}),field:remote.field,...ground});
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -274,7 +274,16 @@
+    }
+   });
+  };
+- const presence=async(session,epoch,command,gear,pvpGuild=[])=>{
++ const staffMode=async(session,epoch,visit,staff)=>{
++  const c=context(session);if(!c)return fail('session');
++  return exclusive(c.key,async()=>{
++   const owner=assignments.get(c.key);
++   if(!owner||owner.token!==epoch||!gate.valid(owner)||suspended.has(c.key)||mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup)return fail('staleBinding');
++   try{return await workers.get(owner.channel).rpc('staffMode',{...route(owner),visit,staff});}
++   catch{return fail('unavailable');}
++  });
++ };
++ const presence=async(session,epoch,command,gear,pvpGuild=[],staff=()=>null)=>{
+   const c=context(session);if(!c)return fail('session');
+   return turns.presence(c.key,async()=>{
+    const owner=assignments.get(c.key);
+@@ -290,7 +299,7 @@
+     const hero=structuredClone(frame.character);
+     applyFieldProgress(hero,frame.pending);
+     const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
+-    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild}});}
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild,staff:staff()}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
+@@ -657,7 +666,7 @@
+    return !!(memo&&memo.operation===operation&&memo.owner.token===epoch&&memo.next.channel===to&&
+     assignments.get(c.key)===memo.next&&gate.valid(memo.next));
+   },
+-  join,presence,transfer,leave,suspend,resumeSpecial,mapTravel,editParty,restartEmpty,manageChannel,
++  join,presence,staffMode,transfer,leave,suspend,resumeSpecial,mapTravel,editParty,restartEmpty,manageChannel,
+   restarting:ch=>restarting.has(ch),
+   responsive:ch=>workers.get(ch)?.alive===true,
+   unavailable:ch=>blockedAtStart.has(ch)||workers.has(ch)&&!workers.get(ch).alive,
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -9,7 +9,15 @@
+  load('server/fieldCombat.mjs'),load('server/presence.mjs'),load('server/fieldClock.mjs'),load('server/fieldRewards.mjs'),load('game/js/systems/fieldProgress.js'),load('game/js/systems/progression.js'),load('game/js/world/worldData.js'),load('server/fieldPlayer.mjs'),load('server/sharedMonsters.mjs'),load('server/partyQuestLoot.mjs'),load('server/fieldPvp.mjs'),load('game/js/equipment/items.js'),load('server/fieldPkGuards.mjs'),
+ ]);
+ const actors=new Map(), byIdentity=new Map(), arrivals=new Map();
+-const world=createPresence({authority:true});
++function staffMode(account,slot){
++ const a=byIdentity.get(account);
++ return a?.slot===slot&&a.staffUntil>Date.now()?a.staff:null;
++}
++const isProtected=(a,slot)=>{
++ const m=staffMode(a,slot);
++ return !!(m?.god||m?.invisible);
++};
++const world=createPresence({authority:true,isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
+ const entries=[];
+ function append(actor,r,{predict=true}={}){
+  if(!actor||!actor.active)return;
+@@ -29,7 +37,7 @@
+  const group=actor&&bossGroups.get(actor.key+'\0'+actor.slot),source=actor&&world.partyPlayer(actor.account,actor.slot);
+  if(!group||!source||source.privateArea||source.area!==area)return {group:null,members:[]};
+  const members=group.members.flatMap(({key,slot})=>{
+-  const a=actors.get(key),p=a?.active&&a.slot===slot&&world.partyPlayer(a.account,slot);
++  const a=actors.get(key),p=a?.active&&a.slot===slot&&!isProtected(a.account,slot)&&world.partyPlayer(a.account,slot);
+   return p?.hp>0&&!p.privateArea&&p.area===area&&Math.hypot(p.x-point.x,p.y-point.y)<=450?[a]:[];
+  });
+  return {group,members};
+@@ -51,7 +59,7 @@
+   leader:group?.leader?{key:hash(group.leader.key),slot:group.leader.slot}:null,members:members.map(a=>({key:hash(a.key),slot:a.slot})),
+   witnesses:world.simulationVisits().flatMap(v=>{
+    const a=byIdentity.get(v.account);
+-   return a?.active&&v.area===kill.area.id&&v.hp>0&&Math.hypot(v.x-kill.x,v.y-kill.y)<=500?[{key:hash(a.key),slot:a.slot}]:[];
++   return a?.active&&!isProtected(a.account,a.slot)&&v.area===kill.area.id&&v.hp>0&&Math.hypot(v.x-kill.x,v.y-kill.y)<=500?[{key:hash(a.key),slot:a.slot}]:[];
+   })};
+  return {groupAward:true,id:r.id,at:r.at,life:kill.life,rows,lootPlan};
+ }
+@@ -108,7 +116,7 @@
+ const pvpLossLab=pvpLab&&process.env.AURALIS_CHANNEL_PVP_LOSS_LAB==='1';
+ const pvp=pvpLab?createFieldPvp({
+  ...(pvpLossLab?{bagChance:Number(process.env.AURALIS_PK_BAG_CHANCE??.1),equipChance:Number(process.env.AURALIS_PK_GEAR_CHANCE??.05)}:{}),
+- world,field,skills:pvpSkills,
++ world,field,skills:pvpSkills,godProtected:isProtected,
+  partyAllies(a,s,b,z){
+   const first=byIdentity.get(a),second=byIdentity.get(b);
+   if(!first||!second||first.slot!==s||second.slot!==z)return false;
+@@ -185,7 +193,7 @@
+   clockDiagnostic.last=time;clockDiagnostic.ticks++;
+   return world.simulationVisits();
+  },frame:p=>byIdentity.get(p.account)?.hero,
+- eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true,failed:()=>false,onError:e=>{throw e;},
++ eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true&&!isProtected(p.account,p.slot),failed:()=>false,onError:e=>{throw e;},
+  prepare(p,h){
+   if(pvpSkillsLab&&h.pkPoison?.next<=Date.now()){
+    const pose=world.pose(p.account,p.slot,p.visit);
+@@ -234,7 +242,7 @@
+  if(old){a.staleVisits.add(old);if(a.staleVisits.size>16)a.staleVisits.delete(a.staleVisits.values().next().value);}
+  world.leave(a.account);field.leave(a.account);
+  if(next.respawn===true)field.resetAfflictions(a.account,a.slot);
+- a.hero=next.hero;a.visit=null;a.mapOperation=operation;a.active=true;a.lastDamage=-Infinity;
++ a.hero=next.hero;if(!Object.hasOwn(REGIONS,a.hero.region))a.staff=null;a.visit=null;a.mapOperation=operation;a.active=true;a.lastDamage=-Infinity;
+ }
+ function route(m){
+  switch(m.type){
+@@ -321,6 +329,14 @@
+   return {ok:true};
+  }
+  if(pvpPending)return fail('busy');
++ if(m.type==='staffMode'){
++  if(!a.active||a.visit!==m.visit||!Object.hasOwn(REGIONS,a.hero.region)||a.hero.hp<=0)return fail('outside');
++  const entering=(m.staff?.god&&!a.staff?.god)||(m.staff?.invisible&&!a.staff?.invisible);
++  if(entering&&(field.inCombat(a.account,a.slot)||Date.now()-a.lastDamage<4000))return fail('combat');
++  a.staff=m.staff?.staff?{staff:true,god:m.staff.god===true,invisible:m.staff.invisible===true}:null;
++  a.staffUntil=Date.now()+8000;
++  return {ok:true};
++ }
+  if(m.type==='freeze'){
+   if(m.visit&&a.visit!==m.visit)return fail('staleBinding');
+   const inCombat=field.inCombat(a.account,a.slot)||Date.now()-a.lastDamage<4000;
+@@ -357,8 +373,13 @@
+  // Authoritative public regions only; no instance or siege admission.
+  if((!Object.hasOwn(REGIONS,h.region)&&!normalRoom(h))||cmd.area!==h.region||a.staleVisits.has(cmd.visit)||(a.visit&&cmd.visit!==a.visit))return fail('unsupported');
+  a.visit=cmd.visit;
+-  const marks=pvpSkillsLab?pvp.status(h):null;
+- const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,Math.min(field.movement(a.account,a.slot,h),marks?.stun?0:marks?.slowMultiplier??1));
++ const policy=state?.staff;
++ if(!policy?.staff||!Object.hasOwn(REGIONS,h.region))a.staff=null;
++ else a.staff={staff:true,god:policy.god===true&&a.staff?.god===true,invisible:policy.invisible===true&&a.staff?.invisible===true};
++ a.staffUntil=Date.now()+8000;
++ const protectedMode=isProtected(a.account,a.slot);
++ const marks=pvpSkillsLab&&!protectedMode?pvp.status(h):null;
++ const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,protectedMode?1:Math.min(field.movement(a.account,a.slot,h),marks?.stun?0:marks?.slowMultiplier??1));
+  const pose=world.pose(a.account,a.slot,a.visit);
+  if(!pose)return fail('presence');
+  releaseArrival(a.key);
+@@ -370,7 +391,7 @@
+   const targetedSkill=pvpSkillsLab&&cmd.pvp?.attack?.skill!=null&&cmd.pvp.attack.id!=='self';
+   if((pvpLossLab&&cmd.pvp?.attack)||targetedSkill)
+    pvpBefore={actor:a,targetedSkill,action:pvp.checkpoint(a.account,a.slot),limit:field.checkpointPvpLimit(a.account,a.slot)};
+-  pvpStatus=pvp?pvp.handle(a.account,a.slot,h,pose,cmd.pvp,pvpSkillsLab):null;
++  pvpStatus=pvp&&!protectedMode?pvp.handle(a.account,a.slot,h,pose,cmd.pvp,pvpSkillsLab):null;
+  }finally{pvpGuildKeys.clear();pvpBefore=null;}
+  if(pvpStatus?.attack?.ok&&pvpStatus.attack.cast){
+   const cast={...pvpStatus.attack.cast,seq:'pvp-'+pvpStatus.attack.seq};
+@@ -378,13 +399,13 @@
+   else world.applySkillPose(a.account,a.slot,a.visit,cast);
+  }
+  const pvpUsed=pvpStatus?.attack?.ok&&pvpStatus.attack.seq===cmd.pvp?.attack?.seq;
+- const skill=pvpPending?null:field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
+- const combat=cmd.strike&&!pvpUsed&&!pvpPending?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
++ const skill=pvpPending||protectedMode?null:field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
++ const combat=cmd.strike&&!pvpUsed&&!pvpPending&&!protectedMode?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
+  if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit);
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+-  combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
++  staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
