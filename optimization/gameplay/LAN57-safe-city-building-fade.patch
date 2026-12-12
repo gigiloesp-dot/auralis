@@ -1,0 +1,177 @@
+diff --git a/game/js/world/ChunkWorld.js b/game/js/world/ChunkWorld.js
+index 0307912..fbf97f4 100644
+--- a/game/js/world/ChunkWorld.js
++++ b/game/js/world/ChunkWorld.js
+@@ -11,7 +11,8 @@ import {SurfaceWaterMotion} from './render/SurfaceWaterMotion.js';
+ import {paintCitadelWater,paintCitadelFloors} from './render/RiverhavenArt.js';
+ import {isVipMerchant} from '../npc/settlementVipMerchants.js';
+ import {ROAD_ART_KEY,ROAD_STYLES,roadDisplayWidth} from './render/RoadAppearance.js';
+-import {propCoversHero} from './propVisibility.js';
++import {propCoversHero,isFadableBuilding,updateSafeBuildingFade} from './propVisibility.js';
++import {isPkSafe} from './pkSafety.js';
+ import {snowRockDrawDepth} from './snowRockFootprints.js';
+ import {blocksPoint} from '../combat/geometry.js';
+ import {terrainAtlasAvailable,composeTerrainChunk} from './render/TerrainSurfaceArt.js';
+@@ -49,7 +50,7 @@ const worldLabel=(scene,x,y,label,style={})=>scene.add.text(x,y,label,{
+ }).setOrigin(.5);
+ 
+ export class ChunkWorld{
+- constructor(scene,content){this.scene=scene;this.content=content;this.waterMotion=new SurfaceWaterMotion(scene,content);this.chunks=new Map();this.serial=0;this.lastArea='';this.citadelWalls=new Set();this.makeArt();
++ constructor(scene,content){this.scene=scene;this.content=content;this.waterMotion=new SurfaceWaterMotion(scene,content);this.chunks=new Map();this.serial=0;this.lastArea='';this.citadelWalls=new Set();this.tallBuildings=new Set();this.fadedBuildings=new Map();this.makeArt();
+   const camera=scene.cameras?.main;
+   if(dungeonInteriorStyle(content)&&camera?.backgroundColor){
+    const previous=camera.backgroundColor.rgba;
+@@ -155,6 +156,7 @@ export class ChunkWorld{
+   }
+   if(!loadedNear&&(!flush||camera?.worldView?.width))this.prefetchSlice();
+   this.updateOpaqueWalls(hero);
++  this.updateBuildingFade(hero);
+   this.waterMotion?.update();
+  }
+  updateOpaqueWalls(hero){
+@@ -167,6 +169,15 @@ export class ChunkWorld{
+    if(wall.image.depth!==next)wall.image.setDepth(next);
+   }
+  }
++ updateBuildingFade(hero){
++  if(!this.tallBuildings.size&&!this.fadedBuildings.size)return;
++  const time=clock();
++  if(time<(this.nextBuildingFade??0))return;
++  this.nextBuildingFade=time+60;
++  const c=this.content,feet=project(hero.x,hero.y,c),depth=surfaceDepth(c,hero.x,hero.y)+2;
++  const safe=!c.dungeon&&!c.arena&&isPkSafe(c,hero);
++  updateSafeBuildingFade(this.tallBuildings,this.fadedBuildings,feet,depth,safe);
++ }
+  cancelPending(){const pending=this.pending;if(!pending)return;this.pending=null;pending.generator.return();}
+  prefetchSlice(){
+   if(!this.pending){
+@@ -362,6 +373,7 @@ export class ChunkWorld{
+   }
+   for(const [object,visible] of visibility)object.setVisible(visible);
+   this.waterMotion?.addChunk(data.key,data);
++  for(const prop of occluders)if(isFadableBuilding(prop))this.tallBuildings.add(prop);
+   this.chunks.set(data.key,{data,objects,key,occluders,npcActors,npcIndicators,npcRecords,propTextures});this.obstacleCache=null;ready=true;
+   }finally{
+    if(!ready){
+@@ -374,7 +386,7 @@ export class ChunkWorld{
+    }
+   }
+  }
+- unload(key){const chunk=this.chunks.get(key);if(!chunk)return;this.waterMotion?.removeChunk(key);for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders)this.citadelWalls.delete(prop);for(const o of chunk.objects)o.destroy();for(const t of chunk.propTextures||[])this.scene.textures.remove(t);this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
++ unload(key){const chunk=this.chunks.get(key);if(!chunk)return;this.waterMotion?.removeChunk(key);for(const actor of chunk.npcActors||[])actor.destroy();for(const marker of chunk.npcIndicators||[])marker.destroy();for(const prop of chunk.occluders){this.citadelWalls.delete(prop);this.tallBuildings.delete(prop);this.fadedBuildings.delete(prop);}for(const o of chunk.objects)o.destroy();for(const t of chunk.propTextures||[])this.scene.textures.remove(t);this.scene.textures.remove(chunk.key);this.chunks.delete(key);this.obstacleCache=null;}
+  occludes(target,{ignoreTrees=false}={}){const p=project(target.x,target.y,this.content),targetDepth=surfaceDepth(this.content,target.x,target.y);for(const chunk of this.chunks.values())for(const {decoration:d,depth,bounds:b}of chunk.occluders||[]){if(ignoreTrees&&isAttackTree(d))continue;if((depth??snowRockDrawDepth(this.content,d))<=targetDepth+10)continue;const inset=d.kind==='cypress'?.36:d.kind==='pine'?.24:.12,x=p.x,y=p.y-28;if(x>b.x+b.width*inset&&x<b.x+b.width*(1-inset)&&y>b.y+b.height*.08&&y<b.y+b.height*(d.kind==='house'?.96:.78))return true;}return false;}
+  get obstacles(){return this.obstacleCache??= [...this.chunks.values()].flatMap(c=>c.data.obstacles);}
+  isWalkable(x,y,radius=12){
+diff --git a/game/js/world/propVisibility.js b/game/js/world/propVisibility.js
+index a529eb3..cbc02d7 100644
+--- a/game/js/world/propVisibility.js
++++ b/game/js/world/propVisibility.js
+@@ -41,3 +41,21 @@ export function propCoversHero({bounds,depth,image,covered},feet,actorDepth){
+   return x>=0&&y>=0&&x<mask.width&&y<mask.height&&mask.opaque[y*mask.width+x];
+  });
+ }
++
++const roofKinds=new Set(['capitalHouse','capitalTower','house','tower','ruinHouse','ruinTower']);
++export const isFadableBuilding=prop=>roofKinds.has(prop?.decoration?.kind)&&!prop.decoration.noOcclusion;
++// Only presentation changes. The same geometry remains solid, and no global
++// alpha/texture modifications affect other props that share the same atlas.
++export function updateSafeBuildingFade(nearby,faded,feet,depth,safe){
++ const next=new Set();
++ if(safe)for(const prop of nearby)if(isFadableBuilding(prop)&&propCoversHero(prop,feet,depth)){
++  next.add(prop);
++  if(!faded.has(prop)){
++   const original=Number.isFinite(prop.image.alpha)?prop.image.alpha:1;
++   faded.set(prop,original);prop.image.setAlpha(original*.48);
++  }
++ }
++ for(const [prop,original] of faded)if(!next.has(prop)){
++  prop.image.setAlpha(original);faded.delete(prop);
++ }
++}
+diff --git a/server/atlas-and-ribbon.browser.mjs b/server/atlas-and-ribbon.browser.mjs
+new file mode 100644
+index 0000000..7e00e21
+--- /dev/null
++++ b/server/atlas-and-ribbon.browser.mjs
+@@ -0,0 +1,51 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {resolve,sep,extname} from 'node:path';
++const driver=process.env.AURALIS_PLAYWRIGHT,executablePath=process.env.AURALIS_CHROMIUM;
++test('mobile atlas keeps representative levels legible and the event ribbon is half as tall',{skip:!driver||!executablePath},async t=>{
++ const base=fileURLToPath(new URL('../game/',import.meta.url));
++ const app=createServer(async(req,res)=>{
++  try{
++   const url=new URL(req.url,'http://127.0.0.1');
++   if(url.pathname==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><link rel="stylesheet" href="/css/region-map.css"><link rel="stylesheet" href="/css/npc.css"><section class="world-map" id="atlas"></section>');}
++   const file=resolve(base,'.'+url.pathname);
++   if(!file.startsWith(base.endsWith(sep)?base:base+sep)){res.statusCode=404;return res.end();}
++   res.setHeader('content-type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(file)]??'application/octet-stream');res.end(await readFile(file));
++  }catch{res.statusCode=404;res.end();}
++ }).listen(0,'127.0.0.1');
++ await once(app,'listening');t.after(()=>app.close());
++ const {chromium}=await import(driver);
++ const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
++ t.after(()=>browser.close());
++ for(const [w,h,language] of [[1280,720,'ru'],[740,360,'es']]){
++  const page=await browser.newPage({viewport:{width:w,height:h}});
++  await page.goto('http://127.0.0.1:'+app.address().port);
++  const x=await page.evaluate(async lang=>{
++   const {renderAdminAtlas}=await import('/js/ui/MapPanel.js');
++   const {getRegionContent}=await import('/js/world/regionContent.js');
++   const {showPartyHuntNotice}=await import('/js/ui/partyHuntAnnouncement.js');
++   const root=document.querySelector('#atlas'),maps=[];
++   for(const id of ['forest','north','ancient','desert']){
++    const c=getRegionContent(id),view=renderAdminAtlas({hero:{region:id,x:c.width/2,y:c.height/2}},root,c,lang);
++    const list=[...root.querySelectorAll('text[data-hunting-range]')].map(e=>{
++     const b=e.getBoundingClientRect();return {value:e.dataset.huntingRange,text:e.textContent,aria:e.getAttribute('aria-label'),x:b.x,y:b.y,right:b.right,bottom:b.bottom};
++    });
++    maps.push({id,list,capitals:root.querySelectorAll('[data-capital-marker]').length});view.art?.destroy();
++   }
++   showPartyHuntNotice({title:'Mini boss',subtitle:''});
++   const ribbon=document.querySelector('.party-hunt-opening'),text=ribbon.firstChild;
++   return {maps,height:ribbon.getBoundingClientRect().height,font:parseFloat(getComputedStyle(text).fontSize),text:text.textContent};
++  },language);
++  assert.equal(x.height,12);assert.ok(x.font>=8&&x.font<=9);assert.equal(x.text,'Mini boss');
++  for(const m of x.maps){
++   assert.ok(m.list.length>=1&&m.list.length<=6,JSON.stringify({w,h,m}));
++   assert.equal(m.capitals,1);
++   for(const p of m.list)assert.ok(p.text.includes(p.value)&&p.aria.includes(p.value)&&p.x>=0&&p.y>=0&&p.right<=w&&p.bottom<=h,JSON.stringify({w,h,p}));
++  }
++  await page.close();
++ }
++});
+diff --git a/server/safe-city-building-fade.test.mjs b/server/safe-city-building-fade.test.mjs
+new file mode 100644
+index 0000000..b9011fc
+--- /dev/null
++++ b/server/safe-city-building-fade.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {isFadableBuilding,updateSafeBuildingFade} from '../game/js/world/propVisibility.js';
++const feet={x:100,y:132},depth=130,bounds={x:64,y:32,right:136,bottom:112};
++const house=(kind='capitalHouse',z=180,covered=()=>true)=>({decoration:{kind},depth:z,bounds,covered,image:{alpha:1,writes:0,setAlpha(a){this.alpha=a;this.writes++;}}});
++test('only an opaque foreground building covering the hero on safe ground fades',()=>{
++ const a=house(),b=house('capitalWall'),c=house('oak'),d=house('capitalHouse',120),e=house('capitalHouse',190,()=>false),faded=new Map();
++ assert.equal(isFadableBuilding(b),false);assert.equal(isFadableBuilding(c),false);
++ updateSafeBuildingFade([a,b,c,d,e],faded,feet,depth,false);
++ assert.equal(a.image.writes,0);
++ updateSafeBuildingFade([a,b,c,d,e],faded,feet,depth,true);
++ assert.equal(a.image.alpha,.48);
++ for(const p of [b,c,d,e])assert.equal(p.image.writes,0);
++ updateSafeBuildingFade([a,b,c,d,e],faded,feet,depth,true);
++ assert.equal(a.image.writes,1);
++ updateSafeBuildingFade([a,b,c,d,e],faded,feet,depth,false);
++ assert.equal(a.image.alpha,1);assert.equal(faded.size,0);
++});
++test('moving out from under a house restores its original opacity without touching shared art',()=>{
++ const a=house(),faded=new Map();a.image.alpha=.8;
++ updateSafeBuildingFade([a],faded,feet,depth,true);assert.equal(a.image.alpha,.384);
++ updateSafeBuildingFade([a],faded,{x:200,y:132},depth,true);assert.equal(a.image.alpha,.8);
++ assert.equal(faded.size,0);
++});
