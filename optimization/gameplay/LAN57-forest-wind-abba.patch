@@ -1,0 +1,72 @@
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index fe4593e..13d5dcf 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2421,3 +2421,67 @@ test('qualified startup keeps legacy CH-1 boss timer and refuses untested aggreg
+  assert.deepEqual(status.channels.map(x=>Boolean(x.simulation)),[true,true,false,true,false]);
+  assert.deepEqual(JSON.parse(await readFile(join(fixtureState.data,'world-boss-respawns-v1.json'),'utf8')),dead);
+ });
++
++test('forest wolf route compares ordinary and wind-potion runs in real Chromium', {skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:220000},async t=>{
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const viewport={width:740,height:360};
++ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ for(const [index,wind] of [false,true,true,false].entries())await t.test(wind?'wind':'control',{timeout:50000},async step=>{
++  const samplePosition={...spot,region:'forest',endurance:4000,level:22,inventory:[{id:'windPotion',quantity:1,rarity:'common'}]};
++  const location=await boot(step,3,samplePosition,{actors:[ids[0]],portableLedger:true,preparedHomes:true});
++  const p=await browser.newPage({viewport,hasTouch:true,isMobile:true});
++  step.after(()=>p.close());
++  await p.goto(location);
++  await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');
++  await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
++  await p.locator('[data-entry=login] .entry-primary').click();
++  await p.locator('[name=server]').check();
++  await p.locator('[data-entry=servers] .entry-primary').click();
++  await p.getByRole('button',{name:'Выбрать CH-1'}).click();
++  await p.locator('[data-menu-action=continue]').click();
++  await p.locator('.slot-row .primary').first().click();
++  await p.waitForFunction(()=>{const s=window.Auralis?.game.scene.getScene('world');return s?.hero?.hp>0&&s.onlineField?.monsters?.size>0&&document.querySelector('#world-loading')?.hidden});
++  if(wind){
++   const accepted=await p.evaluate(()=>window.Auralis.game.scene.getScene('world').useQuickItem('windPotion'));
++   assert.ok(accepted?.ok,JSON.stringify(accepted));
++  }
++  await p.waitForTimeout(1000);
++  const road=await p.evaluate(async ()=>{
++   const {screenDirection}=await import('/js/world/projection.js');
++   const s=window.Auralis.game.scene.getScene('world'),h=s.hero;
++   const dirs=[['d',1,0],['s',0,1],['a',-1,0],['w',0,-1]];
++   return dirs.find(([key,x,y])=>{const d=screenDirection(x,y);
++    return [6,12,24,36,48,60,72,84].every(n=>s.world.isWalkable(h.x+d.x*n,h.y+d.y*n,12));
++   })?.[0];
++  });
++  assert.ok(road,'no walked side of route');
++  const begin=await p.evaluate(()=>{const s=window.Auralis.game.scene.getScene('world');return {x:s.hero.x,y:s.hero.y,buff:s.hero.windPotionUntil>Date.now()};});
++  assert.equal(begin.buff,wind);
++  await p.keyboard.down(road);
++  let sample;
++  try{
++   sample=await p.evaluate(async (start)=>{
++    const s=window.Auralis.game.scene.getScene('world'),timestamps=[],frames=[];
++    const d0=window.AuralisOnlineDiagnostics;
++    const end=performance.now()+7000;
++    for(;;){
++     const ms=await new Promise(ok=>requestAnimationFrame(ok));
++     timestamps.push(ms);
++     const {x,y}=s.hero;
++     frames.push({x,y,near:s.monsters.monsters.filter(m=>m.alive&&m.body?.visible).length});
++     if(Math.hypot(x-start.x,y-start.y)>=84||ms>=end)break;
++    }
++    const last=frames.at(-1),delta=timestamps.slice(1).map((v,i)=>v-timestamps[i]),sorted=delta.toSorted((a,b)=>a-b);
++    const d1=window.AuralisOnlineDiagnostics;
++    const p=(n)=>sorted[Math.floor((sorted.length-1)*n)];
++    return {duration:timestamps.at(-1)-timestamps[0],distance:Math.hypot(last.x-start.x,last.y-start.y),frames:delta.length,
++     frameP50:p(.5),frameP95:p(.95),frameP99:p(.99),framesOver50:delta.filter(x=>x>50).length,
++     maxVisible:Math.max(...frames.map(x=>x.near)),corrections:(d1.positionCorrections??0)-(d0.positionCorrections??0),
++     polls:(d1.presenceSamples??0)-(d0.presenceSamples??0),x:start.x,y:start.y};
++   },begin);
++  }finally{await p.keyboard.up(road);}
++  step.diagnostic(JSON.stringify({index,wind,road,...sample}));
++  assert.ok(sample.frames>=4&&sample.distance>=55&&sample.maxVisible>=1,JSON.stringify(sample));
++ });
++});
