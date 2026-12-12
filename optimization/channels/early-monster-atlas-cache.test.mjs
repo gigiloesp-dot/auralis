@@ -60,3 +60,10 @@ test('all four destination lookups prioritize original atlases and release previ
   release();assert.equal(releaseCount,calls.length);
  }
 });
+test('without an independent decoder, a speculative preview never extends Phaser boot',async()=>{
+ if(typeof globalThis.Image?.prototype.decode==='function')return;
+ const {cache,queued}=setup();
+ const a=cache.acquire(entry('wolf'),{earlyAtlas:true});
+ assert.equal(await a.ready,false);assert.equal(queued.length,0);
+ a.release();cache.destroy();
+});
