@@ -1,0 +1,86 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -90,7 +90,7 @@
+   if(!bossLootWalkable)return;
+   const owner=fileKey(record.canonical),previous=lootByOwner.get(owner)||[];
+   for(const id of previous)durableLoot.delete(id);
+-  const ids=[];
++  const ids=new Set();
+   const now=clock();
+   for(const [stamp,plan] of Object.entries(record.labBossLootPlan??{})){
+    if(plan.partyId&&Number.isSafeInteger(plan.ordinal)&&now-plan.at<GROUND_LOOT_LIFETIME_MS)
+@@ -98,10 +98,10 @@
+    if(!Array.isArray(plan.placed)||now-plan.at>=GROUND_LOOT_LIFETIME_MS)continue;
+    for(const drop of plan.placed)if(drop.item.quantity>0){
+     durableLoot.set(drop.id,{owner,stamp,channel:plan.channel,ownerSlot:plan.ownerSlot,allowed:plan.allowed,witnesses:plan.witnesses,drop});
+-    ids.push(drop.id);
++    ids.add(drop.id);
+    }
+   }
+-  if(ids.length)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
++  if(ids.size)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
+  }
+  function lootAccess(row,account,slot,pose,now){
+   if(!pose||pose.privateArea||pose.area!==row.drop.region||pose.channelId!==row.channel||
+@@ -305,10 +305,18 @@
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
+   hasPendingChannelJournal(){try{flushTrade();}catch{return true;}return pendingTrade!==null;},
+   sessionAccountKey(account){return handles.get(account)??null;},
+-  slots(account){return resolve(account).slots},
+-  presenceSlot(account,i){
+-   const record=resolve(account),slot=index(i);
+-   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
++  slots(account){return resolve(account).slots},
++  // One fresh disk snapshot for the public view. Never retain a mutable
++  // account object across requests or change write/journal semantics.
++  readAccountView(account,{field=false,actions=false}={}){
++   const record=resolve(account);
++   return {slots:record.slots,...(field?{fieldVersions:record.fieldVersions??[0,0,0],
++    ...(actions?{storage:record.fieldStorage??[],fieldTradeVersions:record.fieldTradeVersions??[0,0,0]}:{})}:{})};
++  },
++  presenceSlot(account,i,{includeReceiptIds=false}={}){
++   const record=resolve(account),slot=index(i),rewards=record.fieldRewards?.[slot]??[];
++   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:rewards.filter(e=>!e.credited),
++    ...(includeReceiptIds?{receiptIds:rewards.map(e=>e.id)}:{})};
+   },
+   isOperator(account){return !!actor(account)||!!account&&testers.has(handles.get(account));},
+   isAdmin(account){return !!actor(account);},
+@@ -550,9 +558,18 @@
+    if(!bossLootWalkable||!pose)return [];
+    const result=[];
+    for(const [id,r] of durableLoot){
+-    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){durableLoot.delete(id);continue;}
++    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){
++     durableLoot.delete(id);
++     const ids=lootByOwner.get(r.owner);
++     if(ids?.delete(id)&&!ids.size)lootByOwner.delete(r.owner);
++     continue;
++    }
++    // Skip records from other views and those outside the exact existing
++    // radius before resolving the authenticated ownership digest.
++    if(r.channel!==pose.channelId||r.drop.region!==pose.area||pose.privateArea||
++       !(Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS))continue;
+     const access=lootAccess(r,account,i,pose,now);
+-    if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
++    if(access!=='missing')
+      result.push({...r.drop,canPickup:access==='open'});
+    }
+    return result;
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -306,12 +306,12 @@
+     const w=workers.get(owner.channel);
+     let response;
+     if(pvpBasic&&command.pvp&&!await settlePvp(owner.channel,w))return fail('unavailable');
+-    const frame=accounts.presenceSlot(c.handle,owner.slot);
++    // Build the worker authority envelope from one fresh disk snapshot.
++    const frame=accounts.presenceSlot(c.handle,owner.slot,{includeReceiptIds:true});
+     if(!frame.character)return fail('character');
+     const hero=structuredClone(frame.character);
+     applyFieldProgress(hero,frame.pending);
+-    const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
+-    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild,staff:staff()}});}
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:frame.receiptIds,gear,pvpGuild,staff:staff()}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
