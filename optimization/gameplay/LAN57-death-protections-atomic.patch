@@ -1,0 +1,387 @@
+diff --git a/game/assets/icons/vip/guardian-angel.svg b/game/assets/icons/vip/guardian-angel.svg
+new file mode 100644
+index 0000000..f40264f
+--- /dev/null
++++ b/game/assets/icons/vip/guardian-angel.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 38C15 38 6 29 4 13c6 7 11 8 17 10l3 5 3-5c6-2 11-3 17-10-2 16-11 25-20 25Z" fill="#e8e3cf" stroke="#bd9151" stroke-width="2"/><ellipse cx="24" cy="12" rx="8" ry="3" fill="none" stroke="#ffe2a1" stroke-width="3"/></svg>
+diff --git a/game/assets/icons/vip/morality-capsule.svg b/game/assets/icons/vip/morality-capsule.svg
+new file mode 100644
+index 0000000..89a5935
+--- /dev/null
++++ b/game/assets/icons/vip/morality-capsule.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 3 39 10v14c0 10-7 16-15 21C16 40 9 34 9 24V10z" fill="#26354a" stroke="#e1bd71" stroke-width="3"/><path d="M17 25 25 14h6l-12 11 8 8h-7z" fill="#e1bd71"/></svg>
+diff --git a/game/js/equipment/deathProtectionItems.js b/game/js/equipment/deathProtectionItems.js
+new file mode 100644
+index 0000000..43f7b1b
+--- /dev/null
++++ b/game/js/equipment/deathProtectionItems.js
+@@ -0,0 +1,6 @@
++export const MORALITY_CAPSULE='moralityCapsule',GUARDIAN_ANGEL='guardianAngel';
++const def=(name,en,es,icon,stackLimit)=>Object.freeze({name,names:{ru:name,en,es},slot:null,level:1,stackLimit,saleValue:0,iconURL:'assets/icons/vip/'+icon+'.svg'});
++export const DEATH_PROTECTION_ITEMS=Object.freeze({
++ [MORALITY_CAPSULE]:def('Капсула морали','Morality capsule','Cápsula moral','morality-capsule',20),
++ [GUARDIAN_ANGEL]:def('Ангел-хранитель','Guardian angel','Ángel guardián','guardian-angel',100)
++});
+diff --git a/game/js/equipment/items.js b/game/js/equipment/items.js
+index e18ddf2..a1215a6 100644
+--- a/game/js/equipment/items.js
++++ b/game/js/equipment/items.js
+@@ -1,3 +1,4 @@
++import {DEATH_PROTECTION_ITEMS} from './deathProtectionItems.js';
+ import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refinementRank, refinementStatMultiplier, weaponRefinementAttackMultiplier, armorRefinementDefenseMultiplier} from './refinement.js';
+ import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
+ import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
+@@ -40,6 +41,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
+  [BLUE_POTION_ID]:BLUE_POTION_ITEM,
+  [PARTY_HUNT_PASS_ID]:PARTY_HUNT_PASS_ITEM,
+  ...REFINEMENT_SCROLL_ITEMS,
++ ...DEATH_PROTECTION_ITEMS,
+  ...VIP_REFINEMENT_ITEMS
+ });
+ // Dungeon exclusives can be owned, equipped and saved, but never enter the
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index adf0aea..51caa0c 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -1,3 +1,4 @@
++import {applyDeathXp} from '../systems/deathPenalty.js';
+ import {dungeonEntryProtected} from '../dungeons/partyDungeon.js';
+ import {monsterAttackSight} from '../combat/monsterAttackSight.js';
+ import {drawHitNumber} from '../combat/hitNumber.js';
+@@ -175,7 +176,7 @@ export class MonsterSystem{
+   if(this.buffs.aura>now)damage=Math.ceil(damage*.55);
+   if(this.buffs.focusedWard?.until>now)damage=Math.ceil(damage*(1-this.buffs.focusedWard.reduction));
+   if(this.buffs.iceWard>0&&this.buffs.guard>now){const absorbed=Math.min(damage,this.buffs.iceWard);damage-=absorbed;this.buffs.iceWard-=absorbed;for(const m of this.monsters)if(distance(m,this.hero)<100)m.slowUntil=now+1500;}
+-  damage=archerVeilDamage(this.buffs,damage,now);damage=assassinSmokeDamage(this.hero,this.buffs,damage,now);damage=guardBlock(this,damage,now);damage=warriorDamageTaken(this.hero,this.buffs,damage,now,magic,source);damage=paladinDamageTaken(this.hero,this.buffs,damage,now,magic);damage=mageDamageTaken(this.hero,this.buffs,damage,now,magic);damage=cannoneerDamageTaken(this.hero,this.buffs,damage,now,periodic);const beforeDamage=this.hero.hp;this.hero.hp=Math.max(0,beforeDamage-damage);if(this.hero.hp<beforeDamage)this.scene.onHeroDamage?.(beforeDamage-this.hero.hp,source,damage);guardResponse(this,now);if(this.hero.hp<=0){clearPaladinEffects(this.buffs);clearMageEffects(this);clearCannoneerEffects(this);delete this.hero.warriorRhythm;delete this.buffs.warriorIntercept;delete this.buffs.warriorExactAnswer;delete this.buffs.warriorLastStand;for(const m of this.monsters)cancelAur203Tactics(m);}if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();return !cannonEvade;
++  damage=archerVeilDamage(this.buffs,damage,now);damage=assassinSmokeDamage(this.hero,this.buffs,damage,now);damage=guardBlock(this,damage,now);damage=warriorDamageTaken(this.hero,this.buffs,damage,now,magic,source);damage=paladinDamageTaken(this.hero,this.buffs,damage,now,magic);damage=mageDamageTaken(this.hero,this.buffs,damage,now,magic);damage=cannoneerDamageTaken(this.hero,this.buffs,damage,now,periodic);const beforeDamage=this.hero.hp;this.hero.hp=Math.max(0,beforeDamage-damage);if(this.hero.hp<beforeDamage)this.scene.onHeroDamage?.(beforeDamage-this.hero.hp,source,damage);guardResponse(this,now);if(beforeDamage>0&&this.hero.hp<=0)applyDeathXp(this.hero);if(this.hero.hp<=0){clearPaladinEffects(this.buffs);clearMageEffects(this);clearCannoneerEffects(this);delete this.hero.warriorRhythm;delete this.buffs.warriorIntercept;delete this.buffs.warriorExactAnswer;delete this.buffs.warriorLastStand;for(const m of this.monsters)cancelAur203Tactics(m);}if(damage>0){this.hero.hurtUntil=now+220;this.hero.lastHitAt=now;}this.label(this.hero.x,this.hero.y,damage?'-'+damage:'·','#ff8e82');this.onChange();return !cannonEvade;
+  }
+  applyEnemyAffliction(status,now,source){
+   // Poison ticks no longer have an attacker object. Carry the local reduction
+diff --git a/game/js/systems/deathPenalty.js b/game/js/systems/deathPenalty.js
+new file mode 100644
+index 0000000..5bcb7e8
+--- /dev/null
++++ b/game/js/systems/deathPenalty.js
+@@ -0,0 +1,23 @@
++import {xpForNextLevel} from './xpCurve.js';
++import {MORALITY_CAPSULE,GUARDIAN_ANGEL} from '../equipment/deathProtectionItems.js';
++import {itemCount} from '../equipment/stacking.js';
++export const hasDeathProtection=(hero,id)=>(hero.inventory??[]).some(i=>i?.id===id&&itemCount(i)>=1);
++export function useDeathProtection(hero,id){
++ const index=(hero.inventory??[]).findIndex(i=>i?.id===id&&itemCount(i)>=1);
++ if(index<0)return false;
++ const item=hero.inventory[index],qty=itemCount(item);
++ if(qty<=1)hero.inventory.splice(index,1);else item.quantity=qty-1;
++ return true;
++}
++export function applyDeathXp(hero,{pvp=false,exempt=false,autoProtection=true}={}){
++ if(exempt||pvp&&!(hero.pkRating<0)||!(hero.xp>0))return 0;
++ if(autoProtection&&useDeathProtection(hero,GUARDIAN_ANGEL))return 0;
++ const loss=Math.min(hero.xp,Math.round(xpForNextLevel(hero.level)*.088));
++ hero.xp=Math.max(0,hero.xp-loss);return loss;
++}
++export const protectsPkItems=hero=>hero.pkRating<0&&hasDeathProtection(hero,MORALITY_CAPSULE);
++
++export function plannedDeathProtection(pk){
++ return [...(pk?.consumeMoralCapsule===true?[MORALITY_CAPSULE]:[]),...(pk?.consumeGuardian===true?[GUARDIAN_ANGEL]:[])];
++}
++export const protectionQuantity=(hero,id)=>(hero.inventory??[]).reduce((n,item)=>n+(item?.id===id?itemCount(item):0),0);
+diff --git a/game/js/systems/fieldProgress.js b/game/js/systems/fieldProgress.js
+index 1ffc6cd..3b12746 100644
+--- a/game/js/systems/fieldProgress.js
++++ b/game/js/systems/fieldProgress.js
+@@ -1,3 +1,4 @@
++import {applyDeathXp,useDeathProtection,plannedDeathProtection} from './deathPenalty.js';
+ import {pvpItemLosses} from './pvpItemLosses.js';
+ import {fieldItemKey} from '../equipment/fieldItemKey.js';
+ import {itemCount} from '../equipment/items.js';
+@@ -26,7 +27,11 @@ export function applyFieldProgress(hero,receipts){
+    if(pk.mana>0)hero.mp=Math.max(0,(hero.mp||0)-pk.mana);
+    if(pk.heal>0&&hero.hp>0)hero.hp=Math.min(hero.maxHp,hero.hp+pk.heal);
+    if(pk.restoreMp>0)hero.mp=Math.min(hero.maxMp,(hero.mp||0)+pk.restoreMp);
+-   if(pk.damage>0){const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-pk.damage);tookDamage(hp-hero.hp,pk,pk.displayDamage??pk.damage);}
++   let lethal=false;
++   if(pk.damage>0){
++    const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-pk.damage);tookDamage(hp-hero.hp,pk,pk.displayDamage??pk.damage);
++    lethal=hp>0&&hero.hp<=0;
++   }
+    const losses=pk.lossMaterialized===true?[]:pvpItemLosses(pk)??[];
+    for(const loss of losses){
+    if(loss?.slot&&hero.equipment?.[loss.slot]&&fieldItemKey(hero.equipment[loss.slot])===loss.key){
+@@ -35,15 +40,19 @@ export function applyFieldProgress(hero,receipts){
+     const item=hero.inventory[loss.index];if(itemCount(item)>1)item.quantity=itemCount(item)-1;else hero.inventory.splice(loss.index,1);
+    }
+    }
++   if(lethal){
++    if(!pk.protectionMaterialized)for(const id of plannedDeathProtection(pk))useDeathProtection(hero,id);
++    applyDeathXp(hero,{pvp:true,exempt:pk.exemptDeathPenalty===true||pk.consumeGuardian===true,autoProtection:pk.deathProtectionPlanned!==true});
++   }
+    continue;
+   }
+   if(Number.isFinite(receipt.deltaHp)||Number.isFinite(receipt.deltaMp)){
+-   if(receipt.deltaHp){const hp=hero.hp||0;hero.hp=Math.max(0,Math.min(hero.maxHp??Infinity,hp+receipt.deltaHp));tookDamage(hp-hero.hp,receipt,receipt.displayDamage??-receipt.deltaHp);}
++   if(receipt.deltaHp){const hp=hero.hp||0;hero.hp=Math.max(0,Math.min(hero.maxHp??Infinity,hp+receipt.deltaHp));tookDamage(hp-hero.hp,receipt,receipt.displayDamage??-receipt.deltaHp);if(hp>0&&hero.hp<=0)applyDeathXp(hero);}
+    if(receipt.deltaMp)hero.mp=Math.max(0,Math.min(hero.maxMp??Infinity,(hero.mp||0)+receipt.deltaMp));
+    if(receipt.skill&&Number.isFinite(receipt.cooldownUntil)){hero.combatCooldowns??={};hero.combatCooldowns[receipt.skill]=receipt.cooldownUntil;}
+    continue;
+   }
+-  if(receipt.damage>0){const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-receipt.damage);tookDamage(hp-hero.hp,receipt,receipt.displayDamage??receipt.damage);continue;}
++  if(receipt.damage>0){const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-receipt.damage);tookDamage(hp-hero.hp,receipt,receipt.displayDamage??receipt.damage);if(hp>0&&hero.hp<=0)applyDeathXp(hero);continue;}
+   const priorXp=xp;
+   if(receipt.encounter==='dungeon'){
+    const content=dungeonContentForHero(hero),visit=hero.dungeonSession;
+diff --git a/game/js/systems/trading.js b/game/js/systems/trading.js
+index e604a1f..d8c8741 100644
+--- a/game/js/systems/trading.js
++++ b/game/js/systems/trading.js
+@@ -79,7 +79,9 @@ export function buyRefinementScroll(hero,npc,id,amount=1){
+ const vipOffers=Object.freeze([
+  ['weaponRefinementWard',80000,600000],
+  ['armorRefinementWard',50000,300000],
+- ['refinementLuckyStone',300000,2500000]
++ ['refinementLuckyStone',300000,2500000],
++ ['moralityCapsule',150000,1200000],
++ ['guardianAngel',100000,800000]
+ ].flatMap(([id,unit,pack])=>[[1,unit],[10,pack]].map(([quantity,price])=>Object.freeze({id,quantity,price,rarity:'common',offerId:id+':'+quantity}))));
+ const EMPTY_VIP_STOCK=Object.freeze([]);
+ export function vipShopStock(npc){
+diff --git a/game/js/ui/itemIcons.js b/game/js/ui/itemIcons.js
+index 79c7659..40cb94d 100644
+--- a/game/js/ui/itemIcons.js
++++ b/game/js/ui/itemIcons.js
+@@ -37,7 +37,7 @@ const shapes={
+ };
+ export const RARITY_COLORS=Object.freeze({common:'#b2b7bc',uncommon:'#62c07b',rare:'#6fa9e2',epic:'#bb83df',legendary:'#e6bc64'});
+ const eventOrPotionIconURL=def=>[WIND_POTION_ITEM,BLUE_POTION_ITEM,PARTY_HUNT_PASS_ITEM].includes(def)?def.iconURL:null;
+-const vipIconURL=def=>typeof def?.iconURL==='string'&&/^assets\/icons\/vip\/(?:weapon-ward|armor-ward|lucky-stone|weapon-scroll|armor-scroll)\.svg$/.test(def.iconURL)?def.iconURL:null;
++const vipIconURL=def=>typeof def?.iconURL==='string'&&/^assets\/icons\/vip\/(?:weapon-ward|armor-ward|lucky-stone|weapon-scroll|armor-scroll|morality-capsule|guardian-angel)\.svg$/.test(def.iconURL)?def.iconURL:null;
+ const materialIconURL=def=>def?.monsterMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/monster-materials\/[a-z0-9-]+\.png$/.test(def.iconURL)?def.iconURL:null;
+ const craftingIconURL=def=>def?.craftingMaterial===true&&typeof def.iconURL==='string'&&/^assets\/icons\/crafting\/(?:forest|north|ancient|desert)-(?:ore|fiber|seal)\.svg$/.test(def.iconURL)?def.iconURL:null;
+ export function itemIconKind(item,def){
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index 8ce4291..99f8196 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,3 +1,4 @@
++import {plannedDeathProtection,protectionQuantity,useDeathProtection} from '../game/js/systems/deathPenalty.js';
+ import {pvpItemLosses,pvpLossItem} from '../game/js/systems/pvpItemLosses.js';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+@@ -582,7 +583,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    const pickup=batch?null:(pickups[0]??null);
+    const quests=syncQuests?.({hero:character})?character.quests:null;
+    if(receipts.length||pickups.some(p=>p.ok)||quests)r.fieldVersions[slot]++;
+-   const pvpInventory=receipts.some(e=>e.pvp?.lossMaterialized)?Object.fromEntries(['inventory','equipment','potions','maxHp','maxMp','hp','mp'].map(k=>[k,character[k]])):null;
++   const pvpInventory=receipts.some(e=>e.pvp?.lossMaterialized||e.pvp?.protectionMaterialized)?Object.fromEntries(['inventory','equipment','potions','maxHp','maxMp','hp','mp'].map(k=>[k,character[k]])):null;
+    const result={ok:true,...(pvpInventory?{pvpInventory}:{}),revision:r.fieldVersions[slot],receipts:receipts.map(({drops,credited,taken,...r})=>r),pickup,...(batch?{pickups}:{}),quests};
+    r.fieldWrites[slot]={transaction,from:revision,result};
+    // Commit the receiving account first, then update the shared drops synchronously.
+@@ -788,11 +789,11 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    const replay=incoming.map(([record,slot,reward])=>(record.fieldRewards?.[slot]??[]).some(e=>e.id===reward?.id));
+    if(replay.every(Boolean))return true;
+    if(replay.some(Boolean))throw Error('Partial PvP receipt pair');
+-   const losses=pvpItemLosses(to.pvp);
++   const losses=pvpItemLosses(to.pvp),protection=plannedDeathProtection(to.pvp);
+    const rejected=()=>lossTicket?.reportConflict===true?{ok:false,reason:'inventoryConflict'}:false;
+    if(!losses)return rejected();
+-   if(losses.length){
+-    const hero=second.slots[r],drops=from.drops;
++   if(losses.length||protection.length){
++    const hero=second.slots[r],drops=from.drops??[];
+     const counts=lossTicket?.counts??(lossTicket&&losses.length===1?[lossTicket.count]:null);
+     if(!Array.isArray(drops)||drops.length!==losses.length||
+       lossTicket&&((second.fieldVersions?.[r]??0)!==lossTicket.revision||!Array.isArray(counts)||counts.length!==losses.length))
+@@ -804,10 +805,16 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+      if(!item||fieldItemKey(item)!==loss.key||!drop||drop.quantity!==1||fieldItemKey(drop)!==loss.key||
+        lossTicket&&itemCount(item)!==counts[i])return rejected();
+     }
+-    const updated=structuredClone(hero);
++    const updated=structuredClone(hero);
++    applyFieldProgress(updated,[{pvp:{losses}}]);
++    for(const [i,id] of protection.entries()){
++     const count=protectionQuantity(hero,id),ticket=lossTicket?.protection?.[i];
++     if(count<1||lossTicket&&(ticket?.[0]!==id||ticket[1]!==count))return rejected();
++     useDeathProtection(updated,id);
++    }
+     applyFieldProgress(updated,[{pvp:{losses}}]);
+     second.slots[r]=updated;
+-    incoming[1][2]={...to,pvp:{...to.pvp,lossMaterialized:true}};
++    incoming[1][2]={...to,pvp:{...to.pvp,...(losses.length?{lossMaterialized:true}:{}),...(protection.length?{protectionMaterialized:true}:{})}};
+    }
+    for(const [record,slot,reward] of incoming){
+     record.fieldRewards??=[[],[],[]];
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 37b2beb..aefd216 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2806,3 +2806,45 @@ test('two PvP item losses commit durably together before worker acknowledgment',
+  assert.equal((await save(b,'two-item-repeat')).receipts.length,0);
+  assert.equal((await save(c,'two-item-isolated')).receipts.length,0);
+ });
++
++test('lethal PK protections commit durably together before worker acknowledgment',{timeout:45000},async t=>{
++ const where={region:'forest',x:9000,y:9000,level:22,strength:40},fixtureState={};
++ const locations=[{...where,strength:9000},{...where,x:9030,pkRating:-16000,xp:50000,
++  inventory:[{id:'wolfFang',rarity:'common',quantity:7},{id:'moralityCapsule',rarity:'common',quantity:2},{id:'guardianAngel',rarity:'common',quantity:1}],equipment:{weapon:{id:'ironSword',rarity:'common',quantity:1}}},where,where];
++ const bootOpts={fixtureState,pvpBasic:true,pvpLoss:true,pvpBag:1,pvpGear:1};
++ let url=await boot(t,3,locations,{...bootOpts,pvpCrash:true});
++ let [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries())assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++ const [as,bs,cs]=await Promise.all([a.presence(),b.presence(),c.presence()]);
++ assert.ok(as.self&&bs.self&&cs.self);
++ assert.equal((await a.pvp({toggle:true})).pvp.enabled,true);
++ assert.equal((await a.pvp({attack:{seq:1,id:bs.self}})).status,503);
++ assert.ok((await c.presence()).self);
++ await fixtureState.stop();
++ url=await boot(t,3,locations,bootOpts);
++ [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries()){
++  assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++  assert.ok((await user.presence()).self);
++ }
++ const save=async(user,transaction)=>{
++  const account=await user.api('account');
++  const body={character:account.slots[0],visit:user.visit,revision:account.fieldVersions[0],transaction};
++  const r=await user.api('slots/1',body,undefined,'PUT');assert.ok(r.ok,JSON.stringify(r));return r;
++ };
++ const before=(await b.api('account')).slots[0];
++ const count=(h,id)=>h.inventory.find(it=>it?.id===id)?.quantity??0;
++ assert.equal(count(before,'wolfFang'),7); assert.equal(before.equipment.weapon?.id,'ironSword');
++ assert.equal(count(before,'moralityCapsule'),1); assert.equal(count(before,'guardianAngel'),0);
++ const a1=await save(a,'after-crash-protection-attacker');
++ const b1=await save(b,'after-crash-protection-victim');
++ assert.equal(a1.receipts.length,1);
++ const losses=b1.receipts[0].pvp;
++ assert.equal(losses.losses,undefined);
++ assert.equal(losses.protectionMaterialized,true);
++ const rest=(await b.api('account')).slots[0];
++ assert.equal(rest.hp,0);assert.equal(rest.xp,50000);assert.equal(count(rest,'wolfFang'),7);assert.equal(rest.equipment.weapon?.id,'ironSword');
++ assert.equal(count(rest,'moralityCapsule'),1); assert.equal(count(rest,'guardianAngel'),0);
++ assert.equal((await save(b,'protection-repeat')).receipts.length,0);
++ assert.equal((await save(c,'protection-isolated')).receipts.length,0);
++});
+diff --git a/server/channelBridge/bridge/coordinator.mjs b/server/channelBridge/bridge/coordinator.mjs
+index bac5d1d..3fbd8c2 100644
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -1,3 +1,4 @@
++import {plannedDeathProtection} from '../../../game/js/systems/deathPenalty.js';
+ import {fork} from 'node:child_process';
+ import {randomUUID} from 'node:crypto';
+ import {resolve} from 'node:path';
+@@ -171,6 +172,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+    const allyAtCommit=!!(to&&guildCheck&&!alreadyWritten&&pvpAllies(peers[0],from.slot,peers[1],to.slot));
+    const source={...from.reward,channelId:channel};
+    if((to?.reward?.pvp?.loss||to?.reward?.pvp?.losses)&&(!pvpLoss||!to.inventoryTicket))return false;
++   if(plannedDeathProtection(to?.reward?.pvp).length&&!to.inventoryTicket)return false;
+    const stored=allyAtCommit?{ok:false,reason:'ally'}:to?accounts.commitPvpReceipts(peers[0],from.slot,source,peers[1],to.slot,{...to.reward,channelId:channel},to.inventoryTicket?{...to.inventoryTicket,reportConflict:true}:null):
+     accounts.commitLabPvpSolo(peers[0],from.slot,source);
+    if(stored?.reason==='inventoryConflict'||stored?.reason==='ally'){
+diff --git a/server/channelBridge/bridge/world-child.mjs b/server/channelBridge/bridge/world-child.mjs
+index ec5a1aa..3cafa59 100644
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -1,3 +1,4 @@
++import {plannedDeathProtection,protectionQuantity} from '../../../game/js/systems/deathPenalty.js';
+ import {pvpItemLosses,pvpLossItem} from '../../../game/js/systems/pvpItemLosses.js';
+ import {pathToFileURL} from 'node:url';
+ import {monitorEventLoopDelay,performance} from 'node:perf_hooks';
+@@ -144,7 +145,10 @@ const pvp=pvpLab?createFieldPvp({
+    if(pvpPending||!actor?.active||!peer?.active||actor.slot!==s||peer.slot!==z)return false;
+    const losses=pvpItemLosses(to.pvp);
+    if(!losses)return false;
+-   const inventoryTicket=losses.length?{revision:peer.fieldRevision,counts:losses.map(loss=>itemCount(pvpLossItem(peer.hero,loss)))}:null;
++   const protection=plannedDeathProtection(to.pvp);
++   const inventoryTicket=losses.length||protection.length?{revision:peer.fieldRevision,
++    counts:losses.map(loss=>itemCount(pvpLossItem(peer.hero,loss))),
++    protection:protection.map(id=>[id,protectionQuantity(peer.hero,id)])}:null;
+    const guildCheck=pvpBefore?.actor===actor&&pvpBefore.targetedSkill===true;
+    if(inventoryTicket||guildCheck){
+     pvpUndo=pvpBefore?.actor===actor?pvpBefore:{actor,action:pvp.checkpoint(a,s),limit:field.checkpointPvpLimit(a,s)};
+diff --git a/server/death-protection.test.mjs b/server/death-protection.test.mjs
+new file mode 100644
+index 0000000..b54667c
+--- /dev/null
++++ b/server/death-protection.test.mjs
+@@ -0,0 +1,35 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
++import {xpForNextLevel} from '../game/js/systems/progression.js';
++import {protectsPkItems} from '../game/js/systems/deathPenalty.js';
++import {itemDefinition} from '../game/js/equipment/items.js';
++import {insertStack} from '../game/js/equipment/stacking.js';
++const hero=(pkRating=0,inventory=[])=>({hp:20,maxHp:20,mp:10,maxMp:10,xp:50000,level:40,pkRating,inventory});
++const capsule=qty=>({id:'moralityCapsule',rarity:'common',quantity:qty});
++const angel=qty=>({id:'guardianAngel',rarity:'common',quantity:qty});
++test('8.8 percent current level requirement, no level loss and no repeat on a corpse',()=>{
++ const h=hero(),r={damage:20};const penalty=Math.round(xpForNextLevel(h.level)*.088);
++ applyFieldProgress(h,[r]);assert.equal(h.xp,Math.max(0,50000-penalty));assert.equal(h.level,40);
++ applyFieldProgress(h,[r]);assert.equal(h.xp,Math.max(0,50000-penalty));
++ const low=hero();low.xp=1;applyFieldProgress(low,[{deltaHp:-20}]);assert.equal(low.xp,0);assert.equal(low.level,40);
++});
++test('angel protects any PvE death and PK PvP death; capsule pays once for item protection',()=>{
++ const regular=hero(0,[angel(1)]);applyFieldProgress(regular,[{pvp:{damage:20}}]);assert.equal(regular.inventory.length,1);assert.equal(regular.xp,50000);
++ const pve=hero(0,[angel(1)]);applyFieldProgress(pve,[{damage:20}]);assert.equal(pve.inventory.length,0);assert.equal(pve.xp,50000);
++ const red=hero(-100,[capsule(2),angel(1)]);assert.ok(protectsPkItems(red));
++ const hit={pvp:{damage:20,consumeMoralCapsule:true}};
++ applyFieldProgress(red,[hit,hit]);assert.deepEqual(red.inventory,[capsule(1)]);assert.equal(red.xp,50000);
++ const unprotected=hero(-100);applyFieldProgress(unprotected,[{pvp:{damage:20}}]);assert.ok(unprotected.xp<50000);
++ const stacks=[capsule(19)];insertStack(stacks,capsule(3),itemDefinition(capsule(3)));assert.deepEqual(stacks,[capsule(20),capsule(2)]);
++});
++
++test('a worn drop, bag drop and guardian consumed at the same lethal hit cannot shift the bag index',async()=>{
++ const {rollPkLosses}=await import('./fieldPvp.mjs');
++ const h=hero(-200,[angel(1),{id:'wolfFang',rarity:'common',quantity:1}]);
++ h.equipment={weapon:{id:'ironSword',rarity:'common',quantity:1}};
++ const rows=rollPkLosses(h,{random:()=>0,excludeBag:'guardianAngel'});
++ assert.equal(rows[0].loss.index,1);
++ applyFieldProgress(h,[{pvp:{damage:20,consumeGuardian:true,deathProtectionPlanned:true,losses:rows.map(r=>r.loss)}}]);
++ assert.deepEqual(h.inventory,[]);assert.deepEqual(h.equipment,{});assert.equal(h.xp,50000);
++});
+diff --git a/server/fieldPvp.mjs b/server/fieldPvp.mjs
+index 46fdd85..809242c 100644
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -1,6 +1,8 @@
+ import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {crossModePvpValues} from '../game/js/combat/crossModeSkill.js';
+ 
++import {hasDeathProtection,protectsPkItems} from '../game/js/systems/deathPenalty.js';
++import {GUARDIAN_ANGEL} from '../game/js/equipment/deathProtectionItems.js';
+ import {randomUUID} from 'node:crypto';
+ import {getSkills,skillRank} from '../game/js/skills/skillData.js';
+ import {derivedAttributes,maxResources} from '../game/js/systems/attributes.js';
+@@ -43,13 +45,13 @@ export function rollPkLoss(hero,{bagChance=0,equipChance=0,random=Math.random}={
+  const {index,item}=bag[Math.min(bag.length-1,Math.floor(random()*bag.length))];
+  return {loss:{index,key:fieldItemKey(item)},item:{...item,quantity:1}};
+ }
+-export function rollPkLosses(hero,{bagChance,equipChance,random=Math.random}={}){
++export function rollPkLosses(hero,{bagChance,equipChance,random=Math.random,excludeBag=null}={}){
+  const rating=clampPkRating(hero.pkRating);
+  if(rating>=0)return [];
+  const deep=rating< -15000;
+  const bagRoll=random(),gearRoll=random(),lost=[];
+  const choose=items=>items[Math.min(items.length-1,Math.floor(random()*items.length))];
+- const bag=(hero.inventory??[]).map((item,index)=>({item,index})).filter(({item})=>itemDefinition(item)&&itemCount(item)>0&&!(item.questItem&&item.bound));
++ const bag=(hero.inventory??[]).map((item,index)=>({item,index})).filter(({item})=>item?.id!==excludeBag&&itemDefinition(item)&&itemCount(item)>0&&!(item.questItem&&item.bound));
+  const gear=Object.entries(hero.equipment??{}).filter(([,item])=>itemDefinition(item)&&!(item.questItem&&item.bound));
+  if(bag.length&&bagRoll<probability(bagChance??(deep?.50:.60))){
+   const {item,index}=choose(bag);
+@@ -94,7 +96,13 @@ export function createFieldPvp({accounts,world,field,now=Date.now,random=Math.ra
+   // A landed unlawful hit marks the aggressor. Legal retaliation, hunting
+   // red PKs, zero damage and siege combat do not create an orange mark.
+   if(!match&&!killed&&amount>0&&attackerRating>=0&&victimRating>=0&&!orange)sourceFields.orangeUntil=time+PK_ORANGE_MS;
+-  const lost=killed&&!match?rollPkLosses(peer.hero,{bagChance,equipChance,random}):[];
++  if(killed)victimFields.exemptDeathPenalty=!!match;
++  if(killed&&!match){
++   victimFields.deathProtectionPlanned=true;
++   if(protectsPkItems(peer.hero))victimFields.consumeMoralCapsule=true;
++   if(victimRating<0&&peer.hero.xp>0&&hasDeathProtection(peer.hero,GUARDIAN_ANGEL))victimFields.consumeGuardian=true;
++  }
++  const lost=killed&&!match&&!victimFields.consumeMoralCapsule?rollPkLosses(peer.hero,{bagChance,equipChance,random,excludeBag:victimFields.consumeGuardian?GUARDIAN_ANGEL:null}):[];
+   if(killed&&!match){
+    sourceFields.rating=pkMurderRating(attackerRating,victimRating,orange);
+    if(sourceFields.rating<0&&hero.pkOrangeUntil>0)sourceFields.orangeUntil=0;
