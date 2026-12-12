@@ -1,0 +1,9 @@
+# Nonvisual integrated candidate: restricted-profile entry point
+
+Integrated patch remains byte-identical to a1b012e5d63b1addcfb68116acc2f06e46142bc3. One additional targeted test passed in 7.1 seconds on isolated Linux, with the LAN57 release startup path and no coordinator test switches. Empty temporary storage, synthetic credentials, localhost ephemeral port, synthetic profile required by the existing parser. The host value is Linux and fixture booleans are only used to take the intended code path; none is a real installation approval.
+
+The catalog matched active CH-1/2/3 (two slots each), CH-4/5 closed. Two synthetic users logged in, selected CH-3 and CH-2, received live snapshots, and showed the expected occupancy. After logout and login one selected CH-1, received a frame, and read the intact save. This exercises the actual release-profile startup path in addition to the earlier lab-profile regressions. It is not a Windows resource or stress result, not a Tailscale/Android test, and not a production backup or deployment. The fact that the profile specifies three active channels does not itself measure resource headroom.
+
+Apply `LAN57-limited-profile-integration.test.patch` to the disposable channel-lab fixture served by the nonvisual candidate. Run `node --test --test-name-pattern='nonvisual integration boots' server/channel-lab.test.mjs`. No startup defaults or runtime files change. An additional passive Windows sampling attempt could not read the supported performance counters from this session; it does not replace the earlier measured Windows snapshot.
+
+The discovered multi-step switch budget issue (66c2a252, 963f0bcb) is documented separately; the reconciliation model is not runtime code and is excluded from installation. Continuous soak, occupied-world recovery and quarantine constraints remain open. No production service or data touched.
