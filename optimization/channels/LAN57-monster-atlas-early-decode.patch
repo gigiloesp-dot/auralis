@@ -1,0 +1,232 @@
+--- a/game/js/assets/ActorTextureCache.js
++++ b/game/js/assets/ActorTextureCache.js
+@@ -20,38 +20,98 @@
+  }
+  return bytes;
+ }
++// A short, independent path for the first two nearby authored atlases.
++// It does not occupy Phaser's boot loader or wait for unrelated files.
++async function decodeAtlasPair(url,atlasURL,signal){
++ const response=async(path,kind)=>{
++  const r=await fetch(path,{signal,credentials:'same-origin'});
++  if(!r.ok)throw new Error('Unusable atlas response');
++  return r[kind]();
++ };
++ const started=performance.now();
++ const [blob,atlas]=await Promise.all([response(url,'blob'),response(atlasURL,'json')]);
++ if(!atlas?.frames&&!Array.isArray(atlas?.textures))throw new Error('Invalid atlas');
++ signal.throwIfAborted();
++ const downloaded=performance.now();
++ const local=URL.createObjectURL(blob),image=new Image();
++ try{
++  image.src=local;
++  await image.decode();
++  signal.throwIfAborted();
++  return {image,atlas,networkMs:Math.round(downloaded-started),decodeMs:Math.round(performance.now()-downloaded)};
++ }finally{URL.revokeObjectURL(local);}
++}
+ export class ActorTextureCache{
+  constructor(scene,{idleBytes=DEFAULT_IDLE_BYTES,residentBytes=DEFAULT_RESIDENT_BYTES,idleCount=DEFAULT_IDLE_COUNT}={}){
+   this.scene=scene;this.entries=new Map();this.idle=new Map();this.closed=false;
+   this.idleLimit=limit(idleBytes,DEFAULT_IDLE_BYTES);this.residentLimit=limit(residentBytes,DEFAULT_RESIDENT_BYTES);this.idleCount=limit(idleCount,DEFAULT_IDLE_COUNT);
+-  this.bytes=0;this.idleBytes=0;this.loads=0;this.warmHits=0;this.evictions=0;
++  this.bytes=0;this.idleBytes=0;this.loads=0;this.warmHits=0;this.evictions=0;this.earlyCount=0;this.earlyReady=0;this.earlyNetworkMs=0;this.earlyDecodeMs=0;
+   this.complete=()=>this.flush();scene.load.on('complete',this.complete);
+  }
+- acquire(entry){
++ acquire(entry,{earlyAtlas=false}={}){
+   if(this.closed||!entry)return {ready:Promise.resolve(false),release(){}};
+   const {textures,load}=this.scene,key=entry.key;
+   let record=this.entries.get(key);
+   if(record?.loaded&&!textures.exists(key)){this.remove(key,record);record=null;}
+   if(!record){
+    let resolve;const ready=new Promise(done=>resolve=done),loaded=textures.exists(key);
+-   record={refs:0,ready,resolve,loaded,owned:!loaded,bytes:0};
++   record={refs:0,liveRefs:0,ready,resolve,loaded,owned:!loaded,bytes:0};
+    this.entries.set(key,record);
+    if(loaded){record.bytes=decodedTextureBytes(textures.get?.(key));this.bytes+=record.bytes;resolve(true);}
+    else{
+-    this.loads++;const url=resolveActorTextureURL(entry.url);
+-    if(entry.type==='spritesheet')load.spritesheet(key,url,{frameWidth:entry.frameWidth,frameHeight:entry.frameHeight});
+-    else if(entry.type==='image')load.image(key,url);
+-    else load.atlas(key,url,entry.atlasURL);
++    this.loads++;
++    record.addEvent='addtexture-'+key;
++    record.onAdd=()=>this.readyTexture(key,record);
++    textures.once?.(record.addEvent,record.onAdd);
++    if(earlyAtlas&&this.earlyCount<2&&typeof globalThis.Image?.prototype.decode==='function'){
++     this.startEarly(entry,record);
++    }else this.queue(entry,record);
+    }
+   }else if(this.unmarkIdle(key,record))this.warmHits++;
+-  record.refs++;let released=false;
++  record.refs++;if(!earlyAtlas)record.liveRefs++;let released=false;
+   this.trim();
+-  if(!record.loaded&&!load.isLoading())load.start();
++  if(!record.loaded&&!record.early&&!load.isLoading()&&!this.preloading)load.start();
+   return {ready:record.ready,release:()=>{
+-   if(released)return;released=true;record.refs=Math.max(0,record.refs-1);
++   if(released)return;released=true;record.refs=Math.max(0,record.refs-1);if(!earlyAtlas)record.liveRefs--;
+    if(!record.refs&&record.loaded&&this.entries.get(key)===record)this.retain(key,record);
+   }};
+  }
++ queue(entry,record){
++  const load=this.scene.load,key=entry.key,url=resolveActorTextureURL(entry.url);
++  if(record.queued)return;
++  record.queued=true;
++  if(entry.type==='spritesheet')load.spritesheet(key,url,{frameWidth:entry.frameWidth,frameHeight:entry.frameHeight});
++  else if(entry.type==='image')load.image(key,url);
++  else load.atlas(key,url,entry.atlasURL);
++ }
++ startEarly(entry,record){
++  const controller=record.early=new AbortController(),key=entry.key;
++  this.earlyCount++;
++  const timer=setTimeout(()=>controller.abort(),12000);
++  decodeAtlasPair(resolveActorTextureURL(entry.url),entry.atlasURL,controller.signal).then(result=>{
++   if(this.closed||this.entries.get(key)!==record)return;
++   this.earlyNetworkMs=result.networkMs;this.earlyDecodeMs=result.decodeMs;
++   if(!this.scene.textures.exists(key))this.scene.textures.addAtlas(key,result.image,result.atlas);
++   if(!this.readyTexture(key,record)&&!record.loaded)throw new Error('Atlas registration failed');
++   this.earlyReady++;
++  }).catch(()=>{
++   if(this.closed||this.entries.get(key)!==record)return;
++   if(!record.liveRefs){record.resolve(false);this.remove(key,record);return;}
++   // Native decode failure uses the existing loader and texture fallback.
++   this.queue(entry,record);
++  }).finally(()=>{
++   clearTimeout(timer);controller.abort();record.early=null;this.earlyCount--;
++   if(!this.closed&&record.queued&&!record.loaded&&!this.preloading&&!this.scene.load.isLoading())this.scene.load.start();
++  });
++ }
++ readyTexture(key,record){
++  if(this.closed||record.loaded||this.entries.get(key)!==record||!this.scene.textures.exists(key))return false;
++  record.loaded=true;record.bytes=decodedTextureBytes(this.scene.textures.get?.(key));this.bytes+=record.bytes;
++  this.scene.textures.off?.(record.addEvent,record.onAdd);
++  record.resolve(true);
++  if(!record.refs)this.retain(key,record);
++  return true;
++ }
+  unmarkIdle(key,record){if(this.idle.get(key)!==record)return false;this.idle.delete(key);this.idleBytes-=record.bytes;return true;}
+  retain(key,record){
+   if(this.closed||!record.owned||!record.bytes||!this.scene.textures.exists(key)){this.remove(key,record);return;}
+@@ -70,18 +130,16 @@
+    this.lateKeys=null;this.scene.load.off('complete',this.complete);return;
+   }
+   for(const [key,record] of this.entries){
+-   if(record.loaded)continue;
+-   record.loaded=this.scene.textures.exists(key);
+-   if(record.loaded){record.bytes=decodedTextureBytes(this.scene.textures.get?.(key));this.bytes+=record.bytes;}
+-   record.resolve(record.loaded);
+-   if(!record.loaded)this.remove(key,record);
+-   else if(!record.refs)this.retain(key,record);
++   if(record.loaded||!record.queued)continue;
++   if(!this.readyTexture(key,record)){record.resolve(false);this.remove(key,record);}
+   }
+   this.trim();
+  }
+  remove(key,record){
+   if(this.entries.get(key)!==record)return;
+   this.unmarkIdle(key,record);
++  record.early?.abort();
++  if(record.onAdd)this.scene.textures.off?.(record.addEvent,record.onAdd);
+   if(record.owned&&!this.inOtherCache(key)&&this.scene.textures.exists(key))this.scene.textures.remove(key);
+   this.bytes-=record.bytes;this.entries.delete(key);
+  }
+@@ -92,11 +150,11 @@
+    actorLeases+=r.refs;
+   }
+   return {actorAtlases,actorLeases,actorPending,actorIdleAtlases:this.idle.size,actorDecodedBytes:this.bytes,actorIdleDecodedBytes:this.idleBytes,
+-   actorAtlasLoads:this.loads,actorAtlasWarmHits:this.warmHits,actorAtlasEvictions:this.evictions};
++   actorAtlasLoads:this.loads,actorAtlasWarmHits:this.warmHits,actorAtlasEvictions:this.evictions,actorAtlasEarlyReady:this.earlyReady,actorAtlasEarlyNetworkMs:this.earlyNetworkMs,actorAtlasEarlyDecodeMs:this.earlyDecodeMs};
+  }
+  destroy(){
+   if(this.closed)return;this.closed=true;
+-  this.lateKeys=[...this.entries].filter(([,r])=>!r.loaded).map(([key])=>key);
++  this.lateKeys=[...this.entries].filter(([,r])=>!r.loaded&&r.queued).map(([key])=>key);
+   if(!this.lateKeys.length)this.scene.load.off('complete',this.complete);
+   for(const [key,record]of this.entries){record.resolve(false);this.remove(key,record);}
+  }
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -40,6 +40,8 @@
+ import {applyShellLocale} from '../i18n/messages.js';
+ import {ACTOR_ART} from '../assets/actorArt.js';
+ import {ActorTextureCache} from '../assets/ActorTextureCache.js';
++import {warmVisibleMonsterAtlases} from '../assets/visibleMonsterAtlasWarmup.js';
++import {getRegionContent} from './regionContent.js';
+ import {GroundLootSystem} from '../loot/GroundLootSystem.js?rev=loot25';
+ import {CastleSiegePanel} from '../ui/CastleSiegePanel.js';
+ import {castleSiegeArea} from './castleSiegeMaps.js';
+@@ -96,6 +98,11 @@
+   const progress=value=>setWorldLoadProgress(ticket,'assets',Math.round(value*72));
+   this.load.on('progress',progress);
+   this.load.once('complete',()=>{this.load.off('progress',progress);setWorldLoadProgress(ticket,'land',76);});
++  const saved=Save.load(Save.activeSlot),cache=this.actorTextures=new ActorTextureCache(this);
++  cache.preloading=true;
++  this.events.once('shutdown',()=>{this.initialMonsterWarmup?.();this.initialMonsterWarmup=null;if(cache.preloading)cache.destroy();});
++  if(saved&&Object.hasOwn(REGIONS,saved.region)&&!saved.dungeonSession&&!saved.partyHuntSession&&!saved.partyCaravanSession)
++   this.initialMonsterWarmup=warmVisibleMonsterAtlases(cache,getRegionContent(saved.region),saved);
+   queueCastleExteriors(this);
+   progress(0);if(!this.textures.exists('auralis-oak-mailbox'))this.load.image('auralis-oak-mailbox','assets/auralis-oak-mailbox.webp');queueAssets(this);this.queueHeroArt(Save.load(Save.activeSlot)?.classId||'warrior');
+  }
+@@ -104,12 +111,12 @@
+  create(){
+   registerSwordsmanTierSword(this);
+   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
+-  SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||undefined);
++  SharedStorage.load();this.actorTextures.preloading=false;this.hero=createCharacter(Save.load(this.saveSlot)||undefined);
+   this.cameras.main.setBackgroundColor('#263b39');this.shadow=this.add.ellipse(0,0,32,13,0x071d13,.4);this.targetRing=this.add.ellipse(0,0,39,20,0xff3229,.12).setStrokeStyle(2,0xff514a,.9).setVisible(false);this.body=this.add.container(0,0);this.rig=new HeroRig(this,this.body);
+   this.selfNameplate=this.add.text(0,-(ACTOR_ART[this.hero.classId]?.bodyHeight??82)-8,this.hero.name,{fontFamily:'Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#ffffff',stroke:'#21180f',strokeThickness:2})
+    .setResolution(Math.min(3,Math.max(2,window.devicePixelRatio||1))).setOrigin(.5,1).setName('self-nameplate');
+   this.body.add(this.selfNameplate);
+-  this.targetState=new TargetState();this.controls=new TouchControls({canKeyboard:()=>!this.adminSpectatorPoint&&this.sys.isActive()&&this.hero?.hp>0&&!this.panelsOpen()&&!window.Auralis?.pauseInterface?.active&&!worldLoadingActive()&&!document.body.classList.contains('menu-open')&&!document.querySelector('dialog[open]')});this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.attackApproach=new BasicAttackApproach();this.heldBasicTarget=new HeldBasicTarget();this.basicSwingTarget=null;this.siegePanel=new CastleSiegePanel(this);this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.cameraPinch=new CameraPinch(this.game.canvas,this.cameras.main,{enabled:()=>!this.closed&&this.hero.hp>0&&!document.hidden&&window.innerWidth>=window.innerHeight&&!window.Auralis?.pauseInterface?.active&&!this.panelsOpen()&&!worldLoadingActive()});this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
++  this.targetState=new TargetState();this.controls=new TouchControls({canKeyboard:()=>!this.adminSpectatorPoint&&this.sys.isActive()&&this.hero?.hp>0&&!this.panelsOpen()&&!window.Auralis?.pauseInterface?.active&&!worldLoadingActive()&&!document.body.classList.contains('menu-open')&&!document.querySelector('dialog[open]')});this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.attackApproach=new BasicAttackApproach();this.heldBasicTarget=new HeldBasicTarget();this.basicSwingTarget=null;this.siegePanel=new CastleSiegePanel(this);this.world=new WorldRuntime(this);this.initialMonsterWarmup?.();this.initialMonsterWarmup=null;this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.cameraPinch=new CameraPinch(this.game.canvas,this.cameras.main,{enabled:()=>!this.closed&&this.hero.hp>0&&!document.hidden&&window.innerWidth>=window.innerHeight&&!window.Auralis?.pauseInterface?.active&&!this.panelsOpen()&&!worldLoadingActive()});this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
+   this.equipmentPanel=new EquipmentPanel(this);this.inventoryPanel=new InventoryPanel(this);this.characterPanel=new CharacterPanel(this);this.skillsPanel=new SkillsPanel(this);this.npcPanel=new NpcPanel(this);this.storagePanel=new StoragePanel(this);this.dungeonPanel=new DungeonPanel(this);this.mapPanel=new MapPanel(this);this.questTracker=new QuestTracker(this);this.gameChat=new GameChat(this);
+   this.canRestoreCharacter=data=>{const c=castleSiegeArea(data.region)||(data.region==='arena'?generateArenaContent(data):(isCatacombVisit(data.dungeonSession)?restoredCatacombContent(data):dungeonContentForHero(data)))||REGIONS[data.region];return !!c&&data.x>=0&&data.y>=0&&data.x<=c.width&&data.y<=c.height;};this.savePanel=new SavePanel(this);this.battleHud=new BattleHud(this);this.effectsHud=new EffectsHud(this);this.minimap=new Minimap(this);this.targetPanel=new TargetPanel(this);this.interactions=new InteractionController(this);this.interactions.update();
+   this.onSelectPointer=pointer=>{if(this.adminSpectatorPoint||this.cameraPinch.active||worldLoadingActive()||this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const social=this.onlinePlayerSelection;if(social){const peer=social.actors.pick(p);social.panel.select(peer);if(peer)return;}const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
+--- a/game/js/world/WorldRuntime.js
++++ b/game/js/world/WorldRuntime.js
+@@ -1,3 +1,4 @@
++import {warmVisibleMonsterAtlases} from '../assets/visibleMonsterAtlasWarmup.js';
+ import {PartyEventCountdown} from '../ui/PartyEventCountdown.js';
+ import {castleSiegeArea} from './castleSiegeMaps.js';
+ import {CASTLE_SITES,nearCastleDoor} from './castleSites.js';
+@@ -49,7 +50,7 @@
+   if(this.content.partyHunt)this.content.exit={...this.content.exit,id:'party-hunt-exit'};
+   else if(this.content.exit)this.content.exit={...this.content.exit,id:'exit',names:{ru:'Выход',en:'Exit',es:'Salida'}};
+   this.content.portals=this.content.portals.map(p=>p.names?p:{...p,names:Object.fromEntries(['ru','en','es'].map(lang=>[lang,REGIONS[p.toRegion]?.names?.[lang]||p.toRegion]))});s.regionContent=this.content;
+-  const c=this.content;c.terrainRoads=regionRoads(c);s.project=(x,y)=>projectSurface(x,y,c);s.unproject=(x,y)=>unprojectSurface(x,y,c);s.depthAt=(x,y)=>surfaceDepth(c,x,y);
++  const c=this.content,warm=destination?warmVisibleMonsterAtlases(s.actorTextures,c,h):null;c.terrainRoads=regionRoads(c);s.project=(x,y)=>projectSurface(x,y,c);s.unproject=(x,y)=>unprojectSurface(x,y,c);s.depthAt=(x,y)=>surfaceDepth(c,x,y);
+   h.x=Math.max(20,Math.min(c.width-20,h.x));h.y=Math.max(20,Math.min(c.height-20,h.y));
+   this.chunkWorld=new ChunkWorld(s,c);
+   if(c.siege)this.siegeArt=new CastleSiegeMapArt(s,c);
+@@ -67,7 +68,7 @@
+    s.clearTarget?.();s.monsters?.destroy();
+    s.monsters=new MonsterSystem(s,h,()=>{s.refreshHud();s.save();},{...c,camps:camp?[camp]:[]});
+   });
+-  s.monsters=new MonsterSystem(s,h,()=>{s.refreshHud();s.save();},c);
++  try{s.monsters=new MonsterSystem(s,h,()=>{s.refreshHud();s.save();},c);}finally{warm?.();}
+   s.attackCycle&&(s.attackCycle.startedAt=-Infinity);s.controls?.reset();s.refreshHud();s.battleHud?.update();s.mapPanel?.close();s.save();
+  }
+  eventWaiting(){return this.content?.partyHunt?.phase==='waiting'||!!(this.content?.partyCaravan&&this.scene.hero.partyCaravanSession?.startAt&&(!this.caravan?.state||this.caravan.state.waiting));}
+--- /dev/null
++++ b/game/js/assets/visibleMonsterAtlasWarmup.js
+@@ -0,0 +1,18 @@
++import {monsterDescriptors} from '../monsters/MonsterStream.js';
++import {monsterKind} from '../monsters/monsters.js';
++import {monsterArt} from './monsterArt.js';
++
++// Preview only; real spawning, movement, visibility and leash rules are unchanged.
++export function warmVisibleMonsterAtlases(cache,content,point){
++ if(!cache||!content||![point?.x,point?.y].every(Number.isFinite))return ()=>{};
++ const found=new Map(),radius2=450**2;
++ for(const d of monsterDescriptors(content)){
++  const distance=(d.x-point.x)**2+(d.y-point.y)**2;
++  if(distance>radius2)continue;
++  const entry=monsterArt(d.type,monsterKind(d,content.region||d.region),d);
++  if(!entry?.atlasURL||entry.type||found.get(entry.key)?.distance<=distance)continue;
++  found.set(entry.key,{entry,distance});
++ }
++ const leases=[...found.values()].sort((a,b)=>a.distance-b.distance).slice(0,2).map(({entry})=>cache.acquire(entry,{earlyAtlas:true}));
++ return ()=>{for(const lease of leases)lease.release();};
++}
