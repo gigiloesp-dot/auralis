@@ -1,0 +1,423 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -1,4 +1,4 @@
+-import {randomBytes} from 'node:crypto';
++import {createHash,randomBytes} from 'node:crypto';
+ import {provisionChannelEpochLedgers} from './channelBridge/bridge/channel-epoch-ledger.mjs';
+ import {hotp} from './adminMfa.mjs';
+ import {monsterDescriptors} from "../game/js/monsters/MonsterStream.js";
+@@ -12,7 +12,7 @@
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
++import {cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir} from 'node:os';
+@@ -32,7 +32,7 @@
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,adminHost='',huntClock,actors=ids}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,preparedHomes=false,adminHost='',huntClock,actors=ids,releaseFixture=null}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -46,7 +46,7 @@
+   acc.acceptRules(a,{accept:true,version:acc.rulesStatus(a).version});
+   if(name===ids[0])founder=a.username;owners.push(a.username);
+   const point=Array.isArray(location)?location[actors.indexOf(name)]:location;
+-  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:point.classId??'warrior',level:point.level??56,learnedSkills:point.learnedSkills,skillSlots:point.skillSlots,gold:100,hp:point.hp,dungeonSession:point.dungeonSession,returnLocation:point.returnLocation,inventory:point.inventory??[],equipment:point.equipment??{},pkRating:point.pkRating??0,pkOrangeUntil:point.orange?Date.now()+30_000:0,stats:{strength:point.strength??500,endurance:point.endurance},region:point.region??'forest',x:point.x,y:point.y})});
++  if(point)acc.putSlot(a,1,{version:3,...createCharacter({name,classId:point.classId??'warrior',level:point.level??56,learnedSkills:point.learnedSkills,skillSlots:point.skillSlots,gold:100,hp:point.hp,potions:point.potions,dungeonSession:point.dungeonSession,returnLocation:point.returnLocation,inventory:point.inventory??[],equipment:point.equipment??{},pkRating:point.pkRating??0,pkOrangeUntil:point.orange?Date.now()+30_000:0,stats:{strength:point.strength??500,endurance:point.endurance},region:point.region??'forest',x:point.x,y:point.y})});
+  }
+  if(siegeLab){
+   const member=(i,rank)=>({id:'siege-member-'+i,user:owners[i],slot:1,name:ids[i],key:JSON.stringify([owners[i],1,ids[i].toLowerCase()]),rank,level:45,classId:'warrior'});
+@@ -58,8 +58,13 @@
+   await writeFile(join(data,'.guilds-v1.json'),JSON.stringify({version:1,guilds:[{id:'synthetic-guild',name:'Lab Guild',level:1,createdAt:Date.now(),announcement:'',members:[member],depositRank:'deputy',withdrawRank:'master',inviteRank:'deputy',kickRank:'master'}]}),{mode:0o600});
+  }
+  }
++ const profilePath=join(data,'release-fixture.json');
++ if(releaseFixture){
++  await writeFile(profilePath,JSON.stringify(releaseFixture.profile),{mode:0o600});
++  if(releaseFixture.boss)await writeFile(join(data,'world-boss-respawns-v1.json'),JSON.stringify(releaseFixture.boss),{mode:0o600});
++ }
+  if(Number.isSafeInteger(huntClock))await writeFile(join(data,'hunt-clock.lab'),String(huntClock));
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_LAB:'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_PROFILE_FILE:releaseFixture?profilePath:'',AURALIS_CHANNEL_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:releaseFixture?'0':'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_PREPARED_HOMES_LAB:preparedHomes?'1':'0',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger&&!releaseFixture?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState){fixtureState.stop=stop;fixtureState.coordinatorPid=server.pid;fixtureState.kill=async()=>{if(server.exitCode!==null||server.signalCode!==null)return;const exited=once(server,'exit');server.kill('SIGKILL');await exited;};}
+  if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
+@@ -99,7 +104,7 @@
+   async prepare(channel){return api('channels/prepare',{slot:1,channel,visit});},
+   async choose(channel,ticket){const r=await api('channels/select',{slot:1,channel,epoch:binding?.token,visit,ticket});if(r.ok){binding=r.binding;visit='905-'+String.fromCharCode(97+seq);};return r;},
+   async pvp(pvp){return api('world/presence',{slot:1,seq:++seq,visit,area:location.region??'forest',x:location.x,y:location.y,fieldTupleWire:1,pvp});},
+-  async presence(strike,epoch,point=location,requestVisit=visit){return api('world/presence',{slot:1,seq:++seq,visit:requestVisit,area:location.region??'forest',x:point.x,y:point.y,fieldTupleWire:1,...(strike?{strike}:{})},epoch);},
++  async presence(strike,epoch,point=location,requestVisit=visit,skill=null){return api('world/presence',{slot:1,seq:++seq,visit:requestVisit,area:location.region??'forest',x:point.x,y:point.y,fieldTupleWire:1,...(strike?{strike}:{}),...(skill?{skill}:{})},epoch);},
+  };
+ }
+ const hp=r=>{const m=r.field.find(v=>(v.id??v[0])===target);assert.ok(m);return {hp:m.hp??m[3],life:m.life??m[5]};};
+@@ -2086,9 +2091,10 @@
+  assert.ok((await a.presence()).self);
+ });
+ 
+-test('channel capacity fixture: 100 authenticated clients on four regions', {skip:!process.env.AURALIS_RUN_CHANNEL_LOAD,timeout:240000},async t=>{
++const loadSeconds=Number(process.env.AURALIS_CHANNEL_LOAD_SECONDS||30);
++test('channel capacity fixture: 100 authenticated clients on four regions', {skip:!process.env.AURALIS_RUN_CHANNEL_LOAD,timeout:Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600?(loadSeconds+150)*1000:240000},async t=>{
+  const actors=Array.from({length:100},(_,i)=>'Bench'+String(i).padStart(3,'0'));
+- const classes=['warrior','paladin','archer','mage','assassin','gunner'];
++ const classes=['warrior','paladin','archer','mage','assassin','cannoneer'];
+  const regions=['forest','north','ancient','desert'];
+  const points=regions.map(region=>{
+   const area=getRegionContent(region),eligible=[];
+@@ -2101,19 +2107,34 @@
+   assert.equal(eligible.length,25);
+   return eligible;
+  });
+- const locations=actors.map((name,i)=>({...points[i%4][Math.floor(i/4)],classId:classes[Math.floor(i/4)%6],level:56,strength:50,endurance:4000}));
++ const locations=actors.map((name,i)=>{
++  const classId=classes[Math.floor(i/4)%6],skillId=classId+'_0';
++  return {...points[i%4][Math.floor(i/4)],classId,skillId,level:56,strength:50,endurance:4000,
++   learnedSkills:{[skillId]:1},skillSlots:[skillId,null,null,null],potions:{hp:30,mp:30}};
++ });
+  const fixtureState={};
+- const url=await boot(t,100,locations,{fixtureState,actors,durableFence:true,adminHost:'channels-fixture.ts.net'});
++ const qualifiedLoad=process.env.AURALIS_CHANNEL_QUALIFIED_LOAD==='1';
++ const full=qualifiedLoad||process.env.AURALIS_CHANNEL_FULL_GAMEPLAY==='1';
++ const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
++  arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
++ const qualification=qualifiedLoad?{profile:{version:1,channels:[34,33,33,33,33].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity})),qualification:{
++  host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),revision:'1'.repeat(40),
++  verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
++ }}}:null;
++ const url=await boot(t,100,locations,{...(!qualifiedLoad?profile:{}),fixtureState,actors,portableLedger:true,preparedHomes:!qualifiedLoad&&process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:qualification});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
+- const clients=[];
++ const clients=[],coldAdmissions=[];
+  const one=process.env.AURALIS_CHANNEL_LOAD_MODE==='single';
+  for(let i=0;i<actors.length;i+=4){
+   clients.push(...await Promise.all(actors.slice(i,i+4).map(async(name,j)=>{
+    const n=i+j,c=await authenticate(url,name,locations[n],{'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'});
+    const selected=await c.choose('CH-'+(one?1:n%3+1));
+    assert.ok(selected.ok,JSON.stringify(selected));
+-   const frame=await c.presence();
++   const exact=(await c.api('account')).slots[0];assert.equal(exact.classId,locations[n].classId);
++   assert.ok(exact.skillSlots.includes(locations[n].skillId));
++   const began=performance.now(),frame=await c.presence();
++   coldAdmissions.push({i:n,region:locations[n].region,channel:selected.binding.channel,ms:performance.now()-began});
+    assert.ok(frame.self,JSON.stringify(frame).slice(0,200));
+    return c;
+   })));
+@@ -2126,10 +2147,11 @@
+  const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return r.channels.map(c=>c.simulation);};
+  const before=await getStats();
+  const rows=[];
+- const duration=Number(process.env.AURALIS_CHANNEL_LOAD_SECONDS||30)*1000;
++ assert.ok(Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600);
++ const duration=loadSeconds*1000,sustain=process.env.AURALIS_CHANNEL_SUSTAIN_LOAD==='1';
+  const start=performance.now(),interval=500;
+- let attempts=0,accepted=0,bytesDecoded=0,skips=0;
+- const sample=Object.create(null),faults=Object.create(null),hits=Object.create(null);
++ let attempts=0,accepted=0,bytesDecoded=0,skips=0,over250=0,slowest=0,stored=0,potions=0,respawns=0;
++ const sample=Object.create(null),faults=Object.create(null),hits=Object.create(null),skills=Object.create(null),skillEnd=Object.create(null),skillErrors=Object.create(null);
+  await Promise.all(clients.map(async(c,i)=>{
+   let next=start+(i%25)*20,frame=null,n=0;
+   while(next<start+duration){
+@@ -2137,16 +2159,42 @@
+    const sent=performance.now(), late=sent-next;
+    const loc=locations[i];
+    const dist=m=>Math.hypot((m.x??m[1])-loc.x,(m.y??m[2])-loc.y);
+-   const mob=n%4===0?frame?.field?.filter(m=>(m.hp??m[3])>0&&dist(m)<160).sort((a,b)=>dist(a)-dist(b))[0]:null;
+-   const strike=mob?{id:++attempts,target:mob.id??mob[0],life:mob.life??mob[5],facing:0}:null;
+-   frame=await c.presence(strike,undefined,locations[i]);
++   const mob=(n+i)%4===0?frame?.field?.filter(m=>(m.hp??m[3])>0&&dist(m)<160).sort((a,b)=>dist(a)-dist(b))[0]:null;
++   const trySkill=mob&&(n+i)%24===0;
++   const skill=trySkill?{seq:n+1,id:loc.skillId,targetId:mob.id??mob[0],facing:0}:null;
++   const strike=mob&&!trySkill?{id:++attempts,target:mob.id??mob[0],life:mob.life??mob[5],facing:0}:null;
++   frame=await c.presence(strike,undefined,locations[i],undefined,skill);
++   if(skill&&frame.skill?.ok){
++    skills[loc.classId]=(skills[loc.classId]??0)+1;
++    if(sent-start>duration*.75)skillEnd[loc.classId]=(skillEnd[loc.classId]??0)+1;
++   }else if(skill&&frame.skill?.reason)skillErrors[frame.skill.reason]=(skillErrors[frame.skill.reason]??0)+1;
+    const elapsed=performance.now()-sent;
+    const second=Math.floor((sent-start)/1000);
+    sample[second]=(sample[second]??0)+1;
+    rows.push({elapsed,late});
++   if(elapsed>250)over250++;slowest=Math.max(slowest,elapsed);
+    bytesDecoded+=Buffer.byteLength(JSON.stringify(frame));
+    if(frame.status!==200||!frame.self)faults[frame.reason??frame.status]=(faults[frame.reason??frame.status]??0)+1;
+    if(frame.combat?.ok){accepted++;const k=locations[i].classId;hits[k]=(hits[k]??0)+1;}
++   if(sustain&&duration>=60000&&n>0&&(n+i)%90===0){
++    const snapshot=await c.api('account');
++    const saved=await c.api('slots/1',{visit:c.visit,revision:snapshot.fieldVersions[0],transaction:'load-save-'+n,character:snapshot.slots[0]},undefined,'PUT');
++    if(saved.ok){
++     stored++;
++     const state=await c.api('account'),hero=state.slots[0];
++     assert.equal(hero.classId,loc.classId);
++     if(hero.hp<=0){
++      const revive=await c.api('world/travel',{slot:1,visit:c.visit,revision:state.fieldVersions[0],transaction:'load-rebirth-'+n,command:{type:'respawn'}});
++      if(revive.ok){respawns++;locations[i]={...loc,...revive.destination};c.arrive(locations[i]);}
++     }else{
++      const resource=hero.hp<hero.maxHp*.45?'hp':hero.mp<hero.maxMp*.4?'mp':null;
++      if(resource){
++       const potion=await c.api('world/character',{slot:1,visit:c.visit,revision:state.fieldVersions[0],transaction:'load-potion-'+n,command:{type:'potion',resource}});
++       if(potion.ok)potions++;else if(potion.status>=500)faults['storage-action']=(faults['storage-action']??0)+1;
++      }
++     }
++    }else if(saved.status>=500)faults['storage-save']=(faults['storage-save']??0)+1;
++   }
+    next+=interval;n++;
+    while(next<performance.now()-interval){next+=interval;skips++;}
+   }
+@@ -2155,9 +2203,12 @@
+  assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:Math.max(...rows.map(r=>r.elapsed)),driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,workerMetrics,seconds:sample}));
++ t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
+  assert.deepEqual(Object.keys(faults),[]);
+- assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted attack for every class');
++ assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted ordinary attack for every saved class');
++ assert.equal(Object.keys(skills).length,classes.length,'Expected an accepted skill for every saved class');
++ assert.equal(Object.keys(skillEnd).length,classes.length,'Every class must still fight with its skill in the last quarter');
++ if(sustain&&duration>=60000)assert.ok(stored>=clients.length,'Expected saves during sustained combat');
+ });
+ 
+ test('portable channel ledger fences occupied world on cold boot without discarding in-flight state',{timeout:50000},async t=>{
+@@ -2176,3 +2227,182 @@
+  assert.ok((await b.choose('CH-2')).ok);
+  assert.ok((await b.presence()).self);
+ });
++
++test('character slot deletion only after channel leaves and saves ownership',{timeout:35000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22};
++ const url=await boot(t,3,where,{portableLedger:true});
++ const [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-2')).ok);
++ const peer=(await b.presence()).self;assert.ok(peer);
++ assert.ok((await a.presence()).self);
++ const del=()=>a.api('slots/1',undefined,undefined,'DELETE');
++ assert.equal((await del()).reason,'busy');
++ assert.equal((await a.api('account')).slots[0].name,ids[0]);
++ assert.ok((await a.api('world/leave',{slot:1,visit:a.visit,characterSwitch:true})).ok);
++ assert.ok((await a.api('channels/release',{})).ok);a.unassign();
++ assert.equal((await del()).status,200);
++ assert.equal((await a.api('account')).slots[0],null);
++ assert.equal((await a.choose('CH-1')).status,409);assert.equal(a.binding,null);
++ assert.equal((await b.presence()).self,peer);
++});
++
++test('owner teleport preserves channel and rejects an unprivileged or blocked request',{timeout:35000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22},fixtureState={},adminHost='channels-fixture.ts.net';
++ const url=await boot(t,3,where,{fixtureState,adminHost,portableLedger:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-2')).ok);
++ assert.ok((await a.presence()).self);const peer=(await b.presence()).self;assert.ok(peer);
++ const point={region:'forest',x:8910,y:12820};
++ const command=(worker,pt,id,revision)=>worker.api('world/travel',{slot:1,visit:worker.visit,transaction:id,revision,command:{type:'admin_teleport',...pt}});
++ const va=(await a.api('account')).fieldVersions[0],vb=(await b.api('account')).fieldVersions[0];
++ assert.equal((await command(a,point,'owner-inactive',va)).status,403);
++ assert.equal((await command(b,point,'non-owner',vb)).status,403);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ assert.equal((await command(a,{...point,x:-5},'target-blocked',va)).reason,'blocked');
++ const moved=await command(a,point,'allowed-teleport',va);
++ assert.ok(moved.ok,JSON.stringify(moved));assert.deepEqual(moved.destination,point);
++ const retry=await command(a,point,'allowed-teleport',va);
++ assert.deepEqual(retry,moved);
++ a.arrive(point);
++ assert.ok((await a.presence()).self);
++ assert.equal((await a.api('channels/current')).binding.channel,'CH-1');
++ assert.equal((await b.presence()).self,peer);
++ const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8'));
++ assert.equal(audit.events.filter(e=>e.action==='admin-teleport').length,1);
++});
++
++test('rollback rehearsal: original LAN57 opens the isolated restored channel saves',{skip:!process.env.AURALIS_CHANNEL_ROLLBACK_BASE,timeout:60000},async t=>{
++ const fixtureState={},url=await boot(t,3,spot,{fixtureState,portableLedger:true});
++ const a=await authenticate(url,ids[0]);
++ assert.ok((await a.choose('CH-1')).ok);
++ const initial=await a.api('account'),frame=await a.presence(),m=hp(frame);
++ assert.ok(m.hp>0);
++ assert.ok((await a.presence({id:1,target,life:m.life,facing:0})).combat?.ok);
++ for(let i=0;i<15;i++){await delay(100);if(hp(await a.presence()).hp===0)break;}
++ assert.equal(hp(await a.presence()).hp,0);
++ const live=await a.api('account');
++ const save=await a.api('slots/1',{visit:a.visit,revision:live.fieldVersions[0],transaction:'rollback-save-1',character:live.slots[0]},undefined,'PUT');
++ assert.ok(save.ok,JSON.stringify(save));
++ const committed=(await a.api('account')).slots[0];
++ assert.ok(committed.xp>initial.slots[0].xp);
++ assert.ok(committed.gold>=initial.slots[0].gold);
++ await fixtureState.stop();
++ const backup=await mkdtemp(join(tmpdir(),'auralis-channel-backup-')),restored=await mkdtemp(join(tmpdir(),'auralis-channel-restored-'));
++ t.after(async()=>{for(const d of [backup,restored])await rm(d,{recursive:true,force:true});});
++ const hash=async dir=>{
++  const paths=(await readdir(dir,{recursive:true,withFileTypes:true})).filter(d=>d.isFile())
++   .map(d=>join(d.parentPath,d.name)).sort();
++  return Promise.all(paths.map(async p=>[p.slice(dir.length+1),createHash('sha256').update(await readFile(p)).digest('hex')]));
++ };
++ await cp(fixtureState.data,backup,{recursive:true});
++ await cp(backup,restored,{recursive:true});
++ const manifest=await hash(fixtureState.data);assert.ok(manifest.length>=4);
++ assert.deepEqual(await hash(backup),manifest);assert.deepEqual(await hash(restored),manifest);
++ const old=spawn(process.execPath,[join(process.env.AURALIS_CHANNEL_ROLLBACK_BASE,'server','start.mjs')],{
++  env:{PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',AURALIS_DATA_DIR:restored,AURALIS_DIAG_DIR:join(restored,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},
++  stdio:['ignore','pipe','inherit'],
++ });
++ t.after(async()=>{if(old.exitCode===null&&old.signalCode===null){const exited=once(old,'exit');old.kill('SIGTERM');await exited;}});
++ const oldUrl=await new Promise((ok,bad)=>{let buf='';old.stdout.on('data',d=>{buf+=d;const found=buf.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(found)ok(found);});old.once('exit',code=>bad(Error('restored legacy process exit '+code)));});
++ const login=await fetch(oldUrl+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:ids[0].toLowerCase()+'@example.com',password:PASSWORD})});
++ assert.equal(login.status,200);
++ const previous=await (await fetch(oldUrl+'/api/account',{headers:{cookie:login.headers.get('set-cookie').split(';')[0]}})).json();
++ for(const k of ['name','xp','gold','hp','mp','x','y','region','inventory','equipment'])assert.deepEqual(previous.slots[0][k],committed[k],k);
++ t.diagnostic('Matched '+manifest.length+' files by SHA-256; character restored using the original server, without a channel runtime.');
++});
++
++test('owner god and invisibility use worker authority and do not alter another channel',{timeout:45000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net',where=spot;
++ const url=await boot(t,3,where,{fixtureState,adminHost,pvpBasic:true,preparedHomes:true,portableLedger:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where),c=await authenticate(url,ids[2],where);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-1')).ok);assert.ok((await c.choose('CH-2')).ok);
++ const own=(await a.presence()).self,other=(await c.presence()).self;
++ assert.ok(own&&other);
++ const sees=async user=>(await user.presence()).players.some(p=>p.id===own);
++ assert.ok(await sees(b));assert.equal(await sees(c),false);
++ const mode=(user,route,value)=>user.api('admin/'+route,{slot:1,visit:user.visit,...value});
++ assert.equal((await mode(b,'gameplay',{god:true})).status,403);
++ assert.equal((await mode(a,'gameplay',{god:true})).status,403);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ assert.equal((await mode(a,'gameplay',{god:true})).god,true);
++ const af=await a.presence();
++ assert.equal(af.adminGod,true);
++ const monster=hp(af);
++ const strike=await a.presence({id:1,target,life:monster.life,facing:0});
++ assert.equal(strike.adminGod,true);assert.ok(!strike.combat);
++ await delay(400);assert.equal(hp(await b.presence()).hp,monster.hp);
++ assert.ok(await sees(b));
++ assert.equal((await mode(a,'invisible',{active:true})).invisible,true);
++ assert.equal((await a.presence()).adminInvisible,true);
++ assert.equal(await sees(b),false);
++ assert.equal((await mode(a,'invisible',{active:false})).invisible,false);
++ assert.equal(await sees(b),true);
++ assert.equal((await mode(a,'gameplay',{god:false})).god,false);
++ assert.equal((await a.presence()).adminGod,false);
++ assert.equal((await c.presence()).self,other);
++});
++
++test('owner can follow a visible player only on their current channel',{timeout:45000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net',where={region:'forest',x:8900,y:12800,level:22};
++ const url=await boot(t,3,where,{fixtureState,adminHost,preparedHomes:true,portableLedger:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where),c=await authenticate(url,ids[2],where);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-1')).ok);assert.ok((await c.choose('CH-2')).ok);
++ assert.ok((await a.presence()).self);const target=(await b.presence()).self;assert.ok(target);assert.ok((await c.presence()).self);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ const follow=value=>a.api('admin/follow',{slot:1,visit:a.visit,...value});
++ assert.equal((await follow({nick:ids[2]})).status,404);
++ assert.equal((await follow({nick:ids[1]})).following,true);
++ const current=await a.api('account');
++ const moved=await a.api('world/travel',{slot:1,visit:a.visit,transaction:'follow-fixture',revision:current.fieldVersions[0],command:{type:'admin_follow'}});
++ assert.ok(moved.ok,JSON.stringify(moved));
++ a.arrive(moved.destination);
++ const watching=await a.presence();assert.equal(watching.adminObserve.id,target);assert.equal(watching.adminFollowing,true);
++ assert.equal(watching.adminInvisible,true);
++ assert.ok(!(await b.presence()).players.some(p=>p.id===watching.self));
++ const chat=await b.api('world/chat',{slot:1,visit:b.visit,text:'public fixture note',channel:'local'});
++ assert.ok(chat.message,JSON.stringify(chat));
++ assert.equal((await a.presence()).adminObserve.chat.at(-1)?.text,'public fixture note');
++ assert.equal((await follow({stop:true})).following,false);
++ assert.equal((await a.presence()).adminFollowing,false);
++ assert.ok((await b.presence()).players.some(p=>p.id===watching.self));
++});
++
++test('qualified startup keeps legacy CH-1 boss timer and refuses untested aggregate capacity',{timeout:45000},async t=>{
++ // This is a disposable fixture, never a deployment approval or a live certificate.
++ const fixtureState={},adminHost='channels-fixture.ts.net',where={region:'forest',x:8419,y:9980,strength:5000};
++ const dead={version:1,records:[{key:'forest:forest-world-5',deadline:Date.now()+100000,killedLife:7}]};
++ const profile={version:1,channels:[1,2,3,4,5].map(i=>({id:'CH-'+i,enabled:i<=3,capacity:4})),qualification:{
++  host:process.platform,capacityWorkers:3,simultaneous:12,perChannel:4,durationSeconds:300,revision:'1'.repeat(40),
++  verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
++ }};
++ const url=await boot(t,4,where,{fixtureState,adminHost,portableLedger:true,releaseFixture:{profile,boss:dead}});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-2')).ok);
++ const lookup=r=>r.field.find(v=>(v.id??v[0])==='forest-world-5');
++ const first=lookup(await a.presence()),other=lookup(await b.presence());
++ assert.equal(first.hp??first[3],0);assert.equal(first.life??first[5],7);
++ assert.ok((other.hp??other[3])>0);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ const update=(channel,body)=>a.api('admin/channels',{channel,...body});
++ const open={changes:{enabled:true,maintenance:false}};
++ assert.equal((await update('CH-4',open)).reason,'capacity');
++ assert.ok((await update('CH-3',{action:'drain'})).ok);
++ assert.ok((await update('CH-3',{action:'finishDrain'})).ok);
++ assert.ok((await update('CH-4',open)).ok);
++ const status=await a.api('admin/channels');
++ assert.deepEqual(status.channels.map(x=>Boolean(x.simulation)),[true,true,false,true,false]);
++ assert.deepEqual(JSON.parse(await readFile(join(fixtureState.data,'world-boss-respawns-v1.json'),'utf8')),dead);
++});
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-home-prep.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../../../game/js/world/regionContent.js';
++import {createSharedMonsters} from '../../sharedMonsters.mjs';
++import {calculateRegionalHomes} from './channel-home-prep.mjs';
++
++test('prepared world homes exactly preserve all actors, HP, world positions and channel ownership',{timeout:30000},t=>{
++ const start=performance.now(),homes=calculateRegionalHomes();
++ const buildMs=performance.now()-start;
++ const legacy=createSharedMonsters({now:()=>1700000000000}),cached=createSharedMonsters({now:()=>1700000000000,preparedHomes:homes});
++ let count=0,cost=0;
++ for(const id of homes.keys()){
++  const m=getRegionContent(id),p={x:0,y:0,radius:100000};
++  legacy.activate(m);
++  const began=performance.now();cached.activate(m);cost+=performance.now()-began;
++  const expected=legacy.peekView(m,p,true),value=cached.peekView(m,p,true);
++  assert.deepEqual(value,expected,id);
++  assert.equal(value.length,homes.get(id).size);
++  count+=value.length;
++ }
++ assert.equal(homes.size,4);
++ assert.ok(count>0);
++ t.diagnostic(JSON.stringify({actors:count,prepareMs:Math.round(buildMs),populateFourRegionsMs:Math.round(cost)}));
++});
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-singleton.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {acquireChannelCoordinatorLock} from './channel-singleton.mjs';
++test('one coordinator per canonical game store; a killed process releases the OS lock',{timeout:15000},async t=>{
++ const a=await mkdtemp(join(tmpdir(),'auralis-ownership-')),b=await mkdtemp(join(tmpdir(),'auralis-independent-'));
++ t.after(async()=>{for(const dir of [a,b])await rm(dir,{recursive:true,force:true});});
++ const file=new URL('./channel-singleton.mjs',import.meta.url).href;
++ const p=spawn(process.execPath,['--input-type=module','-e',
++  'const {acquireChannelCoordinatorLock}=await import(process.argv[1]);await acquireChannelCoordinatorLock(process.argv[2]);process.stdout.write("ready");setInterval(()=>{},1000);',file,a],{
++   windowsHide:true,stdio:['ignore','pipe','inherit'],
++  });
++ const exited=once(p,'exit');t.after(async()=>{p.kill('SIGKILL');await exited;});
++ const result=await Promise.race([once(p.stdout,'data').then(([s])=>s.toString()),exited.then(()=>null)]);
++ assert.equal(result,'ready');await assert.rejects(acquireChannelCoordinatorLock(a),{code:'EADDRINUSE'});
++ const release=await acquireChannelCoordinatorLock(b);await release();
++ p.kill('SIGKILL');await exited;
++ const reacquire=await acquireChannelCoordinatorLock(a);await reacquire();
++});
