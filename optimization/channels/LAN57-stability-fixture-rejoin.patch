@@ -1,0 +1,43 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2025,6 +2025,13 @@
+   assert.equal((await a.api('channels')).channels[0].maintenance,true);
+   await delay(250);
+  }
++ // Confirmed healthy neighbors can leave normally. Do not expect an occupied
++ // channel to reopen after stopping its coordinator without first draining.
++ for(const healthy of [b,c]){
++  assert.ok((await healthy.api('world/leave',{slot:1,visit:healthy.visit,characterSwitch:true})).ok);
++  const released=await healthy.api('channels/release',{});
++  assert.ok(released.ok,JSON.stringify(released));
++ }
+  // Read the same synthetic durable store from a fresh coordinator, not its RAM cache.
+  await fixtureState.stop();
+  const cold=await boot(t,3,where,{fixtureState,portableLedger:true});
+@@ -2535,11 +2542,21 @@
+  const old=a.binding.token;const saved=(await a.api('account')).slots[0];
+  for(let i=0;i<11;i++){await delay(2050);assert.equal((await b.presence()).self,peer);}
+  assert.equal((await b.api('channels')).channels[0].online,0);
+- const fresh=await authenticate(url,ids[0],where);
+- assert.ok((await fresh.choose('CH-2')).ok);
+- assert.ok((await fresh.presence()).self);
+- assert.notEqual(fresh.binding.token,old);
+- const now=(await fresh.api('account')).slots[0];
++ // The session remains protected by the independent 60-second login window.
++ // A returning browser has its cookie but may have lost the expired visit.
++ const duplicate=await fetch(url+'/api/login',{method:'POST',
++  headers:{'content-type':'application/json'},
++  body:JSON.stringify({email:ids[0].toLowerCase()+'@example.com',password:PASSWORD})
++ });
++ assert.equal(duplicate.status,409);
++ await duplicate.arrayBuffer();
++ a.unassign();
++ const next=await a.choose('CH-2');
++ assert.ok(next.ok,JSON.stringify(next));
++ assert.ok((await a.presence()).self);
++ assert.notEqual(a.binding.token,old);
++ assert.equal((await a.presence(null,old)).reason,'staleBinding');
++ const now=(await a.api('account')).slots[0];
+  for(const k of ['name','xp','gold','hp','mp','x','y','region','inventory','equipment','quests'])assert.deepEqual(now[k],saved[k],k);
+  assert.equal((await b.presence()).self,peer);
+ });
