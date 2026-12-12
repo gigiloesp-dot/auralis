@@ -1,0 +1,156 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -91,13 +91,19 @@
+  Object.entries(process.env).some(([k,v])=>v&&v!=='0'&&v!=='false'&&(/(?:^AURALIS_.*_LAB$|^AURALIS_CHANNEL_LAB_|^AURALIS_.*_TEST_)/.test(k)))))
+  throw Error('Channel deployment requires existing private HTTPS, matching host, and no lab switches');
+ const useProcessBridge=!!releaseProfile||process.env.AURALIS_CHANNEL_PROCESS_LAB==='1';
++// Keep the qualified coordinator, durable fences and CH-1 world unchanged.
++const singleWorld=process.env.AURALIS_SINGLE_WORLD==='1'?'CH-1':null;
++if(singleWorld&&!useProcessBridge)throw Error('Single world requires the channel coordinator');
+ const switchOn=key=>!!releaseProfile||process.env[key]==='1';
+ const defaultRegistry=releaseProfile?createChannelRegistry({channels:releaseProfile.channels,activeMs:20000}):
+  channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
+ const trustedChannelLimits=new Map(defaultRegistry?.status().channels.map(c=>[c.id,c.capacity]));
+ const channelCatalog=defaultRegistry&&useProcessBridge?
+  openChannelCatalogFile(resolve(dataDir,'.channel-catalog-v1.json'),defaultRegistry.status().channels):null;
+-const channels=channelCatalog?createChannelRegistry({channels:channelCatalog.load(),activeMs:20000}):defaultRegistry;
++const savedChannelRows=channelCatalog?.load();
++const singleWorldRows=singleWorld&&savedChannelRows?.map(c=>c.id===singleWorld?c:{...c,enabled:false,maintenance:false,draining:false});
++const channels=savedChannelRows?createChannelRegistry({channels:singleWorldRows||savedChannelRows,activeMs:20000}):defaultRegistry;
++if(singleWorld&&!savedChannelRows?.some(c=>c.id===singleWorld))throw Error('Single world requires its saved world configuration');
+ if(releaseProfile&&!channelReleaseBudget(channels.status().channels,releaseProfile.qualification))throw Error('Saved channel catalog exceeds qualified load');
+ let channelConfigFrozen=false,channelConfigWriting=false;
+ const huntBridgeLab=useProcessBridge&&switchOn('AURALIS_CHANNEL_HUNT_LAB');
+@@ -114,6 +120,12 @@
+ if(useProcessBridge&&(!channels||!releaseProfile&&process.env.AURALIS_HANDOFF_LAB!=='1'))throw Error('Explicit isolated process lab or qualified profile required');
+ const clockRoot=fileURLToPath(new URL('../',import.meta.url));
+ const unlockChannelStore=useProcessBridge?await acquireChannelCoordinatorLock(dataDir):null;
++const releaseEpochStore=useProcessBridge&&switchOn('AURALIS_CHANNEL_DURABLE_LEDGER_LAB')?openChannelEpochLedger(dataDir):undefined;
++if(singleWorld&&releaseEpochStore&&savedChannelRows.some(c=>c.id!==singleWorld&&c.enabled&&releaseEpochStore.previous(c.id))){
++ await unlockChannelStore();
++ throw Error('Single world requires clean prior epochs on every retired active world');
++}
++
+ let processBridge=null;
+ const switching=new Set(),recentBridgeSwitches=new WeakMap(),pendingBridgeSwitches=new WeakMap(),bridgeSuspensions=new WeakMap(),bridgeReleased=new WeakMap(),bridgeRooms=new Map();
+ const validatedChannelCapacity=trustedChannelLimits;
+@@ -180,7 +192,7 @@
+  journal('anti-cheat',{target:player?.name,detail:signal});
+  console.warn(JSON.stringify({event:'anti-cheat-disconnect',signal,at:new Date().toISOString()}));
+ }});
+-const accountPayload=a=>({rules:accounts.rulesStatus(a),...(channels?{channelsEnabled:true,channelAdmin:accounts.isPrimaryAdmin(a)}:{}),username:a.username,slots:accounts.slots(a),operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a),fieldTradeVersions:accounts.fieldTradeVersions(a)}:{})}:{})});
++const accountPayload=a=>({rules:accounts.rulesStatus(a),...(channels?{channelsEnabled:true,...(singleWorld?{singleWorld}:{}),channelAdmin:!singleWorld&&accounts.isPrimaryAdmin(a)}:{}),username:a.username,slots:accounts.slots(a),operator:operatorInMode(a),admin:accounts.isAdmin(a),...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a),fieldTradeVersions:accounts.fieldTradeVersions(a)}:{})}:{})});
+ const mailDelivery=createMailDelivery();
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+@@ -293,7 +305,7 @@
+   memoryPreset:releaseProfile?.qualification.memoryPreset,reuseMonsterHomes:switchOn('AURALIS_CHANNEL_PREPARED_HOMES_LAB'),
+   fieldGroup:switchOn('AURALIS_CHANNEL_FIELD_GROUP_LAB'),
+   legacyBossFile:releaseProfile?resolve(dataDir,'world-boss-respawns-v1.json'):undefined,
+-  epochStore:switchOn('AURALIS_CHANNEL_DURABLE_LEDGER_LAB')?openChannelEpochLedger(dataDir):undefined,
++  epochStore:releaseEpochStore,
+   epochDirectory:process.platform==='linux'&&process.env.AURALIS_CHANNEL_DURABLE_FENCE_LAB==='1'?dataDir:undefined,
+   bossDirectory:resolve(dataDir,'channel-worlds'),bossSolo:bossSoloLab,bossGroup:bossGroupLab,arenaLab:arenaBridgeLab,catacombLab:catacombBridgeLab,commitFarmKill:commitBridgeFarmKill,pvpBasic:pvpBasicLab,pvpSkills:pvpSkillsLab,pvpAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.storedAllies(a,s,b,z),pkGuards:pvpBasicLab&&switchOn('AURALIS_CHANNEL_PK_GUARD_LAB'),pvpLoss:pvpBasicLab&&switchOn('AURALIS_CHANNEL_PVP_LOSS_LAB'),bossCrash:bossSoloLab&&process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1',commitDungeonKill:commitBridgeDungeonKill,
+   checkpointSafe:(h,place)=>checkpointLab&&place?.area===h?.region&&Object.hasOwn(REGIONS,h?.region)&&
+@@ -541,7 +553,7 @@
+    if(bossSoloLab&&!bossGroupLab&&path==='/api/world/party')return reply(res,409,{ok:false,reason:'soloBossLab'});
+    if(channels){
+     if(method==='GET'&&path==='/api/channels'){
+-     const registry=channels.status();
++     const status=channels.status(),registry=singleWorld?{...status,channels:status.channels.filter(c=>c.id===singleWorld)}:status;
+      return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>{
+       if(!c.enabled)return c;
+       if(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))return {...c,maintenance:true,status:'maintenance'};
+@@ -561,6 +573,8 @@
+      return null;
+     };
+     if(channelConfigFrozen&&method==='POST'&&['/api/channels/prepare','/api/channels/select'].includes(path))return reply(res,503,{ok:false,reason:'maintenance'});
++    if(singleWorld&&method==='POST'&&['/api/channels/prepare','/api/channels/cancel'].includes(path))
++     return reply(res,404,{ok:false,reason:'disabled'});
+     if(method==='POST'&&path==='/api/channels/prepare'){
+      const body=await read(req,650);
+      if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
+@@ -585,6 +599,7 @@
+      const body=await read(req,650);
+      if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
+      const slot=body?.slot,newId=body?.channel,key=identityFor(a);
++     if(singleWorld&&newId!==singleWorld)return reply(res,409,{ok:false,reason:'disabled'});
+      if(!Number.isInteger(slot)||slot<1||slot>3||!accounts.slots(a)[slot-1])return reply(res,409,{ok:false,reason:'invalidRequest'});
+      cleanExpired();
+      let old=bindingFor(a);
+@@ -689,6 +704,7 @@
+      releaseBinding(a);return reply(res,200,{ok:true});
+     }
+     if(path==='/api/admin/channels'&&['GET','POST'].includes(method)){
++     if(singleWorld)return reply(res,404,{ok:false,reason:'disabled'});
+      if(!adminGameplay.allowed(a)||!accounts.isPrimaryAdmin(a)||!connection.secure)throw fail(403,'Нужен режим владельца по HTTPS.');
+      if(method==='GET')return reply(res,200,await channelAdminStatus());
+      if(channelConfigFrozen)return reply(res,503,{ok:false,reason:'storage'});
+@@ -952,7 +968,7 @@
+     }
+     return reply(res,405,{error:'Действие недоступно.'});
+    }
+-   if(method==='GET'&&path==='/api/session')return reply(res,200,{ok:true,rules:accounts.rulesStatus(a)});
++   if(method==='GET'&&path==='/api/session')return reply(res,200,{ok:true,rules:accounts.rulesStatus(a),...(singleWorld?{singleWorld}:{})});
+    if(method==='GET'&&path==='/api/party-hunt/state'){const {st,trial}=currentHunt(a);return reply(res,200,{ok:true,...st,...trial});}
+    if(method==='POST'&&path==='/api/party-hunt/enter'){
+     const body=await read(req,1024),{s,h,st,trial}=currentHunt(a),pose=s&&world.pose(a,s,null);
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -852,15 +852,20 @@
+  hud.onclick=()=>{if(support.active())openAdmin()};
+  window.AuralisSupport=support;
+  account=result.username;window.AuralisOperator=result.admin!==true&&result.operator===true;fieldVersions=result.fieldVersions??null;authority=result.authority===true;actionsEnabled=result.actions===true;instancesEnabled=result.instances===true;window.AuralisPrivateInstances=instancesEnabled;if(actionsEnabled)window.AuralisAccountStorage=result.storage??[];installStorage(result.slots);window.AuralisOnline=true;window.AuralisAuthorityTravel=authority?performTravel:null;window.AuralisCharacterAction=actionsEnabled?performCharacterAction:null;
+- channelsEnabled=result.channelsEnabled===true;preferredChannel=initialChannel;
++ channelsEnabled=result.channelsEnabled===true;preferredChannel=result.singleWorld??initialChannel;
+  if(channelsEnabled){
+   try{const x=JSON.parse(sessionStorage.getItem('auralisChannelLab')||'null');if(x?.slot===resumeSlot&&typeof x.token==='string')channelBinding=x;}catch{}
++  if(result.singleWorld){
++   window.AuralisChooseChannel=async slot=>{await selectCharacterChannel(slot,result.singleWorld);return true;};
++   window.AuralisSwitchChannel=null;
++  }else{
+   channelBadge=document.createElement('button');channelBadge.type='button';channelBadge.id='channel-hud';
+   channelBadge.hidden=true;
+   channelBadge.addEventListener('click',()=>{if(current&&!current.scene.closed)void pickChannel(current.slot,window.Auralis?.menu?.lang??'ru',current.scene).catch(()=>{});});
+   document.body.append(channelBadge);
+   window.AuralisChooseChannel=(slot,language)=>pickChannel(slot,language);
+   window.AuralisSwitchChannel=(scene,language)=>pickChannel(Number(scene?.saveSlot),language,scene);
++  }
+  }
+  window.AuralisExitWorld=exitOnlineWorld;
+  window.AuralisCreateCharacter=async(slot,hero)=>{
+--- a/game/js/onlineEntry.js
++++ b/game/js/onlineEntry.js
+@@ -7,7 +7,7 @@
+  en:'Didn’t get the email? Check your spam folder.',
+  es:'¿No te llegó el correo? Revisa la carpeta de spam.'
+ };
+-export function createOnlineEntry({api,onEnter,resumeRecord,onSelectChannel}){
++export function createOnlineEntry({api,onEnter,resumeRecord,onSelectChannel}){
+  const browserStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
+  const readEmail=()=>{try{return browserStorage?.getItem(EMAIL_KEY)||'';}catch{return '';}};
+  const saveEmail=email=>{try{if(email)browserStorage?.setItem(EMAIL_KEY,email);else browserStorage?.removeItem(EMAIL_KEY);}catch{}};
+@@ -128,8 +128,8 @@
+  }
+  setInterval(checkSession,15000);
+  document.addEventListener('visibilitychange',checkSession);
+- async function enter(result,slot=null,channel=null){
+-  await onEnter(result,slot,channel);entered=true;keys.forEach(key=>key.destroy());root.remove();style.remove();document.body.classList.remove('auralis-entry-open');
++ async function enter(result,slot=null,channel=null){
++  await onEnter(result,slot,channel);entered=true;keys.forEach(key=>key.destroy());root.remove();style.remove();document.body.classList.remove('auralis-entry-open');
+  }
+  async function restoreWorld(){
+   const marker=resumeRecord?.read();if(!marker||entered||session||login.querySelector('fieldset').disabled)return;
+@@ -226,9 +226,9 @@
+  servers.addEventListener('submit',async e=>{
+   e.preventDefault();if(!session||!servers.elements.server.checked)return;
+   setBusy(servers,true);status(servers,'Открываем сервер…');
+-  try{const state=await api('session');if(state.rules?.required){session={...session,rules:state.rules};afterAuth();return;}const chosen=session.channelsEnabled?await onSelectChannel?.():null;
+-   if(session.channelsEnabled&&!chosen){status(servers,'');return;}
+-   await enter(session,null,chosen);}
++  try{const state=await api('session');if(state.rules?.required){session={...session,rules:state.rules};afterAuth();return;}const chosen=state.singleWorld??(session.channelsEnabled?await onSelectChannel?.():null);
++   if(session.channelsEnabled&&!chosen){status(servers,'');return;}
++   await enter({...session,singleWorld:state.singleWorld},null,chosen);}
+   catch(e){if(e.status===401){session=null;change('login');status(login,'Сессия истекла. Войди снова.');}else status(servers,e.message);}
+   finally{setBusy(servers,false);}
+  });
