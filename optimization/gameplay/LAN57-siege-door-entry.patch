@@ -1,0 +1,245 @@
+diff --git a/game/js/ui/CastleSiegePanel.js b/game/js/ui/CastleSiegePanel.js
+index bf474e0..0c44ad9 100644
+--- a/game/js/ui/CastleSiegePanel.js
++++ b/game/js/ui/CastleSiegePanel.js
+@@ -1,8 +1,8 @@
+ 
+ const COPY={
+- ru:{title:'Осада',closed:'Осада закрыта',registration:'Регистрация гильдий',battle:'Захват идёт',finished:'Осада окончена',owned:'Владелец',none:'нет',teams:'Гильдии',reg:'Записать гильдию',join:'Войти на осаду',exit:'Покинуть осаду',practice:'Начать тренировку',stop:'Завершить тренировку',training:'Тренировка · без наград',close:'Закрыть',wait:'Загрузка…',denied:'Вход доступен участникам только во время захвата.',combat:'Нельзя покинуть осаду под атакой.',left:'Левый двор',right:'Правый двор',banner:'Знамя',blocked:'Знамя оспаривают',winner:'Победитель',level:'Нужен 15-й уровень.',full:'Места закончились.',permission:'Недостаточно прав.',distance:'Подойди к порталу.',account:'Уже записан другой персонаж этого аккаунта.',registrationError:'Твою гильдию не записали.',unknown:'Не удалось выполнить. Попробуй ещё раз.'},
+- en:{title:'Siege',closed:'Siege closed',registration:'Guild registration',battle:'Siege in progress',finished:'Siege ended',owned:'Owner',none:'none',teams:'Guilds',reg:'Register guild',join:'Enter siege',exit:'Leave siege',practice:'Start practice',stop:'End practice',training:'Practice · no rewards',close:'Close',wait:'Loading…',denied:'Only registered players may enter during battle.',combat:'Cannot leave during combat.',left:'West yard',right:'East yard',banner:'Banner',blocked:'Banner contested',winner:'Winner',level:'Level 15 required.',full:'No places left.',permission:'Permission denied.',distance:'Move closer to the portal.',account:'Another character on this account signed up.',registrationError:'Your guild did not sign up.',unknown:'Unable to finish. Try again.'},
+- es:{title:'Asedio',closed:'Asedio cerrado',registration:'Registro de gremios',battle:'Asedio en curso',finished:'Asedio terminado',owned:'Dueño',none:'ninguno',teams:'Gremios',reg:'Inscribir gremio',join:'Entrar al asedio',exit:'Salir del asedio',practice:'Iniciar práctica',stop:'Finalizar práctica',training:'Práctica · sin premio',close:'Cerrar',wait:'Cargando…',denied:'Solo se puede entrar durante la batalla y con inscripción.',combat:'No puedes salir en combate.',left:'Patio oeste',right:'Patio este',banner:'Estandarte',blocked:'Estandarte en disputa',winner:'Ganador',level:'Se requiere nivel 15.',full:'No quedan plazas.',permission:'No tienes permiso.',distance:'Acércate al portal.',account:'Otro personaje de la cuenta se inscribió.',registrationError:'Tu gremio no se inscribió.',unknown:'No se pudo completar. Inténtalo otra vez.'}
++ ru:{title:'Осада',closed:'Осада закрыта',registration:'Регистрация гильдий',battle:'Захват идёт',finished:'Осада окончена',owned:'Владелец',none:'нет',teams:'Гильдии',reg:'Записать гильдию',join:'Войти на осаду',exit:'Покинуть осаду',practice:'Начать тренировку',stop:'Завершить тренировку',training:'Тренировка · без наград',close:'Закрыть',wait:'Загрузка…',denied:'Вход доступен участникам только во время захвата.',combat:'Нельзя покинуть осаду под атакой.',left:'Левый двор',right:'Правый двор',banner:'Знамя',blocked:'Знамя оспаривают',winner:'Победитель',level:'Нужен 15-й уровень.',full:'Места закончились.',permission:'Недостаточно прав.',distance:'Подойди к двери замка.',account:'Уже записан другой персонаж этого аккаунта.',registrationError:'Твою гильдию не записали.',unknown:'Не удалось выполнить. Попробуй ещё раз.'},
++ en:{title:'Siege',closed:'Siege closed',registration:'Guild registration',battle:'Siege in progress',finished:'Siege ended',owned:'Owner',none:'none',teams:'Guilds',reg:'Register guild',join:'Enter siege',exit:'Leave siege',practice:'Start practice',stop:'End practice',training:'Practice · no rewards',close:'Close',wait:'Loading…',denied:'Only registered players may enter during battle.',combat:'Cannot leave during combat.',left:'West yard',right:'East yard',banner:'Banner',blocked:'Banner contested',winner:'Winner',level:'Level 15 required.',full:'No places left.',permission:'Permission denied.',distance:'Move closer to the castle door.',account:'Another character on this account signed up.',registrationError:'Your guild did not sign up.',unknown:'Unable to finish. Try again.'},
++ es:{title:'Asedio',closed:'Asedio cerrado',registration:'Registro de gremios',battle:'Asedio en curso',finished:'Asedio terminado',owned:'Dueño',none:'ninguno',teams:'Gremios',reg:'Inscribir gremio',join:'Entrar al asedio',exit:'Salir del asedio',practice:'Iniciar práctica',stop:'Finalizar práctica',training:'Práctica · sin premio',close:'Cerrar',wait:'Cargando…',denied:'Solo se puede entrar durante la batalla y con inscripción.',combat:'No puedes salir en combate.',left:'Patio oeste',right:'Patio este',banner:'Estandarte',blocked:'Estandarte en disputa',winner:'Ganador',level:'Se requiere nivel 15.',full:'No quedan plazas.',permission:'No tienes permiso.',distance:'Acércate a la puerta del castillo.',account:'Otro personaje de la cuenta se inscribió.',registrationError:'Tu gremio no se inscribió.',unknown:'No se pudo completar. Inténtalo otra vez.'}
+ };
+ const style=`
+ .auralis-siege-dialog[hidden],.auralis-siege-hud[hidden]{display:none!important}
+@@ -33,11 +33,11 @@ export class CastleSiegePanel{
+  button(label,fn,disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
+  close(){this.root.hidden=true;this.generation++;this.busy=false;this.site=null;}
+  destroy(){this.close();document.removeEventListener('keydown',this.escape,true);this.root.remove();this.hud.remove();}
+- show(site){
++ show(site,{autoEnter=false}={}){
+   if(!site||!this.scene.siegeAction)return false;
+   this.scene.closePanels?.(this);
+   this.scene.controls?.reset();
+-  this.generation++;this.site=site;this.state=null;this.status='';this.root.hidden=false;
++  this.generation++;this.site=site;this.autoEnter=autoEnter;this.state=null;this.status='';this.root.hidden=false;
+   void this.ask('siegeView');return true;
+  }
+  reason(reason){
+@@ -51,6 +51,7 @@ export class CastleSiegePanel{
+   if(g!==this.generation)return;
+   this.busy=false;if(r?.ok){this.state=r.siege;this.status='';}else this.status=this.reason(r?.reason);
+   this.render();
++  if(action==='siegeView'&&this.autoEnter&&this.state?.phase==='battle'&&this.state.canJoin){this.autoEnter=false;void this.enter();}
+  }
+  async enter(){
+   if(!this.site||this.busy)return false;
+diff --git a/game/js/world/ChunkWorld.js b/game/js/world/ChunkWorld.js
+index 9899337..18cab1d 100644
+--- a/game/js/world/ChunkWorld.js
++++ b/game/js/world/ChunkWorld.js
+@@ -2,7 +2,6 @@ import {isAttackTree} from '../combat/monsterAttackSight.js';
+ import {paintCastleExterior} from './render/CastleSiteArt.js';
+ import {paintPartyHuntProps} from './render/PartyHuntPlatformArt.js';
+ import {paintDungeonStone} from './render/DungeonStoneArt.js';
+-import {CASTLE_SITES} from './castleSites.js';
+ import {isOldSettlementArch,senderForSettlementArch,paintSettlementPortal,usesSettlementArch} from './render/SettlementPortalArt.js';
+ import {paintEldorasProp} from './render/EldorasArt.js';
+ import {paintSarvelProp,paintSarvelWater,sarvelOccludes} from './render/SarvelArt.js';
+@@ -304,16 +303,6 @@ export class ChunkWorld{
+    ...(c.catacombEntrances||[]).filter(local),
+    ...(c.farmCatacomb?(c.floorLinks||[]).filter(local):[]),
+    ...(c.dungeon&&!c.siege&&local(c.exit)&&!(c.portals||[]).some(p=>Math.hypot(p.x-c.exit.x,p.y-c.exit.y)<1)?[c.exit]:[])];
+-  const sieged=CASTLE_SITES[c.id];
+-  if(sieged&&local(sieged.entrance)){
+-   const a=sieged.entrance,p=project(a.x,a.y,c),b=s.add.container(p.x,p.y).setDepth(surfaceDepth(c,a.x,a.y)+15).setData('siegePortal',sieged.asset);
+-   const button=s.add.zone(0,EXIT_PORTAL_B.centerY,EXIT_PORTAL_B.hitWidth,EXIT_PORTAL_B.hitHeight).setInteractive({useHandCursor:true});
+-   button.on('pointerdown',(_ptr,_x,_y,event)=>{
+-    if(s.hero.hp<=0||s.panelsOpen?.()||Math.hypot(s.hero.x-a.x,s.hero.y-a.y)>140)return;
+-    event?.stopPropagation?.();s.siegePanel?.show(sieged);
+-   });
+-   b.add([paintDungeonExitB(s),button]);objects.push(b);
+-  }
+   const floorNames={ru:'Этаж',en:'Floor',es:'Piso'};
+   for(const marker of markers){
+    if(incremental){hideNew();yield;}
+diff --git a/game/js/world/WorldRuntime.js b/game/js/world/WorldRuntime.js
+index 48c1380..26b5931 100644
+--- a/game/js/world/WorldRuntime.js
++++ b/game/js/world/WorldRuntime.js
+@@ -1,6 +1,6 @@
+ import {PartyEventCountdown} from '../ui/PartyEventCountdown.js';
+ import {castleSiegeArea} from './castleSiegeMaps.js';
+-import {CASTLE_SITES} from './castleSites.js';
++import {CASTLE_SITES,nearCastleDoor} from './castleSites.js';
+ import {CastleSiegeMapArt} from './render/CastleSiegeMapArt.js';
+ import {activeGroundPassages} from './mapPresentation.js';
+ import {cancelMonsterStun} from '../combat/monsterStun.js';
+@@ -32,7 +32,7 @@ import {partyCaravanContentForCharacter,PartyCaravanRuntime} from './partyCarava
+ const validReturn=p=>p&&Object.hasOwn(REGIONS,p.region)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=20&&p.y>=20&&p.x<=REGIONS[p.region].width-20&&p.y<=REGIONS[p.region].height-20;
+ const names={ru:{travel:'Перейти',exit:'Выход'},en:{travel:'Travel',exit:'Exit'},es:{travel:'Viajar',exit:'Salir'}};
+ export class WorldRuntime{
+- constructor(scene){this.scene=scene;this.eventCountdown=new PartyEventCountdown();this.onlineMovementCorrection=createOnlineMovementCorrection();this.terrainEffects=new TerrainEffects(scene);this.button=document.createElement('button');this.button.className='world-travel';this.button.hidden=true;this.button.onclick=()=>this.partyCaravanExit?this.leavePartyCaravan():this.partyHuntExit?this.leavePartyHunt():this.siegeSpot?this.siegeSpot.site?scene.siegePanel.show(this.siegeSpot.site):this.leaveSiege():scene.withWorldLoading(this.portal?.toRegion,()=>this.travel());document.body.append(this.button);this.load();this.gathering=new GatheringSystem(scene,this);}
++ constructor(scene){this.scene=scene;this.eventCountdown=new PartyEventCountdown();this.onlineMovementCorrection=createOnlineMovementCorrection();this.terrainEffects=new TerrainEffects(scene);this.button=document.createElement('button');this.button.className='world-travel';this.button.hidden=true;this.button.onclick=()=>this.partyCaravanExit?this.leavePartyCaravan():this.partyHuntExit?this.leavePartyHunt():this.siegeSpot?this.siegeSpot.site?scene.siegePanel.show(this.siegeSpot.site,{autoEnter:true}):this.leaveSiege():scene.withWorldLoading(this.portal?.toRegion,()=>this.travel());document.body.append(this.button);this.load();this.gathering=new GatheringSystem(scene,this);}
+  load(destination,provided){
+   this.onlineMovementCorrection.cancel();
+   const s=this.scene,h=s.hero;cancelMonsterStun(h);this.gathering?.clear();s.clearTarget?.();s.groundLoot?.clearVisuals();this.caravan?.destroy();this.caravan=null;s.exitPortal?.clear();if(destination)Object.assign(h,destination);
+@@ -82,7 +82,12 @@ export class WorldRuntime{
+    this.siegeRetryAt=Date.now()+1500;void this.leaveSiege();
+   }
+   const site=CASTLE_SITES[c.id],candidate=site?{point:site.entrance,site}:c.siege?{point:c.exit}:null;
+-  this.siegeSpot=candidate&&Math.hypot(candidate.point.x-h.x,candidate.point.y-h.y)<140?candidate:null;
++  const atDoor=site&&nearCastleDoor(site,h),atExit=c.siege&&candidate&&Math.hypot(candidate.point.x-h.x,candidate.point.y-h.y)<140;
++  this.siegeSpot=atDoor||atExit?candidate:null;
++  if(this.lastSiegeDoor&&(!site||!nearCastleDoor(site,h,16)))this.lastSiegeDoor=null;
++  if(atDoor&&this.lastSiegeDoor!==site.id&&s.siegeAction&&!s.panelsOpen()&&h.hp>0){
++   this.lastSiegeDoor=site.id;s.siegePanel?.show(site,{autoEnter:true});
++  }
+   this.portal=activeGroundPassages(c).find(p=>Math.hypot(p.x-h.x,p.y-h.y)<140);
+   this.partyHuntExit=!!c.partyHunt&&Math.hypot(c.exit.x-h.x,c.exit.y-h.y)<=c.exit.radius;
+   this.partyCaravanExit=!!c.partyCaravan&&Math.hypot(c.exit.x-h.x,c.exit.y-h.y)<=c.exit.radius;
+diff --git a/game/js/world/castleSites.js b/game/js/world/castleSites.js
+index 607bfdf..59b0eb0 100644
+--- a/game/js/world/castleSites.js
++++ b/game/js/world/castleSites.js
+@@ -1,16 +1,21 @@
+-// Large exterior siege landmarks. Their actual gates are closed; the
+-// independent arena entry service uses the forward point, never the solid door.
++// Siege access uses the walkable doorstep just outside the castle wall.
++// The painted door provides an invisible click region; the facade stays solid.
+ const P=(x,y)=>Object.freeze({x,y});
+ const K=Math.SQRT1_2;
+ const sites={
+  ancient:{id:'castle-eldoras',region:'ancient',x:11000,y:11260,receiverId:'receiver-ancient-sanctum',
+-  entrance:P(11260,11540),asset:'eldoras',displayWidth:650,originX:.402,originY:.77,
+-  names:{ru:'Замок Элдораса',en:'Eldoras Castle',es:'Castillo de Eldoras'},approach:[P(11554,11263),P(11388,11376),P(11260,11540)]},
++  entrance:P(11134.35,11415.56),doorArt:Object.freeze({u:.382,v:.762,w:.095,h:.19}),asset:'eldoras',displayWidth:650,originX:.402,originY:.77,
++  names:{ru:'Замок Элдораса',en:'Eldoras Castle',es:'Castillo de Eldoras'},approach:[P(11554,11263),P(11388,11376),P(11260,11540),P(11134.35,11415.56)]},
+  desert:{id:'castle-sarvel',region:'desert',x:17180,y:17780,receiverId:'receiver-desert-east',
+-  entrance:P(17440,18060),asset:'sarvel',displayWidth:650,originX:.395,originY:.745,
+-  names:{ru:'Замок Сарвеля',en:'Sarvel Castle',es:'Castillo de Sarvel'},approach:[P(16879,17471),P(17540,17420),P(17660,17830),P(17440,18060)]}
++  entrance:P(17317.89,17932.03),doorArt:Object.freeze({u:.383,v:.785,w:.088,h:.20}),asset:'sarvel',displayWidth:650,originX:.395,originY:.745,
++  names:{ru:'Замок Сарвеля',en:'Sarvel Castle',es:'Castillo de Sarvel'},approach:[P(16879,17471),P(17540,17420),P(17660,17830),P(17440,18060),P(17317.89,17932.03)]}
+ };
+ export const CASTLE_SITES=Object.freeze(Object.fromEntries(Object.entries(sites).map(([id,s])=>[id,Object.freeze({...s,names:Object.freeze(s.names),approach:Object.freeze(s.approach)})])));
++export function nearCastleDoor(site,point,slack=0){
++ if(!site?.entrance||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return false;
++ const dx=point.x-site.entrance.x,dy=point.y-site.entrance.y,along=(dx+dy)*K;
++ return Math.abs((dx-dy)*K)<=32+slack&&along>=-12-slack&&along<=36+slack;
++}
+ export const castleTextureKey=site=>'siege-exterior-'+site.asset;
+ export const castleTextureUrl=site=>'assets/world/castles/'+site.asset+'.png';
+ export const castleSiteFor=content=>!content?.dungeon&&!content?.arena&&Object.hasOwn(CASTLE_SITES,content?.id)?CASTLE_SITES[content.id]:null;
+diff --git a/game/js/world/render/CastleSiteArt.js b/game/js/world/render/CastleSiteArt.js
+index 5eccd3e..1d9a131 100644
+--- a/game/js/world/render/CastleSiteArt.js
++++ b/game/js/world/render/CastleSiteArt.js
+@@ -1,4 +1,4 @@
+-import {CASTLE_SITES,castleTextureKey,castleTextureUrl} from '../castleSites.js';
++import {CASTLE_SITES,castleTextureKey,castleTextureUrl,nearCastleDoor} from '../castleSites.js';
+ import {projectSurface,surfaceDepth} from '../surface.js';
+ export function queueCastleExteriors(scene){
+  for(const site of Object.values(CASTLE_SITES)){
+@@ -10,5 +10,13 @@ export function paintCastleExterior(scene,content,p){
+  if(!scene.textures.exists(key))return null;
+  const image=scene.add.image(anchor.x,anchor.y,key).setName(p.id).setOrigin(p.originX,p.originY);
+  image.setScale(p.displayWidth/image.width).setDepth(surfaceDepth(content,p.x,p.y)+115);
++ if(p.doorArt){
++  const {u,v,w,h}=p.doorArt;
++  image.setInteractive(new Phaser.Geom.Rectangle((u-w/2)*image.width,(v-h/2)*image.height,w*image.width,h*image.height),Phaser.Geom.Rectangle.Contains);
++  image.on('pointerdown',(_ptr,_x,_y,event)=>{
++   if(scene.hero?.hp<=0||scene.panelsOpen?.()||!nearCastleDoor(p,scene.hero,12))return;
++   event?.stopPropagation?.();scene.siegePanel?.show(p,{autoEnter:true});
++  });
++ }
+  return image;
+ }
+diff --git a/server/castle-door-entry.test.mjs b/server/castle-door-entry.test.mjs
+new file mode 100644
+index 0000000..6674aff
+--- /dev/null
++++ b/server/castle-door-entry.test.mjs
+@@ -0,0 +1,38 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {CASTLE_SITES,nearCastleDoor} from '../game/js/world/castleSites.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {getCastleSiegeMap} from '../game/js/world/castleSiegeMaps.js';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
++import {prepareFieldTravel} from './fieldPlayer.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {CastleSiegePanel} from '../game/js/ui/CastleSiegePanel.js';
++
++test('both castle doors have walkable approaches and no admission from their previous portal points',()=>{
++ for(const site of Object.values(CASTLE_SITES)){
++  const area=getRegionContent(site.region),previous=site.approach.at(-2),door=site.entrance,arena=getCastleSiegeMap(site.asset);
++  assert.ok(fieldPlayerWalkable(area,door.x,door.y,12));
++  assert.ok(!fieldPlayerWalkable(area,site.x,site.y,12),'facade remains solid');
++  assert.equal(nearCastleDoor(site,previous,12),false);
++  for(let i=0;i<=26;i++)assert.ok(fieldPlayerWalkable(area,previous.x+(door.x-previous.x)*i/26,previous.y+(door.y-previous.y)*i/26,12));
++  const hero=createCharacter({name:'DoorTester',level:40,region:site.region,gold:777,inventory:[]});
++  const command={type:'siege_enter',castle:site.asset};
++  const pass={siegeEntry:castle=>castle===site.asset?{area:arena.id,spawn:arena.entry}:null};
++  assert.equal(prepareFieldTravel(hero,{area:site.region,...previous},command,pass).reason,'distance');
++  assert.equal(prepareFieldTravel(hero,{area:site.region,...door},command,{inCombat:true,...pass}).reason,'combat');
++  assert.equal(prepareFieldTravel(hero,{area:site.region,...door},command).reason,'window');
++  const moved=prepareFieldTravel(hero,{area:site.region,...door},command,pass);
++  assert.ok(moved.ok);assert.equal(moved.destination.region,arena.id);assert.equal(moved.character.gold,777);
++  assert.deepEqual(moved.character.returnLocation,{region:site.region,...door});
++ }
++});
++test('automatic doorstep entry respects the verified siege state and enters at most once',async()=>{
++ for(const [phase,canJoin,n] of [['registration',true,0],['battle',false,0],['battle',true,1]]){
++  let entries=0;
++  const panel={opened:true,busy:false,generation:1,site:CASTLE_SITES.ancient,autoEnter:true,render(){},
++   scene:{siegeAction:async()=>({ok:true,siege:{phase,canJoin}})},enter(){entries++;}};
++  await CastleSiegePanel.prototype.ask.call(panel,'siegeView');
++  await CastleSiegePanel.prototype.ask.call(panel,'siegeView');
++  assert.equal(entries,n);
++ }
++});
+diff --git a/server/fieldPlayer.mjs b/server/fieldPlayer.mjs
+index 7f01833..7485da3 100644
+--- a/server/fieldPlayer.mjs
++++ b/server/fieldPlayer.mjs
+@@ -1,6 +1,6 @@
+ import {playerLineClear} from '../game/js/combat/geometry.js';
+ import {castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+-import {CASTLE_SITES} from '../game/js/world/castleSites.js';
++import {CASTLE_SITES,nearCastleDoor} from '../game/js/world/castleSites.js';
+ import {maxResources} from '../game/js/systems/attributes.js';
+ import {capitalTown,respawnAtTown,respawnOverworldRegion} from '../game/js/world/towns.js';
+ import {pkCampFor} from '../game/js/world/pkSettlements.js';
+@@ -68,7 +68,7 @@ export function prepareFieldTravel(character,position,command,{now=Date.now(),oc
+   if(map||hero.hp<=0)return {ok:false,reason:'invalid'};
+   if(inCombat)return {ok:false,reason:'combat'};
+   const site=CASTLE_SITES[hero.region];
+-  if(!site||site.asset!==command.castle||Math.hypot(hero.x-site.entrance.x,hero.y-site.entrance.y)>142)return {ok:false,reason:'distance'};
++  if(!site||site.asset!==command.castle||!nearCastleDoor(site,hero,12))return {ok:false,reason:'distance'};
+   const admitted=siegeEntry(command.castle);if(!admitted?.area||!valid(admitted.spawn))return {ok:false,reason:'window'};
+   hero.returnLocation={region:hero.region,x:hero.x,y:hero.y};hero.dungeonSession=null;
+   hero.pkStunUntil=0;hero.pkSlowUntil=0;hero.pkPoison=null;hero.pkGuardUntil=0;
+diff --git a/server/start.mjs b/server/start.mjs
+index ad3dacc..c8dabbe 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -18,7 +18,7 @@ import {getRegionContent} from '../game/js/world/regionContent.js';
+ import {REGIONS} from '../game/js/world/worldData.js';
+ import {createCastleSiege} from './castleSiege.mjs';
+ import {createFieldCombatLock} from './fieldCombatLock.mjs';
+-import {CASTLE_SITES} from '../game/js/world/castleSites.js';
++import {CASTLE_SITES,nearCastleDoor} from '../game/js/world/castleSites.js';
+ import {SIEGE_MAPS,castleSiegeArea} from '../game/js/world/castleSiegeMaps.js';
+ import {createFieldPvp} from './fieldPvp.mjs';
+ import {createAdminGameplay,prepareAdminTeleport,publicGameplayArea} from './adminGameplay.mjs';
+@@ -1049,7 +1049,7 @@ const server=http.createServer(async(req,res)=>{
+     const body=await read(req,3000),slot=body?.slot;
+     if(!Number.isInteger(slot)||slot<1||slot>3||!['eldoras','sarvel'].includes(body.castle)||!['siegeView','siegeRegister','siegeTest','siegeStopTest'].includes(body.action))throw fail(400,'Некорректное действие осады');
+     const pose=world.pose(a,slot,body.visit),site=Object.values(CASTLE_SITES).find(s=>s.asset===body.castle);
+-    const map=castleSiegeArea(pose?.area),at=site&&pose?.area===site.region&&Math.hypot(pose.x-site.entrance.x,pose.y-site.entrance.y)<=145;
++    const map=castleSiegeArea(pose?.area),at=site&&pose?.area===site.region&&nearCastleDoor(site,pose,12);
+     if(body.action!=='siegeView'&&!at&&!(body.action==='siegeStopTest'&&map?.castle===body.castle))return reply(res,200,{ok:false,reason:'distance'});
+     return reply(res,200,siege.command(a,body));
+    }
