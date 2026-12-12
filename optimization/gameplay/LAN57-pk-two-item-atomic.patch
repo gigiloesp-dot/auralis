@@ -1,0 +1,419 @@
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 7a03cd5..b542158 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -15,7 +15,7 @@ import './ui/displayPreferences.js';
+ import {applyMonsterStun,monsterStunRemaining} from './combat/monsterStun.js';
+ import {createCharacter} from './characters/Character.js';
+ import {onlinePresenceWait} from './onlineCadence.js?rev=remoteblend2';
+-import {PvpHud,pvpNotice} from './ui/PvpHud.js';
++import {PvpHud,pvpNotice,pvpAtLocalBoundary} from './ui/PvpHud.js';
+ import {LanActors} from './LanActors.js?rev=remoteblend2';
+ import {PartyHud} from './ui/PartyHud.js';
+ import {GuildPanel} from './ui/GuildPanel.js';
+@@ -412,10 +412,15 @@ function tickWorld(){
+    };
+   }
+   visit.pvpHud=new PvpHud(scene,()=>{
+-   const state=scene.onlinePvp?.state;
++   const state=pvpAtLocalBoundary(scene,scene.onlinePvp?.state);
+    if(current!==visit||!state?.allowed||state.locked||visit.pvpToggle!==undefined)return;
+    visit.pvpToggle=!state.enabled;visit.pvpHud.render(state,true);nextPresence(true);
+   });
++  let lastLocalPvP;
++  scene.syncPvpLocalBoundary=()=>{
++   const state=pvpAtLocalBoundary(scene,scene.onlinePvp?.state),key=state&&String(state.allowed)+String(state.enabled);
++   if(lastLocalPvP!==key){lastLocalPvP=key;visit.pvpHud.render(state,visit.pvpToggle!==undefined);}
++  };
+   const queuePvp=(id,skill)=>{
+    if(current!==visit||!visit.seq||visit.pvpAttack||travelWork)return Promise.resolve({ok:false,reason:'busy'});
+    if(!scene.onlinePvp?.state?.enabled)return Promise.resolve({ok:false,reason:'target'});
+diff --git a/game/js/systems/fieldProgress.js b/game/js/systems/fieldProgress.js
+index 592ab43..1ffc6cd 100644
+--- a/game/js/systems/fieldProgress.js
++++ b/game/js/systems/fieldProgress.js
+@@ -1,3 +1,4 @@
++import {pvpItemLosses} from './pvpItemLosses.js';
+ import {fieldItemKey} from '../equipment/fieldItemKey.js';
+ import {itemCount} from '../equipment/items.js';
+ import {maxResources} from './attributes.js';
+@@ -26,12 +27,14 @@ export function applyFieldProgress(hero,receipts){
+    if(pk.heal>0&&hero.hp>0)hero.hp=Math.min(hero.maxHp,hero.hp+pk.heal);
+    if(pk.restoreMp>0)hero.mp=Math.min(hero.maxMp,(hero.mp||0)+pk.restoreMp);
+    if(pk.damage>0){const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-pk.damage);tookDamage(hp-hero.hp,pk,pk.displayDamage??pk.damage);}
+-   const loss=pk.lossMaterialized===true?null:pk.loss;
++   const losses=pk.lossMaterialized===true?[]:pvpItemLosses(pk)??[];
++   for(const loss of losses){
+    if(loss?.slot&&hero.equipment?.[loss.slot]&&fieldItemKey(hero.equipment[loss.slot])===loss.key){
+     delete hero.equipment[loss.slot];const resources=maxResources(hero);Object.assign(hero,resources);hero.hp=Math.min(hero.hp,resources.maxHp);hero.mp=Math.min(hero.mp,resources.maxMp);
+    }else if(Number.isSafeInteger(loss?.index)&&hero.inventory?.[loss.index]&&fieldItemKey(hero.inventory[loss.index])===loss.key){
+     const item=hero.inventory[loss.index];if(itemCount(item)>1)item.quantity=itemCount(item)-1;else hero.inventory.splice(loss.index,1);
+    }
++   }
+    continue;
+   }
+   if(Number.isFinite(receipt.deltaHp)||Number.isFinite(receipt.deltaMp)){
+diff --git a/game/js/systems/pvpItemLosses.js b/game/js/systems/pvpItemLosses.js
+new file mode 100644
+index 0000000..09dd42c
+--- /dev/null
++++ b/game/js/systems/pvpItemLosses.js
+@@ -0,0 +1,18 @@
++// Accept a legacy single loss or one bag + one worn loss from the authority.
++export function pvpItemLosses(pk){
++ if(pk?.losses!==undefined&&pk?.loss!==undefined)return null;
++ const rows=pk?.losses??(pk?.loss===undefined?[]:[pk.loss]);
++ if(!Array.isArray(rows)||rows.length>2)return null;
++ let bag=0,gear=0;
++ for(const x of rows){
++  if(!x||typeof x.key!=='string'||!x.key||x.key.length>1000)return null;
++  if(Object.hasOwn(x,'index')&&!Object.hasOwn(x,'slot')&&Number.isSafeInteger(x.index)&&x.index>=0)bag++;
++  else if(Object.hasOwn(x,'slot')&&!Object.hasOwn(x,'index')&&typeof x.slot==='string'&&x.slot.length>0&&x.slot.length<=24)gear++;
++  else return null;
++ }
++ return bag<=1&&gear<=1?rows:null;
++}
++export function pvpLossItem(hero,loss){
++ const holder=loss?.slot?hero?.equipment:hero?.inventory,index=loss?.slot??loss?.index;
++ return holder&&Object.hasOwn(holder,index)?holder[index]:null;
++}
+diff --git a/game/js/ui/PvpHud.js b/game/js/ui/PvpHud.js
+index a0464b3..a59e7c4 100644
+--- a/game/js/ui/PvpHud.js
++++ b/game/js/ui/PvpHud.js
+@@ -1,3 +1,5 @@
++import {isPkSafe} from '../world/pkSafety.js';
++import {PK_MIN_LEVEL} from '../combat/pkRules.js';
+ import {bindTouchAction} from '../input/bindTouchAction.js';
+ const labels={
+  ru:{rating:'Мораль',guard:'Безопасная зона',level:'PvP с 15 уровня',locked:'Агрессия: режим пока нельзя выключить',enabled:'PvP включено',disabled:'PvP выключено',target:'Выбери персонажа вне безопасной зоны',range:'Подойди ближе',mana:'Недостаточно ОМ'},
+@@ -17,6 +19,13 @@ export function formatPvpRating(rating){
+  return String(Math.round(Number(rating)||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.').replace(/^-/,'−');
+ }
+ export function pvpNotice(key,language){return (labels[language]||labels.ru)[key]??'';}
++export function pvpAtLocalBoundary(scene,state){
++ const h=scene?.hero,c=scene?.regionContent;
++ if(!state||!h||!c||h.hp<=0||h.level<PK_MIN_LEVEL)return state;
++ if(c.dungeon||c.arena||c.siege||c.partyHunt||c.partyCaravan)return state;
++ const allowed=!isPkSafe(c,h);
++ return allowed===state.allowed&&(allowed||!state.enabled)?state:allowed?{...state,allowed}:{...state,allowed:false,enabled:false};
++}
+ export class PvpHud {
+  constructor(scene,toggle){
+   this.scene=scene;this.button=document.getElementById('pvp-btn');this.rating=document.getElementById('pvp-rating');
+@@ -25,6 +34,7 @@ export class PvpHud {
+  }
+  render(state,pending=false){
+   if(!this.button||!this.rating)return;
++  state=pvpAtLocalBoundary(this.scene,state);
+   const h=this.scene.hero,t=labels[this.scene.language]||labels.ru,r=state?.rating??0;
+   const name=String(h?.name??''),score=formatPvpRating(r);
+   if(this.name.textContent!==name)this.name.textContent=name;
+diff --git a/game/js/world/WorldScene.js b/game/js/world/WorldScene.js
+index f89f6db..e8687bd 100644
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -183,7 +183,7 @@ export class WorldScene extends Phaser.Scene{
+   if(!observing&&h.hp>0&&(joystickScale>0||pending?.axis)){
+    let speed=heroNominalSpeed(h.classId,h.speed)*(joystickScale||1)*heroScreenPaceFactor(h.classId,movementAxis.x,movementAxis.y)*heroMovementMultiplier(h,this.playNow)*windRunFactor(h,Math.hypot(movementAxis.x,movementAxis.y));
+    if(pending?.axis&&dt>0)speed=Math.min(speed,pending.step/dt);
+-   if(speed>0)this.facing=this.world.move(movementAxis,speed,dt);
++   if(speed>0){this.facing=this.world.move(movementAxis,speed,dt);this.syncPvpLocalBoundary?.();}
+    if(pending?.axis){
+     this.attackApproach.moved({x:oldX,y:oldY},h,dt*1000);
+     pending=this.attackApproach.step(h,reach,this.playNow,validTarget);
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index 25bbb21..8ce4291 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,3 +1,4 @@
++import {pvpItemLosses,pvpLossItem} from '../game/js/systems/pvpItemLosses.js';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+ import {marketName} from '../game/js/equipment/marketRules.js';
+@@ -436,7 +437,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   commitTradeSlots(left,right,exchange,details={}){
+    const first=resolve(left.account),second=resolve(right.account),i=index(left.slot),j=index(right.slot);
+    if(first.canonical===second.canonical||!first.slots[i]||!second.slots[j])return {ok:false,reason:'unavailable'};
+-   if([[first,i],[second,j]].some(([record,slot])=>(record.fieldRewards?.[slot]??[]).some(e=>!e.credited&&(e.pvp?.damage>0||e.pvp?.loss))))return {ok:false,reason:'unavailable'};
++   if([[first,i],[second,j]].some(([record,slot])=>(record.fieldRewards?.[slot]??[]).some(e=>!e.credited&&(e.pvp?.damage>0||e.pvp?.loss||(e.pvp?.losses?.length??0)>0))))return {ok:false,reason:'unavailable'};
+    const originalA=first.slots[i],originalB=second.slots[j];
+    const originalGold=originalA.gold+originalB.gold;
+    const result=exchange(originalA,originalB);if(!result.ok)return result;
+@@ -787,16 +788,27 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    const replay=incoming.map(([record,slot,reward])=>(record.fieldRewards?.[slot]??[]).some(e=>e.id===reward?.id));
+    if(replay.every(Boolean))return true;
+    if(replay.some(Boolean))throw Error('Partial PvP receipt pair');
+-   if(lossTicket&&to.pvp?.loss){
+-    const hero=second.slots[r],loss=to.pvp.loss;
+-    const item=loss.slot?hero.equipment?.[loss.slot]:Number.isSafeInteger(loss.index)?hero.inventory?.[loss.index]:null;
+-    const [drop]=from.drops??[];
+-    if((second.fieldVersions?.[r]??0)!==lossTicket.revision||!item||fieldItemKey(item)!==loss.key||
+-      itemCount(item)!==lossTicket.count||from.drops.length!==1||drop.quantity!==1||fieldItemKey(drop)!==loss.key)
+-     return lossTicket.reportConflict===true?{ok:false,reason:'inventoryConflict'}:false;
+-    applyFieldProgress(hero,[{pvp:{loss}}]);
+-    incoming[1][2]={...to,pvp:{...to.pvp,lossMaterialized:true}};
+-   }
++   const losses=pvpItemLosses(to.pvp);
++   const rejected=()=>lossTicket?.reportConflict===true?{ok:false,reason:'inventoryConflict'}:false;
++   if(!losses)return rejected();
++   if(losses.length){
++    const hero=second.slots[r],drops=from.drops;
++    const counts=lossTicket?.counts??(lossTicket&&losses.length===1?[lossTicket.count]:null);
++    if(!Array.isArray(drops)||drops.length!==losses.length||
++      lossTicket&&((second.fieldVersions?.[r]??0)!==lossTicket.revision||!Array.isArray(counts)||counts.length!==losses.length))
++     return rejected();
++    // Validate the entire batch before changing either inventory. Both
++    // item removals and both accounts' receipts go through one journal.
++    for(const [i,loss] of losses.entries()){
++     const item=pvpLossItem(hero,loss),drop=drops[i];
++     if(!item||fieldItemKey(item)!==loss.key||!drop||drop.quantity!==1||fieldItemKey(drop)!==loss.key||
++       lossTicket&&itemCount(item)!==counts[i])return rejected();
++    }
++    const updated=structuredClone(hero);
++    applyFieldProgress(updated,[{pvp:{losses}}]);
++    second.slots[r]=updated;
++    incoming[1][2]={...to,pvp:{...to.pvp,lossMaterialized:true}};
++   }
+    for(const [record,slot,reward] of incoming){
+     record.fieldRewards??=[[],[],[]];
+     record.fieldRewards[slot]=[...(record.fieldRewards[slot]??[]).filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2),reward];
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index a0bb607..37b2beb 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2766,3 +2766,43 @@ test('native trading transfers a recovery potion without consuming legacy counte
+   assert.equal(x.slots[0].inventory.find(i=>i.id==='lootHpPotion')?.quantity,1);
+  }
+ });
++
++test('two PvP item losses commit durably together before worker acknowledgment',{timeout:45000},async t=>{
++ const where={region:'forest',x:9000,y:9000,level:22,strength:40},fixtureState={};
++ const locations=[{...where,strength:9000},{...where,x:9030,pkRating:-16000,
++  inventory:[{id:'wolfFang',rarity:'common',quantity:7}],equipment:{weapon:{id:'ironSword',rarity:'common',quantity:1}}},where,where];
++ const bootOpts={fixtureState,pvpBasic:true,pvpLoss:true,pvpBag:1,pvpGear:1};
++ let url=await boot(t,3,locations,{...bootOpts,pvpCrash:true});
++ let [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries())assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++ const [as,bs,cs]=await Promise.all([a.presence(),b.presence(),c.presence()]);
++ assert.ok(as.self&&bs.self&&cs.self);
++ assert.equal((await a.pvp({toggle:true})).pvp.enabled,true);
++ assert.equal((await a.pvp({attack:{seq:1,id:bs.self}})).status,503);
++ assert.ok((await c.presence()).self);
++ await fixtureState.stop();
++ url=await boot(t,3,locations,bootOpts);
++ [a,b,c]=await Promise.all(ids.slice(0,3).map((id,i)=>authenticate(url,id,locations[i])));
++ for(const [i,user] of [a,b,c].entries()){
++  assert.ok((await user.choose(i<2?'CH-1':'CH-2')).ok);
++  assert.ok((await user.presence()).self);
++ }
++ const save=async(user,transaction)=>{
++  const account=await user.api('account');
++  const body={character:account.slots[0],visit:user.visit,revision:account.fieldVersions[0],transaction};
++  const r=await user.api('slots/1',body,undefined,'PUT');assert.ok(r.ok,JSON.stringify(r));return r;
++ };
++ const before=(await b.api('account')).slots[0];
++ assert.equal(before.inventory[0]?.quantity,6);
++ assert.equal(before.equipment.weapon,undefined);
++ const a1=await save(a,'after-crash-two-item-attacker');
++ const b1=await save(b,'after-crash-two-item-victim');
++ assert.equal(a1.receipts.length,1);
++ const losses=b1.receipts[0].pvp;
++ assert.equal(losses.losses.length,2);
++ assert.equal(losses.lossMaterialized,true);
++ const rest=(await b.api('account')).slots[0];
++ assert.equal(rest.hp,0);assert.equal(rest.inventory[0]?.quantity,6);assert.equal(rest.equipment.weapon,undefined);
++ assert.equal((await save(b,'two-item-repeat')).receipts.length,0);
++ assert.equal((await save(c,'two-item-isolated')).receipts.length,0);
++});
+diff --git a/server/channelBridge/bridge/coordinator.mjs b/server/channelBridge/bridge/coordinator.mjs
+index 307a36e..bac5d1d 100644
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -24,7 +24,7 @@ async function prepareHomes(){
+ }
+ async function worldProcess(fixture,bossFile,{memoryPreset,fieldGroup,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,guardReady,arenaLab=false,catacombLab=false}={}){
+  const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+-  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],windowsHide:true,execArgv:channelMemoryArgs(memoryPreset),env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_FIELD_CRASH_LAB:process.env.AURALIS_CHANNEL_FIELD_CRASH_LAB??'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:process.env.AURALIS_PK_BAG_CHANCE??'.1',AURALIS_PK_GEAR_CHANCE:process.env.AURALIS_PK_GEAR_CHANCE??'.05',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
++  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],windowsHide:true,execArgv:channelMemoryArgs(memoryPreset),env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_FIELD_CRASH_LAB:process.env.AURALIS_CHANNEL_FIELD_CRASH_LAB??'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:process.env.AURALIS_PK_BAG_CHANCE??'',AURALIS_PK_GEAR_CHANCE:process.env.AURALIS_PK_GEAR_CHANCE??'',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
+  });
+  let serial=0,dead=false,exited=false,stopping=false;
+  const waiting=new Map();
+@@ -170,7 +170,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+    const alreadyWritten=to&&guildCheck&&accounts.pvpReceiptPairWritten(peers[0],from.slot,from.reward,peers[1],to.slot,to.reward);
+    const allyAtCommit=!!(to&&guildCheck&&!alreadyWritten&&pvpAllies(peers[0],from.slot,peers[1],to.slot));
+    const source={...from.reward,channelId:channel};
+-   if(to?.reward?.pvp?.loss&&(!pvpLoss||!to.inventoryTicket))return false;
++   if((to?.reward?.pvp?.loss||to?.reward?.pvp?.losses)&&(!pvpLoss||!to.inventoryTicket))return false;
+    const stored=allyAtCommit?{ok:false,reason:'ally'}:to?accounts.commitPvpReceipts(peers[0],from.slot,source,peers[1],to.slot,{...to.reward,channelId:channel},to.inventoryTicket?{...to.inventoryTicket,reportConflict:true}:null):
+     accounts.commitLabPvpSolo(peers[0],from.slot,source);
+    if(stored?.reason==='inventoryConflict'||stored?.reason==='ally'){
+diff --git a/server/channelBridge/bridge/world-child.mjs b/server/channelBridge/bridge/world-child.mjs
+index 5491044..ec5a1aa 100644
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -1,3 +1,4 @@
++import {pvpItemLosses,pvpLossItem} from '../../../game/js/systems/pvpItemLosses.js';
+ import {pathToFileURL} from 'node:url';
+ import {monitorEventLoopDelay,performance} from 'node:perf_hooks';
+ import {resolve} from 'node:path';
+@@ -18,6 +19,7 @@ const isProtected=(a,slot)=>{
+  return !!(m?.god||m?.invisible);
+ };
+ const impossibleMotion=new WeakSet();
++const lossChance=key=>process.env[key]?Number(process.env[key]):undefined;
+ const world=createPresence({authority:true,onImpossibleMotion:a=>{impossibleMotion.add(a);return false;},isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
+ const entries=[];
+ function append(actor,r,{predict=true}={}){
+@@ -116,7 +118,7 @@ let pvpGuildKeys=new Set();
+ let pvpPending=null,pvpUndo=null,pvpBefore=null,pvpDeferredCast=null;
+ const pvpLossLab=pvpLab&&process.env.AURALIS_CHANNEL_PVP_LOSS_LAB==='1';
+ const pvp=pvpLab?createFieldPvp({
+- ...(pvpLossLab?{bagChance:Number(process.env.AURALIS_PK_BAG_CHANCE??.1),equipChance:Number(process.env.AURALIS_PK_GEAR_CHANCE??.05)}:{}),
++ ...(pvpLossLab?{bagChance:lossChance('AURALIS_PK_BAG_CHANCE'),equipChance:lossChance('AURALIS_PK_GEAR_CHANCE')}:{bagChance:0,equipChance:0}),
+  world,field,skills:pvpSkills,godProtected:isProtected,
+  partyAllies(a,s,b,z){
+   const first=byIdentity.get(a),second=byIdentity.get(b);
+@@ -140,9 +142,9 @@ const pvp=pvpLab?createFieldPvp({
+   commitPvpReceipts(a,s,from,b,z,to){
+    const actor=byIdentity.get(a),peer=byIdentity.get(b);
+    if(pvpPending||!actor?.active||!peer?.active||actor.slot!==s||peer.slot!==z)return false;
+-   const loss=to.pvp?.loss;
+-   const item=loss?.slot?peer.hero.equipment?.[loss.slot]:loss?peer.hero.inventory?.[loss.index]:null;
+-   const inventoryTicket=loss?{revision:peer.fieldRevision,count:itemCount(item)}:null;
++   const losses=pvpItemLosses(to.pvp);
++   if(!losses)return false;
++   const inventoryTicket=losses.length?{revision:peer.fieldRevision,counts:losses.map(loss=>itemCount(pvpLossItem(peer.hero,loss)))}:null;
+    const guildCheck=pvpBefore?.actor===actor&&pvpBefore.targetedSkill===true;
+    if(inventoryTicket||guildCheck){
+     pvpUndo=pvpBefore?.actor===actor?pvpBefore:{actor,action:pvp.checkpoint(a,s),limit:field.checkpointPvpLimit(a,s)};
+diff --git a/server/fieldPvp.mjs b/server/fieldPvp.mjs
+index aaeb5d1..46fdd85 100644
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -43,8 +43,26 @@ export function rollPkLoss(hero,{bagChance=0,equipChance=0,random=Math.random}={
+  const {index,item}=bag[Math.min(bag.length-1,Math.floor(random()*bag.length))];
+  return {loss:{index,key:fieldItemKey(item)},item:{...item,quantity:1}};
+ }
++export function rollPkLosses(hero,{bagChance,equipChance,random=Math.random}={}){
++ const rating=clampPkRating(hero.pkRating);
++ if(rating>=0)return [];
++ const deep=rating< -15000;
++ const bagRoll=random(),gearRoll=random(),lost=[];
++ const choose=items=>items[Math.min(items.length-1,Math.floor(random()*items.length))];
++ const bag=(hero.inventory??[]).map((item,index)=>({item,index})).filter(({item})=>itemDefinition(item)&&itemCount(item)>0&&!(item.questItem&&item.bound));
++ const gear=Object.entries(hero.equipment??{}).filter(([,item])=>itemDefinition(item)&&!(item.questItem&&item.bound));
++ if(bag.length&&bagRoll<probability(bagChance??(deep?.50:.60))){
++  const {item,index}=choose(bag);
++  lost.push({loss:{index,key:fieldItemKey(item)},item:{...item,quantity:1}});
++ }
++ if(gear.length&&gearRoll<probability(equipChance??(deep?.20:.05))){
++  const [slot,item]=choose(gear);
++  lost.push({loss:{slot,key:fieldItemKey(item)},item:{...item,quantity:1}});
++ }
++ return lost;
++}
+ export function createFieldPvp({accounts,world,field,now=Date.now,random=Math.random,uuid=randomUUID,skills={},
+- areaFor=combatAreaFor,lineOfSight=canSee,bagChance=0,equipChance=0,partyAllies=()=>false,siegeMode=()=>null,godProtected=()=>false}){
++ areaFor=combatAreaFor,lineOfSight=canSee,bagChance,equipChance,partyAllies=()=>false,siegeMode=()=>null,godProtected=()=>false}){
+  const active=new Map(),hitLogs=new Map();let cleanedAt=0,hitSeq=0;
+  function rowFor(a,s,pose){
+   const key=slotKey(a,s),t=now();
+@@ -76,14 +94,15 @@ export function createFieldPvp({accounts,world,field,now=Date.now,random=Math.ra
+   // A landed unlawful hit marks the aggressor. Legal retaliation, hunting
+   // red PKs, zero damage and siege combat do not create an orange mark.
+   if(!match&&!killed&&amount>0&&attackerRating>=0&&victimRating>=0&&!orange)sourceFields.orangeUntil=time+PK_ORANGE_MS;
+-  const lost=killed&&!match?rollPkLoss(peer.hero,{bagChance,equipChance,random}):null;
++  const lost=killed&&!match?rollPkLosses(peer.hero,{bagChance,equipChance,random}):[];
+   if(killed&&!match){
+    sourceFields.rating=pkMurderRating(attackerRating,victimRating,orange);
+    if(sourceFields.rating<0&&hero.pkOrangeUntil>0)sourceFields.orangeUntil=0;
+   }
+-  if(lost)victimFields.loss=lost.loss;
++  if(lost.length===1)victimFields.loss=lost[0].loss;
++  else if(lost.length===2)victimFields.losses=lost.map(row=>row.loss);
+   if(killed)Object.assign(victimFields,{poison:null,stunUntil:0,slowUntil:0,guardUntil:0});
+-  const from=makeReceipt(area.id,sourceFields);if(lost)Object.assign(from,{x:peer.pose.x,y:peer.pose.y,drops:[lost.item]});
++  const from=makeReceipt(area.id,sourceFields);if(lost.length)Object.assign(from,{x:peer.pose.x,y:peer.pose.y,drops:lost.map(row=>row.item)});
+   const to=makeReceipt(area.id,{...victimFields,damage:amount,displayDamage,source:hero.name,...(critical===true?{critical:true}:{})});
+   if(!accounts.commitPvpReceipts(a,s,from,peer.account,peer.slot,to))return {ok:false,reason:'inactive'};
+   applyFieldProgress(hero,[from]);
+diff --git a/server/pk-dual-loss.test.mjs b/server/pk-dual-loss.test.mjs
+new file mode 100644
+index 0000000..11be31f
+--- /dev/null
++++ b/server/pk-dual-loss.test.mjs
+@@ -0,0 +1,60 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollPkLosses} from './fieldPvp.mjs';
++import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
++import {pvpAtLocalBoundary} from '../game/js/ui/PvpHud.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++const victim=rating=>({pkRating:rating,hp:100,maxHp:100,maxMp:50,
++ inventory:[{id:'wolfFang',rarity:'common',quantity:7}],
++ equipment:{weapon:{id:'rustySword',rarity:'common',quantity:1}}});
++const rng=(...rolls)=>()=>rolls.shift()??0;
++test('PK bag and worn chances are independent at both morality tiers',()=>{
++ assert.equal(rollPkLosses(victim(0),{random:rng(0,0)}).length,0);
++ assert.equal(rollPkLosses(victim(-1),{random:rng(.59,.049)}).length,2);
++ assert.equal(rollPkLosses(victim(-15000),{random:rng(.59,.051)}).length,1);
++ assert.equal(rollPkLosses(victim(-15001),{random:rng(.49,.199)}).length,2);
++ assert.equal(rollPkLosses(victim(-15001),{random:rng(.501,.199)}).filter(l=>!!l.loss.slot).length,1);
++ const h=victim(-15001),losses=rollPkLosses(h,{random:rng(0,0)});
++ applyFieldProgress(h,[{pvp:{damage:100,losses:losses.map(x=>x.loss)}}]);
++ assert.equal(h.inventory[0].quantity,6);
++ assert.equal(h.equipment.weapon,undefined);
++ assert.ok(losses.every(x=>x.item.quantity===1));
++});
++test('local boundary can immediately enable and disable the button, server remains authoritative',()=>{
++ const area=getRegionContent('forest'),hero={level:20,hp:100,...area.towns[0].spawn};
++ assert.deepEqual(pvpAtLocalBoundary({hero,regionContent:area},{enabled:true,allowed:true}),{enabled:false,allowed:false});
++ assert.ok(pvpAtLocalBoundary({hero:{...hero,x:9510,y:13720},regionContent:area},{enabled:false,allowed:false}).allowed);
++});
++
++test('a stale second loss rejects the whole durable receipt without touching the first item',async t=>{
++ const {mkdtemp,rm}=await import('node:fs/promises');
++ const {tmpdir}=await import('node:os');
++ const {join}=await import('node:path');
++ const {createAccounts}=await import('./accounts.mjs');
++ const path=await mkdtemp(join(tmpdir(),'auralis-item-proof-'));
++ t.after(()=>rm(path,{recursive:true,force:true}));
++ const acc=createAccounts({dataDir:path});
++ const provision=async(name,hero)=>{
++  const login={email:name+'@example.com',password:'only local synthetic account'};
++  await acc.registerEmail({...login,age:30,confirmPassword:login.password});
++  const handle=acc.authenticate((await acc.login(login)).token);
++  acc.putSlot(handle,1,{version:3,name,level:22,classId:'warrior',region:'forest',x:9000,y:9000,...hero});
++  return handle;
++ };
++ const a=await provision('ProofAttacker',{}),b=await provision('ProofVictim',victim(-15001));
++ const h=acc.slots(b)[0],r=rollPkLosses(h,{random:()=>0}),at=Date.now();
++ const source={id:'proof-attacker',at,pvp:{rating:0},drops:r.map(x=>x.item)};
++ const target={id:'proof-victim',at,pvp:{losses:r.map(x=>x.loss),damage:100}};
++ const version=acc.fieldVersions(b)[0];
++ assert.deepEqual(acc.commitPvpReceipts(a,1,source,b,1,target,{revision:version,counts:[7,99],reportConflict:true}),{ok:false,reason:'inventoryConflict'});
++ assert.equal(acc.slots(b)[0].inventory[0].quantity,7);
++ assert.ok(acc.slots(b)[0].equipment.weapon);
++ assert.equal(acc.pvpReceiptPairWritten(a,1,source,b,1,target),false);
++ const ok={revision:version,counts:[7,1],reportConflict:true};
++ assert.equal(acc.commitPvpReceipts(a,1,source,b,1,target,ok),true);
++ assert.equal(acc.slots(b)[0].inventory[0].quantity,6);
++ assert.equal(acc.slots(b)[0].equipment.weapon,undefined);
++ assert.ok(acc.pvpReceiptPairWritten(a,1,source,b,1,target));
++ assert.equal(acc.commitPvpReceipts(a,1,source,b,1,target,ok),true);
++ assert.equal(acc.slots(b)[0].inventory[0].quantity,6);
++});
+diff --git a/server/start.mjs b/server/start.mjs
+index eba5a42..622a9e3 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -326,7 +326,7 @@ if(siege)setInterval(()=>{try{siege.tick();}catch(e){console.error('Castle updat
+ const guildWarehouses=guildStorage?createGuildWarehouses({storage:guildStorage,guild:playerGuild,nearNpc:(a,s,v,id)=>atService(a,s,world.pose(a,s,v),id,'storage')}):null;
+ if(playerGuild)setInterval(()=>playerGuild.sweep?.(),5000).unref();
+ const skillCatalog=await import('../game/js/skills/pvpSkillCatalog.js').catch(e=>{if(e.code==='ERR_MODULE_NOT_FOUND'&&e.url?.endsWith('/pvpSkillCatalog.js'))return {};throw e;});
+-const pvp=enableActions&&process.env.AURALIS_PVP!=='0'?createFieldPvp({accounts,world,field,skills:skillCatalog,areaFor:(h,a,s)=>castleSiegeArea(h?.region)||combatAreaFor(h,a,s),siegeMode:(a,s,b,z)=>siege?.pvpMode(a,s,b,z),godProtected:protectedAdmin,partyAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.allies(a,s,b,z),bagChance:Number(process.env.AURALIS_PK_BAG_CHANCE??.1),equipChance:Number(process.env.AURALIS_PK_GEAR_CHANCE??.05)}):null;
++const pvp=enableActions&&process.env.AURALIS_PVP!=='0'?createFieldPvp({accounts,world,field,skills:skillCatalog,areaFor:(h,a,s)=>castleSiegeArea(h?.region)||combatAreaFor(h,a,s),siegeMode:(a,s,b,z)=>siege?.pvpMode(a,s,b,z),godProtected:protectedAdmin,partyAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.allies(a,s,b,z),bagChance:process.env.AURALIS_PK_BAG_CHANCE?Number(process.env.AURALIS_PK_BAG_CHANCE):undefined,equipChance:process.env.AURALIS_PK_GEAR_CHANCE?Number(process.env.AURALIS_PK_GEAR_CHANCE):undefined}):null;
+ const pkGuards=pvp&&createFieldPkGuards();
+ const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
