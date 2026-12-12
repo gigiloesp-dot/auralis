@@ -1,0 +1,175 @@
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -47,8 +47,26 @@
+  const {index,item}=bag[Math.min(bag.length-1,Math.floor(random()*bag.length))];
+  return {loss:{index,key:fieldItemKey(item)},item:{...item,quantity:1}};
+ }
++export function rollPkLosses(hero,{bagChance,equipChance,random=Math.random}={}){
++ const rating=clampPkRating(hero.pkRating);
++ if(rating>=0)return [];
++ const deep=rating< -15000;
++ const bagRoll=random(),gearRoll=random(),lost=[];
++ const choose=items=>items[Math.min(items.length-1,Math.floor(random()*items.length))];
++ const bag=(hero.inventory??[]).map((item,index)=>({item,index})).filter(({item})=>itemDefinition(item)&&itemCount(item)>0&&!(item.questItem&&item.bound));
++ const gear=Object.entries(hero.equipment??{}).filter(([,item])=>itemDefinition(item)&&!(item.questItem&&item.bound));
++ if(bag.length&&bagRoll<probability(bagChance??(deep?.50:.60))){
++  const {item,index}=choose(bag);
++  lost.push({loss:{index,key:fieldItemKey(item)},item:{...item,quantity:1}});
++ }
++ if(gear.length&&gearRoll<probability(equipChance??(deep?.20:.05))){
++  const [slot,item]=choose(gear);
++  lost.push({loss:{slot,key:fieldItemKey(item)},item:{...item,quantity:1}});
++ }
++ return lost;
++}
+ export function createFieldPvp({accounts,world,field,now=Date.now,random=Math.random,uuid=randomUUID,skills={},
+- areaFor=combatAreaFor,lineOfSight=canSee,bagChance=0,equipChance=0,partyAllies=()=>false,siegeMode=()=>null,godProtected=()=>false}){
++ areaFor=combatAreaFor,lineOfSight=canSee,bagChance,equipChance,partyAllies=()=>false,siegeMode=()=>null,godProtected=()=>false}){
+  const active=new Map(),hitLogs=new Map();let cleanedAt=0,hitSeq=0;
+  function rowFor(a,s,pose){
+   const key=slotKey(a,s),t=now();
+@@ -80,14 +98,14 @@
+   // A landed unlawful hit marks the aggressor. Legal retaliation, hunting
+   // red PKs, zero damage and siege combat do not create an orange mark.
+   if(!match&&!killed&&amount>0&&attackerRating>=0&&victimRating>=0&&!orange)sourceFields.orangeUntil=time+PK_ORANGE_MS;
+-  const lost=killed&&!match?rollPkLoss(peer.hero,{bagChance,equipChance,random}):null;
++  const lost=killed&&!match?rollPkLosses(peer.hero,{bagChance,equipChance,random}):[];
+   if(killed&&!match){
+    sourceFields.rating=pkMurderRating(attackerRating,victimRating,orange);
+    if(sourceFields.rating<0&&hero.pkOrangeUntil>0)sourceFields.orangeUntil=0;
+   }
+-  if(lost)victimFields.loss=lost.loss;
++  if(lost.length)victimFields.losses=lost.map(row=>row.loss);
+   if(killed)Object.assign(victimFields,{poison:null,stunUntil:0,slowUntil:0,guardUntil:0});
+-  const from=makeReceipt(area.id,sourceFields);if(lost)Object.assign(from,{x:peer.pose.x,y:peer.pose.y,drops:[lost.item]});
++  const from=makeReceipt(area.id,sourceFields);if(lost.length)Object.assign(from,{x:peer.pose.x,y:peer.pose.y,drops:lost.map(row=>row.item)});
+   const to=makeReceipt(area.id,{...victimFields,damage:amount,displayDamage,source:hero.name,...(critical===true?{critical:true}:{})});
+   if(!accounts.commitPvpReceipts(a,s,from,peer.account,peer.slot,to))return {ok:false,reason:'inactive'};
+   applyFieldProgress(hero,[from]);
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -171,7 +171,7 @@
+ const guildWarehouses=guildStorage?createGuildWarehouses({storage:guildStorage,guild:playerGuild,nearNpc:(a,s,v,id)=>atService(a,s,world.pose(a,s,v),id,'storage')}):null;
+ if(playerGuild)setInterval(()=>playerGuild.sweep?.(),5000).unref();
+ const skillCatalog=await import('../game/js/skills/pvpSkillCatalog.js').catch(e=>{if(e.code==='ERR_MODULE_NOT_FOUND'&&e.url?.endsWith('/pvpSkillCatalog.js'))return {};throw e;});
+-const pvp=enableActions&&process.env.AURALIS_PVP!=='0'?createFieldPvp({accounts,world,field,skills:skillCatalog,areaFor:(h,a,s)=>castleSiegeArea(h?.region)||combatAreaFor(h,a,s),siegeMode:(a,s,b,z)=>siege?.pvpMode(a,s,b,z),godProtected:protectedAdmin,partyAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.allies(a,s,b,z),bagChance:Number(process.env.AURALIS_PK_BAG_CHANCE??.1),equipChance:Number(process.env.AURALIS_PK_GEAR_CHANCE??.05)}):null;
++const pvp=enableActions&&process.env.AURALIS_PVP!=='0'?createFieldPvp({accounts,world,field,skills:skillCatalog,areaFor:(h,a,s)=>castleSiegeArea(h?.region)||combatAreaFor(h,a,s),siegeMode:(a,s,b,z)=>siege?.pvpMode(a,s,b,z),godProtected:protectedAdmin,partyAllies:(a,s,b,z)=>playerParty?.allies(a,s,b,z)||playerGuild?.allies(a,s,b,z),bagChance:process.env.AURALIS_PK_BAG_CHANCE===undefined?undefined:Number(process.env.AURALIS_PK_BAG_CHANCE),equipChance:process.env.AURALIS_PK_GEAR_CHANCE===undefined?undefined:Number(process.env.AURALIS_PK_GEAR_CHANCE)}):null;
+ const pkGuards=pvp&&createFieldPkGuards();
+ const sharedLoot=field&&createSharedFieldLoot({walkable:fieldWalkable});
+ if(sharedLoot)setInterval(()=>sharedLoot.sweep(),30_000).unref();
+--- a/game/js/systems/fieldProgress.js
++++ b/game/js/systems/fieldProgress.js
+@@ -26,11 +26,13 @@
+    if(pk.heal>0&&hero.hp>0)hero.hp=Math.min(hero.maxHp,hero.hp+pk.heal);
+    if(pk.restoreMp>0)hero.mp=Math.min(hero.maxMp,(hero.mp||0)+pk.restoreMp);
+    if(pk.damage>0){const hp=Math.max(0,hero.hp||0);hero.hp=Math.max(0,hp-pk.damage);tookDamage(hp-hero.hp,pk,pk.displayDamage??pk.damage);}
+-   const loss=pk.loss;
++   const losses=Array.isArray(pk.losses)?[...pk.losses].slice(0,2).sort((a,b)=>(b?.index??-1)-(a?.index??-1)):[pk.loss];
++   for(const loss of losses){
+    if(loss?.slot&&hero.equipment?.[loss.slot]&&fieldItemKey(hero.equipment[loss.slot])===loss.key){
+     delete hero.equipment[loss.slot];const resources=maxResources(hero);Object.assign(hero,resources);hero.hp=Math.min(hero.hp,resources.maxHp);hero.mp=Math.min(hero.mp,resources.maxMp);
+    }else if(Number.isSafeInteger(loss?.index)&&hero.inventory?.[loss.index]&&fieldItemKey(hero.inventory[loss.index])===loss.key){
+     const item=hero.inventory[loss.index];if(itemCount(item)>1)item.quantity=itemCount(item)-1;else hero.inventory.splice(loss.index,1);
++   }
+    }
+    continue;
+   }
+--- a/game/js/ui/PvpHud.js
++++ b/game/js/ui/PvpHud.js
+@@ -1,3 +1,5 @@
++import {isPkSafe} from '../world/pkSafety.js';
++import {PK_MIN_LEVEL} from '../combat/pkRules.js';
+ import {bindTouchAction} from '../input/bindTouchAction.js';
+ const labels={
+  ru:{rating:'Мораль',guard:'Безопасная зона',level:'PvP с 15 уровня',locked:'Агрессия: режим пока нельзя выключить',enabled:'PvP включено',disabled:'PvP выключено',target:'Выбери персонажа вне безопасной зоны',range:'Подойди ближе',mana:'Недостаточно ОМ'},
+@@ -17,6 +19,13 @@
+  return String(Math.round(Number(rating)||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.').replace(/^-/,'−');
+ }
+ export function pvpNotice(key,language){return (labels[language]||labels.ru)[key]??'';}
++export function pvpAtLocalBoundary(scene,state){
++ const h=scene?.hero,c=scene?.regionContent;
++ if(!state||!h||!c||h.hp<=0||h.level<PK_MIN_LEVEL)return state;
++ if(c.dungeon||c.arena||c.siege||c.partyHunt||c.partyCaravan)return state;
++ const allowed=!isPkSafe(c,h);
++ return allowed===state.allowed&&(allowed||!state.enabled)?state:allowed?{...state,allowed}:{...state,allowed:false,enabled:false};
++}
+ export class PvpHud {
+  constructor(scene,toggle){
+   this.scene=scene;this.button=document.getElementById('pvp-btn');this.rating=document.getElementById('pvp-rating');
+@@ -25,6 +34,7 @@
+  }
+  render(state,pending=false){
+   if(!this.button||!this.rating)return;
++  state=pvpAtLocalBoundary(this.scene,state);
+   const h=this.scene.hero,t=labels[this.scene.language]||labels.ru,r=state?.rating??0;
+   const name=String(h?.name??''),score=formatPvpRating(r);
+   if(this.name.textContent!==name)this.name.textContent=name;
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -14,7 +14,7 @@
+ import {applyMonsterStun,monsterStunRemaining} from './combat/monsterStun.js';
+ import {createCharacter} from './characters/Character.js';
+ import {onlinePresenceWait} from './onlineCadence.js?rev=remoteblend2';
+-import {PvpHud,pvpNotice} from './ui/PvpHud.js';
++import {PvpHud,pvpNotice,pvpAtLocalBoundary} from './ui/PvpHud.js';
+ import {LanActors} from './LanActors.js?rev=remoteblend2';
+ import {PartyHud} from './ui/PartyHud.js';
+ import {GuildPanel} from './ui/GuildPanel.js';
+@@ -408,10 +408,15 @@
+    };
+   }
+   visit.pvpHud=new PvpHud(scene,()=>{
+-   const state=scene.onlinePvp?.state;
++   const state=pvpAtLocalBoundary(scene,scene.onlinePvp?.state);
+    if(current!==visit||!state?.allowed||state.locked||visit.pvpToggle!==undefined)return;
+    visit.pvpToggle=!state.enabled;visit.pvpHud.render(state,true);nextPresence(true);
+   });
++  let lastLocalPvP;
++  scene.syncPvpLocalBoundary=()=>{
++   const state=pvpAtLocalBoundary(scene,scene.onlinePvp?.state),key=state&&String(state.allowed)+String(state.enabled);
++   if(lastLocalPvP!==key){lastLocalPvP=key;visit.pvpHud.render(state,visit.pvpToggle!==undefined);}
++  };
+   const queuePvp=(id,skill)=>{
+    if(current!==visit||!visit.seq||visit.pvpAttack||travelWork)return Promise.resolve({ok:false,reason:'busy'});
+    if(!scene.onlinePvp?.state?.enabled)return Promise.resolve({ok:false,reason:'target'});
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -185,7 +185,7 @@
+   if(!observing&&h.hp>0&&(joystickScale>0||pending?.axis)){
+    let speed=heroNominalSpeed(h.classId,h.speed)*(joystickScale||1)*heroScreenPaceFactor(h.classId,movementAxis.x,movementAxis.y)*heroMovementMultiplier(h,this.playNow)*windRunFactor(h,Math.hypot(movementAxis.x,movementAxis.y));
+    if(pending?.axis&&dt>0)speed=Math.min(speed,pending.step/dt);
+-   if(speed>0)this.facing=this.world.move(movementAxis,speed,dt);
++   if(speed>0){this.facing=this.world.move(movementAxis,speed,dt);this.syncPvpLocalBoundary?.();}
+    if(pending?.axis){
+     this.attackApproach.moved({x:oldX,y:oldY},h,dt*1000);
+     pending=this.attackApproach.step(h,reach,this.playNow,validTarget);
+--- /dev/null
++++ b/server/pk-dual-loss.test.mjs
+@@ -0,0 +1,27 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollPkLosses} from './fieldPvp.mjs';
++import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
++import {pvpAtLocalBoundary} from '../game/js/ui/PvpHud.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++const victim=rating=>({pkRating:rating,hp:100,maxHp:100,maxMp:50,
++ inventory:[{id:'wolfFang',rarity:'common',quantity:7}],
++ equipment:{weapon:{id:'rustySword',rarity:'common',quantity:1}}});
++const rng=(...rolls)=>()=>rolls.shift()??0;
++test('PK bag and worn chances are independent at both morality tiers',()=>{
++ assert.equal(rollPkLosses(victim(0),{random:rng(0,0)}).length,0);
++ assert.equal(rollPkLosses(victim(-1),{random:rng(.59,.049)}).length,2);
++ assert.equal(rollPkLosses(victim(-15000),{random:rng(.59,.051)}).length,1);
++ assert.equal(rollPkLosses(victim(-15001),{random:rng(.49,.199)}).length,2);
++ assert.equal(rollPkLosses(victim(-15001),{random:rng(.501,.199)}).filter(l=>!!l.loss.slot).length,1);
++ const h=victim(-15001),losses=rollPkLosses(h,{random:rng(0,0)});
++ applyFieldProgress(h,[{pvp:{damage:100,losses:losses.map(x=>x.loss)}}]);
++ assert.equal(h.inventory[0].quantity,6);
++ assert.equal(h.equipment.weapon,undefined);
++ assert.ok(losses.every(x=>x.item.quantity===1));
++});
++test('local boundary can immediately enable and disable the button, server remains authoritative',()=>{
++ const area=getRegionContent('forest'),hero={level:20,hp:100,...area.towns[0].spawn};
++ assert.deepEqual(pvpAtLocalBoundary({hero,regionContent:area},{enabled:true,allowed:true}),{enabled:false,allowed:false});
++ assert.ok(pvpAtLocalBoundary({hero:{...hero,x:9510,y:13720},regionContent:area},{enabled:false,allowed:false}).allowed);
++});
