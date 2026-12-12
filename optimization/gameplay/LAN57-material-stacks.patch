@@ -1,0 +1,139 @@
+--- a/game/js/equipment/stacking.js
++++ b/game/js/equipment/stacking.js
+@@ -1,11 +1,18 @@
++import {MONSTER_MATERIALS} from './monsterMaterials.js';
++import {CRAFTING_MATERIALS} from './craftingMaterials.js';
+ export const STACK_LIMIT=100;
+-export function itemCount(item){const n=Number(item?.quantity);return Number.isInteger(n)&&n>0?Math.min(STACK_LIMIT,n):1;}
+-const stackLimit=def=>Number.isSafeInteger(def?.stackLimit)?Math.min(STACK_LIMIT,Math.max(1,def.stackLimit)):STACK_LIMIT;
++const monsterCraftIds=new Set([...Object.keys(MONSTER_MATERIALS),...Object.keys(CRAFTING_MATERIALS),'wolfFang','wolfPelt']);
++export const itemStackLimit=(item,definition)=>{
++ if(definition?.slot)return 1;
++ return monsterCraftIds.has(item?.id)&&!(item.questItem&&item.bound)?1000:
++  Number.isSafeInteger(definition?.stackLimit)?Math.min(STACK_LIMIT,Math.max(1,definition.stackLimit)):STACK_LIMIT;
++};
++export function itemCount(item){const n=Number(item?.quantity);return Number.isInteger(n)&&n>0?Math.min(itemStackLimit(item),n):1;}
+ export function stackable(item,definition){return !definition?.slot;}
+ export function stackKey(item){return [item.id,item.rarity||'common',item.level||'',item.variant||'',...(item.questItem&&item.bound?['partyQuest']:[])].join('|');}
+ export function insertStack(inventory,item,definition,capacity=60){
+  if(!Array.isArray(inventory)||!item||!definition)return {added:0,remainder:itemCount(item)};
+- const limit=stackLimit(definition);let left=itemCount(item),added=0;
++ const limit=itemStackLimit(item,definition);let left=itemCount(item),added=0;
+  if(stackable(item,definition)){
+   for(const existing of inventory){if(!stackable(existing,definition)||stackKey(existing)!==stackKey(item))continue;const room=limit-itemCount(existing);if(room<=0)continue;const n=Math.min(room,left);existing.quantity=itemCount(existing)+n;left-=n;added+=n;if(!left)break;}
+  }
+@@ -13,5 +20,5 @@
+  return {added,remainder:left};
+ }
+ export function compactStacks(inventory,getDefinition,capacity=60){
+- const result=[];for(const item of inventory||[]){const total=Math.max(1,Math.trunc(Number(item.quantity)||1));let left=total;while(left>0){const n=Math.min(STACK_LIMIT,left);insertStack(result,{...item,quantity:n},getDefinition(item),capacity);left-=n;}}return result;
++ const result=[];for(const item of inventory||[]){const total=Math.max(1,Math.trunc(Number(item.quantity)||1));let left=total;while(left>0){const def=getDefinition(item),n=Math.min(itemStackLimit(item,def),left);insertStack(result,{...item,quantity:n},def,capacity);left-=n;}}return result;
+ }
+--- a/game/js/systems/storage.js
++++ b/game/js/systems/storage.js
+@@ -3,12 +3,12 @@
+ import {Save} from './save.js';
+ import {itemDefinition,isRetiredHeadgear,normalizeEquipmentItem} from '../equipment/items.js';
+ import {inventoryCapacity} from '../equipment/bagExpansion.js';
+-import {insertStack} from '../equipment/stacking.js';
++import {insertStack,itemStackLimit} from '../equipment/stacking.js';
+ export const STORAGE_CAPACITY=100;
+ let transactionSequence=0;
+ const transactionId=()=>Date.now().toString(36)+'-'+(++transactionSequence).toString(36)+'-'+Math.random().toString(36).slice(2);
+ const copy=items=>items.map(item=>({...item}));
+-const validItem=item=>item&&typeof item.id==='string'&&(item.quantity===undefined||(Number.isInteger(item.quantity)&&item.quantity>=1&&item.quantity<=100));
++const validItem=item=>item&&typeof item.id==='string'&&(item.quantity===undefined||(Number.isInteger(item.quantity)&&item.quantity>=1&&item.quantity<=itemStackLimit(item)));
+ function read(){const raw=localStorage.getItem(STORAGE_KEY);if(raw===null)return {version:1,items:[]};const state=JSON.parse(raw);if(state.version!==1||!Array.isArray(state.items)||state.items.length>STORAGE_CAPACITY||!state.items.every(validItem))throw new Error('Invalid storage');if(localStorage.getItem(STORAGE_KEY+'_backup')===null){try{localStorage.setItem(STORAGE_KEY+'_backup',raw);}catch{}}return state;}
+ export const SharedStorage={
+  // A transfer's inventory and storage are committed in one atomic localStorage record.
+--- a/server/guildWarehouses.mjs
++++ b/server/guildWarehouses.mjs
+@@ -1,6 +1,6 @@
+ import {itemDefinition,isRetiredHeadgear} from '../game/js/equipment/items.js';
+ import {inventoryCapacity} from '../game/js/equipment/bagExpansion.js';
+-import {itemCount,stackable,stackKey} from '../game/js/equipment/stacking.js';
++import {itemCount,itemStackLimit,stackable,stackKey} from '../game/js/equipment/stacking.js';
+ import {fieldItemKey} from '../game/js/equipment/fieldItemKey.js';
+ export const WAREHOUSE_SIZE=Object.freeze({personal:120,account:25,guild:160,legacy:75});
+ export const PERSONAL_WAREHOUSE_PRICES=Object.freeze([0,100000,250000]);
+@@ -45,10 +45,10 @@
+   if(!validIndex(index,size)||index<first)return false;
+   const old=cells[index];
+   if(!old){cells[index]=copy(item);return true;}
+-  if(!stackable(item,def)||!compatible(old,item)||itemCount(old)+qty>Math.min(100,def.stackLimit??100))return false;
++  if(!stackable(item,def)||!compatible(old,item)||itemCount(old)+qty>itemStackLimit(item,def))return false;
+   cells[index]={...old,quantity:itemCount(old)+qty};return true;
+  }
+- let rem=qty, limit=Math.min(100,def.stackLimit??100);
++ let rem=qty, limit=itemStackLimit(item,def);
+  if(stackable(item,def))for(let i=first;i<size&&rem;i++){
+   const old=cells[i];if(!old||!compatible(old,item))continue;
+   const n=Math.max(0,Math.min(rem,limit-itemCount(old)));
+--- a/game/js/loot/groundLoot.js
++++ b/game/js/loot/groundLoot.js
+@@ -1,10 +1,10 @@
+-import {insertStack} from '../equipment/stacking.js';
++import {insertStack,itemStackLimit} from '../equipment/stacking.js';
+ import {addItem,itemDefinition,normalizeEquipmentItem} from '../equipment/items.js';
+ import {inventoryCapacity} from '../equipment/bagExpansion.js';
+ import {groundDropDefinition,groundConsumableDefinition,GROUND_POTION_LIMIT} from './groundConsumables.js';
+ export const LOOT_PICKUP_RADIUS=250; // Approximately 25 game meters.
+ export const GROUND_LOOT_LIFETIME_MS=90000;
+-const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(100,Math.trunc(item.quantity)||1)),affix:item.affix,...(typeof item.dungeonClass==='string'?{dungeonClass:item.dungeonClass}:{}),...(typeof item.starterClass==='string'?{starterClass:item.starterClass}:{}),...(item.questItem===true&&item.bound===true?{questItem:true,bound:true}:{})});
++const cleanDropItem=item=>normalizeEquipmentItem({id:item.id,rarity:item.rarity,quantity:Math.max(1,Math.min(itemStackLimit(item),Math.trunc(item.quantity)||1)),affix:item.affix,...(typeof item.dungeonClass==='string'?{dungeonClass:item.dungeonClass}:{}),...(typeof item.starterClass==='string'?{starterClass:item.starterClass}:{}),...(item.questItem===true&&item.bound===true?{questItem:true,bound:true}:{})});
+ const safeKey=s=>typeof s==='string'&&s.length>0&&s.length<=160&&!['__proto__','constructor','prototype'].includes(s);
+ const plain=x=>x&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+ const timestamp=x=>Number.isFinite(x)&&x>=0&&x<=8640000000000000;
+--- /dev/null
++++ b/server/material-stacks.test.mjs
+@@ -0,0 +1,50 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {itemStackLimit,itemCount,insertStack} from '../game/js/equipment/stacking.js';
++import {itemDefinition,normalizeInventory} from '../game/js/equipment/items.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++const material={id:'wolfFang',rarity:'common'},scroll={id:'weaponRefinementScroll',rarity:'common'};
++const stack=(items,item)=>insertStack(items,item,itemDefinition(item));
++test('loot materials combine to 1000, spill and keep the total after loading',()=>{
++ const items=[{...material,quantity:990}];
++ assert.deepEqual(stack(items,{...material,quantity:35}),{added:35,remainder:0});
++ assert.deepEqual(items.map(itemCount),[1000,25]);
++ const h=createCharacter({name:'Tester',classId:'warrior',inventory:items});
++ const out=normalizeInventory(structuredClone(h.inventory),h).filter(x=>x.id===material.id);
++ assert.deepEqual(out.map(itemCount),[1000,25]);
++ assert.equal(out.reduce((n,x)=>n+itemCount(x),0),1025);
++});
++test('unrelated consumables, equipment and bound party items keep their original limits',()=>{
++ assert.equal(itemStackLimit(scroll,itemDefinition(scroll)),100);
++ const bound={...material,questItem:true,bound:true,quantity:500};
++ assert.equal(itemCount(bound),100);
++ const sword={id:'rustySword',quantity:1};
++ assert.equal(itemStackLimit(sword,itemDefinition(sword)),1);
++ const items=[{...scroll,quantity:95}];
++ assert.deepEqual(stack(items,{...scroll,quantity:10}),{added:10,remainder:0});
++ assert.deepEqual(items.map(itemCount),[100,5]);
++});
++test('authoritative personal and account vault save and withdraw the whole material stack',async t=>{
++ const {mkdtemp,rm}=await import('node:fs/promises');
++ const {tmpdir}=await import('node:os');const {join}=await import('node:path');
++ const {createAccounts}=await import('./accounts.mjs');
++ const {createGuildWarehouses}=await import('./guildWarehouses.mjs');
++ const {fieldItemKey}=await import('../game/js/equipment/fieldItemKey.js');
++ const dataDir=await mkdtemp(join(tmpdir(),'auralis-material-'));t.after(()=>rm(dataDir,{recursive:true,force:true}));
++ const accounts=createAccounts({dataDir}),login={email:'material-lab@example.com',password:'only a local fixture 54'};
++ await accounts.registerEmail({...login,age:30,confirmPassword:login.password});
++ const a=accounts.authenticate((await accounts.login(login)).token);
++ accounts.putSlot(a,1,createCharacter({name:'Tester',classId:'warrior',region:'forest',inventory:[{...material,quantity:1000}]}));
++ const vault=createGuildWarehouses({storage:accounts.guildStorage({}),nearNpc:()=>true});
++ for(const warehouse of ['personal','account']){
++  const base={warehouse,slot:1,visit:'fixture',npc:'fixture'};
++  const initial=vault.command(a,{...base,action:'view'});
++  const index=accounts.slots(a)[0].inventory.findIndex(item=>item.id===material.id),item=accounts.slots(a)[0].inventory[index];
++  const deposited=vault.command(a,{...base,action:'deposit',index,quantity:1000,requestId:'fixture-deposit-'+warehouse,vaultRevision:initial.vaultRevision,key:fieldItemKey(item)});
++  assert.equal(deposited.ok,true,JSON.stringify(deposited));
++  const cell=deposited.items.findIndex(i=>i?.id===material.id);assert.equal(deposited.items[cell].quantity,1000);
++  const withdrawn=vault.command(a,{...base,action:'withdraw',index:cell,quantity:1000,requestId:'fixture-withdraw-'+warehouse,vaultRevision:deposited.vaultRevision,key:fieldItemKey(deposited.items[cell])});
++  assert.equal(withdrawn.ok,true,JSON.stringify(withdrawn));
++  assert.equal(accounts.slots(a)[0].inventory.find(item=>item.id===material.id).quantity,1000);
++ }
++});
