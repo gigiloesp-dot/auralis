@@ -1,0 +1,36 @@
+--- a/server/playerGuild.mjs
++++ b/server/playerGuild.mjs
+@@ -2,13 +2,13 @@
+ import {randomUUID} from 'node:crypto';
+ export const GUILD_RANKS=Object.freeze(['new','veteran','deputy','master']);
+ export const GUILD_MIN_LEVEL=10,GUILD_PRICE=50_000;
+-export const GUILD_MEMBER_CAPS=Object.freeze([15,35,50,70,100]);
+-export const GUILD_UPGRADE_FEES=Object.freeze([150_000,400_000,1_000_000,2_500_000]);
++export const GUILD_MEMBER_CAPS=Object.freeze([15,30,45,60]);
++export const GUILD_UPGRADE_FEES=Object.freeze([400_000,1_000_000,2_600_000]);
+ export const GUILD_MAX_MEMBERS=GUILD_MEMBER_CAPS.at(-1);
+ export function guildLevel(g){
+  const capIndex=GUILD_MEMBER_CAPS.findIndex(c=>c>=g.members.length);
+  const min=capIndex<0?GUILD_MEMBER_CAPS.length:capIndex+1;
+- const saved=Number.isSafeInteger(g.level)&&g.level>=1&&g.level<=GUILD_MEMBER_CAPS.length?g.level:1;
++ const saved=Number.isSafeInteger(g.level)&&g.level>=1?Math.min(g.level,GUILD_MEMBER_CAPS.length):1;
+  return Math.max(min,saved);
+ }
+ const guildCap=g=>GUILD_MEMBER_CAPS[guildLevel(g)-1];
+--- /dev/null
++++ b/server/guild-levels.test.mjs
+@@ -0,0 +1,14 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {GUILD_MEMBER_CAPS,GUILD_UPGRADE_FEES,guildLevel} from './playerGuild.mjs';
++test('four guild tiers and specified prices',()=>{
++ assert.deepEqual(GUILD_MEMBER_CAPS,[15,30,45,60]);
++ assert.deepEqual(GUILD_UPGRADE_FEES,[400_000,1_000_000,2_600_000]);
++ assert.equal(guildLevel({members:[],level:1}),1);
++});
++test('existing guilds over cap keep membership without gaining a fifth tier',()=>{
++ const members=Array.from({length:75},(_,i)=>({id:i}));
++ assert.equal(guildLevel({level:5,members}),4);
++ assert.equal(guildLevel({level:5,members:members.slice(0,20)}),4);
++ assert.equal(members.length,75);
++});
