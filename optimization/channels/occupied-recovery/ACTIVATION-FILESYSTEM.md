@@ -1,0 +1,7 @@
+# Durable activation preparation: synthetic filesystem lab
+
+The adapter pins a recovery ticket to a coordinator revision, takes an exclusive lab lock, reads and rechecks the quarantined state, fsyncs a temporary file, atomically replaces the lab state and fsyncs the containing directory on Linux. It can publish only a **prepared** record; the old owner and epoch remain unchanged. The real LAN57 owner and directory are never read or changed. The case where the replacement occurred but its durability could not be acknowledged is indeterminate, not success. A stale/crashed writer's lock does not get removed automatically.
+
+Run `node --test optimization/channels/occupied-recovery/activation-fs-lab.test.mjs`: 5/5 isolated tests, including terminating a real synthetic child process immediately before and immediately after replacing the file. The before case keeps the prior bytes; the after case leaves an intact prepared record and does not change write authority. These were process exits, not a Linux power-loss experiment; Windows is unqualified.
+
+Do not deploy this adapter or use it to create a clean production epoch. It assumes a private Linux filesystem directory and that all writers to the test state cooperate. A production recovery needs an authoritative complete world snapshot with matching durable replay cursor, and a real atomic account/transfer/epoch ownership handoff (not a second store beside the existing one). Until those are implemented and qualified, the quarantine remains the only supported response to incomplete occupied-world state.
