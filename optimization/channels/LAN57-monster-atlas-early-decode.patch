@@ -1,6 +1,6 @@
 --- a/game/js/assets/ActorTextureCache.js
 +++ b/game/js/assets/ActorTextureCache.js
-@@ -20,38 +20,98 @@
+@@ -20,38 +20,100 @@
   }
   return bytes;
  }
@@ -39,6 +39,8 @@
    const {textures,load}=this.scene,key=entry.key;
    let record=this.entries.get(key);
    if(record?.loaded&&!textures.exists(key)){this.remove(key,record);record=null;}
++  if(!record&&earlyAtlas&&!textures.exists(key)&&(this.earlyCount>=2||typeof globalThis.Image?.prototype.decode!=='function'))
++   return {ready:Promise.resolve(false),release(){}};
    if(!record){
     let resolve;const ready=new Promise(done=>resolve=done),loaded=textures.exists(key);
 -   record={refs:0,ready,resolve,loaded,owned:!loaded,bytes:0};
@@ -54,7 +56,7 @@
 +    record.addEvent='addtexture-'+key;
 +    record.onAdd=()=>this.readyTexture(key,record);
 +    textures.once?.(record.addEvent,record.onAdd);
-+    if(earlyAtlas&&this.earlyCount<2&&typeof globalThis.Image?.prototype.decode==='function'){
++    if(earlyAtlas){
 +     this.startEarly(entry,record);
 +    }else this.queue(entry,record);
     }
@@ -109,7 +111,7 @@
   unmarkIdle(key,record){if(this.idle.get(key)!==record)return false;this.idle.delete(key);this.idleBytes-=record.bytes;return true;}
   retain(key,record){
    if(this.closed||!record.owned||!record.bytes||!this.scene.textures.exists(key)){this.remove(key,record);return;}
-@@ -70,18 +130,16 @@
+@@ -70,18 +132,16 @@
     this.lateKeys=null;this.scene.load.off('complete',this.complete);return;
    }
    for(const [key,record] of this.entries){
@@ -132,7 +134,7 @@
    if(record.owned&&!this.inOtherCache(key)&&this.scene.textures.exists(key))this.scene.textures.remove(key);
    this.bytes-=record.bytes;this.entries.delete(key);
   }
-@@ -92,11 +150,11 @@
+@@ -92,11 +152,11 @@
     actorLeases+=r.refs;
    }
    return {actorAtlases,actorLeases,actorPending,actorIdleAtlases:this.idle.size,actorDecodedBytes:this.bytes,actorIdleDecodedBytes:this.idleBytes,
