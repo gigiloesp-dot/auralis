@@ -1,0 +1,130 @@
+--- a/game/js/world/riverhavenCitadel.js
++++ b/game/js/world/riverhavenCitadel.js
+@@ -1,7 +1,36 @@
+ import {CAPITAL_GROUND_SCALE as S} from './capitalDimensions.js';
+-import {velaronFountainFootprint} from './velaronFountainGeometry.js';
++import {velaronFountainFootprint} from './velaronFountainGeometry.js';
++import {unproject} from './projection.js';
+ // Riverhaven's two walkable levels share the overworld coordinates. This
+ // module has no renderer dependencies and can be used by both collision paths.
++// Painted Velaron gatehouse basis. These contours trace only the two
++// inner stone bases, not the arch above the entrance, shadows or turrets.
++export const VELARON_GATE_ART=Object.freeze({
++ width:363,sourceWidth:685,sourceHeight:483,anchorX:.602,anchorY:.837,yShift:1
++});
++const gatePierPixels=[
++ [[278,421],[290,413],[316,413],[328,421],[328,437],[305,446],[284,441]],
++ [[492,350],[515,347],[541,354],[553,366],[545,380],[523,388],[503,382],[492,368]]
++];
++function gatePierObstacle(c,prop){
++ const {width,sourceWidth,sourceHeight,anchorX,anchorY,yShift}=VELARON_GATE_ART;
++ const f=width/sourceWidth,d=prop.decoration,deck={riverhavenCitadel:c};
++ const originHeight=citadelElevation(deck,d.x,d.y);
++ const polygons=gatePierPixels.map(poly=>poly.map(([u,v])=>{
++  const px=(u-sourceWidth*anchorX)*f,py=(v-sourceHeight*anchorY)*f+yShift;
++  let p=unproject(px,py);
++  for(let i=0;i<8;i++){
++   const h=citadelElevation(deck,d.x+p.x,d.y+p.y)-originHeight;
++   p=unproject(px,py+h);
++  }
++  return {x:d.x+p.x,y:d.y+p.y};
++ }));
++ const all=polygons.flat();
++ Object.assign(prop.obstacle,{polygons,
++  r:Math.max(...all.map(p=>Math.hypot(d.x-p.x,d.y-p.y))),
++  minX:Math.min(...all.map(p=>p.x)),minY:Math.min(...all.map(p=>p.y)),
++  maxX:Math.max(...all.map(p=>p.x)),maxY:Math.max(...all.map(p=>p.y))});
++}
+ export const WARDEN_NPC_ID='riverhaven-varden';
+ export const WARDEN_POST=Object.freeze([237,-291]);
+ const BASE_CITADEL=Object.freeze({
+@@ -99,7 +128,8 @@
+  for(const x of [a.left,a.right])for(const y of [a.top,a.bottom])
+   add('tower-'+x+'-'+y,'capitalTower',x,y,72,72,126,'citadel-tower');
+  for(const y of [-116,116])add('gate-tower-'+y,'capitalTower',a.right,y,87,74,159,'citadel-tower');
+- add('gate','capitalGate',a.right,0,49,164,181,'citadel-open-gate',false);
++ add('gate','capitalGate',a.right,0,49,164,181,'citadel-open-gate',false);
++ gatePierObstacle(c,props.at(-1));
+  add('castle','capitalHouse',-390,0,178,188,126,'citadel-keep');
+  for(const [i,[x,y]] of [[352,-313],[130,-325],[308,318],[85,322],[-326,-293],[-317,289],[345,243]].entries())
+   add('house-'+i,'capitalHouse',x,y,104,75,51,'cottage-'+i%3);
+--- a/game/js/world/render/VelaronSpriteArt.js
++++ b/game/js/world/render/VelaronSpriteArt.js
+@@ -1,3 +1,4 @@
++import {VELARON_GATE_ART} from '../riverhavenCitadel.js';
+ import {projectSurface} from '../surface.js';
+ import {velaronSpriteKey} from '../../assets/capitalSpriteArt.js';
+ 
+@@ -86,9 +87,9 @@
+  if(kind==='gatehouse'||kind==='tower'){
+   const projected=projectSurface(d.x,d.y,content);
+   const span=Math.max(...footprint.map(p=>p.x))-Math.min(...footprint.map(p=>p.x));
+-  const width=kind==='gatehouse'?363:span*1.04,height=width*src.height/src.width;
+-  const x=projected.x-width*(kind==='gatehouse'?.602:.5);
+-  const y=projected.y-height*(kind==='gatehouse'?.837:.981)+(kind==='gatehouse'?1:13);
++  const width=kind==='gatehouse'?VELARON_GATE_ART.width:span*1.04,height=width*src.height/src.width;
++  const x=projected.x-width*(kind==='gatehouse'?VELARON_GATE_ART.anchorX:.5);
++  const y=projected.y-height*(kind==='gatehouse'?VELARON_GATE_ART.anchorY:.981)+(kind==='gatehouse'?VELARON_GATE_ART.yShift:13);
+   const artKey=kind==='gatehouse'?gateWithoutInnerWing(scene,key,src):key;
+   const image=scene.add.image(x,y,artKey).setOrigin(0).setDisplaySize(width,height).setDepth(depth).setName('velaron-painted-'+kind);
+   image.setData?.('velaronAsset',kind);
+--- /dev/null
++++ b/server/velaron-painted-gate.test.mjs
+@@ -0,0 +1,57 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {projectSurface,unprojectSurface} from '../game/js/world/surface.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
++import {stepFieldPlayer} from './fieldPlayer.mjs';
++import {blocksPlayerPoint} from '../game/js/combat/geometry.js';
++
++const c=getRegionContent('forest');
++const gate=c.capitalProps.find(({decoration:d})=>d.id==='riverhaven-capital-gate');
++const old={...c,capitalProps:c.capitalProps.map(p=>p===gate?{...p,obstacle:{...p.obstacle,r:0,polygons:[]}}:p)};
++const art=projectSurface(gate.decoration.x,gate.decoration.y,c);
++const worldAtPixel=(x,y)=>unprojectSurface(art.x+(x-685*.602)*363/685,art.y+(y-483*.837)*363/685+1,c);
++const client=(a,p)=>worldWalkable(a,p.x,p.y,12,undefined,true);
++const server=(a,p)=>fieldPlayerWalkable(a,p.x,p.y);
++const pillarSamples=[[302,426],[318,425],[505,365],[519,374],[525,379]];
++
++test('painted inner gate piers had walkable stone; both paths now block those bases',t=>{
++ for(const pix of pillarSamples){
++  const p=worldAtPixel(...pix);
++  assert.ok(client(old,p) && server(old,p),'baseline projection must reproduce at '+pix);
++  assert.equal(client(c,p),false,pix.toString());
++  assert.equal(server(c,p),false,pix.toString());
++ }
++ t.diagnostic('Prior client and authority accepted all five visible masonry points.');
++});
++
++test('sustained diagonal pressure cannot enter either pier; central arch remains open',t=>{
++ let approaches=0;
++ for(const pix of [[302,426],[519,374]]){
++  const target=worldAtPixel(...pix);
++  for(const [dx,dy] of [[-60,-25],[60,-25],[-60,25],[60,25],[-35,40],[35,-40]]){
++   const start={x:target.x+dx,y:target.y+dy,hp:100};
++   if(!client(c,start)||!server(c,start))continue;
++   let before=start,after=start;
++   for(let i=0;i<30;i++){
++    before={...before,...stepFieldPlayer(old,before,target,30)};
++    after={...after,...stepFieldPlayer(c,after,target,30)};
++    assert.equal(blocksPlayerPoint(gate.obstacle,after.x,after.y,12),false);
++   }
++   if(Math.hypot(before.x-target.x,before.y-target.y)>1)continue;
++   assert.ok(Math.hypot(after.x-target.x,after.y-target.y)>11);
++   approaches++;
++  }
++ }
++ assert.ok(approaches>=4,'need real approaches through walks, got '+approaches);
++ for(const y of [12780,12800,12820]){
++  let cursor={x:8890,y,hp:100};
++  for(let x=8890;x<=9130;x+=5){
++   const to={x,y};assert.ok(client(c,to)&&server(c,to),'passage '+[x,y]);
++   cursor={...cursor,...stepFieldPlayer(c,cursor,to,30)};
++   assert.ok(Math.hypot(cursor.x-x,cursor.y-y)<.2,'walking lane '+[x,y]);
++  }
++ }
++ t.diagnostic(approaches+' reproduced sustained diagonal approaches were blocked; passage retained in three lanes.');
++});
