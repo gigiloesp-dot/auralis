@@ -1,0 +1,71 @@
+diff --git a/game/js/world/huntingZones.js b/game/js/world/huntingZones.js
+index 20752d2..bdd38ab 100644
+--- a/game/js/world/huntingZones.js
++++ b/game/js/world/huntingZones.js
+@@ -13,6 +13,8 @@ export function attachHuntingZones(content){
+  if(!layout)return content;
+  const originals=new Map(content.camps.map(c=>[c.id,c]));
+  const packs=[],zones=new Map(),movedZones=new Set(),moves=CAPITAL_ENCOUNTER_MOVES[content.id],redistributed=REDISTRIBUTED[content.id];
++ // Keep this crowded pair apart by 10 in-game metres without moving the quest anchor or rearranging the pack.
++ const moveDesertPack=content.id==='desert';
+  for(const [id,level,placements] of layout.zones){
+   const original=originals.get(id);
+   if(!original||zones.has(id))throw Error('Unknown or duplicate hunting zone '+id);
+@@ -22,14 +24,15 @@ export function attachHuntingZones(content){
+   zones.set(id,zone);
+   for(const [i,[x,y,positions]] of placements.entries()){
+    const packId=id+'-hunt-'+(i+1),spawns=[];
++   const shift=moveDesertPack&&packId==='desert-spot-003-hunt-8',dx=shift?90:0,dy=shift?-45:0;
+    for(let j=0;j<positions.length;j+=2){
+     const sample=original.spawns[j/2%original.spawns.length];
+     const {type,speciesId,plannedSpeciesId}=sample;
+     const spawnId=packId+'-mob-'+(j/2+1),[sx,sy]=redistributed?.spawns.get(spawnId)??moves?.spawns.get(spawnId)??[positions[j],positions[j+1]];
+-    spawns.push({id:spawnId,type,speciesId,plannedSpeciesId,level,x:sx,y:sy});
++    spawns.push({id:spawnId,type,speciesId,plannedSpeciesId,level,x:sx+dx,y:sy+dy});
+    }
+    const [px,py]=redistributed?.centers.get(packId)??moves?.centers.get(packId)??[x,y];
+-   packs.push({id:packId,huntZoneId:id,region:content.id,type:zone.type,speciesId:zone.speciesId,level,x:px,y:py,radius:235,spawns});
++   packs.push({id:packId,huntZoneId:id,region:content.id,type:zone.type,speciesId:zone.speciesId,level,x:px+dx,y:py+dy,radius:235,spawns});
+   }
+  }
+  // The full authored roster and its geometry stay unchanged so that
+diff --git a/server/desert-pack-spacing.test.mjs b/server/desert-pack-spacing.test.mjs
+new file mode 100644
+index 0000000..67afe1a
+--- /dev/null
++++ b/server/desert-pack-spacing.test.mjs
+@@ -0,0 +1,34 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {fieldSettlementSafe} from './fieldPkGuards.mjs';
++
++test('desert pack shifts as one unit and preserves the quest anchor and the seven valid actors',()=>{
++ const area=getRegionContent('desert'),packs=area.hunting.packs,zone=area.hunting.zones.get('desert-spot-003');
++ const fixed=packs.find(z=>z.id==='desert-spot-003-hunt-1'),moved=packs.find(z=>z.id==='desert-spot-003-hunt-8');
++ assert.deepEqual([zone.x,zone.y,fixed.x,fixed.y],[984,11187,984,11187]);
++ assert.deepEqual([moved.x,moved.y,moved.spawns.length],[1236,11060,7]);
++ const old=[[1013,10985],[1066,11053],[1141,11135],[1085,10950],[1147,11048],[1224,11109],[1172,10970]];
++ for(const [i,s] of moved.spawns.entries()){
++  assert.equal(s.id,moved.id+'-mob-'+(i+1));
++  assert.deepEqual([s.x,s.y],[old[i][0]+90,old[i][1]-45]);
++ }
++ for(const p of [moved,...moved.spawns]){
++  assert.equal(worldWalkable(area,p.x,p.y,18),true);
++  assert.equal(fieldWalkable(area,p.x,p.y,18),true);
++  assert.equal(fieldSettlementSafe(area,p),false);
++ }
++ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
++ assert.ok(distance(moved,fixed)-distance({x:1146,y:11105},fixed)>=100);
++ assert.ok(packs.every(p=>p===moved||distance(p,moved)>235));
++});
++test('all four maps preserve authored pack counts and have no centres closer than the hunt radius',()=>{
++ for(const [id,groups,total] of [['forest',344,2414],['north',371,2602],['ancient',325,2281],['desert',353,2481]]){
++  const area=getRegionContent(id),p=area.hunting.packs;
++  assert.equal(p.length,groups);
++  assert.equal(p.reduce((n,x)=>n+x.spawns.length,0)+area.bosses.length,total);
++  for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)assert.ok(Math.hypot(p[i].x-p[j].x,p[i].y-p[j].y)>=235,p[i].id+' / '+p[j].id);
++ }
++});
