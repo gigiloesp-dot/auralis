@@ -1,0 +1,123 @@
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -103,8 +103,8 @@
+  resetAfflictions(account,slot){afflictions.clear(account,slot);limits.delete(account.username+'\0'+slot);},
+  movement(account,slot,hero){return enableAbilities?afflictions.speed(account,slot,hero.hp,now()):1;},
+  effects(account,slot,hero){return enableAbilities?afflictions.snapshot(account,slot,hero.hp,now()):null;},
+- tickAfflictions(account,slot,hero,emit){
+-  if(enableAbilities)afflictions.tick(account,slot,hero.hp,now(),damage=>emit({id:randomUUID(),at:now(),damage,drops:[],region:hero.region}));
++ tickAfflictions(account,slot,hero,emit,idForDamage=randomUUID){
++  if(enableAbilities)afflictions.tick(account,slot,hero.hp,now(),damage=>emit({id:idForDamage(),at:now(),damage,drops:[],region:hero.region}));
+  },
+  simulationArea:areaFor,
+  bossSpawns(hero,pose,after,account,slot){
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -271,6 +271,11 @@
+    if(a.visit&&a.visit!==m.visit)return fail('lab-visit');
+    const c=recoveryArea,point={x:8878,y:4114};recoveryAt=m.at;
+    const lookup=()=>monsters.actors(c,point,220).find(n=>!n.kind.boss);
++   // This proof binds an effect generation to the server's original deadline,
++   // not whatever clock time a prospective replacement says it observed.
++   const poisonEvent=(generation,visitId,poison)=>({generation,due:poison.next,
++     id:'timed-poison-'+hash(JSON.stringify([a.key,a.slot,a.epoch,'forest',visitId,generation,poison.next])),
++     damage:poison.damage});
+    const info=(id,pose,damage)=>{
+     const hit=monsters.resolveStrike(c,{id,life:1,attacker:a.key,pose,damage});
+     if(!hit.ok||hit.kill)throw Error('lab requires nonlethal hit');
+@@ -294,22 +299,27 @@
+     const hit=info(n.post.id,pose,80);
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'stun',duration:500});
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'slow',duration:3200,multiplier:.55});
++    a.labPoisonGeneration=randomUUID();
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'poison',duration:4200,damage:12});
+     const monsterCut=monsters.labExportDirectHit(c,n.post.id),effects=field.labCaptureAfflictions(a.account,a.slot,a.visit);
+-    if(!monsterCut||!effects)return fail('lab-incomplete');
+-    return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world:monsterCut,effects,pose,presence},
++    if(!monsterCut||!effects?.poison)return fail('lab-incomplete');
++    const plannedPoison=poisonEvent(a.labPoisonGeneration,pose.id,effects.poison);
++    return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world:monsterCut,effects,pose,presence,plannedPoison},
+       hp:hit.monster.hp,receipts:entries.length,serving:false};
+    }
+    if(m.op==='hydrate'&&!a.visit){
+     const s=m.snapshot;
+     if(s?.key!==a.key||s.slot!==a.slot||s.epoch!==a.epoch||s.visit!==m.visit||
+        s.pose?.id!==s.presence?.state?.id||s.pose?.x!==s.presence?.state?.x||s.pose?.y!==s.presence?.state?.y||s.effects?.visit!==m.visit||s.at>m.at)return fail('lab-visit');
++    const p=s.plannedPoison;
++    if(typeof p?.generation!=='string'||!s.effects?.poison||
++       JSON.stringify(poisonEvent(p.generation,s.pose.id,s.effects.poison))!==JSON.stringify(p))return fail('lab-timer-proof');
+     monsters.activate(c);
+     // A failed hydration instance must be discarded; it cannot serve traffic.
+     if(!monsters.labImportDirectHit(c,s.world,new Set([s.pose.id]))||
+        !field.labRestoreAfflictions(a.account,a.slot,a.hero.hp,m.visit,s.effects)||
+        !world.labRestorePublicCut(a.account,a.slot,m.visit,a.hero,s.presence))return fail('lab-unproven');
+-    a.visit=m.visit;
++    a.visit=m.visit;a.labPoisonGeneration=p.generation;
+     return {ok:true,receipts:entries.length,serving:false};
+    }
+    if(m.op==='observe'&&a.visit===m.visit&&m.pose?.id===world.pose(a.account,a.slot,a.visit)?.id){
+@@ -318,7 +328,10 @@
+    }
+    if(m.op==='tickEffects'&&a.visit&&world.pose(a.account,a.slot,a.visit)){
+     // Same field timer and receipt append used by the normal clock's prepare().
+-    field.tickAfflictions(a.account,a.slot,a.hero,r=>append(a,r));
++    const old=field.labCaptureAfflictions(a.account,a.slot,a.visit);
++    const visitId=world.pose(a.account,a.slot,a.visit).id;
++    const planned=old?.poison&&poisonEvent(a.labPoisonGeneration,visitId,old.poison);
++    field.tickAfflictions(a.account,a.slot,a.hero,r=>append(a,r),()=>planned.id);
+     world.applyPvpState(a.account,a.slot,a.visit,a.hero.hp,a.hero.pkRating,a.hero.pkOrangeUntil);
+     return {ok:true,hp:a.hero.hp,receipts:receiptList(a).map(({at,damage,region})=>({at,damage,region})),serving:false};
+    }
+--- a/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -7,6 +7,7 @@
+ import {resolve,join} from 'node:path';
+ import {createHash} from 'node:crypto';
+ 
++import {accountReceiptEvidence} from './exact-receipt-evidence.mjs';
+ import {createAccounts} from '../../accounts.mjs';
+ import {createCharacter} from '../../../game/js/characters/Character.js';
+ import {applyFieldProgress} from '../../../game/js/systems/fieldProgress.js';
+@@ -76,6 +77,10 @@
+  assert.equal(pending.groups[0].receipts[0].damage,12);
+  // The real source receipt, not a reconstruction from the poison timer.
+  const frame=pending.groups[0], receipt=frame.receipts[0];
++ assert.equal(receipt.id,snapshot.plannedPoison.id);
++ assert.equal(receipt.at,snapshot.plannedPoison.due);
++ assert.equal(receipt.damage,snapshot.plannedPoison.damage);
++ const durableReceipt={...receipt,channelId:'CH-1'};
+  assert.equal(frame.key,KEY);assert.equal(frame.epoch,EPOCH);assert.equal(frame.slot,1);
+  const storeDir=join(dir,'accounts');mkdirSync(storeDir,'0700');
+  const clock=()=>firstDue;
+@@ -84,7 +89,7 @@
+  let auth=accounts.authenticate((await accounts.register(credentials)).token);
+  assert.equal(accounts.sessionAccountKey(auth),KEY);
+  accounts.putSlot(auth,1,{...createCharacter({name:'Fixture',classId:'warrior',level:10,region:'forest',x:8878,y:4114}),hp:100,version:3});
+- assert.equal(accounts.queueFieldReward(auth,1,receipt,{durable:true}),true);
++ assert.equal(accounts.queueFieldReward(auth,1,durableReceipt,{durable:true}),true);
+  const {character,revision}=accounts.presenceSlot(auth,1);
+  const write={character,revision,transaction:'poison-recovery-original-save'};
+  const saved=accounts.putFieldSlot(auth,1,write,applyFieldProgress,null,firstDue);
+@@ -94,11 +99,21 @@
+  const replacementExit=once(replacement.worker,'exit');replacement.worker.kill('SIGKILL');assert.equal((await replacementExit)[1],'SIGKILL');
+  accounts=createAccounts({dataDir:storeDir,clock});
+  auth=accounts.authenticate((await accounts.login(credentials)).token);
+- assert.equal(accounts.queueFieldReward(auth,1,receipt,{durable:true}),false);
++ assert.equal(accounts.queueFieldReward(auth,1,durableReceipt,{durable:true}),false);
+  assert.deepEqual(accounts.putFieldSlot(auth,1,write,()=>assert.fail('save replay reapplied damage'),null,firstDue),saved);
+  const reopened=accounts.presenceSlot(auth,1);
+  assert.equal(reopened.character.hp,88);assert.equal(reopened.pending.length,0);
+  assert.equal(accounts.fieldRewards(auth,1).filter(row=>row.id===receipt.id&&row.credited===true).length,1);
++ const lane={account:KEY,character:reopened.character.name,slot:1,revision:reopened.revision,channel:'CH-1'};
++ const laneKey=JSON.stringify([lane.account,lane.slot]);
++ const laneMap=new Map([[laneKey,lane]]);
++ const getFrozen=()=>({...lane,journalSettled:!accounts.hasPendingChannelJournal(),receipts:accounts.fieldRewards(auth,1)});
++ const proof=accountReceiptEvidence(laneMap,getFrozen);
++ const expectedDue={id:snapshot.plannedPoison.id,at:snapshot.plannedPoison.due,damage:snapshot.plannedPoison.damage,drops:[],region:'forest',channelId:'CH-1'};
++ assert.equal(proof(laneKey,expectedDue.id).verify(JSON.stringify(expectedDue)).state,'committed');
++ assert.equal(proof(laneKey,expectedDue.id).verify(JSON.stringify({...expectedDue,damage:13})).state,'conflict');
++ assert.equal(proof(laneKey,expectedDue.id+'-missing').state,'unknown');
++ assert.equal(accountReceiptEvidence(laneMap,()=>({...getFrozen(),revision:lane.revision+1}))(laneKey,expectedDue.id).state,'unknown');
+  const overdue=await openWorker(t);
+  assert.deepEqual(await overdue.lab('hydrate',{snapshot,at:firstDue}),{ok:false,reason:'lab-unproven'});
+  assert.equal((await overdue.rpc('stat')).receipts,0);
