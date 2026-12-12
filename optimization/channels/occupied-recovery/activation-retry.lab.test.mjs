@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,readdirSync,symlinkSync,lstatSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -27,7 +27,7 @@ function fixture(t) {
   assert.equal(w.owner,'worker-a');assert.equal(w.confirmedExitedOwner,'worker-a');
   assert.equal(w.serving,false);
  }
- return {get,put,invoke,fenced};
+ return {get,put,invoke,fenced,dir};
 }
 test('real successive crashes across three commit boundaries grant exactly one award and no serving authority',onlyLinux,t=>{
  const f=fixture(t);
@@ -65,4 +65,40 @@ test('if receipt evidence is missing after award but before prepare, account rev
  assert.deepEqual(f.invoke(),{ok:false,reason:'account-revision-drift'});
  assert.equal(f.get('account').gold,140);
  assert.equal(f.get('world').recovery.stage,'intent');f.fenced();
+});
+test('fixed stage is reused across repeated interrupted leases and consumed only after verification',onlyLinux,t=>{
+ const f=fixture(t),stages=()=>readdirSync(f.dir).filter(n=>n.endsWith('.stage'));
+ const expectedWorld=['.world.lab.json.stage'],expectedAccount=['.account.lab.json.stage'];
+ for(let i=0;i<5;i++){
+  f.invoke('staged-intent');f.fenced();
+  assert.deepEqual(stages(),expectedWorld);
+  assert.equal(f.get('account').gold,100);
+  assert.equal(f.get('world').recovery,undefined);
+ }
+ f.invoke('staged-award');f.fenced();assert.deepEqual(stages(),expectedAccount);
+ assert.equal(f.get('world').recovery.stage,'intent');assert.equal(f.get('account').gold,100);
+ f.invoke('staged-prepared');f.fenced();assert.deepEqual(stages(),expectedWorld);
+ assert.equal(f.get('world').recovery.stage,'intent');assert.equal(f.get('account').gold,140);
+ assert.deepEqual(f.invoke(),{ok:true,status:'prepared',repeat:false});
+ f.fenced();assert.deepEqual(stages(),[]);
+ assert.equal(f.get('account').gold,140);assert.equal(f.get('account').receipts.length,1);
+});
+test('fixed stage from another transaction or a different byte record is retained',onlyLinux,t=>{
+ const f=fixture(t),stage=join(f.dir,'.world.lab.json.stage');
+ f.invoke('staged-intent');
+ const original=readFileSync(stage);
+ assert.deepEqual(f.invoke(null,{tx:'tx-2'}),{ok:false,reason:'unproven-stage'});
+ assert.deepEqual(readFileSync(stage),original);
+ writeFileSync(stage,Buffer.alloc(original.length,32));
+ assert.deepEqual(f.invoke(),{ok:false,reason:'unproven-stage'});
+ assert.deepEqual(readFileSync(stage),Buffer.alloc(original.length,32));
+ assert.equal(f.get('world').recovery,undefined);assert.equal(f.get('account').gold,100);f.fenced();
+});
+test('fixed stage symlink is rejected without following or deleting it',onlyLinux,t=>{
+ const f=fixture(t),stage=join(f.dir,'.world.lab.json.stage'),other=join(f.dir,'outside-this-stage');
+ writeFileSync(other,'keep me');
+ symlinkSync(other,stage);
+ assert.deepEqual(f.invoke(),{ok:false,reason:'unproven-stage'});
+ assert.equal(readFileSync(other,'utf8'),'keep me');assert.equal(lstatSync(stage).isSymbolicLink(),true);
+ assert.equal(f.get('world').recovery,undefined);f.fenced();
 });

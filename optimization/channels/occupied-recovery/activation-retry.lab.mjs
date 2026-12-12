@@ -1,6 +1,6 @@
-import {openSync,closeSync,readFileSync,writeFileSync,renameSync,fsyncSync} from 'node:fs';
+import {openSync,closeSync,readFileSync,writeFileSync,renameSync,fsyncSync,constants,fstatSync} from 'node:fs';
 import {join} from 'node:path';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 
 const digest=fields=>createHash('sha256').update(JSON.stringify(fields)).digest('hex');
@@ -10,10 +10,33 @@ const reject=reason=>({ok:false,reason});
 const read=(dir,name)=>JSON.parse(readFileSync(join(dir,name),'utf8'));
 // Only executed by the lab harness under one Linux flock held by the worker
 // itself. The isolated fixture has no external writers or LAN57 data.
-function durableReplace(dir,name,state) {
- const temp=join(dir,'.'+name+'.'+randomUUID()+'.tmp');
- const fd=openSync(temp,'wx',0o600);
- try {writeFileSync(fd,JSON.stringify(state));fsyncSync(fd);}finally{closeSync(fd);}
+// One fixed slot per known target file; transaction/boundary is in the content.
+const stageName=name=>'.'+name+'.stage';
+const MAX_STAGE_BYTES=1024*1024;
+class UnprovenStage extends Error {}
+function durableReplace(dir,name,state,boundary,stop) {
+ const temp=join(dir,stageName(name));
+ const bytes=Buffer.from(JSON.stringify(state),'utf8');
+ if(bytes.length>MAX_STAGE_BYTES)throw new UnprovenStage();
+ let fd,created=false;
+ try{
+  try{fd=openSync(temp,'wx',0o600);created=true;}
+  catch(e){
+   if(e.code!=='EEXIST')throw e;
+   try{fd=openSync(temp,constants.O_RDWR|constants.O_NOFOLLOW|constants.O_NONBLOCK);}
+   catch{throw new UnprovenStage();}
+  }
+  if(created)writeFileSync(fd,bytes);
+  else {
+   const stat=fstatSync(fd);
+   if(!stat.isFile()||stat.nlink!==1||stat.size!==bytes.length||!readFileSync(fd).equals(bytes))
+    throw new UnprovenStage();
+  }
+  fsyncSync(fd);
+  stop('staged-'+boundary);
+ }finally{if(fd!==undefined)closeSync(fd);}
+ // Only consume the exact stage we just verified under the cooperative lock.
+ // Rename removes its temporary name; never unlink or overwrite any unknown file.
  renameSync(temp,join(dir,name));
  const parent=openSync(dir,'r');try{fsyncSync(parent);}finally{closeSync(parent);}
 }
@@ -41,16 +64,18 @@ export function runUnderLease(dir,ticket,stop=()=>{}){
  if(ledger.revision!==accountRevision+matching.length)return reject('account-revision-drift');
  if(prior?.stage==='prepared')return {ok:true,status:'prepared',repeat:true};
  const saved={tx,digest:tag,candidateOwner,nextEpoch};
+ try{
  if(!prior){
-  durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'intent'}});
+  durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'intent'}},'intent',stop);
   stop('after-intent');
  }
  if(!matching.length){
   if(!number(ledger.gold+amount))return reject('invalid-balance');
-  durableReplace(dir,'account.lab.json',{...ledger,revision:accountRevision+1,gold:ledger.gold+amount,receipts:[...ledger.receipts,committed]});
+  durableReplace(dir,'account.lab.json',{...ledger,revision:accountRevision+1,gold:ledger.gold+amount,receipts:[...ledger.receipts,committed]},'award',stop);
   stop('after-award');
  }
- durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'prepared'}});
+ durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'prepared'}},'prepared',stop);
  stop('after-prepared');
  return {ok:true,status:'prepared',repeat:false};
+ }catch(e){if(e instanceof UnprovenStage)return reject('unproven-stage');throw e;}
 }
