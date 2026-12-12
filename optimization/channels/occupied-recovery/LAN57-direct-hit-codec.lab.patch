@@ -1,0 +1,146 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -64,16 +64,16 @@
+   }
+   return maps.get(key);
+  }
+- const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
+- let noticeSequence=0;
+- const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
+- function noteBoss(m,t,area){
+-  if(!publicBossArea(area)||!['mini','world'].includes(m.kind.bossType)||t-m.respawnAt>noticeLifetime)return;
+-  const key=encounterKey(area),id=(noticeSequence=Math.max(noticeSequence+1,t*16));
+-  const list=(bossAnnouncements.get(key)??[]).filter(n=>t-n.at<=noticeLifetime);
+-  list.push({id,at:t,x:Math.round(m.homeX),y:Math.round(m.homeY),names:m.kind.names??{ru:m.kind.name},bossType:m.kind.bossType});
+-  bossAnnouncements.set(key,list.slice(-8));
+- }
++ const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
++ let noticeSequence=0;
++ const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
++ function noteBoss(m,t,area){
++  if(!publicBossArea(area)||!['mini','world'].includes(m.kind.bossType)||t-m.respawnAt>noticeLifetime)return;
++  const key=encounterKey(area),id=(noticeSequence=Math.max(noticeSequence+1,t*16));
++  const list=(bossAnnouncements.get(key)??[]).filter(n=>t-n.at<=noticeLifetime);
++  list.push({id,at:t,x:Math.round(m.homeX),y:Math.round(m.homeY),names:m.kind.names??{ru:m.kind.name},bossType:m.kind.bossType});
++  bossAnnouncements.set(key,list.slice(-8));
++ }
+  function refresh(m,t,area){
+   if(!m.hp&&t>=m.respawnAt){noteBoss(m,t,area);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,routeGoal:null,routeFailure:null,routeObstacle:false,nextRouteAt:0,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+   return m;
+@@ -85,12 +85,12 @@
+   return ({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  };
+  return {
+-  bossSpawns(area,after){
+-   if(!Number.isSafeInteger(after)||after<0||!publicBossArea(area))return undefined;
+-   const rows=bossAnnouncements.get(encounterKey(area));if(!rows)return undefined;
+-   const t=now(),fresh=rows.filter(n=>n.id>after&&t-n.at<=noticeLifetime).slice(-4);
+-   return fresh.length?fresh:undefined;
+-  },
++  bossSpawns(area,after){
++   if(!Number.isSafeInteger(after)||after<0||!publicBossArea(area))return undefined;
++   const rows=bossAnnouncements.get(encounterKey(area));if(!rows)return undefined;
++   const t=now(),fresh=rows.filter(n=>n.id>after&&t-n.at<=noticeLifetime).slice(-4);
++   return fresh.length?fresh:undefined;
++  },
+   pendingBossRewards:()=>worldBosses.pending(),
+   acknowledgeBossReward:(key,id)=>worldBosses.acknowledge(key,id),
+   step(content,players,melee=()=>{},enableAbilities=false){
+@@ -115,6 +115,56 @@
+     const target=tickFieldMonster(m,content,players,t,dt,melee,enableAbilities,reserveCampStrike,safety);if(target)melee(target,m,t);
+    }
+   },
++  // Lab-only exact subsystem codec: one nonlethal direct-hit monster between
++  // initialization and the first tick. It cannot recover an encounter/world.
++  labExportDirectHit(content,id){
++   if(content?.id!=='forest'||content.instanceKey||content.dungeon||content.arena||
++      getRegionContent('forest')!==content||lastStep.has(encounterKey(content)))return null;
++   const m=maps.get(encounterKey(content))?.get(id);
++   if(!m||m.kind.boss||!m.alive||m.life!==1||m.hp<=0||m.respawnAt!==0||!m.contributors.size)return null;
++   const pristine=createSharedMonsters({now,preparedHomes}).actors(content,{x:m.homeX,y:m.homeY},1).find(x=>x.post.id===id);
++   if(!pristine)return null;
++   const fields=['hp','maxHp','aggroPlayer','aggroUntil','lastSeenAt','targetX','targetY','directHitPursuit','behaviorState','patrolTarget'];
++   // Catch fields outside the codec (e.g. active effects or displacement).
++   const fieldsSet=new Set([...fields,'contributors','damageThreat']);
++   const keys=new Set([...Object.keys(m),...Object.keys(pristine)]);
++   for(const key of keys){
++    if(!fieldsSet.has(key)&&JSON.stringify(m[key])!==JSON.stringify(pristine[key]))return null;
++   }
++   return {version:1,scope:encounterKey(content),id,life:m.life,
++    fields:Object.fromEntries(fields.filter(key=>Object.hasOwn(m,key)).map(key=>[key,m[key]])),
++    contributors:[...m.contributors],threat:[...(m.damageThreat??[])]};
++  },
++  labImportDirectHit(content,s,ids){
++   if(content?.id!=='forest'||content.instanceKey||content.dungeon||content.arena||
++      getRegionContent('forest')!==content||lastStep.has(encounterKey(content))||
++      s?.version!==1||s.scope!==encounterKey(content)||s.life!==1||typeof s.id!=='string'||
++      !(ids instanceof Set))return false;
++   const m=maps.get(encounterKey(content))?.get(s.id), f=s.fields;
++   if(!m||m.kind.boss||!m.alive||m.life!==s.life||m.hp!==m.baseHp||m.contributors.size||m.respawnAt!==0||
++      m.damageThreat||m.aggroPlayer||m.behaviorState||!f||typeof f!=='object')return false;
++   if(Object.keys(f).length!==10||!(Number.isFinite(f.hp)&&f.hp>0&&f.hp<=f.maxHp&&
++      Number.isFinite(f.maxHp)&&f.maxHp>=m.baseHp)||
++      !(Number.isSafeInteger(f.aggroUntil)&&Number.isSafeInteger(f.lastSeenAt)&&f.lastSeenAt>=0&&f.aggroUntil>=f.lastSeenAt)||
++      !Number.isFinite(f.targetX)||!Number.isFinite(f.targetY)||f.directHitPursuit!==true||
++      f.behaviorState!=='chase'||f.patrolTarget!==null||typeof f.aggroPlayer!=='string'||!ids.has(f.aggroPlayer)||
++      !Array.isArray(s.contributors)||!s.contributors.length||s.contributors.length>128||
++      !Array.isArray(s.threat)||s.threat.length>128)return false;
++   const contributors=new Set();
++   for(const key of s.contributors){if(typeof key!=='string'||!key||contributors.has(key))return false;contributors.add(key);}
++   const damageThreat=new Map();
++   for(const pair of s.threat){
++    if(!Array.isArray(pair)||pair.length!==2)return false;
++    const [key,dealt]=pair;
++    if(typeof key!=='string'||!ids.has(key)||damageThreat.has(key)||!Number.isFinite(dealt)||dealt<=0)return false;
++    damageThreat.set(key,dealt);
++   }
++   if(!damageThreat.has(f.aggroPlayer))return false;
++   // Direct assignment only after the entire record has been verified: no
++   // attack, death path, receipt, reward, load from disk, or event emission.
++   Object.assign(m,f,{contributors,damageThreat});return true;
++  },
++
+   activate(content){mapFor(content);},
+   peekView(content,{x,y,radius=950},tuple=false){
+    const entries=maps.get(encounterKey(content));
+--- /dev/null
++++ b/server/direct-hit-checkpoint.lab.test.mjs
+@@ -0,0 +1,38 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {createSharedMonsters} from './sharedMonsters.mjs';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++const area=getRegionContent('forest');
++function fixture(){
++ let time=1000000;
++ const source=createSharedMonsters({now:()=>time}),restore=createSharedMonsters({now:()=>time});
++ source.activate(area);restore.activate(area);
++ const actor=source.actors(area,{x:8878,y:4114},220).find(m=>!m.kind.boss);
++ assert.ok(actor);
++ const id=actor.post.id,life=actor.life;
++ const pose={id:'synthetic-visit',x:actor.x,y:actor.y+10,hp:100};
++ const strike=(target,damage)=>target.resolveStrike(area,{id,life,attacker:'synthetic-player',pose,damage});
++ const snapshot=()=>JSON.parse(JSON.stringify(source.labExportDirectHit(area,id)));
++ return {source,restore,id,life,pose,strike,snapshot,clock:()=>++time,cleanHp:actor.hp};
++}
++test('real ordinary monster preserves HP, life and threat on the next nonlethal hit',()=>{
++ const f=fixture(),hit=f.strike(f.source,80);
++ assert.equal(hit.kill,null);assert.equal(hit.monster.hp,f.cleanHp-80);
++ const s=f.snapshot();assert.equal(s.fields.hp,f.cleanHp-80);
++ assert.equal(f.restore.labImportDirectHit(area,s,new Set([f.pose.id])),true);
++ f.clock();
++ assert.deepEqual(f.strike(f.restore,15),f.strike(f.source,15));
++ assert.deepEqual(f.restore.labExportDirectHit(area,f.id),f.source.labExportDirectHit(area,f.id));
++});
++test('refuses old visit replaced with a fresh UUID and invalid HP without partial mutation',()=>{
++ const f=fixture();f.strike(f.source,80);const s=f.snapshot();
++ assert.equal(f.restore.labImportDirectHit(area,s,new Set(['fresh-visit'])),false);
++ s.fields.hp=0;
++ assert.equal(f.restore.labImportDirectHit(area,s,new Set([f.pose.id])),false);
++ assert.equal(f.restore.inspect(area,f.id).hp,f.cleanHp);
++});
++test('death or advanced simulation must not pass this narrow codec',()=>{
++ const a=fixture();a.strike(a.source,a.cleanHp);assert.equal(a.snapshot(),null);
++ const b=fixture();b.strike(b.source,80);b.source.step(area,[]);assert.equal(b.snapshot(),null);
++});
++
