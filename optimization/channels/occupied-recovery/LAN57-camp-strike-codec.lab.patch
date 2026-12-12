@@ -1,0 +1,138 @@
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -19,16 +19,40 @@
+ const STAGGERED_CAMPS=new Set(['north-spot-050','ancient-spot-041']);
+ // Spread start times, never drop hits or change per-monster stats/cooldowns.
+ export function campStrikeGate(){
+- const slots=new Map();let trimAt=0;
+- return (target,m,now,kind)=>{
++ let slots=new Map(),trimAt=0;
++ const allow=(target,m,now,kind)=>{
+   if(!target?.id||m.kind.boss||!STAGGERED_CAMPS.has(m.campId))return true;
+   if(now>=trimAt){for(const [id,until] of slots)if(until<=now)slots.delete(id);trimAt=now+1000;}
+   const key=JSON.stringify([m.campId,target.id,kind]),delay=kind==='ability'?320:220;
+   if(now<(slots.get(key)??0))return false;
+   slots.set(key,now+delay);return true;
+  };
++ // Recovery lab only: these methods have no IPC handlers or activation path.
++ // Deadlines use the same absolute clocks as the surrounding encounter.
++ allow.labCheckpoint=()=>({version:1,trimAt,slots:[...slots]});
++ allow.labRestore=(checkpoint,restoredTargetIds)=>{
++  if(checkpoint?.version!==1||!Number.isSafeInteger(checkpoint.trimAt)||checkpoint.trimAt<0||
++   !Array.isArray(checkpoint.slots)||checkpoint.slots.length>8192||!(restoredTargetIds instanceof Set))return false;
++  const next=new Map();
++  for(const entry of checkpoint.slots){
++   if(!Array.isArray(entry)||entry.length!==2)return false;
++   const [key,until]=entry;
++   if(typeof key!=='string'||!Number.isSafeInteger(until)||until<=0||next.has(key))return false;
++   let decoded;
++   try{decoded=JSON.parse(key);}catch{return false;}
++   if(!Array.isArray(decoded)||decoded.length!==3||JSON.stringify(decoded)!==key)return false;
++   const [camp,id,kind]=decoded;
++   if(!STAGGERED_CAMPS.has(camp)||typeof id!=='string'||!id||!restoredTargetIds.has(id)||
++     (kind!=='ability'&&kind!=='melee'))return false;
++   next.set(key,until);
++  }
++  slots=next;trimAt=checkpoint.trimAt;return true;
++ };
++ return allow;
+ }
+ 
++
++
+ // Server-side state only. The caller supplies resolved server damage, never a
+ // damage number or a party size supplied by a browser.
+ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}={}){
+@@ -64,16 +88,16 @@
+   }
+   return maps.get(key);
+  }
+- const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
+- let noticeSequence=0;
+- const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
+- function noteBoss(m,t,area){
+-  if(!publicBossArea(area)||!['mini','world'].includes(m.kind.bossType)||t-m.respawnAt>noticeLifetime)return;
+-  const key=encounterKey(area),id=(noticeSequence=Math.max(noticeSequence+1,t*16));
+-  const list=(bossAnnouncements.get(key)??[]).filter(n=>t-n.at<=noticeLifetime);
+-  list.push({id,at:t,x:Math.round(m.homeX),y:Math.round(m.homeY),names:m.kind.names??{ru:m.kind.name},bossType:m.kind.bossType});
+-  bossAnnouncements.set(key,list.slice(-8));
+- }
++ const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
++ let noticeSequence=0;
++ const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
++ function noteBoss(m,t,area){
++  if(!publicBossArea(area)||!['mini','world'].includes(m.kind.bossType)||t-m.respawnAt>noticeLifetime)return;
++  const key=encounterKey(area),id=(noticeSequence=Math.max(noticeSequence+1,t*16));
++  const list=(bossAnnouncements.get(key)??[]).filter(n=>t-n.at<=noticeLifetime);
++  list.push({id,at:t,x:Math.round(m.homeX),y:Math.round(m.homeY),names:m.kind.names??{ru:m.kind.name},bossType:m.kind.bossType});
++  bossAnnouncements.set(key,list.slice(-8));
++ }
+  function refresh(m,t,area){
+   if(!m.hp&&t>=m.respawnAt){noteBoss(m,t,area);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,routeGoal:null,routeFailure:null,routeObstacle:false,nextRouteAt:0,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+   return m;
+@@ -85,12 +109,12 @@
+   return ({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  };
+  return {
+-  bossSpawns(area,after){
+-   if(!Number.isSafeInteger(after)||after<0||!publicBossArea(area))return undefined;
+-   const rows=bossAnnouncements.get(encounterKey(area));if(!rows)return undefined;
+-   const t=now(),fresh=rows.filter(n=>n.id>after&&t-n.at<=noticeLifetime).slice(-4);
+-   return fresh.length?fresh:undefined;
+-  },
++  bossSpawns(area,after){
++   if(!Number.isSafeInteger(after)||after<0||!publicBossArea(area))return undefined;
++   const rows=bossAnnouncements.get(encounterKey(area));if(!rows)return undefined;
++   const t=now(),fresh=rows.filter(n=>n.id>after&&t-n.at<=noticeLifetime).slice(-4);
++   return fresh.length?fresh:undefined;
++  },
+   pendingBossRewards:()=>worldBosses.pending(),
+   acknowledgeBossReward:(key,id)=>worldBosses.acknowledge(key,id),
+   step(content,players,melee=()=>{},enableAbilities=false){
+--- /dev/null
++++ b/server/camp-strike-checkpoint.lab.test.mjs
+@@ -0,0 +1,44 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {campStrikeGate} from './sharedMonsters.mjs';
++
++const target={id:'synthetic-visit-a'};
++const mob={campId:'north-spot-050',kind:{boss:false}};
++const at=1_000_000;
++const ready=()=>{const gate=campStrikeGate();gate(target,mob,at,'melee');gate(target,mob,at,'ability');return gate;};
++const ids=new Set([target.id]);
++test('real gate round-trips both attack deadlines and cleanup behavior',()=>{
++ const original=ready(),encoded=JSON.parse(JSON.stringify(original.labCheckpoint()));
++ const restored=campStrikeGate();
++ assert.equal(restored.labRestore(encoded,ids),true);
++ for(const [offset,kind,expected] of [[219,'melee',false],[220,'melee',true],[319,'ability',false],[320,'ability',true],[1000,'ability',true]]){
++  assert.equal(original(target,mob,at+offset,kind),expected);
++  assert.equal(restored(target,mob,at+offset,kind),expected);
++  assert.deepEqual(restored.labCheckpoint(),original.labCheckpoint());
++ }
++});
++test('fresh presence identities cannot stand in for the recovered targets',()=>{
++ const restored=ready(),before=restored.labCheckpoint();
++ assert.equal(restored.labRestore(before,new Set(['fresh-visit-id'])),false);
++ assert.deepEqual(restored.labCheckpoint(),before);
++});
++test('malformed, duplicated, or foreign data is rejected without partial hydration',()=>{
++ const restored=ready(),before=restored.labCheckpoint();
++ for(const altered of [
++  {...before,version:2},
++  {...before,trimAt:Infinity},
++  {...before,slots:[...before.slots,before.slots[0]]},
++  {...before,slots:[...before.slots,['["another-camp","synthetic-visit-a","melee"]',at+221]]},
++  {...before,slots:[...before.slots,['not JSON',at+221]]},
++ ]){
++  assert.equal(restored.labRestore(altered,ids),false);
++  assert.deepEqual(restored.labCheckpoint(),before);
++ }
++});
++test('bosses and unaffected camps remain ungated and do not enter checkpoint state',()=>{
++ const original=campStrikeGate();
++ assert.equal(original(target,{...mob,kind:{boss:true}},at,'melee'),true);
++ assert.equal(original(target,{...mob,campId:'not-staggered'},at,'ability'),true);
++ assert.deepEqual(original.labCheckpoint(),{version:1,trimAt:0,slots:[]});
++});
++
