@@ -1,0 +1,257 @@
+diff --git a/game/js/world/ChunkWorld.js b/game/js/world/ChunkWorld.js
+index 18cab1d..0307912 100644
+--- a/game/js/world/ChunkWorld.js
++++ b/game/js/world/ChunkWorld.js
+@@ -1,3 +1,4 @@
++import {worldEdgeTiles,paintWorldEdgeTile} from './render/WorldEdgeBackdrop.js';
+ import {isAttackTree} from '../combat/monsterAttackSight.js';
+ import {paintCastleExterior} from './render/CastleSiteArt.js';
+ import {paintPartyHuntProps} from './render/PartyHuntPlatformArt.js';
+@@ -236,6 +237,10 @@ export class ChunkWorld{
+   let ground;if(relief){ground=createSurfaceGround(s,c,data,sourceKey,key);}else{const at=projectTerrain(data.x,data.y,c);ground=s.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);ground.add(s.add.image(0,0,key).setOrigin(0).setScale((data.width+1)/data.width,(data.height+1)/data.height).setRotation(Math.PI/4));}
+   objects.push(ground);
+   if(incremental){hideNew();yield;}
++  for(const [i,tile] of worldEdgeTiles(c,data).entries()){
++   paintWorldEdgeTile(s,c,tile,key+'-exterior-'+i,{objects,textures:propTextures});
++   if(incremental){hideNew();yield;}
++  }
+   objects.push(...paintCitadelFloors(s,c,data,key,propTextures),...(c.partyHunt?paintPartyHuntProps(s,c,data):interior?paintDungeonStone(s,c,data):[]));
+   if(incremental){hideNew();yield;}
+   const addSettlementPortal=(npc,anchor,depth,height)=>{
+diff --git a/game/js/world/render/TerrainSurfaceArt.js b/game/js/world/render/TerrainSurfaceArt.js
+index 83d088f..732632b 100644
+--- a/game/js/world/render/TerrainSurfaceArt.js
++++ b/game/js/world/render/TerrainSurfaceArt.js
+@@ -1,3 +1,4 @@
++import {channelHalfWidth,channelX} from '../regionalBridges.js';
+ import {paintApprovedRoads} from './RoadAppearance.js';
+ import {biomeZones} from '../biomes.js';
+ import {climateAt,climateBoundary} from '../climate.js';
+@@ -124,20 +125,21 @@ const SAMPLE_SPAN={
+ 
+ // Material taps lie on a regular 2-pixel lattice over a 16-unit grid.
+ // The eight exact binary fractions repeat on each axis across every chunk.
+-const bilinearPhases=Array.from({length:8},(_,y)=>{
+- const v=(y*2+1)/16;
+- return Array.from({length:8},(_,x)=>{
+-  const u=(x*2+1)/16;
++const makeBilinearPhases=step=>Array.from({length:16/step},(_,y)=>{
++ const v=(y*step+step/2)/16;
++ return Array.from({length:16/step},(_,x)=>{
++  const u=(x*step+step/2)/16;
+   return [(1-u)*(1-v),u*(1-v),(1-u)*v,u*v];
+  });
+ });
+-function materialRaster(scene,c,chunk,atlas){
++const bilinearPhases=makeBilinearPhases(2),edgePhases=makeBilinearPhases(8);
++function materialRaster(scene,c,chunk,atlas,step=2){
+  // Up to 256x256 pixels per 512x512 chunk, at normal gameplay density.
+  // Reuse a single scratch raster. It is not uploaded and is not retained
+  // per region. The persistent allocation is the existing chunk texture.
+  let scratch=tempByScene.get(scene);
+  if(!scratch){scratch=document.createElement('canvas');tempByScene.set(scene,scratch);}
+- const w=Math.ceil(chunk.width/2),h=Math.ceil(chunk.height/2);
++ const w=Math.ceil(chunk.width/step),h=Math.ceil(chunk.height/step),shift=step===2?3:1,mask=(16/step)-1,phasesByStep=step===2?bilinearPhases:edgePhases;
+  if(scratch.width!==w)scratch.width=w;if(scratch.height!==h)scratch.height=h;
+  const ctx=scratch.getContext('2d'),buf=ctx.createImageData(w,h),pixels=buf.data;
+  const nx=Math.ceil(chunk.width/16),ny=Math.ceil(chunk.height/16),grid=[];
+@@ -151,17 +153,17 @@ function materialRaster(scene,c,chunk,atlas){
+  const px=[],py=[],span=SAMPLE_SPAN[c.id],size=atlas.size,source=atlas.data,base=tint[c.id],casts=c.id==='ancient';
+  for(let i=0;i<4;i++){
+   const ux=new Int32Array(w),vy=new Int32Array(h),f=size/span[i];
+-  for(let x=0;x<w;x++)ux[x]=(nearestMirrored(chunk.x+x*2+1+i*29,f,size)+(i%2)*size)*4;
+-  for(let y=0;y<h;y++)vy[y]=(nearestMirrored(chunk.y+y*2+1+i*61,f,size)+(i>>1)*size)*atlas.width*4;
++  for(let x=0;x<w;x++)ux[x]=(nearestMirrored(chunk.x+x*step+step/2+i*29,f,size)+(i%2)*size)*4;
++  for(let y=0;y<h;y++)vy[y]=(nearestMirrored(chunk.y+y*step+step/2+i*61,f,size)+(i>>1)*size)*atlas.width*4;
+   px.push(ux);py.push(vy);
+  }
+  const [px0,px1,px2,px3]=px,[py0,py1,py2,py3]=py,usesMoisture=c.id==='desert';
+  for(let y=0;y<h;y++){
+-  const gy=y>>3,rowA=grid[gy],rowB=grid[gy+1],phases=bilinearPhases[y&7];
++  const gy=y>>shift,rowA=grid[gy],rowB=grid[gy+1],phases=phasesByStep[y&mask];
+   const oy0=py0[y],oy1=py1[y],oy2=py2[y],oy3=py3[y];
+   for(let x=0,dst=y*w*4;x<w;x++,dst+=4){
+-   const gx=x>>3,a=rowA[gx],b=rowA[gx+1],e=rowB[gx],f=rowB[gx+1];
+-   const phase=phases[x&7],aa=phase[0],bb=phase[1],ee=phase[2],ff=phase[3];
++   const gx=x>>shift,a=rowA[gx],b=rowA[gx+1],e=rowB[gx],f=rowB[gx+1];
++   const phase=phases[x&mask],aa=phase[0],bb=phase[1],ee=phase[2],ff=phase[3];
+    const j0=px0[x]+oy0,j1=px1[x]+oy1,j2=px2[x]+oy2,j3=px3[x]+oy3;
+    const w0=a[0]*aa+b[0]*bb+e[0]*ee+f[0]*ff,w1=a[1]*aa+b[1]*bb+e[1]*ee+f[1]*ff;
+    const w2=a[2]*aa+b[2]*bb+e[2]*ee+f[2]*ff,w3=a[3]*aa+b[3]*bb+e[3]*ee+f[3]*ff;
+@@ -196,3 +198,38 @@ export function composeTerrainChunk(scene,c,chunk,key,decalsCanvas,roads){
+  // Register once after all pixels are ready; no blank upload or refresh.
+  scene.textures.addCanvas(key,canvas);
+ }
++
++// The exterior has no detailed decals, colliders or game objects. Small
++// stretched textures reuse the actual regional terrain samples and lighting.
++export function composeEdgeTerrain(scene,c,chunk,key){
++ const image=scene.textures.get(GROUND_ATLASES[c.id].key).getSourceImage();
++ const raster=materialRaster(scene,c,chunk,tileData(image),8);
++ const canvas=document.createElement('canvas');
++ canvas.width=raster.width;canvas.height=raster.height;
++ const ctx=canvas.getContext('2d');
++ ctx.drawImage(raster,0,0);
++ // A river that meets the top/bottom of the playable map should not stop
++ // at its invisible movement boundary. Sample the same banks beyond it.
++ if(chunk.y<0||chunk.y>=c.height){
++  const water={forest:['#286763','#22535f'],north:['#70adb7','#346d89'],ancient:['#587f66','#345766'],desert:['#56b6a4','#287a83']}[c.id];
++  const end=chunk.y+chunk.height;
++  const rows=[];
++  for(let y=chunk.y;;y=Math.min(y+16,end)){
++   const x=channelX(c,y),w=channelHalfWidth(c,y);
++   if(w>0)rows.push({x,y,w});
++   if(y===end)break;
++  }
++  if(rows.length>1&&rows.some(r=>r.x+r.w>=chunk.x-32&&r.x-r.w<=chunk.x+chunk.width+32)){
++   const sx=canvas.width/chunk.width,sy=canvas.height/chunk.height;
++   for(const [color,factor] of [[water[0],1],[water[1],.81]]){
++    const append=(i,sign)=>{const {x,y,w}=rows[i];ctx.lineTo((x+w*factor*sign-chunk.x)*sx,(y-chunk.y)*sy);};
++    ctx.beginPath();
++    for(let i=0;i<rows.length;i++)append(i,-1);
++    for(let i=rows.length-1;i>=0;i--)append(i,1);
++    ctx.closePath();ctx.fillStyle=color;ctx.fill();
++   }
++  }
++ }
++ scene.textures.addCanvas(key,canvas);
++ return {width:canvas.width,height:canvas.height};
++}
+diff --git a/game/js/world/render/WorldEdgeBackdrop.js b/game/js/world/render/WorldEdgeBackdrop.js
+new file mode 100644
+index 0000000..f6e0a62
+--- /dev/null
++++ b/game/js/world/render/WorldEdgeBackdrop.js
+@@ -0,0 +1,28 @@
++import {projectTerrain} from '../surface.js';
++import {terrainAtlasAvailable,composeEdgeTerrain} from './TerrainSurfaceArt.js';
++
++export const WORLD_EDGE_DEPTH=1344;
++// The rectangles are visual-only and outside the authored map. Side bands
++// and corner rectangles tile just once; they never enter the chunk's geometry.
++export function worldEdgeTiles(content,chunk,depth=WORLD_EDGE_DEPTH){
++ if(content.dungeon||content.arena||content.instanceKey)return [];
++ const xs=[{x:chunk.x,width:chunk.width,edge:false}],ys=[{y:chunk.y,height:chunk.height,edge:false}];
++ if(chunk.x===0)xs.unshift({x:-depth,width:depth,edge:true});
++ if(chunk.x+chunk.width===content.width)xs.push({x:content.width,width:depth,edge:true});
++ if(chunk.y===0)ys.unshift({y:-depth,height:depth,edge:true});
++ if(chunk.y+chunk.height===content.height)ys.push({y:content.height,height:depth,edge:true});
++ return xs.flatMap(({edge:xe,...x})=>ys.filter(y=>xe||y.edge).map(({edge,...y})=>({...x,...y})));
++}
++export function paintWorldEdgeTile(scene,c,tile,key,{objects,textures}){
++ if(terrainAtlasAvailable(scene,c)){
++  const {width,height}=composeEdgeTerrain(scene,c,tile,key);
++  textures.push(key);
++  const p=projectTerrain(tile.x,tile.y,c),root=scene.add.container(p.x,p.y).setScale(1,.5).setDepth(-100002);
++  objects.push(root);
++  root.add(scene.add.image(0,0,key).setOrigin(0).setScale((tile.width+1)/width,(tile.height+1)/height).setRotation(Math.PI/4));
++ }else{
++  const points=[[tile.x,tile.y],[tile.x+tile.width,tile.y],[tile.x+tile.width,tile.y+tile.height],[tile.x,tile.y+tile.height]].map(([x,y])=>projectTerrain(x,y,c));
++  const g=scene.add.graphics().setDepth(-100002);objects.push(g);
++  g.fillStyle(c.palette?.ground??0x323b3a).fillPoints(points,true);
++ }
++}
+diff --git a/server/world-edge-backdrop.browser.mjs b/server/world-edge-backdrop.browser.mjs
+new file mode 100644
+index 0000000..2f1f5bf
+--- /dev/null
++++ b/server/world-edge-backdrop.browser.mjs
+@@ -0,0 +1,68 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {resolve,sep,extname} from 'node:path';
++const driver=process.env.AURALIS_PLAYWRIGHT,executablePath=process.env.AURALIS_CHROMIUM;
++test('regional terrain is rendered outside playable bounds without replacement textures for the central chunks',{skip:!driver||!executablePath},async t=>{
++ const base=fileURLToPath(new URL('../game/',import.meta.url));
++ const app=createServer(async(req,res)=>{
++  try{
++   const url=new URL(req.url,'http://127.0.0.1');
++   if(url.pathname==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><body style="margin:0"><script src="/assets/vendor/phaser-3.90.0.min.js"></script></body>');}
++   const file=resolve(base,'.'+url.pathname);
++   if(!file.startsWith(base.endsWith(sep)?base:base+sep)){res.statusCode=404;return res.end();}
++   res.setHeader('content-type',({'.js':'text/javascript','.webp':'image/webp'})[extname(file)]??'application/octet-stream');res.end(await readFile(file));
++  }catch{res.statusCode=404;res.end();}
++ }).listen(0,'127.0.0.1');
++ await once(app,'listening');t.after(()=>app.close());
++ const {chromium}=await import(driver);
++ const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+app.address().port);
++ const results=await page.evaluate(async()=>{
++  const {paintWorldEdgeTile,worldEdgeTiles}=await import('/js/world/render/WorldEdgeBackdrop.js');
++  const {composeTerrainChunk,GROUND_ATLASES}=await import('/js/world/render/TerrainSurfaceArt.js');
++  const {getRegionContent}=await import('/js/world/regionContent.js');
++  const {projectTerrain}=await import('/js/world/surface.js');
++  const {describeChunk}=await import('/js/world/chunkGeometry.js');
++  const size={width:740,height:360};
++  const scene=await new Promise(ready=>new Phaser.Game({type:Phaser.WEBGL,...size,backgroundColor:'#ff00ee',render:{preserveDrawingBuffer:true},scene:{
++   preload(){for(const {key,url} of Object.values(GROUND_ATLASES))this.load.image(key,url);},
++   create(){ready(this);}
++  }}));
++  const results=[];
++  for(const id of ['forest','north','ancient','desert']){
++   const c=getRegionContent(id),chunk=describeChunk(c,2,0),tiles=worldEdgeTiles(c,chunk);
++   const inner={x:chunk.x+256,y:24},outer={x:chunk.x+256,y:-24},center=projectTerrain(chunk.x+256,0,c);
++   const key='visual-check-inner',nativeCanvas=document.createElement('canvas');
++   nativeCanvas.width=chunk.width;nativeCanvas.height=chunk.height;
++   composeTerrainChunk(scene,c,chunk,key,nativeCanvas,[]);
++   const at=projectTerrain(chunk.x,chunk.y,c);
++   const root=scene.add.container(at.x,at.y).setScale(1,.5).setDepth(-100000);
++   root.add(scene.add.image(0,0,key).setOrigin(0).setRotation(Math.PI/4));
++   const objects=[],textures=[];
++   for(const [i,tile] of tiles.entries())paintWorldEdgeTile(scene,c,tile,'visual-check-edge-'+i,{objects,textures});
++   const camera=scene.cameras.main;camera.centerOn(center.x,center.y);
++   await new Promise(r=>scene.game.events.once(Phaser.Core.Events.POST_RENDER,r));
++   const gl=scene.game.renderer.gl;
++   const pixels=[inner,outer].map(w=>{
++    const point=projectTerrain(w.x,w.y,c),x=Math.round(point.x-camera.scrollX),y=Math.round(point.y-camera.scrollY);
++    const out=new Uint8Array(4);gl.readPixels(x,size.height-y-1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,out);return Array.from(out);
++   });
++   const bytes=textures.reduce((n,k)=>{const a=scene.textures.get(k).getSourceImage();return n+4*a.width*a.height;},0);
++   results.push({id,pixels,bytes,count:objects.length});
++   for(const o of objects)o.destroy();for(const k of textures)scene.textures.remove(k);
++   root.destroy();scene.textures.remove(key);
++  }
++  return results;
++ });
++ t.diagnostic(JSON.stringify(results));
++ for(const r of results){
++  assert.equal(r.count,1);assert.ok(r.bytes>0&&r.bytes<=45_000);
++  for(const rgba of r.pixels){assert.equal(rgba[3],255);assert.notDeepEqual(rgba,[255,0,238,255]);}
++ }
++});
+diff --git a/server/world-edge-backdrop.test.mjs b/server/world-edge-backdrop.test.mjs
+new file mode 100644
+index 0000000..1e9c751
+--- /dev/null
++++ b/server/world-edge-backdrop.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {describeChunk,CHUNK_SIZE,worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {worldEdgeTiles,WORLD_EDGE_DEPTH} from '../game/js/world/render/WorldEdgeBackdrop.js';
++import {fieldPlayerWalkable} from './fieldNavigation.mjs';
++test('every edge continues in visual space without changing map bounds or authoritative collision',()=>{
++ for(const id of ['forest','north','ancient','desert']){
++  const c=getRegionContent(id),ex=Math.ceil(c.width/CHUNK_SIZE)-1,ey=Math.ceil(c.height/CHUNK_SIZE)-1;
++  for(const [cx,cy] of [[0,0],[ex,0],[0,ey],[ex,ey],[0,2],[ex,2],[2,0],[2,ey]]){
++   const d=describeChunk(c,cx,cy),tiles=worldEdgeTiles(c,d);
++   assert.equal(tiles.length,(cx===0||cx===ex)&&(cy===0||cy===ey)?3:1);
++   for(const r of tiles){
++    assert.ok(r.x+r.width<=0||r.x>=c.width||r.y+r.height<=0||r.y>=c.height);
++    const at={x:r.x+r.width/2,y:r.y+r.height/2};
++    assert.equal(worldWalkable(c,at.x,at.y,12),false);
++    assert.equal(fieldPlayerWalkable(c,at.x,at.y,12),false);
++    assert.ok(Math.ceil(r.width/8)*Math.ceil(r.height/8)*4<=Math.ceil(WORLD_EDGE_DEPTH/8)**2*4);
++   }
++  }
++  assert.deepEqual(worldEdgeTiles(c,describeChunk(c,2,2)),[]);
++  assert.deepEqual(worldEdgeTiles({...c,dungeon:true},describeChunk(c,0,0)),[]);
++ }
++});
