@@ -7,6 +7,10 @@ export function hash(bytes){return createHash('sha256').update(bytes).digest('he
 export function eventHash(entry){
  return hash(JSON.stringify([entry.channel,entry.epoch,entry.seq,entry.previous,entry.kind,entry.account??null,entry.id??null,entry.payload]));
 }
+// Bind every pending payout compacted into the snapshot, in commit order.
+export function receiptSetHash(receipts){
+ return hash(JSON.stringify(receipts.map(({account,id,payload})=>[account,id,payload])));
+}
 const hex=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 const positive=value=>Number.isSafeInteger(value)&&value>=0;
 const reject=reason=>({ok:false,reason});
@@ -16,25 +20,30 @@ export function validateRecovery({expected,snapshot,anchor,entries,end,lookupRec
    !same(snapshot,expected)||!same(anchor,expected)||!same(end,expected)) return reject('identity');
  if(!positive(anchor.seq)||snapshot.seq!==anchor.seq||!positive(end.seq)||end.seq<anchor.seq||
    !hex(anchor.worldHash)||typeof snapshot.bytes!=='string'||hash(snapshot.bytes)!==anchor.worldHash||
+   !Array.isArray(snapshot.pendingReceipts)||!hex(anchor.pendingReceiptsHash)||
    !hex(anchor.head)||!hex(end.head)||!Array.isArray(entries)||entries.length!==end.seq-anchor.seq) return reject('incomplete');
  if(typeof lookupReceipt!=='function')return reject('receipt-store');
  let seq=anchor.seq,head=anchor.head;
- const seen=new Set(),pending=[];
+ const seen=new Set(),pending=[],intents=[];
+ const collect=entry=>{
+  if(typeof entry?.account!=='string'||!entry.account||typeof entry.id!=='string'||!entry.id||typeof entry.payload!=='string')return 'receipt';
+  const key=JSON.stringify([entry.account,entry.id]);
+  if(seen.has(key))return 'duplicate-journal-receipt';
+  seen.add(key);intents.push(entry);
+ };
+ for(const entry of snapshot.pendingReceipts){const failed=collect(entry);if(failed)return reject(failed);}
+ if(receiptSetHash(snapshot.pendingReceipts)!==anchor.pendingReceiptsHash)return reject('snapshot-receipts');
  // First verify the complete persisted chain without consulting the ledger.
  for(const entry of entries){
   if(!entry||entry.channel!==expected.channel||entry.epoch!==expected.epoch||entry.seq!==++seq||entry.previous!==head||
     typeof entry.payload!=='string'||(entry.kind!=='tick'&&entry.kind!=='receipt')||!hex(entry.digest)||entry.digest!==eventHash(entry))return reject('journal');
   head=entry.digest;
   if(entry.kind==='receipt'){
-   if(typeof entry.account!=='string'||!entry.account||typeof entry.id!=='string'||!entry.id)return reject('receipt');
-   const key=JSON.stringify([entry.account,entry.id]);
-   if(seen.has(key))return reject('duplicate-journal-receipt');
-   seen.add(key);
+   const failed=collect(entry);if(failed)return reject(failed);
   }else if(entry.account!=null||entry.id!=null)return reject('journal');
  }
  if(head!==end.head)return reject('terminal-head');
- for(const entry of entries){
-  if(entry.kind!=='receipt')continue;
+ for(const entry of intents){
   const payloadHash=hash(entry.payload);
   let current;
   try {current=lookupReceipt(entry.account,entry.id);}catch{return reject('receipt-store');}

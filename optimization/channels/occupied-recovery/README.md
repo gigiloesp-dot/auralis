@@ -9,7 +9,7 @@ Linux cloud, Node v24.24.0, synthetic LAN57 Windows smoke archive SHA-256 `68231
 - An ordinary nonlethal wolf fight was interrupted by real worker termination. Wolf HP was 621 cold and 541 after the attack; a controlled cold process read the original 621 again. Saved player HP, MP and position persisted in this case. The channel returned 503 and refused a blank restart; no live reopening of the dirty world.
 - A completed ordinary open-world party award survived worker loss as one scoped batch.
 - Empty-channel replacement was allowed; an occupied dirty worker did not auto-restart. Cold startup respected the portable dirty ledger. Four targeted integration tests passed.
-- The standalone planner passes six tests: old/other channel fencing, corrupt world or WAL rejection, missing tail, same-ID conflict, unknown account ledger and suppression of the already recorded reward.
+- The standalone planner passes nine tests: old/other channel fencing, corrupt world or WAL rejection, missing tail, same-ID conflict, unknown account ledger and suppression of the already recorded reward.
 - The source-only installed audit export matches world-child and channel-epoch-ledger after newline normalization. The first run's coordinator differs in the independently developed per-channel pump, not in crash fencing. Results are not a production crash test.
 
 ## What is durable today
@@ -31,3 +31,7 @@ node --test optimization/channels/occupied-recovery/recovery-proof.test.mjs
 # In an isolated synthetic replay of the LAN57 candidate:
 node --test --test-concurrency=1 --test-name-pattern 'interrupted nonlethal|automatic isolated channel recovery|portable channel ledger|ordinary open-world party award survives worker loss' server/channel-lab.test.mjs
 ```
+
+### Receipt coverage across snapshot compaction
+
+The lab now binds ordered, still-reconcilable receipt intents present **at** the snapshot boundary to the trusted anchor in addition to validating the WAL suffix. A receipt that was created before the boundary but not written to the account store must not be discarded during compaction. The validator rejects omitted or altered intents and duplicate receipt IDs spanning snapshot and suffix. It consults the durable receipt store for both sides, skips identical already-committed effects, and only lists the rest as candidates for atomic commit. This does not capture any live receipts and opens no channels. Runtime remains unchanged.
