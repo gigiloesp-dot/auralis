@@ -54,6 +54,21 @@ function summarize(kind,count,run){
  return {kind,count,wallMs,cpuMs:(cpu.user+cpu.system)/1000,bytes,fileBytes,osWriteBytes:io1.write_bytes-io0.write_bytes,peakRssMiB:peakRss,peakHeapUsedMiB:peakHeap,before,after,latencyMs:Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,quantiles(v)]))};
 }
 const reports=[];
+function exactFenceCapProof(){
+ const id='CH-4',path=join(root,'.world-epoch-v2-'+id);
+ const header='AURALIS-CHANNEL-EPOCH/2 '+id+'\nC\n',cap=131072;
+ const pairs=Math.floor((cap-Buffer.byteLength(header))/4);
+ const original=Buffer.from(header+'D\nC\n'.repeat(pairs));
+ appendDurable(path,original);
+ syncDir(root);
+ const ledger=openChannelEpochLedger(root);
+ if(ledger.previous(id))throw Error('near-cap synthetic fence is unexpectedly dirty');
+ let error;
+ try{ledger.begin(id);}catch(e){error=e.message;}
+ if(error!=='unsafe channel epoch transition'||!readFileSync(path).equals(original)||ledger.previous(id))
+  throw Error('near-cap fence failed closed check did not pass');
+ return {configuredBytes:cap,fileBytes:original.length,previousPairs:pairs,beginRefused:true,bytesUnchanged:true};
+}
 const PENDING_CAP=512,SEGMENT_CAP=256*1024;
 function boundedRows(path,through){
  const size=statSync(path).size;
@@ -164,5 +179,5 @@ try{
   rejected.push(kind);
   unlinkSync(capSegment);syncDir(capRoot);
  }
- console.log(JSON.stringify({capProof:{rejected,pendingCap:PENDING_CAP,segmentCap:SEGMENT_CAP,oldAnchorAndSegmentUnchanged:true},storage:'workspace ext4 on virtual Linux; not physical Windows storage',node:process.version,reports},null,2));
+ console.log(JSON.stringify({capProof:{rejected,pendingCap:PENDING_CAP,segmentCap:SEGMENT_CAP,oldAnchorAndSegmentUnchanged:true},exactFenceCapProof:exactFenceCapProof(),storage:'workspace ext4 on virtual Linux; not physical Windows storage',node:process.version,reports},null,2));
 }finally{rmSync(root,{recursive:true,force:true});}
