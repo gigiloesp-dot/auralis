@@ -1,0 +1,30 @@
+{
+  "base_manifest_sha256": "e63ae40390ed3b29a0ab1c60e9b95011c0b40597b251d2628844ea26a478923f",
+  "patch_sha256": "f5e9340b124009ce0aa2b13df5f3629a35e1aab4b810839cd432893c89465e01",
+  "files": {
+    "game/js/onlineAlpha.js": {
+      "before": "0ae8bb406247bc7b14b8be15653677c0fea3dadedd4085891346c06b4b0e0581",
+      "after": "6a5013c5bb3ce0ea63e6398fa1dfba5cc29b419426b988d59b9e1c4642d61ec0"
+    },
+    "game/js/world/riverhavenCitadel.js": {
+      "before": "f4656bacb2b50a102f48265bac5ca3196c713a2c822f9fc0212ba4c3eed2880a",
+      "after": "428c0c321b959afd9d9bb39889e14135282622aabfa4446f0b8d8399625150a1"
+    },
+    "game/js/worldRequestTiming.js": {
+      "before": null,
+      "after": "9ceb4f7b7f25ae5bec6a93a4cefb80cdd02fec63d8ea74447c93524d2562ccb7"
+    },
+    "server/accounts.mjs": {
+      "before": "1e43b95a3228e2b15186e0e750ddf151276a55e4f98693c631e9f7bbb66d9279",
+      "after": "9e24c6acbdc67f044396c3ed5899675f8215cdf2534528b508489547622d286c"
+    },
+    "server/channelBridge/bridge/coordinator.mjs": {
+      "before": "0b38fccc2d95bac246409212ae17c3d5aa6da5a34cea1bccc112b2d32e7875bc",
+      "after": "ec12d32c0b6874f32d4b096b333e1797a2a6831852f0605c20ddbde8e5681ff0"
+    },
+    "server/channelBridge/bridge/receipt-pump.mjs": {
+      "before": null,
+      "after": "98f6e63cda6eade7a96bb494ca2d301322fb884160dec21f5c607f9a1ed1a68c"
+    }
+  }
+}

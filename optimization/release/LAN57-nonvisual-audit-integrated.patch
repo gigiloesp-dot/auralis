@@ -1,0 +1,289 @@
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 4225cad..d1e6172 100755
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {worldPresenceSignal,worldPresenceTimeout} from './worldRequestTiming.js';
+ import {applyBossSpawnNotices} from './ui/bossSpawnAnnouncement.js';
+ import {groundGoldAmount} from './loot/groundGold.js';
+ import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+@@ -44,11 +45,13 @@ let current=null,busy=false,leavingWorld=false,antiCheatClosed=false,counter=0,s
+ const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
+ const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
+ async function request(path,method='GET',payload){
+- let r,j;const tracing=path==='world/presence';
+- try{r=await fetch('/api/'+path,{method,...(path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/presence','world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
++ let r,j;const tracing=path==='world/presence',presenceSignal=tracing?worldPresenceSignal():null;
++ try{r=await fetch('/api/'+path,{method,...(tracing?{signal:presenceSignal}:path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
+   j=await r.json();
+  }catch(e){
+-   if(tracing)incident.note(incidentCause({error:r?'invalidJson':e?.name,status:r?.status}));
++   const timedOut=tracing&&worldPresenceTimeout(presenceSignal.reason);
++   if(tracing)incident.note(incidentCause({error:timedOut?'TimeoutError':r?'invalidJson':e?.name,status:r?.status}));
++   if(timedOut)throw Object.assign(Error('Presence outcome is unknown'),{status:503,reason:'outcomeUnknown'});
+   const locale=document.documentElement.lang?.split('-')[0];
+   throw Object.assign(Error(({en:'Auralis server is unavailable. Check your connection and try again.',es:'El servidor de Auralis no está disponible. Comprueba tu conexión e inténtalo de nuevo.'})[locale]??'Сервер Auralis недоступен. Проверь подключение и попробуй снова.'),{status:503});
+  }
+@@ -221,6 +224,15 @@ function performTravel(scene,command){
+  travelWork=(async()=>{
+   if(!await flush())return {ok:false,reason:'storage'};
+   if(!ownsScene())return {ok:false,reason:'transition'};
++  // The pending presence may still own the server's per-character turn.
++  // Stop creating new polls via travelWork, but let the existing one finish.
++  const until=performance.now()+8000;
++  while(busy){
++   if(!ownsScene())return {ok:false,reason:'transition'};
++   if(performance.now()>=until)return {ok:false,reason:'busy'};
++   await new Promise(resolve=>setTimeout(resolve,25));
++  }
++  if(!ownsScene())return {ok:false,reason:'transition'};
+   const transaction=Date.now()+'-t'+(++nextWrite)+'-'+Math.random().toString(36).slice(2);
+   const payload={command,slot:v.slot,visit:v.id,revision:fieldVersions[v.slot-1],transaction};
+   pendingTravelSlot=String(v.slot);
+@@ -647,7 +659,7 @@ function tickWorld(){
+   diagnostics.nearby=data.players.length;
+   worldText=data.area?'Рядом игроков: '+data.players.length:'Личное подземелье';
+   label();
+- })().catch(e=>{if(current===v){const code=incident.code();if(code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
++ })().catch(e=>{if(current===v){const pending=e.reason==='outcomeUnknown',code=incident.code();if(!pending&&code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':pending?(({en:'Waiting for server confirmation…',es:'Esperando confirmación del servidor…'})[v.scene.language]??'Ожидаем подтверждение сервера…'):'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
+ }
+ // A paused online world still receives damage. A character switch must
+ // settle in-flight presence, persist the last live position, then stop
+diff --git a/game/js/world/riverhavenCitadel.js b/game/js/world/riverhavenCitadel.js
+index da076a8..f272424 100755
+--- a/game/js/world/riverhavenCitadel.js
++++ b/game/js/world/riverhavenCitadel.js
+@@ -7,7 +7,8 @@ export const WARDEN_POST=Object.freeze([237,-291]);
+ const BASE_CITADEL=Object.freeze({
+  left:-515,right:515,top:-410,bottom:410,outerX:670,outerY:562,
+  gate:79,stairHalf:88,upperEdge:-120,stairFoot:32,levelHeight:49,
+- lowerSpawn:[107,0]
++ // Leave room for the character radius beside the enlarged fountain rim.
++ lowerSpawn:[77,0]
+ });
+ export const CITADEL=Object.freeze({...Object.fromEntries(Object.entries(BASE_CITADEL).map(([k,v])=>[k,k==='levelHeight'||k==='lowerSpawn'?v:v*S])),deckLip:32*S});
+ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+diff --git a/game/js/worldRequestTiming.js b/game/js/worldRequestTiming.js
+new file mode 100755
+index 0000000..8eb18f7
+--- /dev/null
++++ b/game/js/worldRequestTiming.js
+@@ -0,0 +1,7 @@
++// Presence must allow a worker reply plus transport/dispatch overhead. This
++// is not a guarantee for endpoints that perform multiple serial worker calls.
++export const WORLD_WORKER_REPLY_TIMEOUT_MS=6500;
++export const WORLD_PRESENCE_HTTP_TIMEOUT_MS=WORLD_WORKER_REPLY_TIMEOUT_MS+1000;
++
++export const worldPresenceSignal=()=>AbortSignal.timeout(WORLD_PRESENCE_HTTP_TIMEOUT_MS);
++export const worldPresenceTimeout=error=>error?.name==='TimeoutError';
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index d97af17..eaa17d3 100755
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -90,7 +90,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   if(!bossLootWalkable)return;
+   const owner=fileKey(record.canonical),previous=lootByOwner.get(owner)||[];
+   for(const id of previous)durableLoot.delete(id);
+-  const ids=[];
++  const ids=new Set();
+   const now=clock();
+   for(const [stamp,plan] of Object.entries(record.labBossLootPlan??{})){
+    if(plan.partyId&&Number.isSafeInteger(plan.ordinal)&&now-plan.at<GROUND_LOOT_LIFETIME_MS)
+@@ -98,10 +98,10 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    if(!Array.isArray(plan.placed)||now-plan.at>=GROUND_LOOT_LIFETIME_MS)continue;
+    for(const drop of plan.placed)if(drop.item.quantity>0){
+     durableLoot.set(drop.id,{owner,stamp,channel:plan.channel,ownerSlot:plan.ownerSlot,allowed:plan.allowed,witnesses:plan.witnesses,drop});
+-    ids.push(drop.id);
++    ids.add(drop.id);
+    }
+   }
+-  if(ids.length)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
++  if(ids.size)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
+  }
+  function lootAccess(row,account,slot,pose,now){
+   if(!pose||pose.privateArea||pose.area!==row.drop.region||pose.channelId!==row.channel||
+@@ -305,10 +305,18 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
+   hasPendingChannelJournal(){try{flushTrade();}catch{return true;}return pendingTrade!==null;},
+   sessionAccountKey(account){return handles.get(account)??null;},
+-  slots(account){return resolve(account).slots},
+-  presenceSlot(account,i){
+-   const record=resolve(account),slot=index(i);
+-   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
++  slots(account){return resolve(account).slots},
++  // One fresh disk snapshot for the public view. Never retain a mutable
++  // account object across requests or change write/journal semantics.
++  readAccountView(account,{field=false,actions=false}={}){
++   const record=resolve(account);
++   return {slots:record.slots,...(field?{fieldVersions:record.fieldVersions??[0,0,0],
++    ...(actions?{storage:record.fieldStorage??[],fieldTradeVersions:record.fieldTradeVersions??[0,0,0]}:{})}:{})};
++  },
++  presenceSlot(account,i,{includeReceiptIds=false}={}){
++   const record=resolve(account),slot=index(i),rewards=record.fieldRewards?.[slot]??[];
++   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:rewards.filter(e=>!e.credited),
++    ...(includeReceiptIds?{receiptIds:rewards.map(e=>e.id)}:{})};
+   },
+   isOperator(account){return !!actor(account)||!!account&&testers.has(handles.get(account));},
+   isAdmin(account){return !!actor(account);},
+@@ -550,9 +558,18 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    if(!bossLootWalkable||!pose)return [];
+    const result=[];
+    for(const [id,r] of durableLoot){
+-    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){durableLoot.delete(id);continue;}
++    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){
++     durableLoot.delete(id);
++     const ids=lootByOwner.get(r.owner);
++     if(ids?.delete(id)&&!ids.size)lootByOwner.delete(r.owner);
++     continue;
++    }
++    // Skip records from other views and those outside the exact existing
++    // radius before resolving the authenticated ownership digest.
++    if(r.channel!==pose.channelId||r.drop.region!==pose.area||pose.privateArea||
++       !(Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS))continue;
+     const access=lootAccess(r,account,i,pose,now);
+-    if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
++    if(access!=='missing')
+      result.push({...r.drop,canPickup:access==='open'});
+    }
+    return result;
+diff --git a/server/channelBridge/bridge/coordinator.mjs b/server/channelBridge/bridge/coordinator.mjs
+index 3769ac5..44eef84 100755
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -1,3 +1,4 @@
++import {WORLD_WORKER_REPLY_TIMEOUT_MS} from '../../../game/js/worldRequestTiming.js';
+ import {plannedDeathProtection} from '../../../game/js/systems/deathPenalty.js';
+ import {fork} from 'node:child_process';
+ import {randomUUID} from 'node:crypto';
+@@ -6,6 +7,7 @@ import {pathToFileURL} from 'node:url';
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
+ import {availableChannelHostMemory,createChannelMemoryPressure} from '../../channelMemoryPressure.mjs';
+ import {channelMemoryArgs} from '../../channelMemoryProfile.mjs';
++import {createChannelReceiptPump} from './receipt-pump.mjs';
+ import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+@@ -56,7 +58,7 @@ async function worldProcess(fixture,bossFile,{memoryPreset,fieldGroup,bossSolo=f
+    if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
+    const id=++serial;
+    return new Promise((ok,reject)=>{
+-    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},6500);
++    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},WORLD_WORKER_REPLY_TIMEOUT_MS);
+     waiting.set(id,{ok,reject,timer});
+     p.send({id,type,...command},err=>{if(err&&waiting.delete(id)){clearTimeout(timer);reject(err);}});
+    });
+@@ -82,7 +84,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   try{fence.begin(ch);return true;}
+   catch{blockedAtStart.add(ch);return false;}
+  };
+- let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
++ let closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+  let preparation;
+  const startWorker=async(ch,crash=false)=>{
+   if(reuseMonsterHomes)preparation??=prepareHomes().catch(e=>{preparation=null;throw e;});
+@@ -306,12 +308,12 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+     const w=workers.get(owner.channel);
+     let response;
+     if(pvpBasic&&command.pvp&&!await settlePvp(owner.channel,w))return fail('unavailable');
+-    const frame=accounts.presenceSlot(c.handle,owner.slot);
++    // Build the worker authority envelope from one fresh disk snapshot.
++    const frame=accounts.presenceSlot(c.handle,owner.slot,{includeReceiptIds:true});
+     if(!frame.character)return fail('character');
+     const hero=structuredClone(frame.character);
+     applyFieldProgress(hero,frame.pending);
+-    const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
+-    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild,staff:staff()}});}
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:frame.receiptIds,gear,pvpGuild,staff:staff()}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
+@@ -524,36 +526,33 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   }catch{return fail('unavailable');}
+   finally{if(replacement&&workers.get(ch)!==replacement)await replacement.stop();restarting.delete(ch);}
+  }
+- async function pump(){
+-  if(pumping||closed)return;
+-  pumping=true;
+-  try{
+-   await Promise.allSettled([...workers.entries()].map(async([channel,w])=>{
+-    if(restarting.has(channel))return;
+-    if(pvpBasic&&!await settlePvp(channel,w))return;
+-    await drainTracked(channel,w);
+-    if(!w.alive||restarting.has(channel))return;
+-    const batch=await w.rpc('drain',{}).catch(()=>null);
+-    if(!batch?.ok||closed)return;
+-    for(const group of batch.groups){
+-     const key=group.key;
+-     const owner=assignments.get(key),session=sessions.get(key);
+-     if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
+-     await exclusive(key,async()=>{
+-      const c=context(session);
+-      if(!c||assignments.get(key)!==owner)return;
+-      await gate.commit(owner,async()=>{
+-       await persistBatch(c.handle,owner.slot,group.receipts,w);
+-       await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
+-      });
+-     },'receipts');
+-    }
+-   }));
+-  }finally{pumping=false;}
+- }
++ const pumpReceipts=createChannelReceiptPump(async(channel,w)=>{
++  const current=()=>!closed&&!restarting.has(channel)&&workers.get(channel)===w;
++  if(!current())return;
++  if(pvpBasic&&!await settlePvp(channel,w))return;
++  if(!current())return;
++  await drainTracked(channel,w);
++  if(!current()||!w.alive)return;
++  const batch=await w.rpc('drain',{}).catch(()=>null);
++  if(!batch?.ok||!current())return;
++  for(const group of batch.groups){
++   if(!current())return;
++   const key=group.key;
++   const owner=assignments.get(key),session=sessions.get(key);
++   if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
++   await exclusive(key,async()=>{
++    const c=context(session);
++    if(!current()||!c||assignments.get(key)!==owner)return;
++    await gate.commit(owner,async()=>{
++     await persistBatch(c.handle,owner.slot,group.receipts,w);
++     await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
++    });
++   },'receipts');
++  }
++ });
+  // Wait for definitive OS exit. Only an unexposed epoch is safe to recreate:
+  // an empty but previously used world may still have wounded mobs or live drops.
+- // Never await worker startup on the shared receipt pump. Retry at most three
++ // Never await worker startup on the receipt pump. Retry at most three
+  // times in a minute and start at most one replacement at a time.
+  const recoveryAttempts=new Map();
+  let autoRecovery=null;
+@@ -579,7 +578,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   }
+  }
+  const recoveryTimer=setInterval(()=>{try{recoverExited();}catch(e){console.warn('Channel worker recovery check failed:',e.code||'internal error');}},500);recoveryTimer.unref();
+- const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
++ const timer=setInterval(()=>{if(!closed)pumpReceipts(workers);},200);timer.unref();
+  // Sample outside request and tick loops. One outstanding memory RPC per worker
+  // at most; host pressure still updates if a worker is stalled.
+  let hostSampling=false;
+diff --git a/server/channelBridge/bridge/receipt-pump.mjs b/server/channelBridge/bridge/receipt-pump.mjs
+new file mode 100755
+index 0000000..f7fb8f8
+--- /dev/null
++++ b/server/channelBridge/bridge/receipt-pump.mjs
+@@ -0,0 +1,13 @@
++// One in-flight drain per channel. Per-account writes/fences remain the
++// caller's responsibility. A stalled worker must not block other channels.
++export function createChannelReceiptPump(drainLane){
++ const pending=new Map();
++ return (lanes)=>{
++  for(const [channel,worker] of lanes){
++   if(pending.has(channel))continue;
++   const task=Promise.resolve().then(()=>drainLane(channel,worker))
++    .catch(()=>{}).finally(()=>{if(pending.get(channel)===task)pending.delete(channel);});
++   pending.set(channel,task);
++  }
++ };
++}

@@ -1,0 +1,38 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -525,20 +525,32 @@
+  assert.equal(roomMob(ally).hp,0);
+  assert.equal(roomMob(await c.presence()).hp,independent.hp);
+  assert.equal(roomMob(await d.presence()).hp,sameChannel.hp);
+- const saves=[];
++ const saves=[],killReceipts=[];
+  for(const user of [a,b]){
+   const before=await user.api('account');
+   const body={character:before.slots[0],visit:user.visit,revision:before.fieldVersions[0],transaction:'party-progress-save'};
+   const save=()=>user.api('slots/1',body,undefined,'PUT');
+   const result=await save();assert.ok(result.ok,JSON.stringify(result));
+   assert.equal(result.receipts.filter(r=>r.monster===niche).length,1);
++  killReceipts.push(result.receipts.find(r=>r.monster===niche));
+   assert.equal((await save()).revision,result.revision);
+   saves.push((await user.api('account')).slots[0]);
+  }
+  assert.ok(saves[0].dungeonSession.killedMinions.includes(niche));
+  assert.ok(saves[1].dungeonSession.killedMinions.includes(niche));
+- assert.ok(saves[0].gold>100);
+- assert.equal(saves[1].gold,100);
++ // This LAN57 awards ordinary monster gold as a physical drop, not as a kill credit.
++ assert.deepEqual(saves.map(row=>row.gold),[100,100]);
++ assert.deepEqual(killReceipts.map(row=>row.gold),[0,0]);
++ assert.equal(killReceipts[0].id,killReceipts[1].id);
++ const killerCoin=async who=>(await who.presence()).loot.filter(d=>d.id.startsWith('field-shared-'+killReceipts[0].id+'-')&&d.item.id==='fieldGold');
++ const {consumableEventRoll}=await import('../game/js/loot/groundConsumables.js');
++ const {GROUND_GOLD_CHANCE}=await import('../game/js/loot/groundGold.js');
++ const {region,at}=killReceipts[0];
++ const rolled=consumableEventRoll(region+':'+niche,at,'ground-gold-v1')<GROUND_GOLD_CHANCE;
++ const visible=await killerCoin(a);
++ assert.equal(visible.length,Number(rolled));
++ if(rolled)assert.ok(visible[0].canPickup&&visible[0].item.quantity>0);
++ for(const other of [b,c,d])assert.deepEqual(await killerCoin(other),[]);
+  assert.equal((await c.api('account')).slots[0].dungeonSession.killedMinions.includes(niche),false);
+ });
+ 

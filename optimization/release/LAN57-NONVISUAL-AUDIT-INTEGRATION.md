@@ -1,0 +1,20 @@
+# LAN57 audit integration with graphics held
+
+**Isolated candidate only. Not eligible for installation.** Exact previous installed-source archive (688 source hashes, all matched) over the sanitized smoke assets; synthetic accounts, loopback and no production data. No renderer, atlas/decode, preloading, map size, gameplay balance, channel capacity, setup, network configuration or quarantine change. The Velaron change is a travel arrival coordinate only; fountain, wall geometry and collision rules remain unchanged.
+
+## Reviewed runtime contents
+
+One reversible patch (six paths) combines the exact account/loot subset (79005a8), independent receipt pumps (4348113), narrow presence timeout (63965cc), waiting for the current presence turn before travel (bdea6ee), and the already qualified Velaron arrival clearance (04f749c). Do not apply any of those individual patches on top. Recovery experiments, runner/test/backup tools and graphics are not inside this overlay. Keep the separately verified backup CLIs in the backup workflow, not in the service runtime. Keep the [release gate](LAN57-FINAL-RELEASE-EVIDENCE-GATE.md) mandatory.
+
+Verified exact before/after hashes for every changed or new path; no other existing source hashes changed. Direct plain `git apply` and reverse-check pass. Reversing restores the four original runtime files byte-for-byte, including original line endings, and removes exactly the two new helpers. Use [the manifest](LAN57-nonvisual-audit-integrated.sha256.json) to stop on a mismatch. This is code rollback, not a backup of players.
+
+## New integration results
+
+- 7 native HTTP scenarios: login/transfer and combat isolation, cross-channel trade, consignment, four-region travel, shared dungeon reward, boss loot preserved after a worker crash, and occupied-world quarantine. Initial run 6/7; dungeon test also failed on the exact unmodified control on the old direct-gold assertion. In installed LAN57 ordinary monster gold is physical. Updated only that test: one matching receipt per eligible character, kill state saved, no gold credited just for the kill, and the coin roll and channel/room visibility checked against server rules. Focused corrected rerun passed, with no runtime edit. The fixture verifies visibility, not crash-safe coin pickup.
+- 3 component checks on this composition: isolated receipt pump scheduling, presence timing, and current Velaron path.
+- 1 new end-to-end code rollback case: execute a 25-gold trade on the candidate, sign both actors out and stop, boot the original code against the **same current synthetic store**, authenticate, compare both complete slot arrays (75/125 gold) and obtain an authoritative frame again. Passed. No old save restoration used to make the test pass.
+- Reproduce with the exact installed overlay over sanitized smoke assets and the runtime patch and lockfile. In a separate QA copy use only the test portions of the receipt-pump, timeout and Velaron inputs for their fixtures; the runtime parts are already present. Apply the physical-gold fixture patch and rollback test patch to the disposable channel-lab fixture. Set `AURALIS_QA_OLD_START` to an independent baseline with dependencies and select the rollback test by name. Both servers bind to loopback with ephemeral ports and use only temporary fixtures.
+
+## Still blocked
+
+No uninterrupted representative 30–60 minute run on this artifact, current cloud runner cannot verify effective quotas (see 26d58bc), homeserver capacity not inferred from short tests, and occupied-world recovery remains incomplete. The new post-rename recovery checks (09588e6) are isolated and do not clear quarantine. Physical Android graphics staged separately. No fresh production backup, production restart, or installation was performed. Before any installation verify current live file hashes and safety prerequisites, then take and restore-test a fresh full backup of the same cut. Do not mix earlier soak results, local asset-limited replay or a short rollback case with full production qualification.
