@@ -169,6 +169,11 @@ test('trace original monster atlases in four regions', {timeout:185000,skip:!pro
    }),atlas);
    const reveal=diag.rows.find(r=>r[1]&&r[2]>0),ready=diag.rows.find(r=>r[1]&&r[2]>0&&r[3]===0);
    assert.ok(requests.some(([path,status])=>path.endsWith('.webp')&&status===200),JSON.stringify(requests));
+   if(process.env.AURALIS_EXPECT_EARLY_ATLAS==='1'){
+    assert.equal(reveal[3],0,'no visible fallback for the selected original atlas');
+    assert.equal(requests.filter(([path,status])=>path.endsWith('.webp')&&status===200).length,1,'deduplicated original WebP');
+    assert.ok(diag.cache.actorAtlasEarlyReady>=1,'early decode path registered the atlas');
+   }
    variant.diagnostic(JSON.stringify({region,timing,reveal,ready,visibleFallbackMs:ready[0]-reveal[0],resources:diag.resources,requests,cache:diag.cache,failures,largestPostFrame:Math.max(0,...diag.frames.filter(r=>r[2]).map(r=>r[1]))}));
   }catch(err){console.error(region,requests,failures,await p.evaluate(()=>window.__actorAtlasProbe?.rows.slice(-10)));throw err;}
   finally{await p.close();}
