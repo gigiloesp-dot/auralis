@@ -1,0 +1,45 @@
+--- a/server/fieldPvp.mjs
++++ b/server/fieldPvp.mjs
+@@ -25,6 +25,11 @@
+ const slotKey=(a,s)=>a.username+'\0'+s;
+ const bound=(n,min=0,max=1)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):min;
+ function probability(value){return bound(Number(value));}
++// Critical bonus multiplies the damage left after defense, not the pre-armor roll.
++export function resolvePvpDefenseDamage(base,defense,criticalBonus,lowHpBonus,reduction){
++ const effective=Math.max(1,base*(1+lowHpBonus)-defense*.45);
++ return effective*(1+criticalBonus)*(1-reduction);
++}
+ export function rollPkLoss(hero,{bagChance=0,equipChance=0,random=Math.random}={}){
+  const rating=clampPkRating(hero.pkRating);
+  if(rating>=0)return null;
+@@ -153,8 +158,9 @@
+   const critProtection=bound((skills.pvpCritProtection?.(victim)??defenseGear.pvpCriticalProtection??0)+(guard?(victim.pkGuardCrit||0):0),0,.8);
+   const criticalBonus=critical?Math.max(0,1.5*(1+(gear.criticalDamageBonus||0))-1)*(1-critProtection):0;
+   const defense=(defenseGear.defense+defenseAttrs.defense+defenseSpec[magic?'magicDefense':'defense'])*(1-bound(values.armorPierce,0,.65));
+-  const damage=Math.max(1,base*(1+criticalBonus)*(1+(health<=victim.maxHp*.30?bound(values.lowHpBonus,0,.80):0))-defense*.45)
+-   *(1-bound((defPass.damageReduction||0)+(guard?(victim.pkMitigation||0):0),0,.8));
++  const damage=resolvePvpDefenseDamage(base,defense,criticalBonus,
++   health<=victim.maxHp*.30?bound(values.lowHpBonus,0,.80):0,
++   bound((defPass.damageReduction||0)+(guard?(victim.pkMitigation||0):0),0,.8));
+   const targetStatus={};
+   if(values.stunMs>0)targetStatus.stunUntil=Math.max(victim.pkStunUntil||0,t+Math.round(bound(values.stunMs,0,5000)*(1-bound(defPass.stunReduction,0,.8))));
+   if(values.slowMs>0)Object.assign(targetStatus,{slowUntil:t+bound(values.slowMs,0,12000),slowFactor:bound(values.slowFactor,.25,1)});
+--- /dev/null
++++ b/server/pvp-crit-defense.test.mjs
+@@ -0,0 +1,16 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {resolvePvpDefenseDamage as hit} from './fieldPvp.mjs';
++test('the 1→300 PvP critical against strongly armored opponent becomes 1→2',()=>{
++ const attack=620,defense=1400;
++ assert.equal(Math.max(1,attack-defense*.45),1);
++ assert.equal(attack*1.5-defense*.45,300);
++ assert.equal(Math.round(hit(attack,defense,0,0,0)),1);
++ assert.equal(Math.round(hit(attack,defense,.5,0,0)),2);
++});
++test('non-critical defense, finishing bonus and mitigation match prior order',()=>{
++ for(const a of [1,50,500])for(const d of [0,50,500])for(const low of [0,.5])for(const red of [0,.3])
++  assert.equal(hit(a,d,0,low,red),Math.max(1,a*(1+low)-d*.45)*(1-red));
++ assert.equal(hit(300,0,.5,0,0),450);
++ assert.equal(hit(300,200,.5,0,0),315);
++});
