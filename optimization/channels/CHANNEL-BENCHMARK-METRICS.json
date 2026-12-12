@@ -527,5 +527,65 @@
       ],
       "rssMiB": 458.6
     }
+  },
+  "three-channels-30min.ndjson": {
+    "idle": {
+      "samples": 2,
+      "rssMinMedianMaxMiB": [
+        325.2,
+        365.2,
+        405.2
+      ],
+      "gatewayRSSMiB": [
+        95.1,
+        120.8,
+        146.4
+      ],
+      "workerRSSMiB": [
+        230.1,
+        244.5,
+        258.8
+      ],
+      "meanCPUOneLogicalCorePercent": 6.2
+    },
+    "load": {
+      "samples": 28,
+      "rssMinMedianMaxMiB": [
+        537.7,
+        727.9,
+        754
+      ],
+      "gatewayRSSMiB": [
+        145.2,
+        264.8,
+        284.6
+      ],
+      "workerRSSMiB": [
+        392.5,
+        462.6,
+        469.5
+      ],
+      "meanCPUOneLogicalCorePercent": 128.3
+    },
+    "sameFirst90Seconds": {
+      "samples": 9,
+      "rssMinMedianMaxMiB": [
+        537.7,
+        604.5,
+        713.7
+      ],
+      "gatewayRSSMiB": [
+        145.2,
+        177.3,
+        253.3
+      ],
+      "workerRSSMiB": [
+        392.5,
+        427.2,
+        460.4
+      ],
+      "meanCPUOneLogicalCorePercent": 116
+    },
+    "status": "partial, not proof of completed 30-minute test"
   }
 }
