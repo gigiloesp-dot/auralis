@@ -1,0 +1,136 @@
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -3,6 +3,7 @@
+ import {resolve} from 'node:path';
+ import {pathToFileURL} from 'node:url';
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
++import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+ export const fail=reason=>({ok:false,reason});
+@@ -55,7 +56,7 @@
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+  if(bossSolo&&!bossDirectory)throw Error('Solo boss lab needs its own synthetic timer directory');
+  const restarting=new Set(),bossDrains=new Map(),entering=new Map(),pvpDrains=new Map(),pvpConfirmed=new Map(),pvpRejected=new Map();
+- const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),inflight=new Set(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map(),interrupted=new Map(),quarantined=new Set();
++ const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),turns=createChannelTurnGate(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map(),interrupted=new Map(),quarantined=new Set();
+  const fence=epochDirectory?openChannelUncleanEpoch(epochDirectory):null;
+  const blockedAtStart=new Set();
+  const beginSession=ch=>{
+@@ -219,10 +220,7 @@
+   const result=accounts.putFieldSlot(handle,slot,{character,revision,transaction},applyFieldProgress,pose);
+   return {...result,transaction,character:accounts.slots(handle)[slot-1]};
+  }
+- async function exclusive(key,action){
+-  if(inflight.has(key))return fail('busy');
+-  inflight.add(key);try{return await action();}finally{inflight.delete(key);}
+- }
++ const exclusive=turns.run;
+  async function withDestination(key,channel,action){
+   if(closed||restarting.has(channel)||blockedAtStart.has(channel))return fail('maintenance');
+   entering.set(channel,(entering.get(channel)??0)+1);
+@@ -257,7 +255,7 @@
+  };
+  const presence=async(session,epoch,command,gear,pvpGuild=[])=>{
+   const c=context(session);if(!c)return fail('session');
+-  return exclusive(c.key,async()=>{
++  return turns.presence(c.key,async()=>{
+    const owner=assignments.get(c.key);
+    if(!owner||owner.token!==epoch)return fail('staleBinding');
+    if(!gate.activate(owner))return fail('staleBinding');
+@@ -501,7 +499,7 @@
+        await persistBatch(c.handle,owner.slot,group.receipts,w);
+        await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
+       });
+-     });
++     },'receipts');
+     }
+    }));
+   }finally{pumping=false;}
+@@ -533,10 +531,10 @@
+    try{
+     for(const peer of guests){
+      const key=identityOf(peer.account),claim=assignments.get(key);
+-     if(!key||key===c.key||inflight.has(key))return fail('busy');
++     if(!key||key===c.key)return fail('busy');
+      if(!claim||claim.channel!==owner.channel||claim.slot!==peer.slot||!gate.activate(claim))return fail('staleBinding');
+      if(suspended.has(key)||mapVisits.get(key)?.pending||mapVisits.get(key)?.pendingGroup)return fail('busy');
+-     inflight.add(key);locked.push(key);
++     const release=turns.acquire(key);if(!release)return fail('busy');locked.push(release);
+      const state=await w.rpc('freeze',{...route(claim),visit:peer.visit});
+      if(!state.ok)return state;
+      joined.push({key,claim,peer,state});
+@@ -570,7 +568,7 @@
+    finally{
+     if(frozen?.ok&&!record)await w.rpc('thaw',route(owner)).catch(()=>{});
+     for(const g of joined)if(!record?.group.some(m=>m.key===g.key))await w.rpc('thaw',route(g.claim)).catch(()=>{});
+-    for(const key of locked)inflight.delete(key);
++    for(const release of locked)release();
+    }
+   });
+  }
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-turn-gate.mjs
+@@ -0,0 +1,34 @@
++const busy=()=>({ok:false,reason:'busy'});
++
++// Behind background receipt persistence, allow one bounded wait for
++// incoming presence. In-flight switch/map/logout and duplicate input
++// still fail immediately; no command is resent or replayed here.
++export function createChannelTurnGate({waitMs=75}={}){
++ const locks=new Map(),waiting=new Set();
++ const acquire=(key,kind='foreground')=>{
++  if(locks.has(key))return null;
++  let resolve;
++  const done=new Promise(r=>resolve=r),lock={kind,done};
++  locks.set(key,lock);
++  return ()=>{if(locks.get(key)===lock){locks.delete(key);resolve();}};
++ };
++ const run=async(key,task,kind)=>{
++  const release=acquire(key,kind);
++  if(!release)return busy();
++  try{return await task();}finally{release();}
++ };
++ return {run,acquire,
++  async presence(key,task){
++   const active=locks.get(key);
++   if(!active)return run(key,task);
++   if(active.kind!=='receipts'||waiting.has(key))return busy();
++   waiting.add(key);
++   let timer;
++   try{
++    const ready=await Promise.race([active.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),waitMs);})]);
++    // The character binding and current visit are revalidated inside task.
++    return ready?await run(key,task):busy();
++   }finally{clearTimeout(timer);waiting.delete(key);}
++  }
++ };
++}
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-turn-gate.test.mjs
+@@ -0,0 +1,25 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createChannelTurnGate} from './channel-turn-gate.mjs';
++function barrier(){let signal;const wait=new Promise(resolve=>signal=resolve);return {signal,wait};}
++test('presence follows durable receipt without running twice; other actors remain independent',async()=>{
++ const gate=createChannelTurnGate(),marker=barrier(),order=[];
++ const pump=gate.run('a',async()=>{order.push('persist');await marker.wait;order.push('ack');},'receipts');
++ const input=gate.presence('a',()=>{order.push('input');return 12;});
++ assert.deepEqual(await gate.presence('a',()=>assert.fail('duplicate accepted')),{ok:false,reason:'busy'});
++ assert.deepEqual(await gate.run('a',()=>assert.fail('mutation accepted')),{ok:false,reason:'busy'});
++ assert.equal(await gate.presence('b',()=>5),5);
++ marker.signal();await pump;
++ assert.equal(await input,12);
++ assert.deepEqual(order,['persist','ack','input']);
++});
++test('timeout, storage error and foreground transfer do not leave a lock or replay a command',async()=>{
++ const gate=createChannelTurnGate({waitMs:15}),marker=barrier();
++ const pump=gate.run('a',async()=>{await marker.wait;throw Error('storage');},'receipts');
++ assert.deepEqual(await gate.presence('a',()=>assert.fail('late input executed')),{ok:false,reason:'busy'});
++ marker.signal();await assert.rejects(pump,/storage/);
++ const foreground=barrier(),mutation=gate.run('a',()=>foreground.wait);
++ assert.deepEqual(await gate.presence('a',()=>assert.fail('transfer input executed')),{ok:false,reason:'busy'});
++ foreground.signal();await mutation;
++ assert.equal(await gate.presence('a',()=>3),3);
++});
