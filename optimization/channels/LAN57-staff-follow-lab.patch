@@ -1,0 +1,148 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -739,6 +739,10 @@
+      if(accounts.authenticate(token)!==a||!adminGameplay.allowed(a)||!Number.isInteger(slot)||slot<1||slot>3||typeof visit!=='string')throw fail(403,'Включи режим админа и войди в игровой мир.');
+      if(path==='/api/admin/follow'&&body.stop===true){
+       if(observer.unwatch(a))logAdmin(a,'admin-follow-off',{});
++      if(processBridge){
++       const updated=await setWorkerStaff(token,a,slot,visit,accounts.slots(a)[slot-1]?.region,{invisible:observer.invisible(a,slot)});
++       if(!updated.ok)return reply(res,409,updated);
++      }
+       return reply(res,200,{following:false,invisible:observer.invisible(a,slot)});
+      }
+      if(path==='/api/admin/invisible'&&body.active===false){
+@@ -763,6 +767,11 @@
+       return reply(res,200,{invisible:true});
+      }
+      const p=world.playerByNick(body.nick),target=p&&!accounts.isPrimaryAdmin(p.account)&&observedFor(a,slot)(p.account,p.slot);
++     if(!target||target.account===a)throw fail(404,'Игрок не на открытой карте или уже вышел.');
++     if(processBridge){
++      const updated=await setWorkerStaff(token,a,slot,visit,hero.region,{invisible:true});
++      if(!updated.ok||accounts.authenticate(token)!==a||!adminGameplay.allowed(a))return reply(res,409,updated.ok?{ok:false,reason:'staleBinding'}:updated);
++     }
+      if(!observer.watch(a,slot,target))throw fail(404,'Игрок не на открытой карте или уже вышел.');
+      playerTrade?.leave(a);field?.leave(a);
+      logAdmin(a,'admin-follow-on',{target:target.name});
+@@ -1106,10 +1115,11 @@
+      }finally{switching.delete(a);}
+     }
+     if(processBridge){
+-     const isAdminTeleport=body.command?.type==='admin_teleport';
++     const isAdminTeleport=body.command?.type==='admin_teleport',isAdminFollow=body.command?.type==='admin_follow';
++     const privilegedTravel=isAdminTeleport||isAdminFollow;
+      const mayTeleport=()=>accounts.authenticate(token)===a&&adminGameplay.allowed(a)&&(connection.secure||legacyDirectOnly(false,req.socket.remoteAddress));
+-     if(isAdminTeleport&&!mayTeleport())throw fail(403,'Телепорт доступен только в режиме админа по приватной ссылке.');
+-     if(!['npc','return_scroll','enter_dungeon','leave_dungeon','admin_teleport'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
++     if(privilegedTravel&&!mayTeleport())throw fail(403,'Телепорт доступен только в режиме админа по приватной ссылке.');
++     if(!['npc','return_scroll','enter_dungeon','leave_dungeon','admin_teleport','admin_follow'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
+      if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
+       throw fail(400,'Некорректное перемещение');
+      const b=bindingFor(a),projected=world.partyPlayer(a,slot);
+@@ -1118,6 +1128,7 @@
+      const same=(x,y)=>x?.region===y?.region&&x?.x===y?.x&&x?.y===y?.y;
+      const command=body.command,entry=command.type==='enter_dungeon',party=entry&&playerParty?.view(a,slot);
+      const prepare=(hero,position,cmd,options)=>{
++      if(isAdminFollow)return mayTeleport()?prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedFor(a,slot)),options):{ok:false,reason:'forbidden'};
+       if(isAdminTeleport)return mayTeleport()?prepareAdminTeleport(hero,position,cmd,options):{ok:false,reason:'forbidden'};
+       if(observer.following(a,slot)||adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
+       return prepareFieldTravel(hero,position,cmd,options);
+@@ -1139,12 +1150,18 @@
+         const {character,pending}=accounts.presenceSlot(a,slot);
+         if(!character)return {ok:false,reason:'invalid'};
+         const effective=structuredClone(character);applyFieldProgress(effective,pending);
+-        const plan=prepare(effective,frozen,command,{inCombat:inCombat||combat()});
+-        return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,requireReserve:isAdminTeleport||command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
++        const activeCombat=inCombat||combat(),positions=[];
++        const pick=()=>prepare(effective,frozen,command,{inCombat:activeCombat,occupied:point=>positions.some(p=>same(point,p))});
++        const plan=pick();
++        if(isAdminFollow&&plan.ok){
++         positions.push(plan.destination);
++         for(let i=1;i<7;i++){const extra=pick();if(!extra.ok)break;positions.push(extra.destination);}
++        }
++        return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,alternatives:positions,requireReserve:privilegedTravel||command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
+        },
+        commit(frozen,inCombat,target,guests){
+         const committed=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepare,frozen,{partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
+-        if(committed.ok&&isAdminTeleport&&!committed.replayed){
++        if(committed.ok&&privilegedTravel&&!committed.replayed){
+          const d=committed.destination;
+          logAdmin(a,'admin-teleport',{target:committed.character.name,detail:d.region+' '+d.x+', '+d.y});
+         }
+@@ -1233,12 +1250,16 @@
+     if(processBridge&&!eventActive){
+      const owner=bindingFor(a);
+      if(!owner||owner.slot!==slot||!bridgeAreaAllowed(player)||cmd.area!==player.region||
+-       (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&!pvpSkillsLab&&cmd.pvp?.attack?.skill!=null)||observer.following(a,slot))
++       (!pvpBasicLab&&(cmd.pvp?.toggle||cmd.pvp?.attack)||pvpBasicLab&&!pvpSkillsLab&&cmd.pvp?.attack?.skill!=null) )
+       return reply(res,409,{ok:false,reason:'unsupported'});
+      const target=pvpSkillsLab&&cmd.pvp?.attack?.skill!=null?world.partyById(cmd.pvp.attack.id):null;
+      const guildKeys=target?.channelId===owner.channel&&target.account!==a&&playerGuild?.storedAllies(a,slot,target.account,target.slot)?
+       [identityFor(target.account)+'\0'+target.slot]:[];
+-     const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment),guildKeys,()=>workerStaff(a,slot,player.region));
++     const watched=observer.snapshot(a,slot,observedFor(a,slot));
++     const remote=await processBridge.presence(token,owner.token,cmd,visualGear(player.equipment),guildKeys,()=>{
++      const staff=workerStaff(a,slot,player.region);
++      return staff&&watched&&observer.following(a,slot)?{...staff,watch:{id:watched.id,region:watched.region,x:watched.x,y:watched.y}}:staff;
++     });
+      if(!remote?.ok)return reply(res,remote?.reason==='unavailable'?503:409,remote??{ok:false,reason:'unavailable'});
+      validateFence(requestFences.get(req)); // Drop a late snapshot after losing the binding.
+      const {visibility,pose,resources,skill,combat}=remote;
+@@ -1254,7 +1275,7 @@
+      if(pose.privateArea||sharedFarm(player))ground.loot.push(...sharedLoot.view(a,slot,scoped));
+      else if(bossGroupLab)ground.loot.push(...accounts.bossLootView(a,slot,scoped));
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+-      chat:messages,...(adminGameplay.allowed(a)?{adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:false,adminObserve:null}:{}),
++      chat:messages,...(adminGameplay.allowed(a)?{adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:observer.following(a,slot),adminObserve:watched}:{}),
+       party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+       ...(pvpBasicLab?{pvp:remote.pvp,...(remote.guards?{guards:remote.guards}:{})}:{}),...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -578,13 +578,20 @@
+     queue(c.handle,owner.slot,frozen.receipts);
+     const plan=preview(frozen.pose,frozen.inCombat);
+     if(!plan.ok)return plan;
++    let destination=plan.destination;
+     if(plan.requireReserve!==false){
+-     const reserve=await w.rpc('reserveArrival',{...route(owner),point:plan.destination});
+-     if(!reserve.ok)return reserve;
++     const choices=plan.alternatives?.length?plan.alternatives:[destination];
++     let reserve;
++     for(const point of choices){
++      reserve=await w.rpc('reserveArrival',{...route(owner),point});
++      if(reserve.ok){destination=point;break;}
++      if(reserve.reason!=='blocked')return reserve;
++     }
++     if(!reserve?.ok)return reserve??fail('blocked');
+     }
+     const ack=await w.rpc('ack',{...route(owner),ids:frozen.receipts.map(r=>r.id)});
+     if(!ack.ok)return fail('unavailable');
+-    const result=commit(frozen.pose,frozen.inCombat,plan.destination,joined.map(g=>g.peer));
++    const result=commit(frozen.pose,frozen.inCombat,destination,joined.map(g=>g.peer));
+     if(!result.ok)return result;
+     const moved=new Set((result.partyGuests??[]).map(g=>identityOf(g.account)));
+     record={epoch,operation:request.transaction,requestKey,result,pending:true,group:[],respawn:request.command?.type==='respawn'};
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -379,7 +379,8 @@
+  a.staffUntil=Date.now()+8000;
+  const protectedMode=isProtected(a.account,a.slot);
+  const marks=pvpSkillsLab&&!protectedMode?pvp.status(h):null;
+- const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,protectedMode?1:Math.min(field.movement(a.account,a.slot,h),marks?.stun?0:marks?.slowMultiplier??1));
++ const watch=a.staff?.invisible&&policy?.watch?.region===h.region&&Number.isFinite(policy.watch.x)&&Number.isFinite(policy.watch.y)?policy.watch:null;
++ const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,protectedMode?1:Math.min(field.movement(a.account,a.slot,h),marks?.stun?0:marks?.slowMultiplier??1),watch);
+  const pose=world.pose(a.account,a.slot,a.visit);
+  if(!pose)return fail('presence');
+  releaseArrival(a.key);
+@@ -403,9 +404,9 @@
+  const combat=cmd.strike&&!pvpUsed&&!pvpPending&&!protectedMode?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
+  if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+- const live=world.pose(a.account,a.slot,a.visit);
++ const live=world.pose(a.account,a.slot,a.visit),camera=watch?{...live,x:watch.x,y:watch.y}:live;
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+-  staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,live,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
++  staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,camera,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
