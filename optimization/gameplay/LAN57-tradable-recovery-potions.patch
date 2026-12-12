@@ -1,0 +1,355 @@
+diff --git a/game/js/equipment/items.js b/game/js/equipment/items.js
+index bb49c6e..e18ddf2 100644
+--- a/game/js/equipment/items.js
++++ b/game/js/equipment/items.js
+@@ -2,6 +2,7 @@ import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refine
+ import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
+ import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
+ import {BLUE_POTION_ID,BLUE_POTION_ITEM} from './partyHuntBluePotionItem.js';
++import {LOOT_RECOVERY_POTIONS} from './recoveryLootPotions.js';
+ import {WIND_POTION_ID,WIND_POTION_ITEM} from './windPotionItem.js';
+ import {PARTY_HUNT_PASS_ID,PARTY_HUNT_PASS_ITEM} from './partyHuntPassItem.js';
+ import {MONSTER_MATERIALS} from './monsterMaterials.js';
+@@ -34,6 +35,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
+  ...GALA_KEY_ITEMS,
+  ...MONSTER_MATERIALS,
+  ...RETURN_SCROLL_ITEMS,
++ ...LOOT_RECOVERY_POTIONS,
+  [WIND_POTION_ID]:WIND_POTION_ITEM,
+  [BLUE_POTION_ID]:BLUE_POTION_ITEM,
+  [PARTY_HUNT_PASS_ID]:PARTY_HUNT_PASS_ITEM,
+diff --git a/game/js/loot/groundConsumables.js b/game/js/loot/groundConsumables.js
+index 537dff5..a30524d 100644
+--- a/game/js/loot/groundConsumables.js
++++ b/game/js/loot/groundConsumables.js
+@@ -1,3 +1,4 @@
++import {LOOT_RECOVERY_POTIONS} from '../equipment/recoveryLootPotions.js';
+ import {itemDefinition,itemName,isRetiredHeadgear} from '../equipment/items.js';
+ 
+ // Ground-only descriptors: these IDs are never registered in ITEM_DEFS/catalogue.
+@@ -33,3 +34,13 @@ export function rollAur203GroundConsumables(monster,killedAt,kind=monster?.kind)
+  for(const [id,chance]of Object.entries(AUR203_CONSUMABLE_RATES))if(consumableEventRoll(monster.key,killedAt,id)<chance)drops.push({id,rarity:'common',quantity:1});
+  return drops;
+ }
++
++const outdoors=new Set(['forest','north','ancient','desert']);
++export function rollTradableRecoveryPotions(monster,killedAt,area,roll=consumableEventRoll){
++ const m=monster?.kind;
++ if(!m||m.boss||m.bossType||!area||area.arena||area.siege||area.partyHunt||area.partyCaravan||area.noEncounterRewards||
++  typeof monster.key!=='string'||!monster.key||monster.key.length>160||!Number.isSafeInteger(killedAt)||killedAt<0)return [];
++ const factor=area.farmCatacomb||m.farmCatacomb?3:area.dungeon?2:outdoors.has(area.id)?1:0;
++ if(!factor)return [];
++ return Object.keys(LOOT_RECOVERY_POTIONS).filter(id=>roll(monster.key,killedAt,'bag:'+id)<.03*factor).map(id=>({id,quantity:1,rarity:'common'}));
++}
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index f4468db..a1565cf 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -39,8 +39,7 @@ import {rollGalaKeyPartDrop} from '../loot/galaKeyDrops.js';
+ import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
+ import {rollCraftingMaterialDrop} from '../loot/craftingDrops.js';
+ import {finalizeEncounterLoot,rollEncounterLoot} from './encounterLoot.js';
+-import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
+-import {rollFarmCatacombPotions} from './loot.js';
++import {rollTradableRecoveryPotions} from '../loot/groundConsumables.js';
+ import {isMonsterStunned} from '../combat/monsterStun.js';
+ import {equipmentStats} from '../equipment/items.js';
+ import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,MINI_BOSS_RESPAWN_MS,monsterKind,monsterMaxHp,encounterHpFactor,applyEncounterBalance} from './monsters.js';
+@@ -465,7 +464,7 @@ export class MonsterSystem{
+    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
+    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
+    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1);
+-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
++   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...rollTradableRecoveryPotions(m,deathAt,this.content),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
+   }
+   return true;
+  }
+diff --git a/game/js/systems/quickItems.js b/game/js/systems/quickItems.js
+index d2e30fc..ae4dd30 100644
+--- a/game/js/systems/quickItems.js
++++ b/game/js/systems/quickItems.js
+@@ -3,6 +3,8 @@ import {BLUE_POTION_ID} from '../equipment/partyHuntBluePotionItem.js';
+ import {BLUE_POTION_MS,bluePotionRemaining} from './bluePotionEffect.js';
+ import {WIND_POTION_ID} from '../equipment/windPotionItem.js';
+ import {itemCount} from '../equipment/stacking.js';
++import {lootRecoveryResource} from '../equipment/recoveryLootPotions.js';
++export {lootRecoveryResource};
+ import {usePotion} from './potions.js';
+ export {WIND_POTION_ID,BLUE_POTION_ID};
+ export const WIND_POTION_MS=60_000;
+@@ -12,6 +14,7 @@ export const QUICK_ITEM_SLOT_COUNT=2;
+ export function quickItemKind(id){
+  if(id==='potion:hp')return 'hp';
+  if(id==='potion:mp')return 'mp';
++ if(lootRecoveryResource(id))return lootRecoveryResource(id);
+  if(id===WIND_POTION_ID)return 'wind';
+  if(id===BLUE_POTION_ID)return 'blue';
+  return typeof id==='string'&&Object.hasOwn(RETURN_SCROLL_ITEMS,id)?'return':null;
+@@ -23,7 +26,7 @@ export function normalizeQuickItemSlots(hero){
+ export function quickItemCount(hero,id){
+  const kind=quickItemKind(id);
+  if(!kind)return 0;
+- if(kind==='hp'||kind==='mp'){
++ if(id==='potion:'+kind){
+   const n=hero?.potions?.[kind];return Number.isSafeInteger(n)&&n>0?n:0;
+  }
+  return (hero?.inventory||[]).reduce((sum,item)=>sum+(item?.id===id?itemCount(item):0),0);
+@@ -74,3 +77,20 @@ export function commitQuickRecovery(hero,kind,playNow,state,persist){
+  if(result.ok)state.readyAt=nextState.readyAt;
+  return result;
+ }
++
++export function commitBagRecovery(hero,id,playNow,state,persist){
++ const resource=lootRecoveryResource(id);
++ if(!hero||!resource||typeof persist!=='function'||!state||!Number.isFinite(playNow))return {ok:false,reason:'invalid'};
++ if(!(hero.hp>0))return {ok:false,reason:'dead'};
++ const index=hero.inventory?.findIndex(item=>item?.id===id)??-1;
++ if(index<0)return {ok:false,reason:'empty'};
++ if(playNow<(state.readyAt??0))return {ok:false,reason:'cooldown'};
++ if(hero[resource]>=hero[resource==='hp'?'maxHp':'maxMp'])return {ok:false,reason:'full'};
++ const draft={...hero,potions:{[resource]:1}},nextState={...state};
++ if(!usePotion(draft,resource,playNow,nextState))return {ok:false,reason:'invalid'};
++ const inventory=[...hero.inventory],item=inventory[index],quantity=itemCount(item);
++ if(quantity===1)inventory.splice(index,1);else inventory[index]={...item,quantity:quantity-1};
++ const result=updateSaved(hero,{inventory,[resource]:draft[resource]},persist);
++ if(result.ok)state.readyAt=nextState.readyAt;
++ return result;
++}
+diff --git a/game/js/world/WorldScene.js b/game/js/world/WorldScene.js
+index 9d61480..f89f6db 100644
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -70,7 +70,7 @@ import {updateHud} from '../ui/hud.js';
+ import {TouchControls} from '../input/TouchControls.js?rev=closedqa1';
+ import {itemDefinition} from '../equipment/items.js';
+ import {TOWNS} from './towns.js';
+-import {commitQuickItemAssignment,commitQuickRecovery,commitWindPotion,commitBluePotion,normalizeQuickItemSlots,quickItemKind,windRunFactor} from '../systems/quickItems.js';
++import {commitBagRecovery,lootRecoveryResource,commitQuickItemAssignment,commitQuickRecovery,commitWindPotion,commitBluePotion,normalizeQuickItemSlots,quickItemKind,windRunFactor} from '../systems/quickItems.js';
+ import {CameraPinch,baseWorldZoom} from '../input/CameraPinch.js';
+ import {queueAssets} from '../assets/AssetLoader.js';
+ import {GAME_CONFIG} from '../config/gameConfig.js';
+@@ -366,6 +366,8 @@ export class WorldScene extends Phaser.Scene{
+     const index=hero.inventory.findIndex(item=>item?.id===id);
+     return index<0?{ok:false,reason:'empty'}:this.world.useReturnScroll(index);
+    });
++  }else if(lootRecoveryResource(id)){
++   result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this,{type:'bag_potion',id}):commitBagRecovery(hero,id,this.playNow,this.battleHud?.potionState,()=>this.save());
+   }else if(kind==='wind'||kind==='blue'){
+    result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this,{type:kind+'_potion'}):(kind==='wind'?commitWindPotion:commitBluePotion)(hero,()=>this.save());
+   }else{
+diff --git a/game/js/ui/InventoryPanel.js b/game/js/ui/InventoryPanel.js
+index 63d1480..823011f 100644
+--- a/game/js/ui/InventoryPanel.js
++++ b/game/js/ui/InventoryPanel.js
+@@ -2,7 +2,7 @@ import {sortBagByQuality} from '../equipment/sortBagByQuality.js';
+ import {fieldItemKey} from '../equipment/fieldItemKey.js';
+ import {affixFor,isJewelry,legendaryAffixStats} from '../equipment/rarity.js';
+ import {potionImage,potionName,potionDescription} from './potionPresentation.js';
+-import {normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID,BLUE_POTION_ID} from '../systems/quickItems.js';
++import {lootRecoveryResource,normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID,BLUE_POTION_ID} from '../systems/quickItems.js';
+ import {quickItemText,quickItemFailure} from './quickItemText.js';
+ import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiActions.js';
+ import {className} from '../characters/classes.js';
+@@ -138,14 +138,14 @@ export class InventoryPanel{
+   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
+   for(const [k,v] of props)box.append(el('p',k+': '+v));
+   if(town)box.append(el('p',scroll.rules));
+-  if(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID)box.append(el('p',potionDescription(quickItemKind(item.id),this.language)));
++  if(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID||lootRecoveryResource(item.id))box.append(el('p',potionDescription(quickItemKind(item.id),this.language)));
+   if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[this.selected.equipmentSlot??preferredEquipmentSlot(this.scene.hero,def.slot)];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(stat=>[stat.key,stat]));for(const {key,label,value:newVal,max:newMax=newVal} of itemRows){const {value:oldVal=0,max:oldMax=oldVal}=previous[key]||{};if(oldVal||newVal){const diff=newVal-oldVal,diffMax=newMax-oldMax,fmt=(n,m,signed=false)=>gearRangeValue(key,n,m,this.language,signed);const line=el('p',label+': '+fmt(oldVal,oldMax)+' → '+fmt(newVal,newMax)+' ('+fmt(diff,diffMax,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
+   const actions=el('div',undefined,'item-actions');box.append(actions);
+   const h=this.scene.hero;
+   if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),async()=>{const selection=this.selected;if(!selection)return;const result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this.scene,{type:'equip',index:selection.key,slot:selection.equipmentSlot,itemKey:fieldItemKey(h.inventory[selection.key])}):equipFromBag(h,selection.key,()=>this.scene.save(),selection.equipmentSlot);if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||gearActionNotice(this.language,result.reason)||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
+   if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),async()=>{const selection=this.selected;if(!selection)return;const result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this.scene,{type:'unequip',slot:selection.key,itemKey:fieldItemKey(h.equipment[selection.key])}):unequipFromSlot(h,selection.key,()=>this.scene.save());if(!result.ok){this.notice((result.reason==='save'?this.t('Не удалось сохранить персонажа'):gearActionNotice(this.language,result.reason)||this.t('Сумка заполнена')));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
+   if(this.selected.source==='bag'&&quickItemKind(item.id))this.renderQuickAssignment(actions,item.id);
+-  if(this.selected.source==='bag'&&(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID))actions.append(this.quickUseButton(item.id,box));
++  if(this.selected.source==='bag'&&(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID||lootRecoveryResource(item.id)))actions.append(this.quickUseButton(item.id,box));
+   if(this.selected.source==='bag'&&town){const index=this.selected.key,use=btn(scroll.use,async()=>{
+    if(this.scene.hero.inventory[index]!==item){this.closeDetail();return;}
+    const result=await this.scene.withWorldLoading(town.region,()=>this.scene.world?.useReturnScroll?.(index));
+diff --git a/game/js/ui/itemIcons.js b/game/js/ui/itemIcons.js
+index 8c153f9..79c7659 100644
+--- a/game/js/ui/itemIcons.js
++++ b/game/js/ui/itemIcons.js
+@@ -44,6 +44,8 @@ export function itemIconKind(item,def){
+  if(def?.returnTownId)return 'returnScroll';
+  if((materialIconURL(def)||vipIconURL(def)||craftingIconURL(def)||eventOrPotionIconURL(def))&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
+  if(['hpPotion','mpPotion'].includes(item?.id))return item.id;
++ if(item?.id==='lootHpPotion')return 'hpPotion';
++ if(item?.id==='lootMpPotion')return 'mpPotion';
+  if(def?.slot==='weapon'){
+   if((def.kind==='sword'||def.kind==='sword_shield')&&def.allowedClasses?.length===1&&def.allowedClasses[0]==='paladin')return 'paladinSword';
+   return ({bow:'bow',staff:'staff',daggers:'daggers',cannon:'cannon',sword:'weapon',sword_shield:'weapon'})[def.kind]||'weapon';
+diff --git a/server/fieldRewards.mjs b/server/fieldRewards.mjs
+index 53f61e4..a866268 100644
+--- a/server/fieldRewards.mjs
++++ b/server/fieldRewards.mjs
+@@ -5,14 +5,14 @@ import {rollEncounterLoot,finalizeEncounterLoot} from '../game/js/monsters/encou
+ import {rollGalaKeyPartDrop} from '../game/js/loot/galaKeyDrops.js';
+ import {rollRefinementScrollDrop} from '../game/js/loot/refinementDrops.js';
+ import {rollCraftingMaterialDrop} from '../game/js/loot/craftingDrops.js';
+-import {rollAur203GroundConsumables} from '../game/js/loot/groundConsumables.js';
+-import {rollFarmCatacombPotions} from '../game/js/monsters/loot.js';
++import {rollTradableRecoveryPotions} from '../game/js/loot/groundConsumables.js';
++
+ 
+ export function makeFieldReward({id,at,kill,area,hero,rng=Math.random}){
+  const {kind,post}=kill;
+  const mob={...post,kind,key:area.id+':'+post.id};
+  const drops=[...rollEncounterLoot(hero,kind,rng),
+-  ...(kind.farmCatacomb?rollFarmCatacombPotions(mob,at):rollAur203GroundConsumables(mob,at)),
++  ...rollTradableRecoveryPotions(mob,at,area),
+   ...rollRefinementScrollDrop(mob,at),...rollGalaKeyPartDrop(mob,at,area),
+   ...rollCraftingMaterialDrop(mob,at,area.arena?null:(area.region||area.id))];
+  const loot=area.viperKeep?viperLoot(drops,kind.boss):area.galaSanctum?[...tripleGalaLoot(drops),...(kind.boss?rollGalaJewelryDrop(mob,at,area.galaTier,rng):[])]:drops;
+diff --git a/server/fieldCharacterActions.mjs b/server/fieldCharacterActions.mjs
+index c6f9480..3f47d94 100644
+--- a/server/fieldCharacterActions.mjs
++++ b/server/fieldCharacterActions.mjs
+@@ -5,7 +5,7 @@ import {createCharacter} from '../game/js/characters/Character.js';
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import {allocateAttribute,maxResources} from '../game/js/systems/attributes.js';
+ import {usePotion} from '../game/js/systems/potions.js';
+-import {commitWindPotion,commitBluePotion,BLUE_POTION_ID,commitQuickItemAssignment,normalizeQuickItemSlots,quickItemKind} from '../game/js/systems/quickItems.js';
++import {commitBagRecovery,lootRecoveryResource,commitWindPotion,commitBluePotion,BLUE_POTION_ID,commitQuickItemAssignment,normalizeQuickItemSlots,quickItemKind} from '../game/js/systems/quickItems.js';
+ import {addItem,equipItem,unequipItem,itemDefinition,isRetiredHeadgear,normalizeEquipmentItem} from '../game/js/equipment/items.js';
+ import {createSkillDraft,changeSkillDraft,saveSkillDraft} from '../game/js/skills/skillDraft.js';
+ import {assignSkillSlot,removeSkillSlot} from '../game/js/skills/skillSlots.js';
+@@ -164,6 +164,10 @@ export function resolveFieldCharacterAction(hero,command,state,{now=Date.now(),p
+    if(!usePotion(hero,resource,now,state))return refusal('cooldown');
+    return {ok:true,readyAt:state.readyAt};
+   }
++  case 'bag_potion': {
++   const result=commitBagRecovery(hero,command.id,now,state,()=>true);
++   return result.ok?{...result,readyAt:state.readyAt}:result;
++  }
+   case 'blue_potion':
+    return commitBluePotion(hero,()=>true,now);
+   case 'wind_potion':
+@@ -173,7 +177,8 @@ export function resolveFieldCharacterAction(hero,command,state,{now=Date.now(),p
+    return commitQuickItemAssignment(hero,command.slot,command.id,()=>true);
+   case 'quick_use': {
+    if(!Number.isInteger(command.index)||command.index<0||command.index>=2)return refusal('invalid');
+-   const kind=quickItemKind(normalizeQuickItemSlots(hero)[command.index]);
++   const id=normalizeQuickItemSlots(hero)[command.index],kind=quickItemKind(id);
++   if(lootRecoveryResource(id))return resolveFieldCharacterAction(hero,{type:'bag_potion',id},state,{now});
+    if(kind==='hp'||kind==='mp')return resolveFieldCharacterAction(hero,{type:'potion',resource:kind},state,{now});
+    if(kind==='blue')return resolveFieldCharacterAction(hero,{type:'blue_potion'},state,{now});
+    if(kind==='wind')return resolveFieldCharacterAction(hero,{type:'wind_potion'},state,{now});
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 680bb4a..130be7e 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2566,3 +2566,30 @@ test('memory pressure pauses admissions without disconnecting an existing channe
+  assert.ok((await b.choose('CH-2')).ok);
+  assert.ok((await b.presence()).self);
+ });
++
++test('native trading transfers a recovery potion without consuming legacy counters',{timeout:35000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22,potions:{hp:3,mp:4}};
++ const url=await boot(t,3,[{...where,inventory:[{id:'lootHpPotion',rarity:'common',quantity:2}]},where],{actors:ids.slice(0,2)});
++ const [seller,buyer]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ for(const u of [seller,buyer])assert.ok((await u.choose('CH-1')).ok);
++ const views=await Promise.all([seller.presence(),buyer.presence()]);
++ assert.ok(views.every(v=>v.self));
++ const trade=(u,action,rest={})=>u.api('world/trade',{slot:1,visit:u.visit,action,...rest});
++ const invitation=await trade(seller,'invite',{target:views[1].self});
++ assert.ok(invitation.ok,JSON.stringify(invitation));
++ const tradeId=invitation.trade.id;
++ const accepted=await trade(buyer,'accept',{tradeId});
++ assert.ok(accepted.ok,JSON.stringify(accepted));
++ let stage=await trade(seller,'offer',{tradeId,version:accepted.trade.version,entries:[{index:0,quantity:1}],gold:0});
++ assert.ok(stage.ok,JSON.stringify(stage));
++ for(const u of [seller,buyer,seller,buyer]){
++  if(!stage.trade)break;
++  stage=await trade(u,'confirm',{tradeId,version:stage.trade.version});
++  assert.ok(stage.ok,JSON.stringify(stage));
++ }
++ const results=await Promise.all([seller.api('account'),buyer.api('account')]);
++ for(const x of results){
++  assert.deepEqual(x.slots[0].potions,{hp:3,mp:4});
++  assert.equal(x.slots[0].inventory.find(i=>i.id==='lootHpPotion')?.quantity,1);
++ }
++});
+diff --git a/game/js/equipment/recoveryLootPotions.js b/game/js/equipment/recoveryLootPotions.js
+new file mode 100644
+index 0000000..bf2cd6b
+--- /dev/null
++++ b/game/js/equipment/recoveryLootPotions.js
+@@ -0,0 +1,7 @@
++// New earned consumables use the bag. The existing merchant/legacy counters
++// still use potion:hp and potion:mp and are never migrated or overwritten.
++export const LOOT_RECOVERY_POTIONS=Object.freeze({
++ lootHpPotion:Object.freeze({name:'Зелье здоровья',names:Object.freeze({ru:'Зелье здоровья',en:'Health potion',es:'Poción de salud'}),slot:null,level:1,stackLimit:100,consumable:true,resource:'hp'}),
++ lootMpPotion:Object.freeze({name:'Зелье маны',names:Object.freeze({ru:'Зелье маны',en:'Mana potion',es:'Poción de maná'}),slot:null,level:1,stackLimit:100,consumable:true,resource:'mp'})
++});
++export const lootRecoveryResource=id=>Object.hasOwn(LOOT_RECOVERY_POTIONS,id)?LOOT_RECOVERY_POTIONS[id].resource:null;
+diff --git a/server/tradable-recovery-potions.test.mjs b/server/tradable-recovery-potions.test.mjs
+new file mode 100644
+index 0000000..124328f
+--- /dev/null
++++ b/server/tradable-recovery-potions.test.mjs
+@@ -0,0 +1,63 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollTradableRecoveryPotions} from '../game/js/loot/groundConsumables.js';
++import {createGroundDrops, pickupGroundDrop, nearbyGroundDrops} from '../game/js/loot/groundLoot.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {marketAllowed,marketCategory} from '../game/js/equipment/marketRules.js';
++import {quickItemCount, commitBagRecovery} from '../game/js/systems/quickItems.js';
++import {sellMaterial} from '../game/js/systems/trading.js';
++import {makeTradeSide} from './playerTrade.mjs';
++import {resolveFieldCharacterAction} from './fieldCharacterActions.mjs';
++import {makeFieldReward} from './fieldRewards.mjs';
++const at=1_700_000_000_000,monster={id:'qa-rat',key:'forest:qa-rat',x:1000,y:1000,type:'rat',kind:{level:12,loot:'none',xp:10,gold:3}};
++const areas=[{id:'forest'},{id:'viper',dungeon:true},{id:'catacomb',dungeon:true,farmCatacomb:true}];
++const player=()=>createCharacter({name:'PotionQA',classId:'warrior',region:'forest',x:1000,y:1000,level:12,gold:100,potions:{hp:3,mp:4}});
++test('per-type independent drop odds are 3/6/9% and special content and bosses are unchanged',()=>{
++ for(const [i,area] of areas.entries()){
++  const rate=.03*(i+1),f=rollTradableRecoveryPotions;
++  const half=f(monster,at,area,(_k,_t,s)=>s.endsWith('HpPotion')?rate-.0001:rate+.0001);
++  assert.deepEqual(half,[{id:'lootHpPotion',quantity:1,rarity:'common'}]);
++  assert.equal(f(monster,at,area,()=>rate).length,0);
++  assert.equal(f(monster,at,area,()=>0).length,2);
++ }
++ for(const opt of ['arena','siege','partyHunt','partyCaravan','noEncounterRewards']){
++  assert.deepEqual(rollTradableRecoveryPotions(monster,at,{id:'forest',[opt]:true},()=>0),[]);
++ }
++ assert.deepEqual(rollTradableRecoveryPotions({...monster,kind:{...monster.kind,boss:true}},at,areas[0],()=>0),[]);
++ const when=Array.from({length:500},(_,i)=>at+i).find(t=>rollTradableRecoveryPotions(monster,t,areas[0]).length);
++ assert.ok(when);
++ const reward=makeFieldReward({id:'lab-only',at:when,kill:{post:monster,kind:monster.kind},area:areas[0],hero:player(),rng:()=>.999});
++ assert.ok(reward.drops.some(d=>d.id==='lootHpPotion'||d.id==='lootMpPotion'));
++});
++test('ground potions enter normal bag, can be exchanged and sold, and preserve old pouch counts',()=>{
++ const h=player(),old={...h.potions};
++ const loot=[{id:'lootHpPotion',quantity:2},{id:'lootMpPotion',quantity:3}];
++ const planted=createGroundDrops(h,monster,loot,at,{now:at});
++ assert.equal(planted.ids.length,2);
++ const first=planted.ids[0];
++ assert.equal(pickupGroundDrop(h,first,{now:at,save:()=>false}).reason,'save');
++ assert.equal(nearbyGroundDrops(h,250,{now:at}).length,2);
++ for(const id of planted.ids)assert.ok(pickupGroundDrop(h,id,{now:at}).ok);
++ assert.deepEqual(h.potions,old);
++ assert.equal(quickItemCount(h,'lootHpPotion'),2);
++ for(const [index,item] of h.inventory.entries()){
++  assert.equal(item.bound,undefined);assert.equal(marketAllowed(item),true);assert.equal(marketCategory(item),'consumable');
++  assert.equal(makeTradeSide(h,[{index,quantity:1}],0).ok,true);
++ }
++ assert.equal(sellMaterial(h,0,1).ok,true);
++ assert.equal(h.inventory[0].quantity,1);
++});
++test('bag and legacy potions share the existing cooldown, save atomically, and are not deducted from each other',()=>{
++ const h=player(),before={...h.potions},state={readyAt:0};
++ h.inventory=[{id:'lootHpPotion',rarity:'common',quantity:2},{id:'lootMpPotion',rarity:'common',quantity:2}];
++ h.hp=10;h.mp=10;
++ assert.equal(commitBagRecovery(h,'lootHpPotion',at,state,()=>false).reason,'save');
++ assert.equal(h.hp,10);assert.equal(h.inventory[0].quantity,2);assert.equal(state.readyAt,0);
++ const a=resolveFieldCharacterAction(h,{type:'bag_potion',id:'lootHpPotion'},state,{now:at});
++ assert.ok(a.ok);assert.ok(h.hp>10);assert.equal(h.inventory[0].quantity,1);
++ assert.deepEqual(h.potions,before);
++ assert.equal(resolveFieldCharacterAction(h,{type:'potion',resource:'mp'},state,{now:at+2500}).reason,'cooldown');
++ const b=resolveFieldCharacterAction(h,{type:'bag_potion',id:'lootMpPotion'},state,{now:at+3000});
++ assert.ok(b.ok);assert.ok(h.mp>10);assert.equal(h.inventory[1].quantity,1);
++ assert.deepEqual(h.potions,before);
++});
