@@ -1,0 +1,42 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2086,7 +2086,8 @@
+  assert.ok((await a.presence()).self);
+ });
+ 
+-test('channel capacity fixture: 100 authenticated clients on four regions', {skip:!process.env.AURALIS_RUN_CHANNEL_LOAD,timeout:240000},async t=>{
++const loadSeconds=Number(process.env.AURALIS_CHANNEL_LOAD_SECONDS||30);
++test('channel capacity fixture: 100 authenticated clients on four regions', {skip:!process.env.AURALIS_RUN_CHANNEL_LOAD,timeout:Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600?(loadSeconds+150)*1000:240000},async t=>{
+  const actors=Array.from({length:100},(_,i)=>'Bench'+String(i).padStart(3,'0'));
+  const classes=['warrior','paladin','archer','mage','assassin','gunner'];
+  const regions=['forest','north','ancient','desert'];
+@@ -2130,9 +2131,10 @@
+  const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return r.channels.map(c=>c.simulation);};
+  const before=await getStats();
+  const rows=[];
+- const duration=Number(process.env.AURALIS_CHANNEL_LOAD_SECONDS||30)*1000;
++ assert.ok(Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600);
++ const duration=loadSeconds*1000;
+  const start=performance.now(),interval=500;
+- let attempts=0,accepted=0,bytesDecoded=0,skips=0;
++ let attempts=0,accepted=0,bytesDecoded=0,skips=0,over250=0,slowest=0;
+  const sample=Object.create(null),faults=Object.create(null),hits=Object.create(null);
+  await Promise.all(clients.map(async(c,i)=>{
+   let next=start+(i%25)*20,frame=null,n=0;
+@@ -2148,6 +2150,7 @@
+    const second=Math.floor((sent-start)/1000);
+    sample[second]=(sample[second]??0)+1;
+    rows.push({elapsed,late});
++   if(elapsed>250)over250++;slowest=Math.max(slowest,elapsed);
+    bytesDecoded+=Buffer.byteLength(JSON.stringify(frame));
+    if(frame.status!==200||!frame.self)faults[frame.reason??frame.status]=(faults[frame.reason??frame.status]??0)+1;
+    if(frame.combat?.ok){accepted++;const k=locations[i].classId;hits[k]=(hits[k]??0)+1;}
+@@ -2159,7 +2162,7 @@
+  assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:Math.max(...rows.map(r=>r.elapsed)),driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,workerMetrics,seconds:sample}));
++ t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,workerMetrics,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted attack for every class');
+ });
