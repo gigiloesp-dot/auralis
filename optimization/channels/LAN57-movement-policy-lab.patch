@@ -1,0 +1,90 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -475,7 +475,19 @@
+      });
+      res.once('close',()=>{if(diagnosticAllowed&&!res.writableFinished)liveIncidents.record(incidentTrace,'server','requestCancelled');});
+     }
+-    const kick=()=>{releaseBinding(a);incidentCause='antiCheat';adminGameplay.clear(a);observer.clear(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);playerTrade?.leave(a);return reply(res,401,{error:'Сервер завершил сессию из-за нарушения правил игры.',reason:'antiCheat'},{'set-cookie':cookie('',0,connection.secure)});};
++    const kick=async()=>{
++     incidentCause='antiCheat';
++     const binding=processBridge&&bindingFor(a);
++     if(binding){
++      try{
++       const detached=await processBridge.leave(token,binding.token,{eviction:true});
++       if(!detached.ok)return reply(res,503,{ok:false,reason:'settling'});
++      }catch{return reply(res,503,{ok:false,reason:'settling'});}
++     }
++     releaseBinding(a);adminGameplay.clear(a);observer.clear(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);playerTrade?.leave(a);
++     return reply(res,401,{error:'Сервер завершил сессию из-за нарушения правил игры.',reason:'antiCheat'},{'set-cookie':cookie('',0,connection.secure)});
++    };
++    if(antiCheat.blocked(a))return kick();
+    if(!a){
+     const reason=accounts.moderationReason(token);
+      incidentCause=reason||'';
+@@ -1262,6 +1274,7 @@
+      });
+      if(!remote?.ok)return reply(res,remote?.reason==='unavailable'?503:409,remote??{ok:false,reason:'unavailable'});
+      validateFence(requestFences.get(req)); // Drop a late snapshot after losing the binding.
++     if(remote.motionObserved&&antiCheat.observe(a,'impossibleMotion'))return kick();
+      const {visibility,pose,resources,skill,combat}=remote;
+      if(!world.projectRemote(a,slot,{...player,...resources},pose,owner.channel))
+       return reply(res,503,{ok:false,reason:'unavailable'});
+--- a/server/antiCheat.mjs
++++ b/server/antiCheat.mjs
+@@ -6,6 +6,7 @@
+ export function createAntiCheat({now=Date.now,onKick=()=>{}}={}){
+  const bySession=new WeakMap();
+  return {
++  blocked:session=>bySession.get(session)?.kicked===true,
+   observe(session,signal,evidenceId=null){
+    const rule=Object.hasOwn(limits,signal)?limits[signal]:null;
+    if(!session||typeof session!=='object'||!rule)return false;
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -643,7 +643,7 @@
+    }catch{return fail('unavailable');}
+   });
+  }
+- async function leave(session,epoch){
++ async function leave(session,epoch,{eviction=false}={}){
+   const c=context(session);if(!c)return fail('session');
+   return exclusive(c.key,async()=>{
+    const owner=assignments.get(c.key);
+@@ -651,7 +651,7 @@
+    const w=workers.get(owner.channel);
+    if((mapVisits.get(c.key)?.pending||mapVisits.get(c.key)?.pendingGroup))return fail('busy');
+    try{
+-    const frozen=await w.rpc('freeze',route(owner));
++    const frozen=await w.rpc('freeze',{...route(owner),allowCombat:eviction});
+     if(!frozen.ok)return frozen;
+     queue(c.handle,owner.slot,frozen.receipts);
+     if(!materialize(c.handle,owner.slot,suspended.get(c.key)?.pose??frozen.pose).ok)return fail('storage');
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -17,7 +17,8 @@
+  const m=staffMode(a,slot);
+  return !!(m?.god||m?.invisible);
+ };
+-const world=createPresence({authority:true,isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
++const impossibleMotion=new WeakSet();
++const world=createPresence({authority:true,onImpossibleMotion:a=>{impossibleMotion.add(a);return false;},isInvisible:(a,s)=>staffMode(a,s)?.invisible===true,canSeeInvisible:a=>byIdentity.get(a)?.staffUntil>Date.now()&&byIdentity.get(a)?.staff?.staff===true});
+ const entries=[];
+ function append(actor,r,{predict=true}={}){
+  if(!actor||!actor.active)return;
+@@ -380,6 +381,7 @@
+  const protectedMode=isProtected(a.account,a.slot);
+  const marks=pvpSkillsLab&&!protectedMode?pvp.status(h):null;
+  const watch=a.staff?.invisible&&policy?.watch?.region===h.region&&Number.isFinite(policy.watch.x)&&Number.isFinite(policy.watch.y)?policy.watch:null;
++ impossibleMotion.delete(a.account);
+  const view=world.input(a.account,a.slot,h,state?.gear??{},cmd,protectedMode?1:Math.min(field.movement(a.account,a.slot,h),marks?.stun?0:marks?.slowMultiplier??1),watch);
+  const pose=world.pose(a.account,a.slot,a.visit);
+  if(!pose)return fail('presence');
+@@ -406,7 +408,7 @@
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit),camera=watch?{...live,x:watch.x,y:watch.y}:live;
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+-  staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,camera,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
++  motionObserved:impossibleMotion.has(a.account),staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,camera,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
