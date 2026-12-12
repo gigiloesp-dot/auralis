@@ -1,0 +1,161 @@
+diff --git a/game/js/world/render/RoadCurves.js b/game/js/world/render/RoadCurves.js
+index 17acb51..72761f6 100644
+--- a/game/js/world/render/RoadCurves.js
++++ b/game/js/world/render/RoadCurves.js
+@@ -11,7 +11,9 @@ const unit=(a,b)=>mul(sub(b,a),1/dist(a,b));
+ const cross=(a,b)=>a.x*b.y-a.y*b.x;
+ const clamp=t=>Math.max(0,Math.min(1,t));
+ export const isTrail=road=>road.secondary||road.accessTrail;
+-export const roadDisplayWidth=road=>road.width*(isTrail(road)?1.4:1.2);
++// A standard 90-unit route paints at 108. Footpaths keep at most a third
++// of that width without changing their collision or authored centre line.
++export const roadDisplayWidth=road=>isTrail(road)?Math.min(36,road.width*1.2):road.width*1.2;
+ 
+ const GRID=256,key=(i,j)=>i+':'+j;
+ const cell=n=>Math.floor(n/GRID);
+diff --git a/game/js/world/render/RoadAppearance.js b/game/js/world/render/RoadAppearance.js
+index 5b01890..8cba2d3 100644
+--- a/game/js/world/render/RoadAppearance.js
++++ b/game/js/world/render/RoadAppearance.js
+@@ -34,19 +34,16 @@ export function roadRadiusAt(road,x,y,bridges=[]){
+ }
+ 
+ const materials=new WeakMap();
+-function material(image,style,part){
++function material(image,style){
+  let pool=materials.get(image);
+  if(!pool)materials.set(image,pool=new Map());
+- const key=style.row*2+part;
+- if(!pool.has(key)){
+-  const tile=document.createElement('canvas'),size=Math.round(256*style.scale[part]);
+-  // The atlas stores unbent trail strips square. Restore their aspect so
+-  // their cobbles remain irregular stones rather than horizontal streaks.
+-  tile.width=part?Math.round(size*.41):size;tile.height=size;
+-  tile.getContext('2d').drawImage(image,part*256,style.row*256,256,256,0,0,tile.width,tile.height);
+-  pool.set(key,tile);
++ if(!pool.has(style.row)){
++  const tile=document.createElement('canvas'),size=Math.round(256*style.scale[0]);
++  tile.width=size;tile.height=size;
++  tile.getContext('2d').drawImage(image,0,style.row*256,256,256,0,0,size,size);
++  pool.set(style.row,tile);
+  }
+- return pool.get(key);
++ return pool.get(style.row);
+ }
+ let mask;
+ function maskContext(chunk){
+@@ -105,21 +102,18 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
+  const image=scene.textures.get(ROAD_ART_KEY).getSourceImage();
+  if(!image||image.width!==512||image.height!==1024)return false;
+  const bridges=bridgeLayout(content),scratch=maskContext(chunk),painted=paintedRoadPlan(regionRoads(content),roads,chunk);
+- // Lay the narrower trail first. At the join it dissolves under the
+- // feathered shoulder of the road rather than covering its paving.
+- for(const part of [1,0]){
+-  const list=painted.filter(({road})=>Number(!!isTrail(road))===part);if(!list.length)continue;
+-  const pattern=scratch.createPattern(material(image,style,part),'repeat');
+-  pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
+-  for(const [extra,opacity,brush] of [[6,.25,style.edge[part]],[2.5,.58,pattern],[-1.2,1,pattern]]){
+-   const path=new Path2D();for(const {road,fillets,filletOnly} of list){
+-    if(!filletOnly)roadShape(path,road,chunk,extra,bridges);
+-    for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
+-   }
+-   scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);
+-   scratch.globalCompositeOperation='source-in';scratch.fillStyle=brush;scratch.fillRect(0,0,chunk.width,chunk.height);
+-   scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
++ // Roads and paths share one material and one union mask per paint layer.
++ // No separate trail stamp can cover or darken the join.
++ const pattern=scratch.createPattern(material(image,style),'repeat');
++ pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
++ for(const [extra,opacity,brush] of [[6,.25,style.edge[0]],[2.5,.58,pattern],[-1.2,1,pattern]]){
++  const path=new Path2D();for(const {road,fillets,filletOnly} of painted){
++   if(!filletOnly)roadShape(path,road,chunk,extra,bridges);
++   for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
+   }
++  scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);
++  scratch.globalCompositeOperation='source-in';scratch.fillStyle=brush;scratch.fillRect(0,0,chunk.width,chunk.height);
++  scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
+  }
+  if(content.brastok||content.eldoras||content.sarvel){
+   const prefix=content.brastok?'brastok-':content.eldoras?'eldoras-':'sarvel-';
+diff --git a/server/trail-road-finish.test.mjs b/server/trail-road-finish.test.mjs
+new file mode 100644
+index 0000000..ab20f07
+--- /dev/null
++++ b/server/trail-road-finish.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {regionRoads} from '../game/js/world/chunkGeometry.js';
++import {isTrail,roadDisplayWidth,buildRoadRoundPlan} from '../game/js/world/render/RoadCurves.js';
++const road={id:'road',width:90,from:{x:10,y:180},to:{x:260,y:180}};
++const trail={id:'trail',width:70,secondary:true,from:{x:136,y:25},to:{x:136,y:180}};
++test('wide main paving stays unchanged, narrow trails use a third width and retain fillets',()=>{
++ assert.equal(roadDisplayWidth(road),108);
++ assert.equal(roadDisplayWidth(trail),36);
++ const plan=buildRoadRoundPlan([road,trail]);
++ assert.ok(plan.get(road).fillets.length+plan.get(trail).fillets.length>=1);
++});
++test('authored paths and world dimensions are not touched by the visual width or turn plan',()=>{
++ for(const id of ['forest','north','ancient','desert']){
++  const c=getRegionContent(id),paths=regionRoads(c),before=JSON.stringify(paths);
++  assert.ok(paths.some(isTrail));
++  for(const p of paths.filter(isTrail))assert.ok(roadDisplayWidth(p)<=36);
++  for(const p of paths.filter(p=>!isTrail(p)))assert.equal(roadDisplayWidth(p),p.width*1.2);
++  buildRoadRoundPlan(paths);
++  assert.equal(JSON.stringify(paths),before);
++ }
++});
+diff --git a/server/trail-road-finish.browser.mjs b/server/trail-road-finish.browser.mjs
+new file mode 100644
+index 0000000..bb63c72
+--- /dev/null
++++ b/server/trail-road-finish.browser.mjs
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {fileURLToPath} from 'node:url';
++test('four regional road materials render narrow continuous trails on the same canvas',{skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:40000},async t=>{
++ const root=fileURLToPath(new URL('../game',import.meta.url));
++ const host=createServer(async(req,res)=>{
++  const path=resolve(root,'.'+new URL(req.url,'http://127.0.0.1').pathname);
++  if(!path.startsWith(root+sep)){res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta charset=utf-8>');return;}
++  try{res.writeHead(200,{'content-type':path.endsWith('.js')?'text/javascript':'image/webp'}).end(await readFile(path));}
++  catch{res.writeHead(404).end();}
++ });
++ await new Promise(ok=>host.listen(0,'127.0.0.1',ok));t.after(()=>host.close());
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox']});
++ t.after(()=>b.close());const page=await b.newPage();
++ await page.goto('http://127.0.0.1:'+host.address().port+'/');
++ const rows=await page.evaluate(async()=>{
++  const {paintApprovedRoads,ROAD_ART_URL}=await import('/js/world/render/RoadAppearance.js');
++  const {regionRoads}=await import('/js/world/chunkGeometry.js');
++  const i=new Image();i.src=ROAD_ART_URL;await i.decode();
++  const scene={textures:{exists:()=>true,get:()=>({getSourceImage:()=>i})}};
++  const main={id:'main',width:90,from:{x:10,y:180},to:{x:260,y:180}};
++  const trail={id:'trail',width:70,secondary:true,from:{x:136,y:25},to:{x:136,y:180}};
++  const straight={...trail,secondary:false,width:90};
++  const paint=(id,lines)=>{
++   const c=document.createElement('canvas');c.width=280;c.height=240;
++   const ctx=c.getContext('2d',{willReadFrequently:true});
++   const content={id,width:20000,height:20000,roads:lines,authoredSidePaths:[],accessPaths:[]};
++   let ops=0; const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(...args)=>{ops++;return draw(...args);};
++   if(!paintApprovedRoads(ctx,scene,content,{x:0,y:0,width:280,height:240},regionRoads(content)))throw Error(id);
++   return {get:(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data),ops};
++  };
++  return ['forest','north','ancient','desert'].map(id=>{
++   const linked=paint(id,[main,trail]),full=paint(id,[straight]);
++   return {id,ops:linked.ops,road:Array.from({length:240},(_,y)=>linked.get(220,y)[3]).filter(a=>a>240).length,
++    path:Array.from({length:280},(_,x)=>linked.get(x,80)[3]).filter(a=>a>240).length,
++    sameRGB:linked.get(136,80).join()===full.get(136,80).join(),
++    continuous:Array.from({length:90},(_,j)=>linked.get(136,96+j)[3]).every(a=>a>240)};
++  });
++ });
++ for(const x of rows){assert.equal(x.ops,3);assert.ok(x.road>=99&&x.road<=112);assert.ok(x.path>=28&&x.path<=40);
++  assert.equal(x.sameRGB,true);assert.equal(x.continuous,true);}
++ t.diagnostic(JSON.stringify(rows));
++});
