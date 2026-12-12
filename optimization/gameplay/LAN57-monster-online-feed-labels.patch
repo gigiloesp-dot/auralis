@@ -1,0 +1,80 @@
+diff --git a/game/js/monsters/monsterDisplayNames.js b/game/js/monsters/monsterDisplayNames.js
+index 21572c6..538898d 100644
+--- a/game/js/monsters/monsterDisplayNames.js
++++ b/game/js/monsters/monsterDisplayNames.js
+@@ -326,3 +326,13 @@ export function monsterDisplayName(monster,language='ru'){
+  const names=monsterDisplayNames(monster);
+  return names?.[language]??names?.ru??monster?.name??monster?.kind?.name??monster?.type??'';
+ }
++
++// Keep player, quest and system text unchanged. Only server-authored
++// monster receipts get the same alias as their live target panel.
++export function monsterReceiptDisplaySource({monster,source}={}){
++ if(typeof monster!=='string'||!monster||!source)return source;
++ if(typeof source==='string')return aliases.get(source)??source;
++ const outdoorGiant=giantPrefix.test(source.ru??'')&&source.en?.startsWith('Giant ')&&source.es?.endsWith(' gigante');
++ const bossType=/^trial-\d+$/.test(monster)?'arena':undefined;
++ return monsterDisplayNames({kind:{names:source,outdoorGiant,bossType}})??source;
++}
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index b542158..70fced0 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+ import {createChannelPicker} from './ui/ChannelPicker.js';
+ import {unpackFieldTuples} from './fieldTupleWire.js';
+ import {AdminObserver} from './ui/AdminObserver.js';
+@@ -110,7 +111,7 @@ function replayAward(key,value,result){
+     let hitIndex=0;
+     for(const event of applied.events)if(event.type==='damage')drawHitNumber(scene.monsters,scene.hero.x,scene.hero.y,event.amount,{incoming:true,critical:event.critical,language:scene.language,offsetX:-9+(hitIndex++%5)*13});
+    }
+-   for(const event of applied.events)scene.gameChat?.event(event.type,event.amount,event.source);
++   for(const event of applied.events)scene.gameChat?.event(event.type,event.amount,monsterReceiptDisplaySource(event));
+    scene.refreshHud();
+   for(const pickup of pickups){
+    const loot=scene.onlineField?.loot,shown=loot?.get(pickup.drop.id);
+diff --git a/game/js/systems/fieldProgress.js b/game/js/systems/fieldProgress.js
+index 3b12746..601c740 100644
+--- a/game/js/systems/fieldProgress.js
++++ b/game/js/systems/fieldProgress.js
+@@ -16,7 +16,7 @@ const PK_DATA={orangeUntil:'pkOrangeUntil',stunUntil:'pkStunUntil',slowUntil:'pk
+ export function applyFieldProgress(hero,receipts){
+  let xp=0,gold=0,damage=0;
+  const events=[];
+- const tookDamage=(amount,receipt,display=amount)=>{if(amount>0){damage+=amount;const shown=Number.isFinite(display)&&display>=amount?display:amount;events.push({type:'damage',amount:shown,source:receipt.source,...(receipt.critical===true?{critical:true}:{})});}};
++ const tookDamage=(amount,receipt,display=amount)=>{if(amount>0){damage+=amount;const shown=Number.isFinite(display)&&display>=amount?display:amount;events.push({type:'damage',amount:shown,source:receipt.source,...(typeof receipt.monster==='string'&&receipt.monster?{monster:receipt.monster}:{}),...(receipt.critical===true?{critical:true}:{})});}};
+  for(const receipt of receipts){
+   const pk=receipt.pvp;
+   if(pk){
+@@ -79,8 +79,8 @@ export function applyFieldProgress(hero,receipts){
+   }
+   if(receipt.pkMonsterLevel!==undefined)hero.pkRating=clampPkRating(clampPkRating(hero.pkRating)+pkMonsterRating(hero.level,receipt.pkMonsterLevel));
+   grantXp(hero,receipt.xp,{onAward:n=>{xp+=n;}});
+-  if(xp>priorXp)events.push({type:'xp',amount:xp-priorXp,source:receipt.source});
+-  else if(receipt.xp>0&&hero.level>=GAME_CONFIG.maxLevel)events.push({type:'xpCap',amount:0,source:receipt.source});
++  if(xp>priorXp)events.push({type:'xp',amount:xp-priorXp,source:receipt.source,...(typeof receipt.monster==='string'&&receipt.monster?{monster:receipt.monster}:{})});
++  else if(receipt.xp>0&&hero.level>=GAME_CONFIG.maxLevel)events.push({type:'xpCap',amount:0,source:receipt.source,...(typeof receipt.monster==='string'&&receipt.monster?{monster:receipt.monster}:{})});
+   const amount=Math.max(0,Number(receipt.gold)||0);
+   hero.gold=(hero.gold||0)+amount;gold+=amount;
+   if(!receipt.skipQuestKill)recordKill(hero,receipt.type,{id:receipt.monster,campId:receipt.campId,speciesId:receipt.speciesId,
+diff --git a/server/monster-display-names.test.mjs b/server/monster-display-names.test.mjs
+index e274166..edc108f 100644
+--- a/server/monster-display-names.test.mjs
++++ b/server/monster-display-names.test.mjs
+@@ -72,3 +72,15 @@ test('target HUD paints the localized alias and preserves live HP',async()=>{
+   assert.equal(panel.root.hidden,false);
+  }
+ });
++test('online receipts shorten monster names but not player and system sources',async()=>{
++ const {monsterReceiptDisplaySource}=await import('../game/js/monsters/monsterDisplayNames.js');
++ const {applyFieldProgress}=await import('../game/js/systems/fieldProgress.js');
++ const trial={ru:'Мастер арены · испытание 35',en:'Arena master · trial 35',es:'Maestro de arena · prueba 35'};
++ const damage=applyFieldProgress({hp:25,maxHp:25,mp:10,maxMp:10,xp:0,inventory:[],equipment:{}},[{monster:'trial-35',damage:7,source:trial,drops:[]}]);
++ assert.equal(damage.events[0].amount,7);
++ assert.deepEqual(monsterReceiptDisplaySource(damage.events[0]),{ru:'Мастер',en:'Master',es:'Maestro'});
++ assert.equal(monsterReceiptDisplaySource({source:'Лесной волк'}),'Лесной волк');
++ assert.equal(monsterReceiptDisplaySource({source:trial}),trial);
++ const giant={ru:'Гигантский шафрановый фонарь-наутилус',en:'Giant Saffron nautilus lantern',es:'Farol nautilo azafrán gigante'};
++ assert.equal(monsterReceiptDisplaySource({monster:'example',source:giant}).ru,'Гигантский наутилус');
++});
