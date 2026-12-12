@@ -1,0 +1,188 @@
+diff --git a/game/js/ui/OwnerPanel.js b/game/js/ui/OwnerPanel.js
+index 2a91cc4..6e3b3ea 100644
+--- a/game/js/ui/OwnerPanel.js
++++ b/game/js/ui/OwnerPanel.js
+@@ -1,10 +1,11 @@
+ import {adminChannelTitle,mountChannelAdmin} from './ChannelAdminPanel.js';
++import {GAME_CONFIG} from '../config/gameConfig.js';
+ const captions={moderation:'Модерация',tools:'Мои инструменты',grants:'Выдача наград',reports:'Обращения'};
+ const classes={warrior:'Мечник',archer:'Лучник',mage:'Маг',paladin:'Паладин',assassin:'Ассасин',cannoneer:'Канонир'};
+ const categories={weapon:'Оружие',armor:'Доспехи',accessory:'Аксессуары',supplies:'Расходники и материалы'};
+ const rarityNames={common:'Обычное',uncommon:'Необычное',rare:'Редкое',epic:'Эпическое',legendary:'Легендарное'};
+ const caseNames={new:'Новое',inProgress:'В работе',closed:'Закрыто'};
+-const audit={'case-in-progress':'Обращение взято в работу','case-closed':'Обращение закрыто',disconnect:'Сессия отключена',ban:'Бан',unban:'Бан снят',mute:'Мут',unmute:'Мут снят','anti-cheat':'Античит','grant-gold':'Золото выдано','grant-item':'Предмет выдан','admin-god-on':'Режим бога включён','admin-god-off':'Режим бога выключен','admin-teleport':'Админский телепорт','admin-summon-authorized':'Перенос игрока разрешён','admin-summon':'Игрок перемещён','test-gold':'Тестовая выдача золота','test-gear':'Тестовая выдача предмета','test-level':'Тестовое изменение уровня'};
++const audit={'case-in-progress':'Обращение взято в работу','case-closed':'Обращение закрыто',disconnect:'Сессия отключена',ban:'Бан',unban:'Бан снят',mute:'Мут',unmute:'Мут снят','anti-cheat':'Античит','grant-level':'Уровень выдан','grant-gold':'Золото выдано','grant-item':'Предмет выдан','admin-god-on':'Режим бога включён','admin-god-off':'Режим бога выключен','admin-teleport':'Админский телепорт','admin-summon-authorized':'Перенос игрока разрешён','admin-summon':'Игрок перемещён','test-gold':'Тестовая выдача золота','test-gear':'Тестовая выдача предмета','test-level':'Тестовое изменение уровня'};
+ const area={forest:'Лесная долина',north:'Северные земли',ancient:'Древние земли',desert:'Пустыня',instance:'Отдельная локация'};
+ const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+ const btn=(text,action,cls)=>{const b=e('button',text,cls);b.type='button';b.onclick=action;return b;};
+@@ -140,7 +141,7 @@ export function openOwnerPanel(api,{canWhisper,whisper,report,gameplay,selfGrant
+     try{
+     const result=await api(path,'POST',{nick:p.name,ref:p.ref,confirm:true,...command});clear();
+     const delivery=({claimed:'Персонаж уже забрал эту награду.',removed:'Выдача записана, но письма больше нет во входящих.',queued:'Выдача сохранена. Письмо ещё доставляется, повторять отправку не нужно.'})[result?.state];
+-    if(path==='admin/moderate')refreshSanctions?.();message.textContent=path==='admin/grant'?(delivery??'Награда в игровой почте персонажа '+p.name+'. Получателю нужно забрать вложение.'):'Действие выполнено: '+p.name;
++    if(path==='admin/moderate')refreshSanctions?.();message.textContent=command.action==='level'?'Уровень '+result.level+' выдан персонажу '+p.name+'.':path==='admin/grant'?(delivery??'Награда в игровой почте персонажа '+p.name+'. Получателю нужно забрать вложение.'):'Действие выполнено: '+p.name;
+     after?.();
+    }
+     catch(error){message.textContent=error.message;yes.disabled=no.disabled=false;}
+@@ -179,9 +180,23 @@ export function openOwnerPanel(api,{canWhisper,whisper,report,gameplay,selfGrant
+    },'owner-danger'));controls.append(block);
+   }
+  }
+- function grant(p,out){
++ function grant(p,out,refresh){
+   const {controls,confirm,message,clear}=targetUI(p,out);
+   if(p.banned){message.textContent='Нельзя выдавать награды заблокированному аккаунту.';return;}
++  if(Number.isSafeInteger(p.level)&&p.level<GAME_CONFIG.maxLevel){
++   const levels=e('div',null,'owner-fields'),newLevel=field(levels,'Новый уровень',{type:'number',name:'grant-character-level'});
++   newLevel.min=p.level+1;newLevel.max=GAME_CONFIG.maxLevel;newLevel.step=1;
++   newLevel.value=String(p.level+1);
++   levels.append(btn('Повысить уровень',()=>{
++    const level=Number(newLevel.value);
++    if(!Number.isSafeInteger(level)||level<=p.level||level>GAME_CONFIG.maxLevel){
++     message.textContent='Укажи новый уровень от '+(p.level+1)+' до '+GAME_CONFIG.maxLevel+'.';return;
++    }
++    confirm('Повысить уровень '+p.name+': '+p.level+' → '+level+'? Персонаж должен выйти из мира.','admin/grant',
++     {action:'level',id:crypto.randomUUID(),expectedLevel:p.level,level},refresh);
++   },'owner-primary'));
++   controls.append(levels);
++  }
+   const gold=e('div',null,'owner-fields'),amount=field(gold,'Золото',{type:'number',name:'grant-gold'});amount.min=1;amount.max=100000000;amount.step=1;
+   gold.append(btn('Выдать золото',()=>{
+    const value=Number(amount.value);
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index 99f8196..8e22dea 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -13,6 +13,8 @@ import {fieldItemKey} from '../game/js/equipment/fieldItemKey.js';
+ import {applyFieldProgress} from '../game/js/systems/fieldProgress.js';
+ import {recoverWrongClassEquipment,itemCount} from '../game/js/equipment/items.js';
+ import {maxResources} from '../game/js/systems/attributes.js';
++import {GAME_CONFIG} from '../game/js/config/gameConfig.js';
++import {skillPointState} from '../game/js/systems/progressionPolicy.js';
+ import {applyFieldPickup,FIELD_LOOT_BATCH_LIMIT} from '../game/js/systems/fieldLoot.js';
+ import {LOOT_KILLER_ONLY_MS,LOOT_VIEW_RADIUS} from './sharedFieldLoot.mjs';
+ import {project} from '../game/js/world/projection.js';
+@@ -397,6 +399,39 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    }
+    return {ok:true,name};
+   },
++  adminGrantLevel(account,body,isParticipating){
++   assertAdmin(account);
++   const {id,nick,ref,expectedLevel,level,confirm}=body??{};
++   if(confirm!==true||typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||
++      !Number.isSafeInteger(level)||level<2||level>GAME_CONFIG.maxLevel||!Number.isSafeInteger(expectedLevel)||typeof isParticipating!=='function')
++    throw fail(400,'Недопустимый уровень или подтверждение.');
++   const {record,slot,name}=adminTarget(nick);
++   if(ref!==adminRef(record,slot))throw fail(409,'Проверьте персонажа и подтвердите выдачу заново.');
++   const source=actor(account),signature=JSON.stringify([source,record.canonical,slot,name,expectedLevel,level]);
++   const original=record.slots[slot],last=record.adminLevelGrants?.[slot];
++   if(last?.id===id){
++    if(last.signature!==signature)throw fail(409,'Это подтверждение уже было использовано.');
++    return {ok:true,name,level:last.level,replayed:true};
++   }
++   if((record.canonical===owner&&source!=='owner')||activeBan(record,clock()))
++    throw fail(403,'Этот персонаж защищён от изменения уровня.');
++   if(original.level!==expectedLevel)throw fail(409,'Уровень изменился. Найдите персонажа снова.');
++   if(level<=original.level)throw fail(400,'Можно только повысить уровень.');
++   if(isParticipating(record.canonical,name)||(record.fieldRewards?.[slot]??[]).some(e=>!e.credited))
++    throw fail(409,'Игроку нужно дождаться сохранения и выйти из мира и канала.');
++   const next=structuredClone(original),delta=level-original.level;
++   Object.assign(next,skillPointState(original),{level});
++   next.skillPoints=Math.min(Number.MAX_SAFE_INTEGER,next.skillPoints+2*delta);
++   next.attributePoints=(Number.isSafeInteger(original.attributePoints)?Math.max(0,original.attributePoints):0)+3*delta;
++   // Administrative progression is neither a heal nor a combat action.
++   // Preserve accumulated experience, current HP/MP, cooldowns and item state.
++   Object.assign(next,maxResources(next));
++   record.slots[slot]=next;
++   record.fieldVersions??=[0,0,0];record.fieldVersions[slot]=(record.fieldVersions[slot]??0)+1;
++   record.adminLevelGrants??=[null,null,null];record.adminLevelGrants[slot]={id,signature,level};
++   commitAdmin(record,{id:randomUUID(),at:clock(),action:'grant-level',actor:source,target:name,detail:expectedLevel+' → '+level});
++   return {ok:true,name,level};
++  },
+   adminGrant(account,body){
+    assertAdmin(account);
+    const {id,action,amount,item,quantity,rarity}=body??{};
+diff --git a/server/adminJournal.mjs b/server/adminJournal.mjs
+index bdd7e87..d79d42a 100644
+--- a/server/adminJournal.mjs
++++ b/server/adminJournal.mjs
+@@ -1,9 +1,9 @@
+ import {randomUUID} from 'node:crypto';
+ import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
+ const actions=new Set(['disconnect','anti-cheat','test-gold','test-gear','test-level','ban','unban','grant-gold','grant-item','support-bug','support-player','admin-god-on','admin-god-off','admin-teleport','mute','unmute','admin-invis-on','admin-invis-off','admin-follow-on','admin-follow-off','case-in-progress','case-closed','support-reply']);
+-for (const action of ['mfa-enrolled','mfa-rotated','mfa-recovery-consumed','channel-settings','admin-summon-authorized','admin-summon'])actions.add(action);
++for (const action of ['mfa-enrolled','mfa-rotated','mfa-recovery-consumed','channel-settings','admin-summon-authorized','admin-summon','grant-level'])actions.add(action);
+ const limit=3000;
+-const actionLabels={disconnect:'отключение сессии','anti-cheat':'античит','test-gold':'тестовая выдача золота','test-gear':'тестовая выдача предмета','test-level':'изменение уровня',ban:'бан блокировка',unban:'бан снят разблокировка',mute:'мут ограничение чата',unmute:'мут снят','grant-gold':'выдача золота','grant-item':'выдача предмета','admin-god-on':'режим бога включён','admin-god-off':'режим бога выключен','admin-teleport':'телепорт','admin-invis-on':'невидимость включена','admin-invis-off':'невидимость выключена','admin-follow-on':'наблюдение включено','admin-follow-off':'наблюдение выключено','case-in-progress':'обращение взято в работу','case-closed':'обращение закрыто'};
++const actionLabels={disconnect:'отключение сессии','anti-cheat':'античит','test-gold':'тестовая выдача золота','test-gear':'тестовая выдача предмета','test-level':'изменение уровня',ban:'бан блокировка',unban:'бан снят разблокировка',mute:'мут ограничение чата',unmute:'мут снят','grant-level':'выдача уровня','grant-gold':'выдача золота','grant-item':'выдача предмета','admin-god-on':'режим бога включён','admin-god-off':'режим бога выключен','admin-teleport':'телепорт','admin-invis-on':'невидимость включена','admin-invis-off':'невидимость выключена','admin-follow-on':'наблюдение включено','admin-follow-off':'наблюдение выключено','case-in-progress':'обращение взято в работу','case-closed':'обращение закрыто'};
+ const safeText=(x,max=40)=>typeof x==='string'?x.slice(0,max):'';
+ export function createAdminJournal(file,{now=Date.now,retention=limit}={}){
+  function load(){
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index aefd216..6ca765b 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2848,3 +2848,46 @@ test('lethal PK protections commit durably together before worker acknowledgment
+  assert.equal((await save(b,'protection-repeat')).receipts.length,0);
+  assert.equal((await save(c,'protection-isolated')).receipts.length,0);
+ });
++
++test('owner can raise an offline character by exact nickname with MFA, without rewriting unrelated progress',{timeout:45000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net';
++ const where={region:'forest',x:8900,y:12800,level:22,hp:120,xp:124,gold:4567,inventory:[{id:'wolfFang',rarity:'common',quantity:7}],equipment:{weapon:{id:'ironSword',rarity:'common',quantity:1}}};
++ const url=await boot(t,3,where,{fixtureState,adminHost});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where);
++ // Each elevated action consumes a one-time MFA code. Rotate only the
++ // disposable test fixture between actions to avoid waiting on a wall clock.
++ const code=async()=>{
++  const secret=randomBytes(20);
++  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++  return hotp(secret,Math.floor(Date.now()/30000));
++ };
++
++ const action={action:'level',id:'08e20fad-da99-47dc-8bc8-25467e138940',nick:ids[1],ref:'',expectedLevel:22,level:27,confirm:true};
++ const grant=(extras={})=>a.api('admin/grant',{...action,...extras});
++ assert.equal((await b.api('admin/grant',action)).status,403);
++ assert.equal((await grant()).status,403);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:await code()})).active,true);
++ const target=await a.api('admin/lookup',{nick:ids[1]});
++ assert.equal(target.level,22,JSON.stringify(target));action.ref=target.ref;
++ assert.equal((await grant()).status,428);
++ assert.ok((await b.choose('CH-2')).ok);assert.ok((await b.presence()).self);
++ assert.equal((await grant({mfaCode:await code()})).status,409);
++ assert.ok((await b.api('world/leave',{slot:1,visit:b.visit,characterSwitch:true})).ok);
++ assert.ok((await b.api('channels/release',{})).ok);b.unassign();
++ const prior=await b.api('account'),old=prior.slots[0];
++ assert.equal((await grant({mfaCode:await code(),expectedLevel:21})).status,409);
++ assert.equal((await grant({mfaCode:await code(),level:21})).status,400);
++ assert.equal((await grant({mfaCode:await code()})).level,27);
++ assert.equal((await grant({mfaCode:await code()})).replayed,true);
++ assert.equal((await grant({mfaCode:await code(),level:28})).status,409);
++ const post=await b.api('account'),next=post.slots[0];
++ assert.equal(post.fieldVersions[0],prior.fieldVersions[0]+1);
++ assert.equal(next.level,27);assert.equal(next.skillPoints,old.skillPoints+10);
++ assert.equal(next.attributePoints,old.attributePoints+15);
++ for(const key of ['hp','mp','xp','gold','inventory','equipment','quests','region','x','y','classId'])assert.deepEqual(next[key],old[key],key);
++ assert.ok((await b.choose('CH-3')).ok);assert.ok((await b.presence()).self);
++ assert.equal((await b.api('account')).slots[0].level,27);
++ const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8')).events.filter(e=>e.action==='grant-level');
++ assert.equal(audit.length,1);assert.equal(audit[0].detail,'22 → 27');
++});
+diff --git a/server/start.mjs b/server/start.mjs
+index 622a9e3..ce54cab 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -930,6 +930,12 @@ const server=http.createServer(async(req,res)=>{
+      if(path==='/api/admin/moderate')return reply(res,200,accounts.adminModerate(a,body,target=>{
+       releaseBinding(target);world.leave(target);chat.leave(target);field?.leave(target);playerTrade?.leave(target);
+      }));
++     if(path==='/api/admin/grant'&&body?.action==='level'){
++      if(!enableActions||!adminGameplay.allowed(a))throw fail(403,'Включи режим админа на сервере с выдачей наград.');
++      adminMfa.guard(body.mfaCode,connection.secure);
++      const busy=(key,nick)=>Boolean(channels?.lookup(key)||world.playerByNick(nick));
++      return reply(res,200,accounts.adminGrantLevel(a,body,busy));
++     }
+      if(!enableActions)throw fail(409,'Выдача через почту не включена на этом сервере.');
+      return reply(res,200,accounts.adminGrant(a,body));
+     }
