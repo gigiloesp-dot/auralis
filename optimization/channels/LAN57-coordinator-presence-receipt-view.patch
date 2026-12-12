@@ -1,0 +1,79 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -313,9 +313,10 @@
+    return {slots:record.slots,...(field?{fieldVersions:record.fieldVersions??[0,0,0],
+     ...(actions?{storage:record.fieldStorage??[],fieldTradeVersions:record.fieldTradeVersions??[0,0,0]}:{})}:{})};
+   },
+-  presenceSlot(account,i){
+-   const record=resolve(account),slot=index(i);
+-   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
++  presenceSlot(account,i,{includeReceiptIds=false}={}){
++   const record=resolve(account),slot=index(i),rewards=record.fieldRewards?.[slot]??[];
++   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:rewards.filter(e=>!e.credited),
++    ...(includeReceiptIds?{receiptIds:rewards.map(e=>e.id)}:{})};
+   },
+   isOperator(account){return !!actor(account)||!!account&&testers.has(handles.get(account));},
+   isAdmin(account){return !!actor(account);},
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -308,12 +308,12 @@
+     const w=workers.get(owner.channel);
+     let response;
+     if(pvpBasic&&command.pvp&&!await settlePvp(owner.channel,w))return fail('unavailable');
+-    const frame=accounts.presenceSlot(c.handle,owner.slot);
++    // Build the worker authority envelope from one fresh disk snapshot.
++    const frame=accounts.presenceSlot(c.handle,owner.slot,{includeReceiptIds:true});
+     if(!frame.character)return fail('character');
+     const hero=structuredClone(frame.character);
+     applyFieldProgress(hero,frame.pending);
+-    const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
+-    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild,staff:staff()}});}
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:frame.receiptIds,gear,pvpGuild,staff:staff()}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
+--- /dev/null
++++ b/server/coordinator-presence-receipt-view.test.mjs
+@@ -0,0 +1,42 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {basename,join} from 'node:path';
++import {syncBuiltinESMExports} from 'node:module';
++import {createAccounts} from './accounts.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('worker authority uses one fresh read for pending and previously credited receipt IDs',async t=>{
++ const dir=await mkdtemp(join(tmpdir(),'auralis-qa-presence-receipt-view-'));
++ t.after(()=>rm(dir,{recursive:true,force:true}));
++ const a=createAccounts({dataDir:dir});
++ const input={email:'presence-qa@example.com',password:'only synthetic presence account 12'};
++ await a.registerEmail({...input,confirmPassword:input.password,age:30});
++ const {token}=await a.login(input),h=a.authenticate(token);
++ a.putSlot(h,1,{version:3,...createCharacter({name:'PresenceQA',classId:'warrior',level:4,gold:100})});
++ const receipt=(id,extra={})=>({id,at:Date.now(),gold:1,xp:0,drops:[],...extra});
++ assert.ok(a.queueFieldReward(h,1,receipt('previous',{credited:true})));
++ assert.ok(a.queueFieldReward(h,1,receipt('pending')));
++ let total=0;const actual=fs.readFileSync;
++ fs.readFileSync=(p,...args)=>{if(typeof p==='string'&&p.startsWith(dir)&&/^[a-f0-9]{64}\.json$/.test(basename(p)))total++;return actual(p,...args);};
++ syncBuiltinESMExports();
++ try{
++  let before,after;
++  for(let i=0;i<1000;i++)before={...a.presenceSlot(h,1),receiptIds:a.fieldRewards(h,1).map(r=>r.id)};
++  assert.equal(total,2000);
++  total=0;
++  for(let i=0;i<1000;i++)after=a.presenceSlot(h,1,{includeReceiptIds:true});
++  assert.equal(total,1000);
++  assert.deepEqual(after,before);
++  assert.deepEqual(after.pending.map(r=>r.id),['pending']);
++  assert.deepEqual(after.receiptIds,['previous','pending']);
++  assert.ok(a.queueFieldReward(h,1,receipt('new')));
++  after.pending.length=0;after.receiptIds.length=0;
++  const fresh=a.presenceSlot(h,1,{includeReceiptIds:true});
++  assert.deepEqual(fresh.pending.map(r=>r.id),['pending','new']);
++  assert.deepEqual(fresh.receiptIds,['previous','pending','new']);
++  assert.ok(!Object.hasOwn(a.presenceSlot(h,1),'receiptIds'));
++  t.diagnostic('1,000 worker-state envelopes: 2,000 → 1,000 synchronous account reads; identical content.');
++ }finally{fs.readFileSync=actual;syncBuiltinESMExports();}
++});
