@@ -1,0 +1,32 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -177,7 +177,7 @@
+ test('browser enters, switches, exits to slots and resumes the same channel', {skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:75000},async t=>{
+  const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+  const switchDelayTest=['1','recheck'].includes(process.env.AURALIS_BROWSER_SWITCH_DELAY_TEST),recheckTest=process.env.AURALIS_BROWSER_SWITCH_DELAY_TEST==='recheck';
+- const url=await boot(t,1,spot,{handoffPhase:switchDelayTest?undefined:'activated',switchDelayTest});
++ const url=await boot(t,1,spot,{switchDelayTest});
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
+@@ -239,10 +239,18 @@
+  const status=await p.request.get(url+'/api/channels');
+  assert.equal(status.status(),200);
+  await p.waitForFunction(async()=>{const r=await fetch('/api/channels');const s=await r.json();return s.channels[1].online===1&&s.channels[0].online===0},null,{timeout:10000});
+- if(switchDelayTest)return; // The delayed variant qualifies only the handoff and outcome path.
++ const exitCalls=[];
++ p.on('response', async r=>{
++  const path=new URL(r.url()).pathname;
++  if(['/api/world/leave','/api/channels/release','/api/slots/1'].includes(path)&&r.request().method()!=='GET'){
++   const body=await r.json().catch(()=>({}));exitCalls.push({path,code:r.status(),ok:body.ok,reason:body.reason,error:body.error});
++  }
++ });
+  await p.locator('#pause-btn').click();
+  await p.locator('[data-pause-action=main]').click();
+- await p.locator('#menu[data-page=slots] .slot-row .primary').first().waitFor();
++ try{await p.locator('#menu[data-page=slots] .slot-row .primary').first().waitFor({timeout:15000});}
++ catch(e){console.error('EXIT-DIAG',JSON.stringify({exitCalls,page:await p.locator('#menu').getAttribute('data-page'),error:await p.locator('#menu .menu-error').allTextContents()}));throw e;}
++ console.log('EXIT-OK',JSON.stringify(exitCalls));
+  await p.waitForFunction(async()=>{const r=await fetch('/api/channels');const s=await r.json();return s.online===0},null,{timeout:10000});
+  await p.locator('#menu[data-page=slots] .slot-row .primary').first().click();
+  await placement('CH-2');
