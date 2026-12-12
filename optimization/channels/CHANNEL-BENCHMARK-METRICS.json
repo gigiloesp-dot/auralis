@@ -1,0 +1,130 @@
+{
+  "description": "Cloud Linux loopback; synthetic accounts only. Production Windows capacity not established. RSS is sum of process resident sets, not unique physical RAM.",
+  "combined-stability.ndjson": {
+    "idle": {
+      "samples": 2,
+      "rssMinMedianMaxMiB": [
+        368.2,
+        386.8,
+        405.4
+      ],
+      "gatewayRSSMiB": [
+        133.8,
+        139.7,
+        145.6
+      ],
+      "workerRSSMiB": [
+        234.4,
+        247.1,
+        259.9
+      ],
+      "meanCPUOneLogicalCorePercent": 5.5
+    },
+    "load": {
+      "samples": 8,
+      "rssMinMedianMaxMiB": [
+        539.6,
+        601.5,
+        674.3
+      ],
+      "gatewayRSSMiB": [
+        143.5,
+        174.3,
+        245.5
+      ],
+      "workerRSSMiB": [
+        396.1,
+        426.8,
+        429.9
+      ],
+      "meanCPUOneLogicalCorePercent": 104.4
+    },
+    "sameFirst90Seconds": {
+      "samples": 8,
+      "rssMinMedianMaxMiB": [
+        539.6,
+        601.5,
+        674.3
+      ],
+      "gatewayRSSMiB": [
+        143.5,
+        174.3,
+        245.5
+      ],
+      "workerRSSMiB": [
+        396.1,
+        426.8,
+        429.9
+      ],
+      "meanCPUOneLogicalCorePercent": 104.4
+    },
+    "result": {
+      "profile": "3 channels",
+      "durationMs": 90000,
+      "clients": 100,
+      "updates": 18000,
+      "skips": 0,
+      "p50": 5.032722999996622,
+      "p95": 14.556958000001032,
+      "p99": 24.95996799999557,
+      "worst": 232.7434080000021,
+      "over250": 0,
+      "meanDecodedBytes": 12154,
+      "attempts": 3068,
+      "accepted": 2803,
+      "skills": {
+        "cannoneer": 93,
+        "assassin": 108,
+        "mage": 102,
+        "archer": 88,
+        "paladin": 92,
+        "warrior": 104
+      },
+      "skillEnd": {
+        "archer": 19,
+        "paladin": 27,
+        "warrior": 29,
+        "cannoneer": 22,
+        "assassin": 28,
+        "mage": 22
+      },
+      "stored": 198,
+      "potions": 0,
+      "respawns": 0,
+      "faults": {},
+      "workerMetrics": [
+        {
+          "active": 34,
+          "rssMiB": 149,
+          "corePercent": 24,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 178,
+          "loopP99Ms": 37
+        },
+        {
+          "active": 33,
+          "rssMiB": 148,
+          "corePercent": 25,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 183,
+          "loopP99Ms": 39
+        },
+        {
+          "active": 33,
+          "rssMiB": 132,
+          "corePercent": 22,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 141,
+          "loopP99Ms": 34
+        },
+        null,
+        null
+      ],
+      "coordinatorRSSMiB": 243,
+      "coordinatorCorePercent": 36
+    }
+  }
+}
