@@ -1,0 +1,70 @@
+diff --git a/game/css/game-chat.css b/game/css/game-chat.css
+index 4baca55..3e70b2e 100644
+--- a/game/css/game-chat.css
++++ b/game/css/game-chat.css
+@@ -66,4 +66,4 @@
+ .game-chat-dialog .game-chat-source-language,.chat-preview-rows .game-chat-source-language{min-height:1.2em;display:inline-block;margin:0 4px 0 0;padding:0 3px;border:1px solid #b3986b;border-radius:3px;background:#23190f;color:#ffdd97;line-height:1.2;font-family:inherit;font-size:.73em;vertical-align:.12em;pointer-events:auto}
+ .game-chat-source-language:focus-visible,.game-chat-translate-toggle:focus-visible{outline:2px solid #ffdd97}
+ 
+-.auralis-admin-hud{position:fixed;z-index:8000;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#372816;color:#ffd996;border:1px solid #bb9459;border-radius:7px;padding:5px 12px}.auralis-admin-hud[hidden],.menu-open .auralis-admin-hud,.pause-open .auralis-admin-hud,.game-chat-tab[hidden]{display:none!important}
++.auralis-admin-hud{position:fixed;z-index:8000;top:calc(max(5px,env(safe-area-inset-top)) + 95px);right:max(12px,env(safe-area-inset-right));width:44px;height:31px;background:#372816;color:#ffd996;border:1px solid #bb9459;border-radius:7px;padding:0;font:700 9px system-ui;touch-action:manipulation}.auralis-admin-hud[hidden],.menu-open .auralis-admin-hud,.pause-open .auralis-admin-hud,.game-chat-tab[hidden]{display:none!important}
+diff --git a/game/css/pvp.css b/game/css/pvp.css
+index 4822e0f..dae730d 100644
+--- a/game/css/pvp.css
++++ b/game/css/pvp.css
+@@ -11,7 +11,7 @@
+ #pvp-btn[hidden],.menu-open #pvp-btn,.menu-open #map-caption,.pause-open #pvp-btn,.pause-open #map-caption{display:none!important}
+ @media(max-height:360px){#map-caption{top:calc(max(4px,env(safe-area-inset-top)) + 122px);font-size:9px}#map-caption #status{font-size:10px}}
+ 
+-#actions #cycle-target{--skill-four-right:43px;--skill-four-top:221px;--skill-four-size:53px;--cycle-size:40px;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:min(calc(var(--action-bottom) + var(--skill-four-top) - 8px),calc(100dvh - max(101px,calc(env(safe-area-inset-top) + 101px)) - var(--cycle-size)));width:var(--cycle-size);height:var(--cycle-size);padding:7px;display:grid;place-items:center;color:#f2deb4;background:linear-gradient(#523b28ee,#291e19ee);border:1px solid #bca272;user-select:none;-webkit-touch-callout:none}
++#actions #cycle-target{--skill-four-right:43px;--skill-four-top:221px;--skill-four-size:53px;--cycle-size:40px;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:min(calc(var(--action-bottom) + var(--skill-four-top) - 8px),calc(100dvh - max(101px,calc(env(safe-area-inset-top) + 101px)) - var(--admin-cycle-offset,0px) - var(--cycle-size)));width:var(--cycle-size);height:var(--cycle-size);padding:7px;display:grid;place-items:center;color:#f2deb4;background:linear-gradient(#523b28ee,#291e19ee);border:1px solid #bca272;user-select:none;-webkit-touch-callout:none}
+ #actions #cycle-target svg{display:block;width:100%;height:100%;pointer-events:none}
+ #actions #cycle-target:active{color:#fff4d2;background:#725232}
+ #actions #cycle-target[hidden],.menu-open #actions #cycle-target,.pause-open #actions #cycle-target{display:none!important}
+@@ -26,3 +26,6 @@
+ @media(max-height:450px) and (orientation:landscape) and (any-pointer:coarse){#actions #cycle-target{--action-bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px))}}
+ @media(max-height:320px) and (orientation:landscape) and (any-pointer:coarse){#actions #cycle-target{--action-bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px))}}
+ 
++
++/* The two fixed buttons share the same right edge. Reserve this lane only for visible staff controls. */
++body:has(.auralis-admin-hud:not([hidden])) #actions #cycle-target{--admin-cycle-offset:36px}
+diff --git a/server/admin-hud-below-pvp.browser.mjs b/server/admin-hud-below-pvp.browser.mjs
+new file mode 100644
+index 0000000..17a2821
+--- /dev/null
++++ b/server/admin-hud-below-pvp.browser.mjs
+@@ -0,0 +1,34 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++const driver=process.env.AURALIS_PLAYWRIGHT;
++const executablePath=process.env.AURALIS_CHROMIUM;
++test('admin opens below PvP without covering target switch, on desktop and compact mobile',{skip:!driver||!executablePath},async t=>{
++ const {chromium}=await import(driver);
++ const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
++ t.after(()=>browser.close());
++ const root=new URL('../game/',import.meta.url),doc=await readFile(new URL('index.html',root),'utf8');
++ const sheets=await Promise.all([...doc.matchAll(/<link rel="stylesheet" href="(.+?)">/g)].map(([,href])=>readFile(new URL(href,root),'utf8')));
++ const html=doc.replace(/<link rel="stylesheet"[^>]+>/g,'').replace(/<script\b[^>]*>.*?<\/script>/gs,'').replace('</head>',`<style>${sheets.join('\n')}</style></head>`);
++ for(const [width,height] of [[1280,720],[915,412],[740,360],[560,280]]){
++  const page=await browser.newPage({viewport:{width,height}});
++  await page.setContent(html);
++  const elements=await page.evaluate(()=>{
++   document.body.classList.remove('menu-open');
++   for(const id of ['pvp-btn','cycle-target'])document.getElementById(id).hidden=false;
++   const hud=document.createElement('button');hud.className='auralis-admin-hud';hud.textContent='Админка';document.body.append(hud);
++   const coords=[hud,document.querySelector('#pvp-btn'),document.querySelector('#cycle-target'),document.querySelector('#attack')].map(e=>{
++    const {x,y,right,bottom}=e.getBoundingClientRect();return {x,y,right,bottom};
++   });
++   const clicked=document.elementFromPoint((coords[0].x+coords[0].right)/2,(coords[0].y+coords[0].bottom)/2)===hud;
++   document.body.classList.add('pause-open');return {coords,clicked,hidden:getComputedStyle(hud).display==='none'};
++  });
++  const [admin,pvp,target,attack]=elements.coords;
++  const overlap=(a,b)=>a.x<b.right&&a.right>b.x&&a.y<b.bottom&&a.bottom>b.y;
++  assert.equal(admin.right,pvp.right,`${width}×${height}`);
++  assert.ok(admin.y>=pvp.bottom+3&&admin.bottom<height,JSON.stringify(elements));
++  assert.ok(!overlap(admin,target)&&!overlap(admin,attack),JSON.stringify(elements));
++  assert.equal(elements.clicked,true);assert.equal(elements.hidden,true);
++  await page.close();
++ }
++});
