@@ -1,0 +1,16 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -563,8 +563,12 @@
+      if(ids?.delete(id)&&!ids.size)lootByOwner.delete(r.owner);
+      continue;
+     }
++    // Skip records from other views and those outside the exact existing
++    // radius before resolving the authenticated ownership digest.
++    if(r.channel!==pose.channelId||r.drop.region!==pose.area||pose.privateArea||
++       !(Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS))continue;
+     const access=lootAccess(r,account,i,pose,now);
+-    if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
++    if(access!=='missing')
+      result.push({...r.drop,canPickup:access==='open'});
+    }
+    return result;
