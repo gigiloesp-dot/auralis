@@ -1,0 +1,400 @@
+--- a/game/js/ui/ChannelAdminPanel.js
++++ b/game/js/ui/ChannelAdminPanel.js
+@@ -4,9 +4,9 @@
+  es:{title:'Canales',online:'Total en línea',limit:'Capacidad',save:'Guardar',open:'Activar',pause:'Mantenimiento',drain:'Vaciar y cerrar',finish:'Terminar cierre',resume:'Reanudar',busy:'Espera a que salgan los jugadores y terminen las operaciones.',failure:'No se aplicó el cambio.',loading:'Actualizando…',lab:'Modo de prueba: carga compartida, sin métricas por proceso.'}
+ };
+ const statuses={
+- ru:{free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Закрыт',maintenance:'Обслуживание'},
+- en:{free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Closed',maintenance:'Maintenance'},
+- es:{free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Cerrado',maintenance:'Mantenimiento'}
++ ru:{host:'Вход приостановлен: память компьютера',worker:'Вход приостановлен: память канала',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Закрыт',maintenance:'Обслуживание'},
++ en:{host:'Entry paused: host memory',worker:'Entry paused: channel memory',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Closed',maintenance:'Maintenance'},
++ es:{host:'Acceso pausado: memoria del servidor',worker:'Acceso pausado: memoria del canal',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Cerrado',maintenance:'Mantenimiento'}
+ };
+ export const adminChannelTitle=locale=>(messages[locale]??messages.ru).title;
+ const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
+@@ -24,7 +24,7 @@
+   if(focused)return;
+   list.replaceChildren();
+   for(const row of data.channels){
+-   const article=el('article',null,'channel-admin-row'),name=el('strong',row.id+' · '+(labels[row.status]??row.status)),online=el('span',row.online+' / '+row.capacity);
++   const article=el('article',null,'channel-admin-row'),name=el('strong',row.id+' · '+(labels[row.status]??row.status)+(row.memoryPressure?' · '+labels[row.memoryPressure]:'')),online=el('span',row.online+' / '+row.capacity);
+    const actions=el('div',null,'channel-admin-actions'),label=el('label',copy.limit);
+    const limit=el('input');limit.type='number';limit.min='1';limit.step='1';limit.value=String(row.capacity);limit.max=String(row.validatedCapacity??row.capacity);limit.dataset.limitFor=row.id;
+    label.append(limit);
+--- a/game/js/ui/ChannelPicker.js
++++ b/game/js/ui/ChannelPicker.js
+@@ -1,15 +1,16 @@
+ const COPY={
+- ru:{switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
+- en:{switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
+- es:{switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
++ ru:{memoryPressure:'Вход временно приостановлен из-за нагрузки',switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
++ en:{memoryPressure:'Entry paused due to server load',switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
++ es:{memoryPressure:'Acceso pausado por carga del servidor',switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
+ };
+ const natural=n=>Number.isSafeInteger(n)&&n>=0;
+ const channelId=s=>typeof s==='string'&&/^CH-[1-9]\d{0,7}$/.test(s);
+ const allowedStatus=new Set(['free','medium','high']);
+-const byError={full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
++const byError={memoryPressure:'memoryPressure',full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
+ export function channelStatus(row){
+  if(row?.enabled!==true)return 'disabled';
+  if(row?.maintenance===true)return 'maintenance';
++ if(row?.admissionPaused===true)return 'memoryPressure';
+  if(!natural(row.online)||!natural(row.capacity)||row.capacity===0)return 'unknown';
+  if(row.full===true||row.online>=row.capacity)return 'full';
+  if(row.online*100>=row.capacity*80)return 'high';
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -3,6 +3,7 @@
+ import {resolve} from 'node:path';
+ import {pathToFileURL} from 'node:url';
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
++import {availableChannelHostMemory,createChannelMemoryPressure} from '../../channelMemoryPressure.mjs';
+ import {channelMemoryArgs} from '../../channelMemoryProfile.mjs';
+ import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+@@ -25,7 +26,7 @@
+  const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+   serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],windowsHide:true,execArgv:channelMemoryArgs(memoryPreset),env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_FIELD_CRASH_LAB:process.env.AURALIS_CHANNEL_FIELD_CRASH_LAB??'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:process.env.AURALIS_PK_BAG_CHANCE??'.1',AURALIS_PK_GEAR_CHANCE:process.env.AURALIS_PK_GEAR_CHANCE??'.05',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
+  });
+- let serial=0,dead=false,exited=false;
++ let serial=0,dead=false,exited=false,stopping=false;
+  const waiting=new Map();
+  function failed(){
+   dead=true;
+@@ -48,8 +49,8 @@
+   if(m.error)w.reject(Error(m.error));else w.ok(m.result);
+  });
+  return {
+-  get alive(){return !dead&&p.connected;},get exited(){return exited;},pid:p.pid,bossFile,
+-  async stop(){if(!exited){const exit=new Promise(ok=>p.once('exit',ok));p.kill('SIGKILL');await exit;}},
++  get alive(){return !dead&&p.connected;},get exited(){return exited;},get crashed(){return exited&&!stopping;},pid:p.pid,bossFile,
++  async stop(){if(!exited){stopping=true;const exit=new Promise(ok=>p.once('exit',ok));p.kill('SIGKILL');await exit;}},
+   async rpc(type,command){
+    if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
+    const id=++serial;
+@@ -64,7 +65,7 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,epochStore,reuseMonsterHomes=false,qualified=false,memoryPreset,legacyBossFile,fieldGroup=false,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,epochStore,reuseMonsterHomes=false,qualified=false,memoryPreset,monitorMemory=qualified,hostMemorySample=availableChannelHostMemory,legacyBossFile,fieldGroup=false,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false,canAutoRestart=()=>true}){
+  if(!qualified&&process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+@@ -73,6 +74,8 @@
+  const gate=createChannelOwnerGate({capacity,activeMs:60_000,registry}),workers=new Map(),assignments=new Map(),sessions=new Map(),turns=createChannelTurnGate(),lastTransfer=new Map(),mapVisits=new Map(),suspended=new Map(),interrupted=new Map(),quarantined=new Set();
+  const fence=epochStore??(epochDirectory?openChannelUncleanEpoch(epochDirectory):null);
+  const blockedAtStart=new Set();
++ const pressure=monitorMemory?createChannelMemoryPressure({memoryPreset}):null;
++ const memoryReason=ch=>pressure?.reason(ch)??null;
+  const beginSession=ch=>{
+   if(!fence)return true;
+   try{fence.begin(ch);return true;}
+@@ -256,11 +259,17 @@
+  const join=async(session,slot,channel)=>{
+   if(closed||restarting.has(channel)||blockedAtStart.has(channel))return fail('maintenance');
+   const c=context(session);if(!c)return fail('session');
++  const previous=assignments.get(c.key);
++  if(previous&&!gate.valid(previous)){
++   const released=await leave(session,previous.token,{eviction:true});
++   if(!released.ok)return released;
++  }
+   return withDestination(c.key,channel,async()=>{
+    if(!accounts.slots(c.handle)[slot-1])return fail('character');
+    if(assignments.has(c.key))return fail('alreadyBound');
+    const worker=workers.get(channel);
+    if(!worker?.alive)return fail('unavailable');
++   if(memoryReason(channel))return fail('memoryPressure');
+    if(!beginSession(channel))return fail('storage');
+    const reservation=gate.join(c.key,slot,channel);
+    if(!reservation.ok)return reservation;
+@@ -359,9 +368,12 @@
+    if(owner.channel===to)return {ok:true,owner:publicOwner(owner)};
+    const from=workers.get(owner.channel),dest=workers.get(to);
+    if(!dest?.alive)return fail('unavailable');
++   const recoveryProof=interrupted.get(c.key);
++   const recovering=!from?.alive&&recoveryProof?.owner===owner&&recoveryProof.channel===to&&recoveryProof.operation===operation;
++   if(!recovering&&memoryReason(to))return fail('memoryPressure');
+    if(!beginSession(to))return fail('storage');
+    if(!from?.alive){
+-    const proof=interrupted.get(c.key);
++    const proof=recoveryProof;
+     const safe=()=>{
+      if(!from?.exited||!dest.alive||proof?.from!==from||proof.owner!==owner||
+         proof.channel!==to||proof.operation!==operation)return false;
+@@ -421,7 +433,8 @@
+   bossDrains.set(ch,task);return task;
+  }
+  async function restartEmpty(ch){
+-  if(blockedAtStart.has(ch))return fail('unverifiedWorld');
++  if(blockedAtStart.has(ch)||fence?.previous(ch))return fail('unverifiedWorld');
++  if(pressure?.hostBlocked())return fail('memoryPressure');
+   if(closed||partyEditing||restarting.has(ch)||entering.has(ch))return fail('busy');
+   const spec=gate.status().channels.find(x=>x.id===ch),old=workers.get(ch);
+   if(!old||!spec?.enabled)return fail('disabled');
+@@ -451,7 +464,7 @@
+     // A concurrent mutation requires fresh reconciliation before admission.
+     if(!synced?.ok||partyEditing||partyRevision!==revision)throw Error('Party state changed during restart');
+    }
+-   if(closed||partyEditing)throw Error('Admission cannot start during maintenance');
++   if(closed||partyEditing||!replacement.alive)throw Error('Admission cannot start during maintenance');
+    fence?.finish(ch);
+    workers.set(ch,replacement);
+    return {ok:true,oldPid:old.pid,newPid:replacement.pid};
+@@ -485,12 +498,13 @@
+     if(closed)return fail('unavailable');
+     const changed=registry.finishDrain(ch,()=>hasPending());
+     if(!changed.ok){blockedAtStart.add(ch);return changed;}
+-    workers.delete(ch);return changed;
++    workers.delete(ch);pressure?.forget(ch);return changed;
+    }catch{if(!w.alive)blockedAtStart.add(ch);return fail('unavailable');}
+    finally{restarting.delete(ch);}
+   }
+   if(action!==undefined&&action!==null||!options||options.enabled!==true||options.maintenance!==false||spec.enabled||w)
+    return fail('invalidRequest');
++  if(pressure?.hostBlocked())return fail('memoryPressure');
+   restarting.add(ch);
+   let replacement;
+   try{
+@@ -535,7 +549,54 @@
+    }));
+   }finally{pumping=false;}
+  }
++ // Wait for definitive OS exit. Only an unexposed epoch is safe to recreate:
++ // an empty but previously used world may still have wounded mobs or live drops.
++ // Never await worker startup on the shared receipt pump. Retry at most three
++ // times in a minute and start at most one replacement at a time.
++ const recoveryAttempts=new Map();
++ let autoRecovery=null;
++ function recoverExited(){
++  if(!fence||closed||partyEditing||autoRecovery)return;
++  for(const spec of gate.status().channels){
++   const ch=spec.id,old=workers.get(ch);
++   if(!old?.crashed||!spec.enabled||spec.maintenance||spec.draining||
++      restarting.has(ch)||entering.has(ch)||spec.online||blockedAtStart.has(ch)||quarantined.has(ch)||
++      fence.owns(ch)||[...assignments.values()].some(a=>a.channel===ch)||
++      [...lastTransfer.values()].some(t=>t.owner.channel===ch&&!t.result?.ok))continue;
++   const now=Date.now(),state=recoveryAttempts.get(ch)??{attempts:0,last:0,next:0};
++   if(now-state.last>=60_000){state.attempts=0;state.next=0;}
++   if(state.attempts>=3||now<state.next||pressure?.hostBlocked()||!canAutoRestart(ch))continue;
++   if(fence.previous(ch)){blockedAtStart.add(ch);continue;}
++   state.last=now;state.next=now+[1000,3000,10_000][state.attempts++];
++   recoveryAttempts.set(ch,state);
++   autoRecovery=restartEmpty(ch).then(result=>{
++    if(result.ok)console.info('Channel worker recovered:',ch);
++    else if(result.reason!=='busy')console.warn('Channel worker recovery deferred:',ch,result.reason);
++   }).catch(e=>console.warn('Channel worker recovery failed:',ch,e.code||'internal error')).finally(()=>{autoRecovery=null;});
++   return;
++  }
++ }
++ const recoveryTimer=setInterval(()=>{try{recoverExited();}catch(e){console.warn('Channel worker recovery check failed:',e.code||'internal error');}},500);recoveryTimer.unref();
+  const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
++ // Sample outside request and tick loops. One outstanding memory RPC per worker
++ // at most; host pressure still updates if a worker is stalled.
++ let hostSampling=false;
++ const memorySampling=new Set();
++ const sampleMemory=()=>{
++  if(!hostSampling){
++   hostSampling=true;
++   void Promise.resolve().then(hostMemorySample).catch(()=>undefined).then(available=>pressure.sample({available})).finally(()=>{hostSampling=false;});
++  }
++  for(const [channel,worker] of workers){
++   if(!worker.alive||memorySampling.has(worker))continue;
++   memorySampling.add(worker);
++   void worker.rpc('memory',{}).catch(()=>null).then(stats=>{
++    if(workers.get(channel)===worker)pressure.sample({lanes:[{channel,pid:worker.pid,rss:stats?.rss}]});
++   }).finally(()=>memorySampling.delete(worker));
++  }
++ };
++ const memoryTimer=pressure?setInterval(sampleMemory,2500):null;memoryTimer?.unref();
++ if(pressure)sampleMemory();
+  async function finishMap(operation,owner,w,record){
+   if(!record.pending)return record.result;
+   const wireOperation=owner.token+':'+operation;
+@@ -664,6 +725,25 @@
+    }catch{return fail('unavailable');}
+   });
+  }
++ let reapWork=null;
++ // A binding's TTL can expire while its process still owns pending state.
++ // Hand ownership back only after durable receipt, save, ACK and detach.
++ const reapTimer=setInterval(()=>{
++  if(closed||reapWork)return;
++  reapWork=(async()=>{
++   let attempts=0;
++   for(const [key,owner] of assignments){
++    if(closed||attempts>=6)break;
++    if(gate.valid(owner)||!workers.get(owner.channel)?.alive||restarting.has(owner.channel)||
++       mapVisits.get(key)?.pending||mapVisits.get(key)?.pendingGroup)continue;
++    const session=sessions.get(key);
++    if(!session||!context(session))continue;
++    attempts++;
++    await leave(session,owner.token,{eviction:true});
++   }
++  })().catch(()=>{}).finally(()=>{reapWork=null;});
++ },750);
++ reapTimer.unref();
+  return {
+   offlineMutation(session,mutation){
+    const c=context(session);if(!c)return fail('session');
+@@ -675,6 +755,7 @@
+     assignments.get(c.key)===memo.next&&gate.valid(memo.next));
+   },
+   join,presence,staffMode,transfer,leave,suspend,resumeSpecial,mapTravel,editParty,restartEmpty,manageChannel,
++  memoryReason,
+   restarting:ch=>restarting.has(ch),
+   responsive:ch=>workers.get(ch)?.alive===true,
+   unavailable:ch=>blockedAtStart.has(ch)||workers.has(ch)&&!workers.get(ch).alive,
+@@ -682,7 +763,8 @@
+   stats:async()=>Promise.all(gate.status().channels.map(async ch=>({id:ch.id,worker:await workers.get(ch.id)?.rpc('stat',{}).catch(()=>null)??null}))),
+   stop:ch=>workers.get(ch)?.stop(),
+   close:async()=>{
+-   closed=true;clearInterval(timer);
++   closed=true;clearInterval(timer);clearInterval(reapTimer);clearInterval(recoveryTimer);clearInterval(memoryTimer);
++   await Promise.allSettled([autoRecovery,reapWork]);
+    await Promise.all([...workers.entries()].map(async([ch,w])=>{
+     let clean=false;
+     try{
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -318,6 +318,7 @@
+    }
+    return {ok:true,groups:[...output.values()]};
+   }
++  case 'memory':return {rss:process.memoryUsage.rss()};
+   case 'stat':return {ok:true,active:[...actors.values()].filter(a=>a.active).length,bound:actors.size,receipts:entries.length,arrivals:arrivals.size,pid:process.pid,rss:process.memoryUsage.rss(),cpuUs:Object.values(process.cpuUsage()).reduce((a,b)=>a+b,0),
+    loopP99Ms:loopDelay.count?loopDelay.percentile(99)/1e6:null,ticks:clockDiagnostic.ticks,lateTicks:clockDiagnostic.late,maxTickGapMs:clockDiagnostic.maxGap};
+  }
+--- /dev/null
++++ b/server/channelMemoryPressure.mjs
+@@ -0,0 +1,66 @@
++import {readFile} from 'node:fs/promises';
++import {freemem} from 'node:os';
++import {performance} from 'node:perf_hooks';
++
++export const MiB=1024**2;
++// Admission guard only: it never ends an owner session, drops simulation, kills a process,
++// flushes a cache, changes a channel catalog entry, or changes the host's configuration.
++const hostPolicy={warning:900*MiB,critical:650*MiB,healthy:1200*MiB};
++const workerPolicy={standard:{warning:384*MiB,critical:512*MiB,healthy:320*MiB},'limited-v1':{warning:256*MiB,critical:384*MiB,healthy:224*MiB}};
++const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
++
++export async function availableChannelHostMemory(){
++ let available=freemem();
++ if(process.platform!=='linux')return available;
++ // Prefer reclaimable host memory on Linux. Also honor the effective root cgroup-v2
++ // budget in containers instead of trusting host-wide memory on its own.
++ const [info,max,used]=await Promise.all(['/proc/meminfo','/sys/fs/cgroup/memory.max','/sys/fs/cgroup/memory.current']
++  .map(path=>readFile(path,'utf8').catch(()=>null)));
++ const candidate=info?.match(/^MemAvailable:\s+(\d+)\s+kB$/m);
++ if(candidate)available=Number(candidate[1])*1024;
++ if(max?.trim()&&used?.trim()&&valid(Number(max))&&valid(Number(used)))
++  available=Math.min(available,Math.max(0,Number(max)-Number(used)));
++ return available;
++}
++
++function track(higherIsWorse,policy,warnMs,clearMs){
++ let blocked=false,run=null;
++ const exceeds=(value,limit)=>higherIsWorse?value>=limit:value<=limit;
++ return {
++  update(value,now){
++   // A missing sample or neutral reading interrupts the consecutive run. Unobserved
++   // time never lets a blocked lane reopen.
++   if(!valid(value)){run=null;return;}
++   if(exceeds(value,policy.critical)){blocked=true;run=null;return;}
++   const qualifying=blocked?(higherIsWorse?value<=policy.healthy:value>=policy.healthy):exceeds(value,policy.warning);
++   if(!qualifying){run=null;return;}
++   run??=now;
++   if(now-run>=(blocked?clearMs:warnMs)){blocked=!blocked;run=null;}
++  },
++  blocked:()=>blocked,
++ };
++}
++
++export function createChannelMemoryPressure({now=()=>performance.now(),warnMs=10_000,clearMs=30_000,memoryPreset='standard'}={}){
++ const host=track(false,hostPolicy,warnMs,clearMs),workers=new Map();
++ return {
++  sample(input){
++   const {available,lanes=[]}=input;
++   const t=now();
++   if(Object.hasOwn(input,'available'))host.update(available,t);
++   for(const {channel,pid,rss} of lanes){
++    if(!pid)continue;
++    let lane=workers.get(channel);
++    if(lane?.pid!==pid){
++     lane={pid,watch:track(true,workerPolicy[memoryPreset]??workerPolicy.standard,warnMs,clearMs)};
++     workers.set(channel,lane);
++    }
++    lane.watch.update(rss,t);
++   }
++  },
++  forget(channel){workers.delete(channel);},
++  hostBlocked:()=>host.blocked(),
++  blocked:channel=>host.blocked()||workers.get(channel)?.watch.blocked()===true,
++  reason(channel){return host.blocked()?'host':workers.get(channel)?.watch.blocked()?'worker':null;},
++ };
++}
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -120,9 +120,9 @@
+ const channelAdminStatus=async()=>{
+  const {online,channels:list}=channels.status();
+  const stats=processBridge?new Map((await processBridge.stats()).map(({id,worker})=>[id,worker])):null;
+- return {online,lab:!stats,...(stats?{coordinator:{rss:process.memoryUsage.rss(),memoryPreset:releaseProfile?.qualification.memoryPreset??'standard'}}:{}),channels:list.map(c=>{
+-  const w=stats?.get(c.id),unavailable=channelConfigFrozen||processBridge?.unavailable(c.id);
+-  return {...c,...(c.enabled&&unavailable?{maintenance:true,status:'maintenance'}:{}),validatedCapacity:validatedChannelCapacity.get(c.id),
++ return {online,lab:!stats,...(stats?{coordinator:{rss:process.memoryUsage.rss(),cpuUs:Object.values(process.cpuUsage()).reduce((a,b)=>a+b,0),memoryPreset:releaseProfile?.qualification.memoryPreset??'standard'}}:{}),channels:list.map(c=>{
++  const w=stats?.get(c.id),unavailable=channelConfigFrozen||processBridge?.unavailable(c.id),memoryPressure=c.enabled?processBridge?.memoryReason(c.id):null;
++  return {...c,...(c.enabled&&unavailable?{maintenance:true,status:'maintenance'}:{}),validatedCapacity:validatedChannelCapacity.get(c.id),...(memoryPressure?{memoryPressure}:{}),
+    ...(stats?{simulation:w?{active:w.active,rss:w.rss,cpuUs:w.cpuUs,loopP99Ms:w.loopP99Ms,ticks:w.ticks,lateTicks:w.lateTicks,maxTickGapMs:w.maxTickGapMs}:null}:{})};
+  })};
+ };
+@@ -275,7 +275,10 @@
+  let pvpCrash=pvpBasicLab&&process.env.AURALIS_CHANNEL_PVP_CRASH_LAB==='1';
+  let guardCrash=pvpBasicLab&&switchOn('AURALIS_CHANNEL_PK_GUARD_LAB')&&process.env.AURALIS_CHANNEL_PK_GUARD_CRASH_LAB==='1';
+  processBridge=await createCoordinator({fixture:clockRoot,accounts,registry:channels,identityOf:identityFor,
+-  qualified:!!releaseProfile,memoryPreset:releaseProfile?.qualification.memoryPreset,reuseMonsterHomes:switchOn('AURALIS_CHANNEL_PREPARED_HOMES_LAB'),
++  qualified:!!releaseProfile,monitorMemory:!!releaseProfile||switchOn('AURALIS_CHANNEL_MEMORY_PRESSURE_LAB'),
++  hostMemorySample:!releaseProfile&&process.env.AURALIS_CHANNEL_LAB==='1'&&process.env.AURALIS_CHANNEL_MEMORY_SAMPLE_LAB==='1'?
++   ()=>Number(readFileSync(resolve(dataDir,'memory-sample.lab'),'utf8'))*1048576:undefined,
++  memoryPreset:releaseProfile?.qualification.memoryPreset,reuseMonsterHomes:switchOn('AURALIS_CHANNEL_PREPARED_HOMES_LAB'),
+   fieldGroup:switchOn('AURALIS_CHANNEL_FIELD_GROUP_LAB'),
+   legacyBossFile:releaseProfile?resolve(dataDir,'world-boss-respawns-v1.json'):undefined,
+   epochStore:switchOn('AURALIS_CHANNEL_DURABLE_LEDGER_LAB')?openChannelEpochLedger(dataDir):undefined,
+@@ -290,9 +293,9 @@
+    throw Error('test: interrupted channel confirmation');
+   }if(name==='saved'&&checkpointCrash){checkpointCrash=false;await context.from.stop();throw Error('test: world exited after a committed transfer checkpoint');}if(name==='pvp-before-membership'&&guildRace){guildRace=false;console.info('GUILD_RACE_LAB ready');await new Promise(r=>setTimeout(r,1400));}if(name==='pvp-durable'&&guildAfter){guildAfter=false;console.info('GUILD_RACE_LAB ready');await new Promise(r=>setTimeout(r,1400));throw Error('test: lost committed PvP reply after guild change');}if(name==='guard-durable'&&guardCrash){guardCrash=false;await context.world.stop();throw Error('test: abandoned guard acknowledgment');}if(name==='pvp-durable'&&pvpCrash){pvpCrash=false;await context.world.stop();throw Error('test: abandoned PvP acknowledgment');}if(name==='map-reset'&&dropResetReply){dropResetReply=false;throw Error('test: lost map confirmation');}}});
+  // Test harness only: no network or production administrative entry point.
+- if(process.env.AURALIS_CHANNEL_RESTART_SIGNAL_LAB==='1')process.on('SIGUSR2',async()=>{
++ if(['1','observe'].includes(process.env.AURALIS_CHANNEL_RESTART_SIGNAL_LAB))process.on('SIGUSR2',async()=>{
+   const before=await processBridge.stats();
+-  const result=await processBridge.restartEmpty('CH-1');
++  const result=process.env.AURALIS_CHANNEL_RESTART_SIGNAL_LAB==='1'?await processBridge.restartEmpty('CH-1'):null;
+   const after=await processBridge.stats();
+   console.info('CHANNEL_RESTART_LAB '+JSON.stringify({result,before,after}));
+  });
+@@ -527,7 +530,11 @@
+    if(channels){
+     if(method==='GET'&&path==='/api/channels'){
+      const registry=channels.status();
+-     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>c.enabled&&(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))?{...c,maintenance:true,status:'maintenance'}:c)}:registry);
++     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>{
++      if(!c.enabled)return c;
++      if(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))return {...c,maintenance:true,status:'maintenance'};
++      return processBridge.memoryReason(c.id)?{...c,admissionPaused:true,status:'memoryPressure'}:c;
++     })}:registry);
+     }
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+@@ -550,7 +557,7 @@
+      const blocked=transferBlocked(old,body);
+      if(blocked)return reply(res,409,{ok:false,reason:blocked});
+      const dest=channels.status().channels.find(x=>x.id===body.channel);
+-     const reason=!dest?.enabled?'disabled':dest.maintenance?'maintenance':dest.full?'full':null;
++     const reason=!dest?.enabled?'disabled':dest.maintenance?'maintenance':dest.full?'full':processBridge?.memoryReason(dest.id)?'memoryPressure':null;
+      if(reason)return reply(res,409,{ok:false,reason});
+      const now=Date.now(),intent={ticket:randomUUID(),channel:body.channel,visit:body.visit,ready:now+switchDelayMs,expires:now+switchDelayMs+20_000};
+      switchIntents.set(old.token,intent);
