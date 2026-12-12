@@ -1,0 +1,112 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -887,8 +887,22 @@
+     releaseBinding(a);adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);field?.leave(a);accounts.logout(token);return reply(res,200,{ok:true},{'set-cookie':cookie('',0,connection.secure)})}
+    const slot=path.match(/^\/api\/slots\/([123])$/)?.[1];
+    if(slot&&method==='PUT'){const body=await read(req,4*1024*1024);if(field)return reply(res,200,accounts.putFieldSlot(a,Number(slot),body,applyFieldProgress,livePose(a,Number(slot),typeof body?.visit==='string'?body.visit:null),Date.now(),authority?(candidate,prior,pose)=>authoritativeFieldSnapshot(candidate,prior,pose,{protectActions:enableActions}):null,enableActions?updateQuestProgress:null,sharedLoot));accounts.putSlot(a,Number(slot),body);return reply(res,200,{ok:true})}
+-   if(processBridge&&slot&&method==='DELETE')return reply(res,409,{ok:false,reason:'unsupported'});
+-   if(slot&&method==='DELETE'){if(bossSoloLab)throw fail(409,'Удаление отключено на стенде одиночного босса.');if(warehouseHasContents(guildStorage?.view(a,Number(slot))?.record.warehousePersonal?.[Number(slot)-1]))throw fail(409,'Перед удалением освободите личный склад.');const g=playerGuild?.beforeDelete(a,Number(slot));if(g?.ok===false)throw fail(409,'Перед удалением передайте звание главы или освободите склад и покиньте гильдию.');accounts.deleteSlot(a,Number(slot));adminGameplay.clear(a);observer.clear(a);playerTrade?.leave(a);world.leave(a);chat.leave(a);return reply(res,200,{ok:true,...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a)}:{})}:{})})}
++   if(slot&&method==='DELETE'){
++    const selected=Number(slot);
++    const remove=()=>{
++     if(warehouseHasContents(guildStorage?.view(a,selected)?.record.warehousePersonal?.[selected-1]))throw fail(409,'Перед удалением освободи личный склад.');
++     const g=playerGuild?.beforeDelete(a,selected);
++     if(g?.ok===false)throw fail(409,'Перед удалением реши дела с гильдией.');
++     accounts.deleteSlot(a,selected);adminGameplay.clear(a);observer.clear(a);
++     playerTrade?.leave(a);world.leave(a);chat.leave(a);
++     return {ok:true,...(field?{fieldVersions:accounts.fieldVersions(a),authority,actions:enableActions,instances:enableInstances,...(enableActions?{storage:accounts.fieldStorage(a)}:{})}:{})};
++    };
++    const out=processBridge?await processBridge.offlineMutation(token,handle=>{
++     if(handle!==a||bindingFor(a)||accounts.hasPendingChannelJournal()||accounts.hasPendingFieldRewards(a,selected))return {ok:false,reason:'busy'};
++     return remove();
++    }):remove();
++    return reply(res,out.ok?200:409,out);
++   }
+    if(method==='POST'&&path==='/api/world/leave'){
+     const body=req.headers['content-type']?await read(req,2000):null;
+     if(channels&&body===null&&requestFences.has(req))validateFence(requestFences.get(req));
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2103,17 +2103,21 @@
+  });
+  const locations=actors.map((name,i)=>({...points[i%4][Math.floor(i/4)],classId:classes[Math.floor(i/4)%6],level:56,strength:50,endurance:4000}));
+  const fixtureState={};
+- const url=await boot(t,100,locations,{fixtureState,actors,durableFence:true,adminHost:'channels-fixture.ts.net'});
++ const full=process.env.AURALIS_CHANNEL_FULL_GAMEPLAY==='1';
++ const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
++  arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
++ const url=await boot(t,100,locations,{...profile,fixtureState,actors,portableLedger:true,adminHost:'channels-fixture.ts.net'});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
+- const clients=[];
++ const clients=[],coldAdmissions=[];
+  const one=process.env.AURALIS_CHANNEL_LOAD_MODE==='single';
+  for(let i=0;i<actors.length;i+=4){
+   clients.push(...await Promise.all(actors.slice(i,i+4).map(async(name,j)=>{
+    const n=i+j,c=await authenticate(url,name,locations[n],{'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'});
+    const selected=await c.choose('CH-'+(one?1:n%3+1));
+    assert.ok(selected.ok,JSON.stringify(selected));
+-   const frame=await c.presence();
++   const began=performance.now(),frame=await c.presence();
++   coldAdmissions.push({i:n,region:locations[n].region,channel:selected.binding.channel,ms:performance.now()-began});
+    assert.ok(frame.self,JSON.stringify(frame).slice(0,200));
+    return c;
+   })));
+@@ -2155,7 +2159,7 @@
+  assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:Math.max(...rows.map(r=>r.elapsed)),driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,workerMetrics,seconds:sample}));
++ t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:Math.max(...rows.map(r=>r.elapsed)),driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,workerMetrics,seconds:sample}));
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted attack for every class');
+ });
+@@ -2192,6 +2196,34 @@
+  assert.ok((await a.api('channels/release',{})).ok);a.unassign();
+  assert.equal((await del()).status,200);
+  assert.equal((await a.api('account')).slots[0],null);
+- assert.equal((await a.choose('CH-1')).reason,'character');
++ assert.equal((await a.choose('CH-1')).status,409);assert.equal(a.binding,null);
+  assert.equal((await b.presence()).self,peer);
+ });
++
++test('owner teleport preserves channel and rejects an unprivileged or blocked request',{timeout:35000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22},fixtureState={},adminHost='channels-fixture.ts.net';
++ const url=await boot(t,3,where,{fixtureState,adminHost,portableLedger:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers),b=await authenticate(url,ids[1],where);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await b.choose('CH-2')).ok);
++ assert.ok((await a.presence()).self);const peer=(await b.presence()).self;assert.ok(peer);
++ const point={region:'forest',x:8910,y:12820};
++ const command=(worker,pt,id,revision)=>worker.api('world/travel',{slot:1,visit:worker.visit,transaction:id,revision,command:{type:'admin_teleport',...pt}});
++ const va=(await a.api('account')).fieldVersions[0],vb=(await b.api('account')).fieldVersions[0];
++ assert.equal((await command(a,point,'owner-inactive',va)).status,403);
++ assert.equal((await command(b,point,'non-owner',vb)).status,403);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ assert.equal((await command(a,{...point,x:-5},'target-blocked',va)).reason,'blocked');
++ const moved=await command(a,point,'allowed-teleport',va);
++ assert.ok(moved.ok,JSON.stringify(moved));assert.deepEqual(moved.destination,point);
++ const retry=await command(a,point,'allowed-teleport',va);
++ assert.deepEqual(retry,moved);
++ a.arrive(point);
++ assert.ok((await a.presence()).self);
++ assert.equal((await a.api('channels/current')).binding.channel,'CH-1');
++ assert.equal((await b.presence()).self,peer);
++ const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8'));
++ assert.equal(audit.events.filter(e=>e.action==='admin-teleport').length,1);
++});
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -627,6 +627,10 @@
+   });
+  }
+  return {
++  offlineMutation(session,mutation){
++   const c=context(session);if(!c)return fail('session');
++   return exclusive(c.key,()=>assignments.has(c.key)?fail('busy'):mutation(c.handle));
++  },
+   matchesTransfer(session,epoch,to,operation){
+    const c=context(session),memo=c&&lastTransfer.get(c.key);
+    return !!(memo&&memo.operation===operation&&memo.owner.token===epoch&&memo.next.channel===to&&
