@@ -1,0 +1,9 @@
+# LAN57 occupied-world shadow same-cut evidence
+
+Verified with Node 24.24.0 on the sanitized installed-source archive (SHA-256 `654e6671b9df635f4d4e50140ea3f760a0bd026611cbae2053b59e14bb35e853`), synthetic CH-2, two accounts and no live endpoints.
+
+Start with that source plus the existing auxiliary world coverage and shared pickup outbox lab patches. Apply `LAN57-same-cut-witness.lab.patch` with `git apply --ignore-space-change`, then run `node --test server/channelBridge/recovery/occupied-same-cut-lab.test.mjs`. Undo the last patch with `git apply --ignore-space-change -R`.
+
+The combined exact-source integration passed. At one local coordinator sequence, the witness reads actual AccountStore receipts (parsed from stored synthetic files) and the Hunt round's actual live/exported plus last persisted images. A five-potion issuance with one recorded partial pickup reconciles to remainder three; the next cut after a second owner completes it reconciles to zero. A foreign or copied ticket, stale cut, cross-sequence Hunt image, and receipt without an anchored drop do not count as evidence. Advance during capture rejects the whole capture. The test does not repeat the standalone process-kill suite.
+
+The witness snapshots inputs in one synchronous local turn and uses instance-bound tickets; it does not attest the fixture-supplied roster/publication archive, own a durable frontier, establish a worker barrier, verify the arena, or promote the incomplete ten-scope coverage. A matching Hunt image is not recovered arena state; successfully reconciled pickups are not evidence of all ground loot or rewards. No production coordinator wiring or quarantine/publication toggle. Remaining work: obtain authoritative durable cuts across worker/account/coordinator ownership, bind the original publication roster completely, and prove dungeon/event actors and pending writes at the same frontier before any activation review.
