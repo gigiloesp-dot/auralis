@@ -1,0 +1,57 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1086,7 +1086,10 @@
+      }finally{switching.delete(a);}
+     }
+     if(processBridge){
+-     if(!['npc','return_scroll','enter_dungeon','leave_dungeon'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
++     const isAdminTeleport=body.command?.type==='admin_teleport';
++     const mayTeleport=()=>accounts.authenticate(token)===a&&adminGameplay.allowed(a)&&(connection.secure||legacyDirectOnly(false,req.socket.remoteAddress));
++     if(isAdminTeleport&&!mayTeleport())throw fail(403,'Телепорт доступен только в режиме админа по приватной ссылке.');
++     if(!['npc','return_scroll','enter_dungeon','leave_dungeon','admin_teleport'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
+      if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
+       throw fail(400,'Некорректное перемещение');
+      const b=bindingFor(a),projected=world.partyPlayer(a,slot);
+@@ -1094,6 +1097,11 @@
+      const combat=(actor=a,s=slot)=>accounts.recentFieldDamage(actor,s)||combatLock.remaining(actor,s,{durable:true})>0;
+      const same=(x,y)=>x?.region===y?.region&&x?.x===y?.x&&x?.y===y?.y;
+      const command=body.command,entry=command.type==='enter_dungeon',party=entry&&playerParty?.view(a,slot);
++     const prepare=(hero,position,cmd,options)=>{
++      if(isAdminTeleport)return mayTeleport()?prepareAdminTeleport(hero,position,cmd,options):{ok:false,reason:'forbidden'};
++      if(observer.following(a,slot)||adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
++      return prepareFieldTravel(hero,position,cmd,options);
++     };
+      const grouped=party&&party.members.length>1;
+      if(grouped&&!party.leader)return reply(res,200,{ok:false,reason:'partyLeader'});
+      if(grouped&&!['solo','party'].includes(command.partyEntry))return reply(res,200,{ok:false,reason:'partyMode'});
+@@ -1111,11 +1119,16 @@
+         const {character,pending}=accounts.presenceSlot(a,slot);
+         if(!character)return {ok:false,reason:'invalid'};
+         const effective=structuredClone(character);applyFieldProgress(effective,pending);
+-        const plan=prepareFieldTravel(effective,frozen,command,{inCombat:inCombat||combat()});
+-        return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,requireReserve:command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
++        const plan=prepare(effective,frozen,command,{inCombat:inCombat||combat()});
++        return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,requireReserve:isAdminTeleport||command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
+        },
+        commit(frozen,inCombat,target,guests){
+-        return accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepareFieldTravel,frozen,{partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
++        const committed=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepare,frozen,{partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
++        if(committed.ok&&isAdminTeleport&&!committed.replayed){
++         const d=committed.destination;
++         logAdmin(a,'admin-teleport',{target:committed.character.name,detail:d.region+' '+d.x+', '+d.y});
++        }
++        return committed;
+        }
+       });
+       const guests=new Set((moved.partyGuests??[]).map(g=>g.account));
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -317,7 +317,7 @@
+   if(inCombat&&!m.allowCombat)return fail('combat');
+   const pose=world.pose(a.account,a.slot,a.visit);
+   a.active=false;
+-  return {ok:true,inCombat,receipts:receiptList(a),pose:pose?{x:pose.x,y:pose.y,area:pose.area,visit:pose.visit}:null};
++  return {ok:true,inCombat,receipts:receiptList(a),pose:pose?{x:pose.x,y:pose.y,area:pose.area,visit:pose.visit,privateArea:pose.privateArea}:null};
+  }
+  if(m.type==='reserveArrival'){
+   if(a.active)return fail('unsettled');
