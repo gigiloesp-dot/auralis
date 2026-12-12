@@ -1,0 +1,779 @@
+diff --git a/game/js/equipment/items.js b/game/js/equipment/items.js
+index bb49c6e..e18ddf2 100644
+--- a/game/js/equipment/items.js
++++ b/game/js/equipment/items.js
+@@ -2,6 +2,7 @@ import {normalizeRefinement, REFINEMENT_SCROLL_ITEMS, refinementCategory, refine
+ import {VIP_REFINEMENT_ITEMS} from './vipRefinementItems.js';
+ import {RETURN_SCROLL_ITEMS} from './returnScrollItems.js';
+ import {BLUE_POTION_ID,BLUE_POTION_ITEM} from './partyHuntBluePotionItem.js';
++import {LOOT_RECOVERY_POTIONS} from './recoveryLootPotions.js';
+ import {WIND_POTION_ID,WIND_POTION_ITEM} from './windPotionItem.js';
+ import {PARTY_HUNT_PASS_ID,PARTY_HUNT_PASS_ITEM} from './partyHuntPassItem.js';
+ import {MONSTER_MATERIALS} from './monsterMaterials.js';
+@@ -34,6 +35,7 @@ export const ITEM_DEFS=Object.freeze({...GENERATED_ITEMS,
+  ...GALA_KEY_ITEMS,
+  ...MONSTER_MATERIALS,
+  ...RETURN_SCROLL_ITEMS,
++ ...LOOT_RECOVERY_POTIONS,
+  [WIND_POTION_ID]:WIND_POTION_ITEM,
+  [BLUE_POTION_ID]:BLUE_POTION_ITEM,
+  [PARTY_HUNT_PASS_ID]:PARTY_HUNT_PASS_ITEM,
+diff --git a/game/js/equipment/recoveryLootPotions.js b/game/js/equipment/recoveryLootPotions.js
+new file mode 100644
+index 0000000..bf2cd6b
+--- /dev/null
++++ b/game/js/equipment/recoveryLootPotions.js
+@@ -0,0 +1,7 @@
++// New earned consumables use the bag. The existing merchant/legacy counters
++// still use potion:hp and potion:mp and are never migrated or overwritten.
++export const LOOT_RECOVERY_POTIONS=Object.freeze({
++ lootHpPotion:Object.freeze({name:'Зелье здоровья',names:Object.freeze({ru:'Зелье здоровья',en:'Health potion',es:'Poción de salud'}),slot:null,level:1,stackLimit:100,consumable:true,resource:'hp'}),
++ lootMpPotion:Object.freeze({name:'Зелье маны',names:Object.freeze({ru:'Зелье маны',en:'Mana potion',es:'Poción de maná'}),slot:null,level:1,stackLimit:100,consumable:true,resource:'mp'})
++});
++export const lootRecoveryResource=id=>Object.hasOwn(LOOT_RECOVERY_POTIONS,id)?LOOT_RECOVERY_POTIONS[id].resource:null;
+diff --git a/game/js/loot/groundConsumables.js b/game/js/loot/groundConsumables.js
+index 537dff5..a30524d 100644
+--- a/game/js/loot/groundConsumables.js
++++ b/game/js/loot/groundConsumables.js
+@@ -1,3 +1,4 @@
++import {LOOT_RECOVERY_POTIONS} from '../equipment/recoveryLootPotions.js';
+ import {itemDefinition,itemName,isRetiredHeadgear} from '../equipment/items.js';
+ 
+ // Ground-only descriptors: these IDs are never registered in ITEM_DEFS/catalogue.
+@@ -33,3 +34,13 @@ export function rollAur203GroundConsumables(monster,killedAt,kind=monster?.kind)
+  for(const [id,chance]of Object.entries(AUR203_CONSUMABLE_RATES))if(consumableEventRoll(monster.key,killedAt,id)<chance)drops.push({id,rarity:'common',quantity:1});
+  return drops;
+ }
++
++const outdoors=new Set(['forest','north','ancient','desert']);
++export function rollTradableRecoveryPotions(monster,killedAt,area,roll=consumableEventRoll){
++ const m=monster?.kind;
++ if(!m||m.boss||m.bossType||!area||area.arena||area.siege||area.partyHunt||area.partyCaravan||area.noEncounterRewards||
++  typeof monster.key!=='string'||!monster.key||monster.key.length>160||!Number.isSafeInteger(killedAt)||killedAt<0)return [];
++ const factor=area.farmCatacomb||m.farmCatacomb?3:area.dungeon?2:outdoors.has(area.id)?1:0;
++ if(!factor)return [];
++ return Object.keys(LOOT_RECOVERY_POTIONS).filter(id=>roll(monster.key,killedAt,'bag:'+id)<.03*factor).map(id=>({id,quantity:1,rarity:'common'}));
++}
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index f4468db..adf0aea 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -39,8 +39,7 @@ import {rollGalaKeyPartDrop} from '../loot/galaKeyDrops.js';
+ import {rollRefinementScrollDrop} from '../loot/refinementDrops.js';
+ import {rollCraftingMaterialDrop} from '../loot/craftingDrops.js';
+ import {finalizeEncounterLoot,rollEncounterLoot} from './encounterLoot.js';
+-import {rollAur203GroundConsumables} from '../loot/groundConsumables.js';
+-import {rollFarmCatacombPotions} from './loot.js';
++import {rollTradableRecoveryPotions} from '../loot/groundConsumables.js';
+ import {isMonsterStunned} from '../combat/monsterStun.js';
+ import {equipmentStats} from '../equipment/items.js';
+ import {MONSTER_TYPES,MONSTER_CAMPS,MONSTER_ACTIVATION_RADIUS,ORDINARY_RESPAWN_MS,MINI_BOSS_RESPAWN_MS,monsterKind,monsterMaxHp,encounterHpFactor,applyEncounterBalance} from './monsters.js';
+@@ -465,7 +464,7 @@ export class MonsterSystem{
+    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
+    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
+    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1);
+-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
++   const drops=rollEncounterLoot(this.hero,m.kind,Math.random,this.content);drops.push(...rollTradableRecoveryPotions(m,deathAt,this.content),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
+   }
+   return true;
+  }
+diff --git a/game/js/monsters/encounterLoot.js b/game/js/monsters/encounterLoot.js
+index fd27049..338b770 100644
+--- a/game/js/monsters/encounterLoot.js
++++ b/game/js/monsters/encounterLoot.js
+@@ -3,8 +3,8 @@ import {STONE_GIANT_CORE_ID} from '../equipment/endgameMaterials.js';
+ import {rollPartyHuntPassDrop} from '../loot/partyHuntPassDrops.js';
+ // All existing equipment/material RNG tables are unchanged. The unique trophy
+ // is an additional material from this one actual world encounter only.
+-export function rollEncounterLoot(hero,kind,rng=Math.random){
+- const drops=rollMonsterLoot(hero,kind,rng);
++export function rollEncounterLoot(hero,kind,rng=Math.random,area=null){
++ const drops=rollMonsterLoot(hero,kind,rng,area);
+  return kind.bossType==='world'&&kind.encounter==='stoneGiant'?[...drops,{id:STONE_GIANT_CORE_ID,rarity:'legendary',quantity:1}]:drops;
+ }
+ 
+diff --git a/game/js/monsters/loot.js b/game/js/monsters/loot.js
+index 1a02ce7..d9e1bac 100644
+--- a/game/js/monsters/loot.js
++++ b/game/js/monsters/loot.js
+@@ -13,6 +13,15 @@ export const MATERIAL_DROP_RATES=Object.freeze({wolfFang:.175,wolfPelt:.10});
+ const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
+ const SLOTS=EQUIPMENT_SLOTS;
+ const FARM_SLOTS=SLOTS.filter(slot=>!isJewelry(slot));
++const outdoorMaps=new Set(['forest','north','ancient','desert']);
++export const ORDINARY_GEAR_ODDS=Object.freeze({common:.30,uncommon:.10,epic:.03});
++export function rollOrdinaryGearGroups(area,kind,rng=Math.random){
++ if(kind.boss||!area||area.arena||area.siege||area.partyHunt||area.partyCaravan||area.noEncounterRewards)return null;
++ const multiplier=area.farmCatacomb||kind.farmCatacomb?3:area.dungeon?2:outdoorMaps.has(area.id)?1:0;
++ if(!multiplier)return null;
++ // Independent color rolls. Catacomb probabilities total 129%, so more than one can succeed.
++ return Object.entries(ORDINARY_GEAR_ODDS).filter(([,odds])=>rng()<odds*multiplier).map(([color])=>color);
++}
+ const catalog=Object.entries(GENERATED_ITEMS);
+ const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
+ const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
+@@ -66,11 +75,11 @@ function materials(hero,type,rng){
+  if(type==='wolf')for(const [id,rate]of Object.entries(MATERIAL_DROP_RATES))if(rng()<Math.min(1,rate*bonus))drops.push({id,rarity:rollRarity(rng),quantity:1});
+  return drops;
+ }
+-function equipment(level,rarity,classId,rng,slot){
++function equipment(level,rarity,classId,rng,slot,respectSlot=false){
+  const target=enemyLevel(level),minimum=Math.max(1,target-5),maximum=Math.min(GAME_CONFIG.maxLevel,target+5);
+  const optionsFor=slot=>catalog.filter(([,d])=>d.slot===slot&&d.level>=minimum&&d.level<=maximum&&(rarity!=='legendary'||(!isJewelry(d.slot)&&d.level>=LEGENDARY_ITEM_MIN_LEVEL))&&(!d.allowedClasses||d.allowedClasses.includes(classId)));
+  const selected=slot||SLOTS[index(rng,SLOTS.length)];
+- let options=optionsFor(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected))?'weapon':selected);
++ let options=optionsFor(!respectSlot&&(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected)))?'weapon':selected);
+  if(!options.length)options=optionsFor('weapon');
+  if(!options.length)return null;
+  return normalizeEquipmentItem({id:options[index(rng,options.length)][0],rarity,quantity:1},{rng});
+@@ -83,8 +92,17 @@ function ordinaryEquipment(hero,level,rng,farmCatacomb=false){
+  }
+  return null;
+ }
+-function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false}={},rng=Math.random,thematic=false){
+- const drops=materials(hero,type,rng),item=ordinaryEquipment(hero,level,rng,farmCatacomb);if(item)drops.push(item);
++function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false,area=null}={},rng=Math.random,thematic=false){
++ const drops=materials(hero,type,rng),groups=rollOrdinaryGearGroups(area,{boss:false,farmCatacomb},rng);
++ if(groups){
++  for(const rarity of groups){
++   const item=equipment(level,rarity,heroClass(hero),rng,rarity==='uncommon'?'weapon':FARM_SLOTS[index(rng,FARM_SLOTS.length)],true);
++   if(item)drops.push(item);
++  }
++ }else{
++  const item=ordinaryEquipment(hero,level,rng,farmCatacomb);
++  if(item)drops.push(item);
++ }
+  // New family materials roll AFTER the original equipment decision/selection,
+  // preserving the exact earlier equipment RNG result. Wolf and boss paths never
+  // enter this branch; their complete original roll sequence stays unchanged.
+@@ -120,9 +138,9 @@ function groupedBossEquipment(hero,level,table,rng){
+  }
+  return drops;
+ }
+-export function rollMonsterLoot(hero,kind,rng=Math.random){
++export function rollMonsterLoot(hero,kind,rng=Math.random,area=null){
+  const level=enemyLevel(kind.level),type=kind.bossType||'mini';
+- if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true},rng);
++ if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true,area},rng);
+  const table=BOSS_LOOT_TABLES[type]||BOSS_LOOT_TABLES.mini;
+  if(table.groups)return [...materials(hero,kind.loot,rng),...groupedBossEquipment(hero,level,table,rng)];
+  const drops=lootRoll(hero,{type:kind.loot,level},rng,false),rarity=rng()<table.epic?'epic':'rare',slot=table.slots[index(rng,table.slots.length)];
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 86bb7ca..7a03cd5 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -492,6 +492,13 @@ function tickWorld(){
+   if(feedbackAck){[v.sentHitAck,v.sentMissAck]=feedbackAck;}
+   diagnostics.presenceMs=Math.round(performance.now()-packetStarted);
+   diagnostics.presenceSamples=(diagnostics.presenceSamples??0)+1;
++  if(typeof data.staffSummonEnabled==='boolean')v.staffSummonEnabled=data.staffSummonEnabled;
++  if(authority&&typeof data.staffSummon==='string'&&v.lastStaffSummon!==data.staffSummon){
++   v.lastStaffSummon=data.staffSummon;
++   void performTravel(scene,{type:'admin_summon',ticket:data.staffSummon}).then(out=>{
++    if(current===v&&!out?.ok&&out?.reason==='busy')v.lastStaffSummon=null;
++   }).catch(()=>{});
++  }
+   if(typeof data.adminGod==='boolean')v.adminGod=data.adminGod;
+   if(v.observer){
+    const observing=data.adminObserve??null;
+@@ -823,6 +830,10 @@ async function start(result,resumeSlot=null,initialChannel=null){
+      nextPresence(true);return r;
+     },
+     toggleGod:async value=>{if(current!==v||!support.active())throw new Error('Включи режим админа в игровом мире.');const result=await api('admin/gameplay','POST',{slot:v.slot,visit:v.id,god:value});v.adminGod=result.god;return result;},
++    summon:v.staffSummonEnabled?async nick=>{
++     if(current!==v||!support.active())return {ok:false,reason:'outside'};
++     return api('admin/summon','POST',{slot:v.slot,visit:v.id,nick});
++    }:null,
+     teleport:command=>support.active()?performTravel(v.scene,command):Promise.resolve({ok:false,reason:'outside'})});
+    return true;
+   }
+diff --git a/game/js/systems/quickItems.js b/game/js/systems/quickItems.js
+index d2e30fc..ae4dd30 100644
+--- a/game/js/systems/quickItems.js
++++ b/game/js/systems/quickItems.js
+@@ -3,6 +3,8 @@ import {BLUE_POTION_ID} from '../equipment/partyHuntBluePotionItem.js';
+ import {BLUE_POTION_MS,bluePotionRemaining} from './bluePotionEffect.js';
+ import {WIND_POTION_ID} from '../equipment/windPotionItem.js';
+ import {itemCount} from '../equipment/stacking.js';
++import {lootRecoveryResource} from '../equipment/recoveryLootPotions.js';
++export {lootRecoveryResource};
+ import {usePotion} from './potions.js';
+ export {WIND_POTION_ID,BLUE_POTION_ID};
+ export const WIND_POTION_MS=60_000;
+@@ -12,6 +14,7 @@ export const QUICK_ITEM_SLOT_COUNT=2;
+ export function quickItemKind(id){
+  if(id==='potion:hp')return 'hp';
+  if(id==='potion:mp')return 'mp';
++ if(lootRecoveryResource(id))return lootRecoveryResource(id);
+  if(id===WIND_POTION_ID)return 'wind';
+  if(id===BLUE_POTION_ID)return 'blue';
+  return typeof id==='string'&&Object.hasOwn(RETURN_SCROLL_ITEMS,id)?'return':null;
+@@ -23,7 +26,7 @@ export function normalizeQuickItemSlots(hero){
+ export function quickItemCount(hero,id){
+  const kind=quickItemKind(id);
+  if(!kind)return 0;
+- if(kind==='hp'||kind==='mp'){
++ if(id==='potion:'+kind){
+   const n=hero?.potions?.[kind];return Number.isSafeInteger(n)&&n>0?n:0;
+  }
+  return (hero?.inventory||[]).reduce((sum,item)=>sum+(item?.id===id?itemCount(item):0),0);
+@@ -74,3 +77,20 @@ export function commitQuickRecovery(hero,kind,playNow,state,persist){
+  if(result.ok)state.readyAt=nextState.readyAt;
+  return result;
+ }
++
++export function commitBagRecovery(hero,id,playNow,state,persist){
++ const resource=lootRecoveryResource(id);
++ if(!hero||!resource||typeof persist!=='function'||!state||!Number.isFinite(playNow))return {ok:false,reason:'invalid'};
++ if(!(hero.hp>0))return {ok:false,reason:'dead'};
++ const index=hero.inventory?.findIndex(item=>item?.id===id)??-1;
++ if(index<0)return {ok:false,reason:'empty'};
++ if(playNow<(state.readyAt??0))return {ok:false,reason:'cooldown'};
++ if(hero[resource]>=hero[resource==='hp'?'maxHp':'maxMp'])return {ok:false,reason:'full'};
++ const draft={...hero,potions:{[resource]:1}},nextState={...state};
++ if(!usePotion(draft,resource,playNow,nextState))return {ok:false,reason:'invalid'};
++ const inventory=[...hero.inventory],item=inventory[index],quantity=itemCount(item);
++ if(quantity===1)inventory.splice(index,1);else inventory[index]={...item,quantity:quantity-1};
++ const result=updateSaved(hero,{inventory,[resource]:draft[resource]},persist);
++ if(result.ok)state.readyAt=nextState.readyAt;
++ return result;
++}
+diff --git a/game/js/ui/AdminGameplayPanel.js b/game/js/ui/AdminGameplayPanel.js
+index fe5b426..17a6499 100644
+--- a/game/js/ui/AdminGameplayPanel.js
++++ b/game/js/ui/AdminGameplayPanel.js
+@@ -4,9 +4,9 @@ import {mapName,mapPlaces} from '../world/mapPresentation.js';
+ import {renderAdminAtlas} from './MapPanel.js?rev=adminzoom1';
+ 
+ const copy={
+- ru:{god:'Режим бога',on:'вкл.',off:'выкл.',teleport:'Телепорт',title:'Телепорт по карте',hint:'Нажми на проходимое место карты. Работает только вне боя и на открытой карте.',close:'Закрыть',active:'Наблюдатель: без урона, атак и наград',busy:'Перемещение…',blocked:'Эта точка непроходима. Выбери другое место.',occupied:'Место занято. Выбери другую точку.',combat:'Дождись окончания боя.',outside:'Телепорт доступен только на открытых картах.',error:'Не удалось переместиться. Проверь подключение.'},
+- en:{god:'God mode',on:'on',off:'off',teleport:'Teleport',title:'Map teleport',hint:'Click walkable ground. Available outside combat in open regions only.',close:'Close',active:'Observer: no damage, attacks, or rewards',busy:'Teleporting…',blocked:'That spot is blocked. Choose another.',occupied:'That spot is occupied. Choose another.',combat:'Wait for combat to end.',outside:'Teleport is only available in open regions.',error:'Could not teleport. Check your connection.'},
+- es:{god:'Modo dios',on:'sí',off:'no',teleport:'Teletransporte',title:'Teletransporte por mapa',hint:'Pulsa una zona transitable. Solo fuera de combate y en regiones abiertas.',close:'Cerrar',active:'Observador: sin daño, ataques ni recompensas',busy:'Teletransportando…',blocked:'La zona no es transitable. Elige otra.',occupied:'La zona está ocupada. Elige otra.',combat:'Espera a que termine el combate.',outside:'Solo disponible en regiones abiertas.',error:'No se pudo viajar. Comprueba tu conexión.'}
++ ru:{god:'Режим бога',on:'вкл.',off:'выкл.',teleport:'Телепорт',title:'Телепорт по карте',hint:'Нажми на проходимое место карты. Работает на открытой карте, в том числе в бою.',close:'Закрыть',active:'Наблюдатель: без урона, атак и наград',busy:'Перемещение…',blocked:'Эта точка непроходима. Выбери другое место.',occupied:'Место занято. Выбери другую точку.',combat:'Дождись окончания боя.',outside:'Телепорт доступен только на открытых картах.',error:'Не удалось переместиться. Проверь подключение.'},
++ en:{god:'God mode',on:'on',off:'off',teleport:'Teleport',title:'Map teleport',hint:'Click walkable ground. Available in open regions, including during combat.',close:'Close',active:'Observer: no damage, attacks, or rewards',busy:'Teleporting…',blocked:'That spot is blocked. Choose another.',occupied:'That spot is occupied. Choose another.',combat:'Wait for combat to end.',outside:'Teleport is only available in open regions.',error:'Could not teleport. Check your connection.'},
++ es:{god:'Modo dios',on:'sí',off:'no',teleport:'Teletransporte',title:'Teletransporte por mapa',hint:'Pulsa una zona transitable. Disponible en regiones abiertas, incluso en combate.',close:'Cerrar',active:'Observador: sin daño, ataques ni recompensas',busy:'Teletransportando…',blocked:'La zona no es transitable. Elige otra.',occupied:'La zona está ocupada. Elige otra.',combat:'Espera a que termine el combate.',outside:'Solo disponible en regiones abiertas.',error:'No se pudo viajar. Comprueba tu conexión.'}
+ };
+ const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
+ const button=(label)=>{const b=make('button',label);b.type='button';return b;};
+@@ -102,7 +102,7 @@ function openAdminMap(scene,travel,lang){
+  };
+  draw();
+ }
+-export function attachAdminGameplay(dialog,{scene,api,toggleGod,teleport,god,lang='ru',host,invisible=false,toggleInvisible}){
++export function attachAdminGameplay(dialog,{scene,api,toggleGod,teleport,god,lang='ru',host,invisible=false,toggleInvisible,summon}){
+  const t=copy[lang]??copy.ru,bar=make('section'),g=button(t.god),map=button(t.teleport),status=make('p');status.setAttribute('role','status');
+  const paint=value=>{g.textContent=t.god+': '+(value?t.on:t.off);g.setAttribute('aria-pressed',String(!!value));status.textContent=value?t.active:'';};
+  g.dataset.adminGod='';map.dataset.adminTeleport='';
+@@ -114,6 +114,25 @@ export function attachAdminGameplay(dialog,{scene,api,toggleGod,teleport,god,lan
+   paintInvisibility(invisible);bar.append(invis);
+   invis.onclick=async()=>{if(invis.disabled)return;invis.disabled=true;try{const result=await toggleInvisible(invis.getAttribute('aria-pressed')!=='true');paintInvisibility(typeof result==='boolean'?result:result.invisible);}catch(e){status.textContent=e.message;}finally{invis.disabled=false;}};
+  }
++ if(summon){
++  const words=({
++   ru:['Ник игрока','Переместить к себе','Запрос передан игроку.','Игрок недоступен. Нужен активный персонаж на этой карте и канале, вне боя и обмена.'],
++   en:['Player name','Summon player','Request sent to the player.','Player unavailable. They must be on this map and channel, out of combat and trade.'],
++   es:['Nombre del jugador','Traer jugador','Solicitud enviada al jugador.','El jugador debe estar en este mapa y canal, fuera de combate e intercambio.']
++  })[lang]??['Player name','Summon player','Request sent.','Player unavailable.'];
++  const form=make('form'),nick=make('input'),submit=button(words[1]);
++  nick.type='text';nick.maxLength=40;nick.required=true;nick.placeholder=words[0];nick.setAttribute('aria-label',words[0]);submit.type='submit';
++  form.dataset.adminSummon='';form.append(nick,submit);
++  form.onsubmit=async e=>{
++   e.preventDefault();const name=nick.value.trim();
++   if(!name||submit.disabled)return;
++   submit.disabled=true;
++   try{status.textContent=(await summon(name))?.queued?words[2]:words[3];}
++   catch{status.textContent=words[3];}
++   finally{submit.disabled=false;}
++  };
++  bar.append(form);
++ }
+  bar.append(status);if(host)host.append(bar);else dialog.children[1].after(bar);
+  g.onclick=async()=>{if(g.disabled)return;g.disabled=true;try{const r=await toggleGod(g.getAttribute('aria-pressed')!=='true');paint(r.god);}catch(e){status.textContent=e.message;}finally{g.disabled=false;}};
+  map.onclick=()=>{dialog.close();openAdminMap(scene,teleport,lang);};
+diff --git a/game/js/ui/InventoryPanel.js b/game/js/ui/InventoryPanel.js
+index 63d1480..823011f 100644
+--- a/game/js/ui/InventoryPanel.js
++++ b/game/js/ui/InventoryPanel.js
+@@ -2,7 +2,7 @@ import {sortBagByQuality} from '../equipment/sortBagByQuality.js';
+ import {fieldItemKey} from '../equipment/fieldItemKey.js';
+ import {affixFor,isJewelry,legendaryAffixStats} from '../equipment/rarity.js';
+ import {potionImage,potionName,potionDescription} from './potionPresentation.js';
+-import {normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID,BLUE_POTION_ID} from '../systems/quickItems.js';
++import {lootRecoveryResource,normalizeQuickItemSlots,quickItemKind,WIND_POTION_ID,BLUE_POTION_ID} from '../systems/quickItems.js';
+ import {quickItemText,quickItemFailure} from './quickItemText.js';
+ import {equipFromBag,unequipFromSlot,commitEquipmentAction} from './equipmentUiActions.js';
+ import {className} from '../characters/classes.js';
+@@ -138,14 +138,14 @@ export class InventoryPanel{
+   if(def.allowedClasses)props.push([this.t('Классы'),def.allowedClasses.map(id=>className(id,this.language)).join(', ')]);
+   for(const [k,v] of props)box.append(el('p',k+': '+v));
+   if(town)box.append(el('p',scroll.rules));
+-  if(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID)box.append(el('p',potionDescription(quickItemKind(item.id),this.language)));
++  if(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID||lootRecoveryResource(item.id))box.append(el('p',potionDescription(quickItemKind(item.id),this.language)));
+   if(this.selected.source==='bag'&&wearable){const equipped=this.scene.hero.equipment?.[this.selected.equipmentSlot??preferredEquipmentSlot(this.scene.hero,def.slot)];const comparison=el('section',undefined,'item-comparison');comparison.append(el('h4',this.t('Сравнение · ')+this.t(SLOT_NAMES[def.slot])));if(equipped){comparison.append(el('div',this.t('ЭКИПИРОВАНО'),'detail-status'));const row=el('div',undefined,'detail-heading');row.append(itemArt(equipped,undefined,this.scene.hero.classId),el('strong',itemName(equipped,this.language)));comparison.append(row);const previous=Object.fromEntries(gearRows(equipped,this.scene.hero,this.language).map(stat=>[stat.key,stat]));for(const {key,label,value:newVal,max:newMax=newVal} of itemRows){const {value:oldVal=0,max:oldMax=oldVal}=previous[key]||{};if(oldVal||newVal){const diff=newVal-oldVal,diffMax=newMax-oldMax,fmt=(n,m,signed=false)=>gearRangeValue(key,n,m,this.language,signed);const line=el('p',label+': '+fmt(oldVal,oldMax)+' → '+fmt(newVal,newMax)+' ('+fmt(diff,diffMax,true)+')');line.className=diff>0?'compare-better':diff<0?'compare-worse':'compare-equal';comparison.append(line);}}}else comparison.append(el('p',this.t('Ничего не экипировано в этот слот')));box.append(comparison);}
+   const actions=el('div',undefined,'item-actions');box.append(actions);
+   const h=this.scene.hero;
+   if(this.selected.source==='bag'&&wearable)actions.append(btn(this.t('Надеть'),async()=>{const selection=this.selected;if(!selection)return;const result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this.scene,{type:'equip',index:selection.key,slot:selection.equipmentSlot,itemKey:fieldItemKey(h.inventory[selection.key])}):equipFromBag(h,selection.key,()=>this.scene.save(),selection.equipmentSlot);if(!result.ok){this.notice({level:this.t('Недостаточный уровень'),class:this.t('Не подходит классу'),save:this.t('Не удалось сохранить персонажа')}[result.reason]||gearActionNotice(this.language,result.reason)||this.t('Нельзя надеть'));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
+   if(this.selected.source==='equip')actions.append(btn(this.t('Снять'),async()=>{const selection=this.selected;if(!selection)return;const result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this.scene,{type:'unequip',slot:selection.key,itemKey:fieldItemKey(h.equipment[selection.key])}):unequipFromSlot(h,selection.key,()=>this.scene.save());if(!result.ok){this.notice((result.reason==='save'?this.t('Не удалось сохранить персонажа'):gearActionNotice(this.language,result.reason)||this.t('Сумка заполнена')));return;}this.scene.refreshHud?.();this.selected=null;this.anchor=null;this.render();},'primary'));
+   if(this.selected.source==='bag'&&quickItemKind(item.id))this.renderQuickAssignment(actions,item.id);
+-  if(this.selected.source==='bag'&&(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID))actions.append(this.quickUseButton(item.id,box));
++  if(this.selected.source==='bag'&&(item.id===WIND_POTION_ID||item.id===BLUE_POTION_ID||lootRecoveryResource(item.id)))actions.append(this.quickUseButton(item.id,box));
+   if(this.selected.source==='bag'&&town){const index=this.selected.key,use=btn(scroll.use,async()=>{
+    if(this.scene.hero.inventory[index]!==item){this.closeDetail();return;}
+    const result=await this.scene.withWorldLoading(town.region,()=>this.scene.world?.useReturnScroll?.(index));
+diff --git a/game/js/ui/OwnerPanel.js b/game/js/ui/OwnerPanel.js
+index 044b78f..2a91cc4 100644
+--- a/game/js/ui/OwnerPanel.js
++++ b/game/js/ui/OwnerPanel.js
+@@ -4,7 +4,7 @@ const classes={warrior:'Мечник',archer:'Лучник',mage:'Маг',paladi
+ const categories={weapon:'Оружие',armor:'Доспехи',accessory:'Аксессуары',supplies:'Расходники и материалы'};
+ const rarityNames={common:'Обычное',uncommon:'Необычное',rare:'Редкое',epic:'Эпическое',legendary:'Легендарное'};
+ const caseNames={new:'Новое',inProgress:'В работе',closed:'Закрыто'};
+-const audit={'case-in-progress':'Обращение взято в работу','case-closed':'Обращение закрыто',disconnect:'Сессия отключена',ban:'Бан',unban:'Бан снят',mute:'Мут',unmute:'Мут снят','anti-cheat':'Античит','grant-gold':'Золото выдано','grant-item':'Предмет выдан','admin-god-on':'Режим бога включён','admin-god-off':'Режим бога выключен','admin-teleport':'Админский телепорт','test-gold':'Тестовая выдача золота','test-gear':'Тестовая выдача предмета','test-level':'Тестовое изменение уровня'};
++const audit={'case-in-progress':'Обращение взято в работу','case-closed':'Обращение закрыто',disconnect:'Сессия отключена',ban:'Бан',unban:'Бан снят',mute:'Мут',unmute:'Мут снят','anti-cheat':'Античит','grant-gold':'Золото выдано','grant-item':'Предмет выдан','admin-god-on':'Режим бога включён','admin-god-off':'Режим бога выключен','admin-teleport':'Админский телепорт','admin-summon-authorized':'Перенос игрока разрешён','admin-summon':'Игрок перемещён','test-gold':'Тестовая выдача золота','test-gear':'Тестовая выдача предмета','test-level':'Тестовое изменение уровня'};
+ const area={forest:'Лесная долина',north:'Северные земли',ancient:'Древние земли',desert:'Пустыня',instance:'Отдельная локация'};
+ const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+ const btn=(text,action,cls)=>{const b=e('button',text,cls);b.type='button';b.onclick=action;return b;};
+diff --git a/game/js/ui/itemIcons.js b/game/js/ui/itemIcons.js
+index 8c153f9..79c7659 100644
+--- a/game/js/ui/itemIcons.js
++++ b/game/js/ui/itemIcons.js
+@@ -44,6 +44,8 @@ export function itemIconKind(item,def){
+  if(def?.returnTownId)return 'returnScroll';
+  if((materialIconURL(def)||vipIconURL(def)||craftingIconURL(def)||eventOrPotionIconURL(def))&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(item?.id||''))return item.id;
+  if(['hpPotion','mpPotion'].includes(item?.id))return item.id;
++ if(item?.id==='lootHpPotion')return 'hpPotion';
++ if(item?.id==='lootMpPotion')return 'mpPotion';
+  if(def?.slot==='weapon'){
+   if((def.kind==='sword'||def.kind==='sword_shield')&&def.allowedClasses?.length===1&&def.allowedClasses[0]==='paladin')return 'paladinSword';
+   return ({bow:'bow',staff:'staff',daggers:'daggers',cannon:'cannon',sword:'weapon',sword_shield:'weapon'})[def.kind]||'weapon';
+diff --git a/game/js/world/WorldScene.js b/game/js/world/WorldScene.js
+index 9d61480..f89f6db 100644
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -70,7 +70,7 @@ import {updateHud} from '../ui/hud.js';
+ import {TouchControls} from '../input/TouchControls.js?rev=closedqa1';
+ import {itemDefinition} from '../equipment/items.js';
+ import {TOWNS} from './towns.js';
+-import {commitQuickItemAssignment,commitQuickRecovery,commitWindPotion,commitBluePotion,normalizeQuickItemSlots,quickItemKind,windRunFactor} from '../systems/quickItems.js';
++import {commitBagRecovery,lootRecoveryResource,commitQuickItemAssignment,commitQuickRecovery,commitWindPotion,commitBluePotion,normalizeQuickItemSlots,quickItemKind,windRunFactor} from '../systems/quickItems.js';
+ import {CameraPinch,baseWorldZoom} from '../input/CameraPinch.js';
+ import {queueAssets} from '../assets/AssetLoader.js';
+ import {GAME_CONFIG} from '../config/gameConfig.js';
+@@ -366,6 +366,8 @@ export class WorldScene extends Phaser.Scene{
+     const index=hero.inventory.findIndex(item=>item?.id===id);
+     return index<0?{ok:false,reason:'empty'}:this.world.useReturnScroll(index);
+    });
++  }else if(lootRecoveryResource(id)){
++   result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this,{type:'bag_potion',id}):commitBagRecovery(hero,id,this.playNow,this.battleHud?.potionState,()=>this.save());
+   }else if(kind==='wind'||kind==='blue'){
+    result=window.AuralisCharacterAction?await window.AuralisCharacterAction(this,{type:kind+'_potion'}):(kind==='wind'?commitWindPotion:commitBluePotion)(hero,()=>this.save());
+   }else{
+diff --git a/game/js/world/huntingZones.js b/game/js/world/huntingZones.js
+index 20752d2..bdd38ab 100644
+--- a/game/js/world/huntingZones.js
++++ b/game/js/world/huntingZones.js
+@@ -13,6 +13,8 @@ export function attachHuntingZones(content){
+  if(!layout)return content;
+  const originals=new Map(content.camps.map(c=>[c.id,c]));
+  const packs=[],zones=new Map(),movedZones=new Set(),moves=CAPITAL_ENCOUNTER_MOVES[content.id],redistributed=REDISTRIBUTED[content.id];
++ // Keep this crowded pair apart by 10 in-game metres without moving the quest anchor or rearranging the pack.
++ const moveDesertPack=content.id==='desert';
+  for(const [id,level,placements] of layout.zones){
+   const original=originals.get(id);
+   if(!original||zones.has(id))throw Error('Unknown or duplicate hunting zone '+id);
+@@ -22,14 +24,15 @@ export function attachHuntingZones(content){
+   zones.set(id,zone);
+   for(const [i,[x,y,positions]] of placements.entries()){
+    const packId=id+'-hunt-'+(i+1),spawns=[];
++   const shift=moveDesertPack&&packId==='desert-spot-003-hunt-8',dx=shift?90:0,dy=shift?-45:0;
+    for(let j=0;j<positions.length;j+=2){
+     const sample=original.spawns[j/2%original.spawns.length];
+     const {type,speciesId,plannedSpeciesId}=sample;
+     const spawnId=packId+'-mob-'+(j/2+1),[sx,sy]=redistributed?.spawns.get(spawnId)??moves?.spawns.get(spawnId)??[positions[j],positions[j+1]];
+-    spawns.push({id:spawnId,type,speciesId,plannedSpeciesId,level,x:sx,y:sy});
++    spawns.push({id:spawnId,type,speciesId,plannedSpeciesId,level,x:sx+dx,y:sy+dy});
+    }
+    const [px,py]=redistributed?.centers.get(packId)??moves?.centers.get(packId)??[x,y];
+-   packs.push({id:packId,huntZoneId:id,region:content.id,type:zone.type,speciesId:zone.speciesId,level,x:px,y:py,radius:235,spawns});
++   packs.push({id:packId,huntZoneId:id,region:content.id,type:zone.type,speciesId:zone.speciesId,level,x:px+dx,y:py+dy,radius:235,spawns});
+   }
+  }
+  // The full authored roster and its geometry stay unchanged so that
+diff --git a/game/js/world/mapPresentation.js b/game/js/world/mapPresentation.js
+index 9fe651b..5a2bc5e 100644
+--- a/game/js/world/mapPresentation.js
++++ b/game/js/world/mapPresentation.js
+@@ -1,4 +1,5 @@
+ import {npcDisplayName,isTeleportService,TELEPORT_SERVICE_NAMES} from '../npc/npcNames.js';
++import {NPC_TRAVEL_RECEIVERS} from './npcTravelData.js';
+ import {TASK10_LAYOUT} from './task10Layout.js';
+ import {biomeZones} from './biomes.js';
+ import {climateAt} from './climate.js';
+@@ -45,7 +46,14 @@ export function mapPlaces(content,hero){
+  }
+  append('teleporter',(content.npcs||[]).filter(p=>p.role==='teleporter'||p.roles?.includes('teleporter')));if(content.exit&&!content.farmCatacomb)append('exit',[content.exit]);return result;
+ }
+-export const mapAreaLabels=content=>biomeZones(content);
++export function mapAreaLabels(content){
++ const labels=biomeZones(content);
++ if(content.dungeon)return labels;
++ const arrivals=NPC_TRAVEL_RECEIVERS.filter(p=>p.region===content.id&&!p.home)
++  .filter(p=>!labels.some(z=>['ru','en','es'].every(lang=>z.names?.[lang]===p.names[lang])))
++  .map(p=>({...p,id:'label-'+p.id,rx:0,ry:0,labelOnly:true}));
++ return [...labels,...arrivals];
++}
+ export function currentMapArea(content,point,language='ru'){
+  if(content.dungeon)return mapName(content,language);
+  const climate=climateAt(content,point.x,point.y),areas=mapAreaLabels(content).filter(z=>!z.labelOnly&&z.rx>0&&z.ry>0&&((point.x-z.x)/z.rx)**2+((point.y-z.y)/z.ry)**2<=1).sort((a,b)=>Math.hypot(point.x-a.x,point.y-a.y)-Math.hypot(point.x-b.x,point.y-b.y));
+diff --git a/game/js/world/npcTravelData.js b/game/js/world/npcTravelData.js
+index 3b90db5..8058d06 100644
+--- a/game/js/world/npcTravelData.js
++++ b/game/js/world/npcTravelData.js
+@@ -34,7 +34,24 @@ export const CAPITAL_LOCAL_RECEIVERS=Object.freeze([
+  capitalReceiver('receiver-desert-ancient-towers','desert',5955,4180,'У древних башен','Near the Ancient Towers','Junto a las torres antiguas'),
+  capitalReceiver('receiver-desert-beastia-approach','desert',17130,4785,'Подступы к катакомбам Бестии','Approach to Beastia’s Catacombs','Acceso a las catacumbas de Bestia')
+ ]);
++// Local arrivals on already walkable ground. These labels add no scenery
++// reservation, transmitter, terrain paint or access path.
++const labeledArrival=(id,region,x,y,ru,en,es)=>Object.freeze({...capitalReceiver(id,region,x,y,ru,en,es),labelOnly:true});
++export const NAMED_LOCAL_ARRIVALS=Object.freeze([
++ labeledArrival('receiver-forest-oak-trail','forest',4100,3450,'Тропа дубовой рощи','Oak Grove Trail','Senda del robledal'),
++ labeledArrival('receiver-forest-hill-lookout','forest',7650,3150,'Дозор Зелёных холмов','Green Hills Lookout','Mirador de Colinas Verdes'),
++ labeledArrival('receiver-forest-meadow-trail','forest',7630,16102,'Тропа Южных лугов','South Meadow Trail','Senda de los prados del sur'),
++ labeledArrival('receiver-north-mirror-trail','north',4000,7700,'Тропа Зеркальной низины','Mirror Basin Trail','Senda de la cuenca del espejo'),
++ labeledArrival('receiver-north-stone-lookout','north',7300,7150,'Дозор Каменного перевала','Stone Pass Lookout','Mirador del paso de piedra'),
++ labeledArrival('receiver-north-snow-road','north',9000,19600,'Дорога снежных полей','Snowfield Road','Camino de los campos nevados'),
++ labeledArrival('receiver-ancient-estate-path','ancient',11117,2666,'Тропа старых владений','Old Estate Path','Senda del antiguo dominio'),
++ labeledArrival('receiver-ancient-marsh-approach','ancient',2572,7192,'Подступы к Туманным топям','Mist Marsh Approach','Acceso a la ciénaga brumosa'),
++ labeledArrival('receiver-ancient-twilight-edge','ancient',3600,13000,'Край Сумеречных пределов','Twilight Edge','Límite del crepúsculo'),
++ labeledArrival('receiver-desert-mirror-bank','desert',11700,7600,'Берег Зеркального оазиса','Mirror Oasis Bank','Orilla del oasis del espejo'),
++ labeledArrival('receiver-desert-lost-approach','desert',13939,9710,'Подступы к Затерянным руинам','Lost Ruins Approach','Acceso a las ruinas perdidas'),
++ labeledArrival('receiver-desert-south-oasis','desert',7200,16800,'Тропа Южного оазиса','Southern Oasis Trail','Senda del oasis del sur')
++]);
+ const retiredDestinations=new Set(['receiver-forest-city-south','receiver-north-ash-south']);
+ export const visibleLocalReceiver=(r,inCapital)=>!r.home&&(inCapital||!r.capitalOnly);
+-export const NPC_TRAVEL_RECEIVERS=Object.freeze([...PRE_RELOCATION_RECEIVERS.filter(r=>!retiredDestinations.has(r.id)).map(relocatedCapitalReceiver),...CAPITAL_LOCAL_RECEIVERS]);
+-export const regionTravelReceivers=region=>NPC_TRAVEL_RECEIVERS.filter(r=>r.region===region);
++export const NPC_TRAVEL_RECEIVERS=Object.freeze([...PRE_RELOCATION_RECEIVERS.filter(r=>!retiredDestinations.has(r.id)).map(relocatedCapitalReceiver),...CAPITAL_LOCAL_RECEIVERS,...NAMED_LOCAL_ARRIVALS]);
++export const regionTravelReceivers=region=>NPC_TRAVEL_RECEIVERS.filter(r=>r.region===region&&!r.labelOnly);
+diff --git a/game/js/world/pkSettlements.js b/game/js/world/pkSettlements.js
+index f77abcf..edc66f9 100644
+--- a/game/js/world/pkSettlements.js
++++ b/game/js/world/pkSettlements.js
+@@ -9,10 +9,10 @@ import {lineClear,blocksPoint} from '../combat/geometry.js';
+ 
+ const named=(ru,en,es)=>Object.freeze({ru,en,es});
+ const camps={
+- forest:[17220,720,named('����⨥ ��� �易��','Elm Refuge','Refugio de los Olmos'),'tera'],
+- north:[1720,720,named('��娩 ��ॢ��','Quiet Pass','Paso Silencioso'),'freya'],
+- ancient:[720,720,named('��᫥���� �ਢ��','Last Rest','Ultimo Descanso'),'aster'],
+- desert:[19220,15470,named('������ � ���堭��','Dune Refuge','Refugio de las Dunas'),'sera']
++ forest:[17220,720,named('ПК-зона','PK zone','Zona PK'),'tera'],
++ north:[1720,720,named('ПК-зона','PK zone','Zona PK'),'freya'],
++ ancient:[720,720,named('ПК-зона','PK zone','Zona PK'),'aster'],
++ desert:[19220,15470,named('ПК-зона','PK zone','Zona PK'),'sera']
+ };
+ // Each entrance has two shoulder posts, not collision volumes. Outward
+ // planes keep the guards from reaching back across bends toward city streets.
+@@ -25,8 +25,8 @@ const gates={
+  desert:[['approach',[2400,9596],[2534,9646],260,[[596,318],[491,395]]]]
+ };
+ const capitalIds={forest:'riverhaven',north:'frostford',ancient:'dawncamp',desert:'caravanOasis'};
+-const guardNames=named('��ࠦ���','City guard','Guardia de la ciudad');
+-const traderNames=named('��࣮��� 㡥���','Refuge merchant','Comerciante del refugio');
++const guardNames=named('Стражник','City guard','Guardia de la ciudad');
++const traderNames=named('Торговец убежища','Refuge merchant','Comerciante del refugio');
+ const noQuests={fixedSettlementShop:true,level:1,minLevel:1,maxLevel:56};
+ const cityGatePost=(region,exit,from,to,radius,x,y,index)=>{
+  const c=CAPITAL_LOCATIONS[region].center,point=([x,y])=>spreadCapitalPoint({x,y},c);
+diff --git a/game/js/world/render/RoadAppearance.js b/game/js/world/render/RoadAppearance.js
+index 5b01890..8cba2d3 100644
+--- a/game/js/world/render/RoadAppearance.js
++++ b/game/js/world/render/RoadAppearance.js
+@@ -34,19 +34,16 @@ export function roadRadiusAt(road,x,y,bridges=[]){
+ }
+ 
+ const materials=new WeakMap();
+-function material(image,style,part){
++function material(image,style){
+  let pool=materials.get(image);
+  if(!pool)materials.set(image,pool=new Map());
+- const key=style.row*2+part;
+- if(!pool.has(key)){
+-  const tile=document.createElement('canvas'),size=Math.round(256*style.scale[part]);
+-  // The atlas stores unbent trail strips square. Restore their aspect so
+-  // their cobbles remain irregular stones rather than horizontal streaks.
+-  tile.width=part?Math.round(size*.41):size;tile.height=size;
+-  tile.getContext('2d').drawImage(image,part*256,style.row*256,256,256,0,0,tile.width,tile.height);
+-  pool.set(key,tile);
++ if(!pool.has(style.row)){
++  const tile=document.createElement('canvas'),size=Math.round(256*style.scale[0]);
++  tile.width=size;tile.height=size;
++  tile.getContext('2d').drawImage(image,0,style.row*256,256,256,0,0,size,size);
++  pool.set(style.row,tile);
+  }
+- return pool.get(key);
++ return pool.get(style.row);
+ }
+ let mask;
+ function maskContext(chunk){
+@@ -105,21 +102,18 @@ export function paintApprovedRoads(ctx,scene,content,chunk,roads){
+  const image=scene.textures.get(ROAD_ART_KEY).getSourceImage();
+  if(!image||image.width!==512||image.height!==1024)return false;
+  const bridges=bridgeLayout(content),scratch=maskContext(chunk),painted=paintedRoadPlan(regionRoads(content),roads,chunk);
+- // Lay the narrower trail first. At the join it dissolves under the
+- // feathered shoulder of the road rather than covering its paving.
+- for(const part of [1,0]){
+-  const list=painted.filter(({road})=>Number(!!isTrail(road))===part);if(!list.length)continue;
+-  const pattern=scratch.createPattern(material(image,style,part),'repeat');
+-  pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
+-  for(const [extra,opacity,brush] of [[6,.25,style.edge[part]],[2.5,.58,pattern],[-1.2,1,pattern]]){
+-   const path=new Path2D();for(const {road,fillets,filletOnly} of list){
+-    if(!filletOnly)roadShape(path,road,chunk,extra,bridges);
+-    for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
+-   }
+-   scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);
+-   scratch.globalCompositeOperation='source-in';scratch.fillStyle=brush;scratch.fillRect(0,0,chunk.width,chunk.height);
+-   scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
++ // Roads and paths share one material and one union mask per paint layer.
++ // No separate trail stamp can cover or darken the join.
++ const pattern=scratch.createPattern(material(image,style),'repeat');
++ pattern.setTransform(new DOMMatrix().translate(-chunk.x,-chunk.y));
++ for(const [extra,opacity,brush] of [[6,.25,style.edge[0]],[2.5,.58,pattern],[-1.2,1,pattern]]){
++  const path=new Path2D();for(const {road,fillets,filletOnly} of painted){
++   if(!filletOnly)roadShape(path,road,chunk,extra,bridges);
++   for(const f of fillets)appendRoadFillet(path,f,chunk,extra);
+   }
++  scratch.clearRect(0,0,chunk.width,chunk.height);scratch.fillStyle='#fff';scratch.fill(path);
++  scratch.globalCompositeOperation='source-in';scratch.fillStyle=brush;scratch.fillRect(0,0,chunk.width,chunk.height);
++  scratch.globalCompositeOperation='source-over';ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(mask,0,0);ctx.restore();
+  }
+  if(content.brastok||content.eldoras||content.sarvel){
+   const prefix=content.brastok?'brastok-':content.eldoras?'eldoras-':'sarvel-';
+diff --git a/game/js/world/render/RoadCurves.js b/game/js/world/render/RoadCurves.js
+index 17acb51..72761f6 100644
+--- a/game/js/world/render/RoadCurves.js
++++ b/game/js/world/render/RoadCurves.js
+@@ -11,7 +11,9 @@ const unit=(a,b)=>mul(sub(b,a),1/dist(a,b));
+ const cross=(a,b)=>a.x*b.y-a.y*b.x;
+ const clamp=t=>Math.max(0,Math.min(1,t));
+ export const isTrail=road=>road.secondary||road.accessTrail;
+-export const roadDisplayWidth=road=>road.width*(isTrail(road)?1.4:1.2);
++// A standard 90-unit route paints at 108. Footpaths keep at most a third
++// of that width without changing their collision or authored centre line.
++export const roadDisplayWidth=road=>isTrail(road)?Math.min(36,road.width*1.2):road.width*1.2;
+ 
+ const GRID=256,key=(i,j)=>i+':'+j;
+ const cell=n=>Math.floor(n/GRID);
+diff --git a/server/adminJournal.mjs b/server/adminJournal.mjs
+index e3c9b6d..bdd7e87 100644
+--- a/server/adminJournal.mjs
++++ b/server/adminJournal.mjs
+@@ -1,7 +1,7 @@
+ import {randomUUID} from 'node:crypto';
+ import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
+ const actions=new Set(['disconnect','anti-cheat','test-gold','test-gear','test-level','ban','unban','grant-gold','grant-item','support-bug','support-player','admin-god-on','admin-god-off','admin-teleport','mute','unmute','admin-invis-on','admin-invis-off','admin-follow-on','admin-follow-off','case-in-progress','case-closed','support-reply']);
+-for (const action of ['mfa-enrolled','mfa-rotated','mfa-recovery-consumed','channel-settings'])actions.add(action);
++for (const action of ['mfa-enrolled','mfa-rotated','mfa-recovery-consumed','channel-settings','admin-summon-authorized','admin-summon'])actions.add(action);
+ const limit=3000;
+ const actionLabels={disconnect:'отключение сессии','anti-cheat':'античит','test-gold':'тестовая выдача золота','test-gear':'тестовая выдача предмета','test-level':'изменение уровня',ban:'бан блокировка',unban:'бан снят разблокировка',mute:'мут ограничение чата',unmute:'мут снят','grant-gold':'выдача золота','grant-item':'выдача предмета','admin-god-on':'режим бога включён','admin-god-off':'режим бога выключен','admin-teleport':'телепорт','admin-invis-on':'невидимость включена','admin-invis-off':'невидимость выключена','admin-follow-on':'наблюдение включено','admin-follow-off':'наблюдение выключено','case-in-progress':'обращение взято в работу','case-closed':'обращение закрыто'};
+ const safeText=(x,max=40)=>typeof x==='string'?x.slice(0,max):'';
+diff --git a/server/fieldCharacterActions.mjs b/server/fieldCharacterActions.mjs
+index c6f9480..3f47d94 100644
+--- a/server/fieldCharacterActions.mjs
++++ b/server/fieldCharacterActions.mjs
+@@ -5,7 +5,7 @@ import {createCharacter} from '../game/js/characters/Character.js';
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import {allocateAttribute,maxResources} from '../game/js/systems/attributes.js';
+ import {usePotion} from '../game/js/systems/potions.js';
+-import {commitWindPotion,commitBluePotion,BLUE_POTION_ID,commitQuickItemAssignment,normalizeQuickItemSlots,quickItemKind} from '../game/js/systems/quickItems.js';
++import {commitBagRecovery,lootRecoveryResource,commitWindPotion,commitBluePotion,BLUE_POTION_ID,commitQuickItemAssignment,normalizeQuickItemSlots,quickItemKind} from '../game/js/systems/quickItems.js';
+ import {addItem,equipItem,unequipItem,itemDefinition,isRetiredHeadgear,normalizeEquipmentItem} from '../game/js/equipment/items.js';
+ import {createSkillDraft,changeSkillDraft,saveSkillDraft} from '../game/js/skills/skillDraft.js';
+ import {assignSkillSlot,removeSkillSlot} from '../game/js/skills/skillSlots.js';
+@@ -164,6 +164,10 @@ export function resolveFieldCharacterAction(hero,command,state,{now=Date.now(),p
+    if(!usePotion(hero,resource,now,state))return refusal('cooldown');
+    return {ok:true,readyAt:state.readyAt};
+   }
++  case 'bag_potion': {
++   const result=commitBagRecovery(hero,command.id,now,state,()=>true);
++   return result.ok?{...result,readyAt:state.readyAt}:result;
++  }
+   case 'blue_potion':
+    return commitBluePotion(hero,()=>true,now);
+   case 'wind_potion':
+@@ -173,7 +177,8 @@ export function resolveFieldCharacterAction(hero,command,state,{now=Date.now(),p
+    return commitQuickItemAssignment(hero,command.slot,command.id,()=>true);
+   case 'quick_use': {
+    if(!Number.isInteger(command.index)||command.index<0||command.index>=2)return refusal('invalid');
+-   const kind=quickItemKind(normalizeQuickItemSlots(hero)[command.index]);
++   const id=normalizeQuickItemSlots(hero)[command.index],kind=quickItemKind(id);
++   if(lootRecoveryResource(id))return resolveFieldCharacterAction(hero,{type:'bag_potion',id},state,{now});
+    if(kind==='hp'||kind==='mp')return resolveFieldCharacterAction(hero,{type:'potion',resource:kind},state,{now});
+    if(kind==='blue')return resolveFieldCharacterAction(hero,{type:'blue_potion'},state,{now});
+    if(kind==='wind')return resolveFieldCharacterAction(hero,{type:'wind_potion'},state,{now});
+diff --git a/server/fieldRewards.mjs b/server/fieldRewards.mjs
+index 53f61e4..18383fb 100644
+--- a/server/fieldRewards.mjs
++++ b/server/fieldRewards.mjs
+@@ -5,14 +5,14 @@ import {rollEncounterLoot,finalizeEncounterLoot} from '../game/js/monsters/encou
+ import {rollGalaKeyPartDrop} from '../game/js/loot/galaKeyDrops.js';
+ import {rollRefinementScrollDrop} from '../game/js/loot/refinementDrops.js';
+ import {rollCraftingMaterialDrop} from '../game/js/loot/craftingDrops.js';
+-import {rollAur203GroundConsumables} from '../game/js/loot/groundConsumables.js';
+-import {rollFarmCatacombPotions} from '../game/js/monsters/loot.js';
++import {rollTradableRecoveryPotions} from '../game/js/loot/groundConsumables.js';
++
+ 
+ export function makeFieldReward({id,at,kill,area,hero,rng=Math.random}){
+  const {kind,post}=kill;
+  const mob={...post,kind,key:area.id+':'+post.id};
+- const drops=[...rollEncounterLoot(hero,kind,rng),
+-  ...(kind.farmCatacomb?rollFarmCatacombPotions(mob,at):rollAur203GroundConsumables(mob,at)),
++ const drops=[...rollEncounterLoot(hero,kind,rng,area),
++  ...rollTradableRecoveryPotions(mob,at,area),
+   ...rollRefinementScrollDrop(mob,at),...rollGalaKeyPartDrop(mob,at,area),
+   ...rollCraftingMaterialDrop(mob,at,area.arena?null:(area.region||area.id))];
+  const loot=area.viperKeep?viperLoot(drops,kind.boss):area.galaSanctum?[...tripleGalaLoot(drops),...(kind.boss?rollGalaJewelryDrop(mob,at,area.galaTier,rng):[])]:drops;
+diff --git a/server/start.mjs b/server/start.mjs
+index f7eda48..eba5a42 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -207,6 +207,18 @@ function deliverCaseNotices(){try{supportCases.deliver((id,notice)=>accounts.sys
+ setInterval(deliverCaseNotices,30_000).unref();
+ const report=createSupportReports({journal:supportJournal,accounts});
+ const adminGameplay=createAdminGameplay(a=>accounts.isAdmin(a),a=>supportThreads.active(a));
++// Enabled only in the explicitly isolated bridge lab, never by a release profile.
++const staffSummonLab=useProcessBridge&&!releaseProfile&&process.env.AURALIS_CHANNEL_STAFF_SUMMON_LAB==='1';
++const staffSummons=new WeakMap();
++function summonStaffPose(grant){
++ if(accounts.authenticate(grant.staffSession)!==grant.staff||!adminGameplay.allowed(grant.staff)||switching.has(grant.staff))return null;
++ const claim=bindingFor(grant.staff),pose=world.pose(grant.staff,grant.staffSlot,grant.staffVisit);
++ return claim?.token===grant.staffEpoch&&pose?.area===grant.area&&!pose.privateArea?pose:null;
++}
++function summonAvailable(grant,actor,slot,visit){
++ return grant&&grant.slot===slot&&grant.visit===visit&&bindingFor(actor)?.token===grant.epoch&&
++  grant.expires>Date.now()&&!grant.transaction&&summonStaffPose(grant);
++}
+ const protectedAdmin=(a,s,area)=>adminGameplay.god(a,s,area)||observer.invisible(a,s);
+ const workerStaff=(a,s,area)=>adminGameplay.allowed(a)?{staff:true,god:adminGameplay.god(a,s,area),invisible:observer.invisible(a,s)}:null;
+ const setWorkerStaff=async(token,a,s,visit,area,override)=>{
+@@ -761,6 +773,27 @@ const server=http.createServer(async(req,res)=>{
+      const selected=url.searchParams.get('kind'),limit=Number(url.searchParams.get('limit')||50);
+      return reply(res,200,{economy:economyAudit.list({kind:selected,limit}),health:healthMonitor.snapshot(world.moderationPlayers().length)});
+     }
++    if(method==='POST'&&path==='/api/admin/summon'){
++     if(!staffSummonLab)return reply(res,404,{ok:false,reason:'unsupported'});
++     if(!connection.secure||accounts.authenticate(token)!==a||!adminGameplay.allowed(a))throw fail(403,'Включи режим админа по приватной HTTPS-ссылке.');
++     const body=await read(req,650),slot=body?.slot,visit=body?.visit;
++     if(!Number.isInteger(slot)||slot<1||slot>3||typeof visit!=='string'||typeof body.nick!=='string'||!body.nick.trim()||body.nick.length>40)
++      throw fail(400,'Некорректный персонаж.');
++     const staff=bindingFor(a),own=world.pose(a,slot,visit),hero=accounts.slots(a)[slot-1],hit=world.playerByNick(body.nick);
++     const target=hit&&hit.account!==a&&world.partyPlayer(hit.account,hit.slot),claim=target&&bindingFor(target.account);
++     if(!staff||staff.slot!==slot||!own||own.privateArea||!publicGameplayArea(hero)||hero.hp<=0||
++       !target||target.privateArea||target.hp<=0||target.area!==own.area||claim?.channel!==staff.channel||claim.slot!==target.slot)
++      return reply(res,200,{ok:false,reason:'outside'});
++     if(switching.has(a)||switching.has(target.account)||processBridge.settling(target.account)||
++       playerTrade?.view(target.account,target.slot).trade||combatLock.remaining(target.account,target.slot,{durable:true})>0)
++      return reply(res,200,{ok:false,reason:'busy'});
++     const old=staffSummons.get(target.account);
++     if(old&&old.epoch===claim.token&&old.expires>Date.now()&&!old.finished)
++      return reply(res,200,{ok:false,reason:'busy'});
++     staffSummons.set(target.account,{ticket:randomUUID(),staff:a,staffSession:token,staffSlot:slot,staffVisit:visit,staffEpoch:staff.token,
++      area:own.area,epoch:claim.token,slot:target.slot,visit:target.visit,expires:Date.now()+20000});
++     return reply(res,200,{ok:true,queued:true});
++    }
+     if(method==='POST'&&path==='/api/admin/gameplay'){
+      const body=await read(req,650),slot=body?.slot,visit=body?.visit;
+      if(accounts.authenticate(token)!==a||!adminGameplay.allowed(a)||!authority||!Number.isInteger(slot)||slot<1||slot>3||typeof visit!=='string'||typeof body.god!=='boolean')throw fail(409,'Сначала войди в игровой мир.');
+@@ -1158,10 +1191,15 @@ const server=http.createServer(async(req,res)=>{
+     }
+     if(processBridge){
+      const isAdminTeleport=body.command?.type==='admin_teleport',isAdminFollow=body.command?.type==='admin_follow';
+-     const privilegedTravel=isAdminTeleport||isAdminFollow;
++     const isSummon=body.command?.type==='admin_summon';
++     const grant=isSummon&&staffSummonLab?staffSummons.get(a):null;
++     if(isSummon&&(!grant||grant.slot!==slot||grant.visit!==body.visit||grant.epoch!==bindingFor(a)?.token||
++       grant.ticket!==body.command.ticket||(grant.transaction?grant.transaction!==body.transaction:!summonAvailable(grant,a,slot,body.visit))))
++      return reply(res,200,{ok:false,reason:'staleBinding'});
++     const privilegedTravel=isAdminTeleport||isAdminFollow||isSummon;
+      const mayTeleport=()=>accounts.authenticate(token)===a&&adminGameplay.allowed(a)&&(connection.secure||legacyDirectOnly(false,req.socket.remoteAddress));
+-     if(privilegedTravel&&!mayTeleport())throw fail(403,'Телепорт доступен только в режиме админа по приватной ссылке.');
+-     if(!['npc','return_scroll','enter_dungeon','leave_dungeon','admin_teleport','admin_follow'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
++     if(privilegedTravel&&!isSummon&&!mayTeleport())throw fail(403,'Телепорт доступен только в режиме админа по приватной ссылке.');
++     if(!['npc','return_scroll','enter_dungeon','leave_dungeon','admin_teleport','admin_follow','admin_summon'].includes(body.command?.type)&&!((pvpBasicLab||arenaBridgeLab||catacombBridgeLab)&&body.command?.type==='respawn')&&!(catacombBridgeLab&&body.command?.type==='catacomb_floor')&&!(arenaBridgeLab&&body.command?.type==='ground'&&['arena-entry','arena-exit'].includes(body.command.id)))return reply(res,409,{ok:false,reason:'unsupported'});
+      if(!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.transaction!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(body.transaction))
+       throw fail(400,'Некорректное перемещение');
+      const b=bindingFor(a),projected=world.partyPlayer(a,slot);
+@@ -1169,7 +1207,22 @@ const server=http.createServer(async(req,res)=>{
+      const combat=(actor=a,s=slot)=>accounts.recentFieldDamage(actor,s)||combatLock.remaining(actor,s,{durable:true})>0;
+      const same=(x,y)=>x?.region===y?.region&&x?.x===y?.x&&x?.y===y?.y;
+      const command=body.command,entry=command.type==='enter_dungeon',party=entry&&playerParty?.view(a,slot);
++     let summonDestination=null;
++     const summonPlan=(hero,position,options)=>{
++      const staff=summonAvailable(grant,a,slot,body.visit);
++      if(!staff||hero.region!==grant.area||position.area!==grant.area||options.inCombat||playerTrade?.view(a,slot).trade)
++       return {ok:false,reason:'busy'};
++      const validate=point=>prepareAdminTeleport(hero,position,point,options);
++      if(summonDestination){
++       if(Math.hypot(staff.x-summonDestination.x,staff.y-summonDestination.y)>128)return {ok:false,reason:'outside'};
++       return validate(summonDestination);
++      }
++      const offsets=[[64,0],[-64,0],[0,64],[0,-64],[54,54],[-54,54],[54,-54],[-54,-54]];
++      const plans=offsets.map(([x,y])=>validate({region:grant.area,x:staff.x+x,y:staff.y+y})).filter(p=>p.ok);
++      return plans.length?{...plans[0],alternatives:plans.map(p=>p.destination)}:{ok:false,reason:'blocked'};
++     };
+      const prepare=(hero,position,cmd,options)=>{
++      if(isSummon)return summonPlan(hero,position,options);
+       if(isAdminFollow)return mayTeleport()?prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedFor(a,slot)),options):{ok:false,reason:'forbidden'};
+       if(isAdminTeleport)return mayTeleport()?prepareAdminTeleport(hero,position,cmd,options):{ok:false,reason:'forbidden'};
+       if(observer.following(a,slot)||adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
+@@ -1195,6 +1248,7 @@ const server=http.createServer(async(req,res)=>{
+         const activeCombat=inCombat||combat(),positions=[];
+         const pick=()=>prepare(effective,frozen,command,{inCombat:activeCombat,occupied:point=>positions.some(p=>same(point,p))});
+         const plan=pick();
++        if(isSummon&&plan.ok)positions.push(...plan.alternatives);
+         if(isAdminFollow&&plan.ok){
+          positions.push(plan.destination);
+          for(let i=1;i<7;i++){const extra=pick();if(!extra.ok)break;positions.push(extra.destination);}
+@@ -1202,8 +1256,20 @@ const server=http.createServer(async(req,res)=>{
+         return plan.ok?bridgeAreaAllowed(plan.character)?{...plan,alternatives:positions,requireReserve:privilegedTravel||command.type==='npc'||command.type==='return_scroll'}:{ok:false,reason:'unsupported'}:plan;
+        },
+        commit(frozen,inCombat,target,guests){
+-        const committed=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepare,frozen,{partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)});
+-        if(committed.ok&&privilegedTravel&&!committed.replayed){
++        const options={partyGuests:guests,inCombat:inCombat||combat(),occupied:point=>!same(point,target)};
++        if(isSummon){
++         summonDestination=target;
++         const hero=accounts.presenceSlot(a,slot).character;
++         if(!hero||!summonPlan(hero,frozen,options).ok)return {ok:false,reason:'busy'};
++         try{adminJournal.record('admin-summon-authorized',{id:grant.ticket+'-auth',actor:accounts.adminActor(grant.staff),target:hero.name,detail:grant.area});}
++         catch{return {ok:false,reason:'storage'};}
++        }
++        const committed=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,prepare,frozen,options);
++        if(committed.ok&&isSummon){
++         grant.transaction=body.transaction;
++         if(!committed.replayed)logAdmin(grant.staff,'admin-summon',{id:grant.ticket+'-commit',target:committed.character.name,detail:grant.area});
++        }
++        if(committed.ok&&privilegedTravel&&!isSummon&&!committed.replayed){
+          const d=committed.destination;
+          logAdmin(a,'admin-teleport',{target:committed.character.name,detail:d.region+' '+d.x+', '+d.y});
+         }
+@@ -1230,6 +1296,7 @@ const server=http.createServer(async(req,res)=>{
+        }
+       }
+       if(!moved.ok)return reply(res,moved.reason==='unavailable'?503:200,moved);
++      if(isSummon)grant.finished=true;
+       const {replayed,partyGuests:movedGuests,...safe}=moved;
+       return reply(res,200,safe);
+      }finally{for(const g of affected)switching.delete(g.account);}
+@@ -1318,7 +1385,8 @@ const server=http.createServer(async(req,res)=>{
+      if(pose.privateArea||sharedFarm(player))ground.loot.push(...sharedLoot.view(a,slot,scoped));
+      else if(bossGroupLab)ground.loot.push(...accounts.bossLootView(a,slot,scoped));
+      return reply(res,200,{...visibility,position:{area:pose.area,x:pose.x,y:pose.y},channelId:owner.channel,
+-      chat:messages,...(adminGameplay.allowed(a)?{adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:observer.following(a,slot),adminObserve:watched}:{}),
++      chat:messages,...(staffSummonLab&&summonAvailable(staffSummons.get(a),a,slot,cmd.visit)?{staffSummon:staffSummons.get(a).ticket}:{}),
++      ...(adminGameplay.allowed(a)?{staffSummonEnabled:staffSummonLab,adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:observer.following(a,slot),adminObserve:watched}:{}),
+       party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+       ...(pvpBasicLab?{pvp:remote.pvp,...(remote.guards?{guards:remote.guards}:{})}:{}),...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
