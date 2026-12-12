@@ -1,0 +1,154 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -120,7 +120,7 @@
+ const channelAdminStatus=async()=>{
+  const {online,channels:list}=channels.status();
+  const stats=processBridge?new Map((await processBridge.stats()).map(({id,worker})=>[id,worker])):null;
+- return {online,lab:!stats,channels:list.map(c=>{
++ return {online,lab:!stats,...(stats?{coordinator:{rss:process.memoryUsage.rss(),memoryPreset:releaseProfile?.qualification.memoryPreset??'standard'}}:{}),channels:list.map(c=>{
+   const w=stats?.get(c.id),unavailable=channelConfigFrozen||processBridge?.unavailable(c.id);
+   return {...c,...(c.enabled&&unavailable?{maintenance:true,status:'maintenance'}:{}),validatedCapacity:validatedChannelCapacity.get(c.id),
+    ...(stats?{simulation:w?{active:w.active,rss:w.rss,cpuUs:w.cpuUs,loopP99Ms:w.loopP99Ms,ticks:w.ticks,lateTicks:w.lateTicks,maxTickGapMs:w.maxTickGapMs}:null}:{})};
+@@ -275,7 +275,7 @@
+  let pvpCrash=pvpBasicLab&&process.env.AURALIS_CHANNEL_PVP_CRASH_LAB==='1';
+  let guardCrash=pvpBasicLab&&switchOn('AURALIS_CHANNEL_PK_GUARD_LAB')&&process.env.AURALIS_CHANNEL_PK_GUARD_CRASH_LAB==='1';
+  processBridge=await createCoordinator({fixture:clockRoot,accounts,registry:channels,identityOf:identityFor,
+-  qualified:!!releaseProfile,reuseMonsterHomes:switchOn('AURALIS_CHANNEL_PREPARED_HOMES_LAB'),
++  qualified:!!releaseProfile,memoryPreset:releaseProfile?.qualification.memoryPreset,reuseMonsterHomes:switchOn('AURALIS_CHANNEL_PREPARED_HOMES_LAB'),
+   fieldGroup:switchOn('AURALIS_CHANNEL_FIELD_GROUP_LAB'),
+   legacyBossFile:releaseProfile?resolve(dataDir,'world-boss-respawns-v1.json'):undefined,
+   epochStore:switchOn('AURALIS_CHANNEL_DURABLE_LEDGER_LAB')?openChannelEpochLedger(dataDir):undefined,
+--- a/server/channelReleaseProfile.mjs
++++ b/server/channelReleaseProfile.mjs
+@@ -1,3 +1,4 @@
++import {channelMemoryArgs} from './channelMemoryProfile.mjs';
+ const idPattern=/^CH-[1-9][0-9]{0,3}$/;
+ const positive=n=>Number.isSafeInteger(n)&&n>=1;
+ export function channelReleaseBudget(channels,limit){
+@@ -11,6 +12,7 @@
+  if(!q||!['linux','win32'].includes(q.host)||!positive(q.capacityWorkers)||!positive(q.simultaneous)||!positive(q.perChannel)||
+   !positive(q.durationSeconds)||q.durationSeconds<300||typeof q.revision!=='string'||!/^[a-f0-9]{40}$/.test(q.revision)||
+   !q.verified||healthy.some(k=>q.verified[k]!==true))throw Error('Unqualified channel deployment profile');
++ channelMemoryArgs(q.memoryPreset);
+  const seen=new Set(),channels=doc.channels.map(c=>{
+   if(!idPattern.test(c?.id)||seen.has(c.id)||typeof c.enabled!=='boolean'||!positive(c.capacity)||c.capacity>q.perChannel)
+    throw Error('Invalid qualified channel row');
+--- /dev/null
++++ b/server/channelMemoryProfile.mjs
+@@ -0,0 +1,8 @@
++const profiles=Object.freeze({
++ standard:Object.freeze([]),
++ 'limited-v1':Object.freeze(['--max-semi-space-size=4','--max-old-space-size=192']),
++});
++export function channelMemoryArgs(profile='standard'){
++ if(typeof profile!=='string'||!Object.hasOwn(profiles,profile))throw Error('Unknown measured channel memory profile');
++ return [...profiles[profile]];
++}
+--- /dev/null
++++ b/server/channelMemoryProfile.test.mjs
+@@ -0,0 +1,11 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {channelMemoryArgs} from './channelMemoryProfile.mjs';
++test('memory preset is fixed and only valid named profiles are accepted',()=>{
++ assert.deepEqual(channelMemoryArgs(),[]);
++ const flags=channelMemoryArgs('limited-v1');
++ assert.deepEqual(flags,['--max-semi-space-size=4','--max-old-space-size=192']);
++ flags.pop();
++ assert.equal(channelMemoryArgs('limited-v1').length,2);
++ assert.throws(()=>channelMemoryArgs('unknown'),/Unknown measured/);
++});
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2128,7 +2128,7 @@
+  const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
+   arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
+  const qualification=qualifiedLoad?{profile:{version:1,channels:[34,33,33,33,33].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity})),qualification:{
+-  host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),revision:'1'.repeat(40),
++  host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),...(process.env.AURALIS_CHANNEL_LIMITED_PROFILE_LOAD==='1'?{memoryPreset:'limited-v1'}:{}),revision:'1'.repeat(40),
+   verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
+  }}}:null;
+  const url=await boot(t,100,locations,{...(!qualifiedLoad?profile:{}),fixtureState,actors,portableLedger:true,preparedHomes:!qualifiedLoad&&process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:qualification});
+@@ -2155,8 +2155,8 @@
+  assert.deepEqual(presence.channels.map(c=>c.online),one?[100,0,0,0,0]:[34,33,33,0,0]);
+  const owner=clients[0];
+  assert.equal((await owner.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
+- const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return r.channels.map(c=>c.simulation);};
+- const before=await getStats();
++ const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation)};};
++ const {workers:before}=await getStats();
+  const rows=[];
+  assert.ok(Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600);
+  const duration=loadSeconds*1000,sustain=process.env.AURALIS_CHANNEL_SUSTAIN_LOAD==='1';
+@@ -2212,11 +2212,11 @@
+   }
+  }));
+  if(halted){t.skip('Stopped before memory headroom ran out; minimum observed '+lowestFree+' MiB');return;}
+- const after=await getStats();
++ const {coordinator,workers:after}=await getStats();
+  assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
++ t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,coordinatorRSSMiB:Math.round(coordinator.rss/1048576),memoryPreset:coordinator.memoryPreset,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted ordinary attack for every saved class');
+  assert.equal(Object.keys(skills).length,classes.length,'Expected an accepted skill for every saved class');
+@@ -2395,7 +2395,7 @@
+  const fixtureState={},adminHost='channels-fixture.ts.net',where={region:'forest',x:8419,y:9980,strength:5000};
+  const dead={version:1,records:[{key:'forest:forest-world-5',deadline:Date.now()+100000,killedLife:7}]};
+  const profile={version:1,channels:[1,2,3,4,5].map(i=>({id:'CH-'+i,enabled:i<=3,capacity:4})),qualification:{
+-  host:process.platform,capacityWorkers:3,simultaneous:12,perChannel:4,durationSeconds:300,revision:'1'.repeat(40),
++  host:process.platform,capacityWorkers:3,simultaneous:12,perChannel:4,durationSeconds:300,memoryPreset:'limited-v1',revision:'1'.repeat(40),
+   verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
+  }};
+  const url=await boot(t,4,where,{fixtureState,adminHost,portableLedger:true,releaseFixture:{profile,boss:dead}});
+@@ -2416,6 +2416,8 @@
+  assert.ok((await update('CH-3',{action:'finishDrain'})).ok);
+  assert.ok((await update('CH-4',open)).ok);
+  const status=await a.api('admin/channels');
++ assert.equal(status.coordinator.memoryPreset,'limited-v1');
++ assert.ok(status.coordinator.rss>0);
+  assert.deepEqual(status.channels.map(x=>Boolean(x.simulation)),[true,true,false,true,false]);
+  assert.deepEqual(JSON.parse(await readFile(join(fixtureState.data,'world-boss-respawns-v1.json'),'utf8')),dead);
+ });
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -3,6 +3,7 @@
+ import {resolve} from 'node:path';
+ import {pathToFileURL} from 'node:url';
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
++import {channelMemoryArgs} from '../../channelMemoryProfile.mjs';
+ import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+@@ -20,9 +21,9 @@
+   });
+  }finally{if(p.exitCode===null&&p.connected)p.disconnect();}
+ }
+-async function worldProcess(fixture,bossFile,{fieldGroup,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,guardReady,arenaLab=false,catacombLab=false}={}){
++async function worldProcess(fixture,bossFile,{memoryPreset,fieldGroup,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,guardReady,arenaLab=false,catacombLab=false}={}){
+  const p=fork(new URL('./world-child.mjs',import.meta.url),[fixture,...(bossFile?[bossFile]:[])],{
+-  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],windowsHide:true,execArgv:[],env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_FIELD_CRASH_LAB:process.env.AURALIS_CHANNEL_FIELD_CRASH_LAB??'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:process.env.AURALIS_PK_BAG_CHANCE??'.1',AURALIS_PK_GEAR_CHANCE:process.env.AURALIS_PK_GEAR_CHANCE??'.05',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
++  serialization:'advanced',stdio:['ignore','inherit','inherit','ipc'],windowsHide:true,execArgv:channelMemoryArgs(memoryPreset),env:{PATH:process.env.PATH,AURALIS_HANDOFF_LAB:'1',AURALIS_CHANNEL_FIELD_CRASH_LAB:process.env.AURALIS_CHANNEL_FIELD_CRASH_LAB??'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_PK_BAG_CHANCE:process.env.AURALIS_PK_BAG_CHANCE??'.1',AURALIS_PK_GEAR_CHANCE:process.env.AURALIS_PK_GEAR_CHANCE??'.05',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:process.env.AURALIS_BOSS_LOOT_TEST_RNG??'0'}
+  });
+  let serial=0,dead=false,exited=false;
+  const waiting=new Map();
+@@ -63,7 +64,7 @@
+ const route=claim=>({key:claim.account,epoch:claim.token,slot:claim.slot});
+ const claimFrom=b=>({account:b.accountKey,slot:b.slot,token:b.token,channel:b.channel});
+ 
+-export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,epochStore,reuseMonsterHomes=false,qualified=false,legacyBossFile,fieldGroup=false,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false}){
++export async function createCoordinator({fixture,accounts,capacity=2,registry,identityOf=account=>account.username,epochDirectory,epochStore,reuseMonsterHomes=false,qualified=false,memoryPreset,legacyBossFile,fieldGroup=false,phase=async()=>{},commitDungeonKill,commitFarmKill,bossDirectory,bossSolo=false,bossCrash=false,bossGroup=false,pvpBasic=false,pvpSkills=false,pvpLoss=false,pkGuards=false,arenaLab=false,catacombLab=false,checkpointSafe=()=>false,pvpAllies=()=>false}){
+  if(!qualified&&process.env.AURALIS_HANDOFF_LAB!=='1')throw Error('Coordinator runs only in handoff lab');
+  const {applyFieldProgress}=await import(pathToFileURL(resolve(fixture,'game/js/systems/fieldProgress.js')));
+  const openBoss=bossSolo?(await import(pathToFileURL(resolve(fixture,'server/worldBossRespawns.mjs')))).openWorldBossRespawns:null;
+@@ -81,7 +82,7 @@
+  let preparation;
+  const startWorker=async(ch,crash=false)=>{
+   if(reuseMonsterHomes)preparation??=prepareHomes().catch(e=>{preparation=null;throw e;});
+-  const w=await worldProcess(fixture,ch==='CH-1'&&legacyBossFile?legacyBossFile:bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{fieldGroup,bossSolo,bossCrash:crash,bossGroup,pvpBasic,pvpSkills,pvpLoss,pkGuards,arenaLab,catacombLab,guardReady:pid=>{
++  const w=await worldProcess(fixture,ch==='CH-1'&&legacyBossFile?legacyBossFile:bossDirectory?resolve(bossDirectory,ch,'world-boss-respawns-v1.json'):undefined,{memoryPreset,fieldGroup,bossSolo,bossCrash:crash,bossGroup,pvpBasic,pvpSkills,pvpLoss,pkGuards,arenaLab,catacombLab,guardReady:pid=>{
+    const live=workers.get(ch);
+    if(live?.pid===pid&&!restarting.has(ch))void settlePvp(ch,live);
+   }});
