@@ -1,0 +1,35 @@
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -315,19 +315,23 @@
+   this.monsters?.stream?.update();
+   setWorldLoadProgress(ticket,'hero',88);
+   const camera=this.cameras.main,view=camera.worldView,near=(x,y)=>x>=view.left-75&&x<=view.right+75&&y>=view.top-40&&y<=view.bottom+120;
+-  const pending=[];
+-  if(this.rig.painted?.ready)pending.push(this.rig.painted.ready);
++  const optional=[],critical=[];
++  if(this.rig.painted?.ready)critical.push(this.rig.painted.ready);
+   for(const chunk of this.world.chunkWorld.chunks.values()){
+-   for(const record of chunk.npcRecords||[])if(record.actor?.ready&&near(record.body.x,record.body.y))pending.push(record.actor.ready);
++   for(const record of chunk.npcRecords||[])if(record.actor?.ready&&near(record.body.x,record.body.y))optional.push(record.actor.ready);
+   }
+   for(const monster of this.monsters?.monsters||[]){
+-   if(monster.painted?.ready&&near(monster.body.x,monster.body.y))pending.push(monster.painted.ready);
++   if(monster.painted?.ready&&near(monster.body.x,monster.body.y))critical.push(monster.painted.ready);
+   }
+-  // An unavailable optional NPC atlas has procedural fallback art, and
+-  // must not hold the loaded map hostage to a stalled external request.
+-  let wait;
+-  await Promise.race([Promise.allSettled(pending),new Promise(resolve=>{wait=setTimeout(resolve,4500);})]);
+-  clearTimeout(wait);
++  // Existing placeholders still cover failed/stalled artwork. A pending combat
++  // sprite may use a longer bounded budget, but optional NPCs cannot extend it.
++  const bounded=async(pending,ms)=>{
++   if(!pending.length)return;
++   let wait;
++   try{await Promise.race([Promise.allSettled(pending),new Promise(resolve=>{wait=setTimeout(resolve,ms);})]);}
++   finally{clearTimeout(wait);}
++  };
++  await Promise.all([bounded(optional,4500),bounded(critical,8500)]);
+   if(!live())return;
+   this.rig.update(0,{x:0,y:0},{active:false},projectAngle(this.facing),0);
+   this.refreshHud();
