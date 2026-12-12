@@ -1,0 +1,40 @@
+--- a/game/css/guild-warehouse.css
++++ b/game/css/guild-warehouse.css
+@@ -33,3 +33,11 @@
+ .gw-gold-balance{min-width:0;overflow-wrap:anywhere;color:#f9ddab}
+ .gw-gold-amount{display:inline-flex;align-items:center;gap:4px}
+ .guild-warehouse .gw-gold-amount input{width:7.25em;text-align:right;font-variant-numeric:tabular-nums}
++
++.guild-warehouse .gw-qty{background:#21160de8;border:1px solid #aa8252;border-radius:4px;padding:0 2px;max-inline-size:calc(100% - 4px);overflow:hidden}
++@media(max-width:950px) and (orientation:landscape){
++ .guild-warehouse:not(.gw-choice){width:94vw}
++ .gw-bands{grid-template-columns:1.35fr 1fr}
++ .guild-warehouse .gw-bag-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
++ .guild-warehouse .gw-bag-grid .gw-cell{padding:3px;max-inline-size:46px;max-block-size:46px}
++}
+--- /dev/null
++++ b/server/guild-vault-permissions.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createPlayerGuild} from './playerGuild.mjs';
++import {createGuildWarehouses} from './guildWarehouses.mjs';
++import {fieldItemKey} from '../game/js/equipment/fieldItemKey.js';
++test('the same withdrawal rank grants item and gold, no independent permission',()=>{
++ const a={username:'test-one'},accountState={character:{hp:300,gold:100,region:'forest',name:'Deputy',inventory:[]},record:{fieldVersions:[0]}};
++ const clan={name:'TestGuild',depositRank:'deputy',withdrawRank:'master',members:[{key:JSON.stringify([a.username,1,'deputy']),rank:'deputy'}],warehouse:{gold:900,rev:0,cells:[{id:'wolfFang',rarity:'common',quantity:1}]}};
++ const book={guilds:[clan]},state={...accountState,book};
++ const storage={read:()=>book,view:()=>state,transact:(a,s,f)=>f(state)};
++ const guild=createPlayerGuild({world:{},accounts:{},storage});
++ const bank=createGuildWarehouses({storage,guild,nearNpc:()=>true});
++ const base={warehouse:'guild',slot:1,visit:'fixture',npc:'fixture'};
++ const gold={...base,action:'withdrawGold',requestId:'fixture-gold-withdraw',vaultRevision:0,amount:500};
++ assert.equal(bank.command(a,gold).reason,'denied');
++ const item={...base,action:'withdraw',requestId:'fixture-item-withdraw',vaultRevision:1,index:0,key:fieldItemKey(clan.warehouse.cells[0])};
++ clan.withdrawRank='deputy';
++ assert.equal(bank.command(a,gold).ok,true);
++ assert.equal(state.character.gold,600);
++ assert.equal(bank.command(a,item).ok,true);
++ assert.equal(state.character.inventory[0].id,'wolfFang');
++ assert.equal(clan.warehouse.gold,400);
++});
