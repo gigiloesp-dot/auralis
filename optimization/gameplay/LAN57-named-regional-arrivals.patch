@@ -1,0 +1,158 @@
+diff --git a/game/js/world/npcTravelData.js b/game/js/world/npcTravelData.js
+index 3b90db5..8058d06 100644
+--- a/game/js/world/npcTravelData.js
++++ b/game/js/world/npcTravelData.js
+@@ -34,7 +34,24 @@ export const CAPITAL_LOCAL_RECEIVERS=Object.freeze([
+  capitalReceiver('receiver-desert-ancient-towers','desert',5955,4180,'У древних башен','Near the Ancient Towers','Junto a las torres antiguas'),
+  capitalReceiver('receiver-desert-beastia-approach','desert',17130,4785,'Подступы к катакомбам Бестии','Approach to Beastia’s Catacombs','Acceso a las catacumbas de Bestia')
+ ]);
++// Local arrivals on already walkable ground. These labels add no scenery
++// reservation, transmitter, terrain paint or access path.
++const labeledArrival=(id,region,x,y,ru,en,es)=>Object.freeze({...capitalReceiver(id,region,x,y,ru,en,es),labelOnly:true});
++export const NAMED_LOCAL_ARRIVALS=Object.freeze([
++ labeledArrival('receiver-forest-oak-trail','forest',4100,3450,'Тропа дубовой рощи','Oak Grove Trail','Senda del robledal'),
++ labeledArrival('receiver-forest-hill-lookout','forest',7650,3150,'Дозор Зелёных холмов','Green Hills Lookout','Mirador de Colinas Verdes'),
++ labeledArrival('receiver-forest-meadow-trail','forest',7630,16102,'Тропа Южных лугов','South Meadow Trail','Senda de los prados del sur'),
++ labeledArrival('receiver-north-mirror-trail','north',4000,7700,'Тропа Зеркальной низины','Mirror Basin Trail','Senda de la cuenca del espejo'),
++ labeledArrival('receiver-north-stone-lookout','north',7300,7150,'Дозор Каменного перевала','Stone Pass Lookout','Mirador del paso de piedra'),
++ labeledArrival('receiver-north-snow-road','north',9000,19600,'Дорога снежных полей','Snowfield Road','Camino de los campos nevados'),
++ labeledArrival('receiver-ancient-estate-path','ancient',11117,2666,'Тропа старых владений','Old Estate Path','Senda del antiguo dominio'),
++ labeledArrival('receiver-ancient-marsh-approach','ancient',2572,7192,'Подступы к Туманным топям','Mist Marsh Approach','Acceso a la ciénaga brumosa'),
++ labeledArrival('receiver-ancient-twilight-edge','ancient',3600,13000,'Край Сумеречных пределов','Twilight Edge','Límite del crepúsculo'),
++ labeledArrival('receiver-desert-mirror-bank','desert',11700,7600,'Берег Зеркального оазиса','Mirror Oasis Bank','Orilla del oasis del espejo'),
++ labeledArrival('receiver-desert-lost-approach','desert',13939,9710,'Подступы к Затерянным руинам','Lost Ruins Approach','Acceso a las ruinas perdidas'),
++ labeledArrival('receiver-desert-south-oasis','desert',7200,16800,'Тропа Южного оазиса','Southern Oasis Trail','Senda del oasis del sur')
++]);
+ const retiredDestinations=new Set(['receiver-forest-city-south','receiver-north-ash-south']);
+ export const visibleLocalReceiver=(r,inCapital)=>!r.home&&(inCapital||!r.capitalOnly);
+-export const NPC_TRAVEL_RECEIVERS=Object.freeze([...PRE_RELOCATION_RECEIVERS.filter(r=>!retiredDestinations.has(r.id)).map(relocatedCapitalReceiver),...CAPITAL_LOCAL_RECEIVERS]);
+-export const regionTravelReceivers=region=>NPC_TRAVEL_RECEIVERS.filter(r=>r.region===region);
++export const NPC_TRAVEL_RECEIVERS=Object.freeze([...PRE_RELOCATION_RECEIVERS.filter(r=>!retiredDestinations.has(r.id)).map(relocatedCapitalReceiver),...CAPITAL_LOCAL_RECEIVERS,...NAMED_LOCAL_ARRIVALS]);
++export const regionTravelReceivers=region=>NPC_TRAVEL_RECEIVERS.filter(r=>r.region===region&&!r.labelOnly);
+diff --git a/game/js/world/mapPresentation.js b/game/js/world/mapPresentation.js
+index 9fe651b..5a2bc5e 100644
+--- a/game/js/world/mapPresentation.js
++++ b/game/js/world/mapPresentation.js
+@@ -1,4 +1,5 @@
+ import {npcDisplayName,isTeleportService,TELEPORT_SERVICE_NAMES} from '../npc/npcNames.js';
++import {NPC_TRAVEL_RECEIVERS} from './npcTravelData.js';
+ import {TASK10_LAYOUT} from './task10Layout.js';
+ import {biomeZones} from './biomes.js';
+ import {climateAt} from './climate.js';
+@@ -45,7 +46,14 @@ export function mapPlaces(content,hero){
+  }
+  append('teleporter',(content.npcs||[]).filter(p=>p.role==='teleporter'||p.roles?.includes('teleporter')));if(content.exit&&!content.farmCatacomb)append('exit',[content.exit]);return result;
+ }
+-export const mapAreaLabels=content=>biomeZones(content);
++export function mapAreaLabels(content){
++ const labels=biomeZones(content);
++ if(content.dungeon)return labels;
++ const arrivals=NPC_TRAVEL_RECEIVERS.filter(p=>p.region===content.id&&!p.home)
++  .filter(p=>!labels.some(z=>['ru','en','es'].every(lang=>z.names?.[lang]===p.names[lang])))
++  .map(p=>({...p,id:'label-'+p.id,rx:0,ry:0,labelOnly:true}));
++ return [...labels,...arrivals];
++}
+ export function currentMapArea(content,point,language='ru'){
+  if(content.dungeon)return mapName(content,language);
+  const climate=climateAt(content,point.x,point.y),areas=mapAreaLabels(content).filter(z=>!z.labelOnly&&z.rx>0&&z.ry>0&&((point.x-z.x)/z.rx)**2+((point.y-z.y)/z.ry)**2<=1).sort((a,b)=>Math.hypot(point.x-a.x,point.y-a.y)-Math.hypot(point.x-b.x,point.y-b.y));
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 680bb4a..914982e 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2566,3 +2566,58 @@ test('memory pressure pauses admissions without disconnecting an existing channe
+  assert.ok((await b.choose('CH-2')).ok);
+  assert.ok((await b.presence()).self);
+ });
++
++test('native capital NPC can send a player to a named same-map waypoint on each of four maps',{timeout:60000},async t=>{
++ const {NAMED_LOCAL_ARRIVALS}=await import('../game/js/world/npcTravelData.js');
++ const {CAPITAL_LOCATIONS}=await import('../game/js/world/capitalLocations.js');
++ const {NPCS}=await import('../game/js/npc/npcData.js');
++ const {isNpcTeleporter}=await import('../game/js/world/npcTravel.js');
++ const capitalRoutes=routes.map(({region})=>{
++  const npc=NPCS.find(n=>n.region===region&&n.townId===CAPITAL_LOCATIONS[region].townId&&isNpcTeleporter(n));
++  assert.ok(npc);return {region,x:npc.x,y:npc.y,service:npc.id};
++ });
++ const url=await boot(t,2,capitalRoutes);
++ const clients=await Promise.all(ids.map((n,i)=>authenticate(url,n,capitalRoutes[i])));
++ for(let i=0;i<clients.length;i++){
++  const route=capitalRoutes[i],u=clients[i],channel=['CH-1','CH-2','CH-3','CH-1'][i];
++  const landing=NAMED_LOCAL_ARRIVALS.find(p=>p.region===route.region);
++  assert.ok((await u.choose(channel)).ok);
++  const old=await u.presence();assert.ok(old.self);
++  const cmd={type:'npc',service:route.service,destination:landing.id};
++  const moved=await warp(u,route,0,'local-qa-'+i,cmd);
++  assert.ok(moved.ok,JSON.stringify(moved));
++  assert.deepEqual(moved.destination,{region:landing.region,x:landing.x,y:landing.y});
++  assert.equal(moved.revision,1);
++  assert.deepEqual(await warp(u,route,0,'local-qa-'+i,cmd),moved);
++  u.arrive(moved.destination);
++  const frame=await u.presence();assert.ok(frame.self,JSON.stringify(frame));
++  assert.equal(frame.channelId,channel);
++  const saved=(await u.api('account')).slots[0];assert.equal(saved.gold,100);
++  assert.deepEqual({region:saved.region,x:saved.x,y:saved.y},moved.destination);
++ }
++});
++
++test('mobile forest map shows the three named new arrival labels',{skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:65000},async t=>{
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const url=await boot(t,3,spot,{actors:ids.slice(0,1),preparedHomes:true});
++ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const p=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
++ await p.goto(url);
++ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
++ await p.locator('[data-entry=login] .entry-primary').click();
++ await p.locator('[name=server]').check();
++ await p.locator('[data-entry=servers] .entry-primary').click();
++ await p.getByRole('button',{name:'Выбрать CH-1'}).click();
++ await p.locator('[data-menu-action=continue]').click();
++ await p.locator('.slot-row .primary').first().click();
++ await p.waitForFunction(()=>window.AuralisOnlineDiagnostics?.presenceSamples>0&&document.querySelector('#world-loading')?.hidden);
++ await p.locator('#minimap').click();
++ for(const [suffix,caption] of [['oak-trail','Тропа дубовой рощи'],['hill-lookout','Дозор Зелёных холмов'],['meadow-trail','Тропа Южных лугов']]){
++  const label=p.locator('[data-map-id="label-receiver-forest-'+suffix+'"]');
++  await label.waitFor({timeout:8000});
++  assert.equal(await label.getAttribute('aria-label'),caption);
++  const box=await label.boundingBox();
++  assert.ok(box&&box.width>0&&box.height>0&&box.x>=0&&box.y>=0&&box.x+box.width<=741&&box.y+box.height<=361,JSON.stringify(box));
++ }
++});
+diff --git a/server/named-regional-arrivals.test.mjs b/server/named-regional-arrivals.test.mjs
+new file mode 100644
+index 0000000..f53c9e0
+--- /dev/null
++++ b/server/named-regional-arrivals.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {NPCS} from '../game/js/npc/npcData.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {CAPITAL_LOCATIONS} from '../game/js/world/capitalLocations.js';
++import {NAMED_LOCAL_ARRIVALS,regionTravelReceivers} from '../game/js/world/npcTravelData.js';
++import {npcTravelOptions,npcTravelDestination,isNpcTeleporter} from '../game/js/world/npcTravel.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {mapAreaLabels,mapName,mapPlaces} from '../game/js/world/mapPresentation.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {prepareFieldTravel} from './fieldPlayer.mjs';
++for(const id of ['forest','north','ancient','desert'])test(id+' three named capital arrivals are walkable and match the map',()=>{
++ const content=getRegionContent(id),a=NAMED_LOCAL_ARRIVALS.filter(p=>p.region===id),labels=mapAreaLabels(content);
++ const npc=NPCS.find(n=>n.region===id&&n.townId===CAPITAL_LOCATIONS[id].townId&&isNpcTeleporter(n));
++ assert.ok(npc);assert.equal(a.length,3);
++ const hero=createCharacter({name:'RegionalTest',classId:'warrior',region:id,x:npc.x,y:npc.y,level:56});
++ const pose={area:id,x:npc.x,y:npc.y,visit:'qa-route'};
++ const menu=npcTravelOptions(hero,npc);
++ for(const p of a){
++  const shown=menu.find(x=>x.id===p.id),label=labels.find(x=>x.id==='label-'+p.id);
++  assert.ok(label&&shown,p.id);
++  for(const lang of ['ru','en','es'])assert.equal(mapName(label,lang),shown.names[lang],lang);
++  assert.equal(fieldWalkable(content,p.x,p.y,18),true,p.id);
++  assert.equal(regionTravelReceivers(id).some(x=>x.id===p.id),false);
++  assert.equal(mapPlaces(content).some(x=>x.id===p.id),false);
++  assert.equal(npcTravelDestination({...hero,x:npc.x+600},npc.id,p.id).ok,false);
++  assert.equal(npcTravelDestination(hero,npc.id,p.id,{occupied:()=>true}).reason,'blocked');
++  const moved=prepareFieldTravel(hero,pose,{type:'npc',service:npc.id,destination:p.id});
++  assert.ok(moved.ok,JSON.stringify({p:p.id,moved}));
++  assert.deepEqual(moved.destination,{region:id,x:p.x,y:p.y});
++ }
++});
