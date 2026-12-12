@@ -1,0 +1,34 @@
+diff --git a/server/quest-map-dot.test.mjs b/server/quest-map-dot.test.mjs
+new file mode 100644
+index 0000000..0261747
+--- /dev/null
++++ b/server/quest-map-dot.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {MapPanel} from '../game/js/ui/MapPanel.js';
++test('selected quest draws one small filled dot and clears it on a map change',()=>{
++ const orig=globalThis.document;
++ function node(tag){return {tag,attrs:{},children:[],setAttribute(k,v){this.attrs[k]=v},append(n){this.children.push(n)},replaceChildren(){this.children=[]}}}
++ globalThis.document={createElementNS(namespace,tag){assert.equal(namespace,'http://www.w3.org/2000/svg');return node(tag)}};
++ try {
++  const marker={questId:'sample',title:'Quest',routeText:'Town',waypoint:{region:'forest',x:200,y:300}};
++  const tracker={lastQuery:1,navigation:marker};
++  const panel={questLayer:node('g'),scene:{regionContent:{id:'forest'},questTracker:tracker},projection:{point({x,y}){return {x:x/10,y:y/10}}}};
++  const update=()=>MapPanel.prototype.updateQuestPin.call(panel);
++  update();
++  const [g]=panel.questLayer.children;
++  assert.equal(g.attrs.transform,'translate(20 30)');
++  assert.equal(g.attrs['data-map-id'],'sample');
++  const [title,circle]=g.children;
++  assert.equal(g.children.length,2);
++  assert.equal(title.textContent,'Quest · Town');
++  assert.equal(circle.tag,'circle');
++  assert.equal(circle.attrs.r,'3.6');
++  assert.equal(circle.attrs['data-selected-quest-dot'],'');
++  assert.notEqual(circle.attrs.fill,'none');
++  update();assert.equal(panel.questLayer.children[0],g);
++  panel.scene.regionContent.id='north';
++  update();assert.deepEqual(panel.questLayer.children,[]);
++ }finally{if(orig===undefined)delete globalThis.document;else globalThis.document=orig}
++});
