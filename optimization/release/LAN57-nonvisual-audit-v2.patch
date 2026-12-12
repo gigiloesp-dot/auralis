@@ -1,0 +1,519 @@
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 4225cad..1c0a043 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {worldPresenceSignal,worldPresenceTimeout} from './worldRequestTiming.js';
+ import {applyBossSpawnNotices} from './ui/bossSpawnAnnouncement.js';
+ import {groundGoldAmount} from './loot/groundGold.js';
+ import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+@@ -39,16 +40,19 @@ const resumeRecord=createResumeRecord((()=>{try{return window.sessionStorage;}ca
+ let onlineBackground=null,bugCapture=null;
+ const seenAdminMail=new Set();
+ const raw=new Map(),dirty=new Map(),tries=new Map(),lootJobs=new Map();let fieldVersions=null,nextWrite=0,fieldConflict=false,authority=false,actionsEnabled=false,instancesEnabled=false,travelWork=null,pendingTravelSlot=null;let saveWork=null,account='',saveText='',worldText='';
+-let channelBinding=null,channelsEnabled=false,channelDialog=null,preferredChannel=null,channelBadge=null;
++let pendingChannelSwitch=null,channelBinding=null,channelsEnabled=false,channelDialog=null,preferredChannel=null,channelBadge=null;
+ let current=null,busy=false,leavingWorld=false,antiCheatClosed=false,counter=0,scheduledPresence=null,lastPresenceAt=-Infinity,presenceUrgentPending=false;
++const unresolvedChannelSwitch=()=>!!pendingChannelSwitch&&pendingChannelSwitch.epoch===channelBinding?.token&&pendingChannelSwitch.visit===current?.id;
+ const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
+ const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
+ async function request(path,method='GET',payload){
+- let r,j;const tracing=path==='world/presence';
+- try{r=await fetch('/api/'+path,{method,...(path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/presence','world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
++ let r,j;const tracing=path==='world/presence',presenceSignal=tracing?worldPresenceSignal():null;
++ try{r=await fetch('/api/'+path,{method,...(tracing?{signal:presenceSignal}:path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
+   j=await r.json();
+  }catch(e){
+-   if(tracing)incident.note(incidentCause({error:r?'invalidJson':e?.name,status:r?.status}));
++   const timedOut=tracing&&worldPresenceTimeout(presenceSignal.reason);
++   if(tracing)incident.note(incidentCause({error:timedOut?'TimeoutError':r?'invalidJson':e?.name,status:r?.status}));
++   if(timedOut)throw Object.assign(Error('Presence outcome is unknown'),{status:503,reason:'outcomeUnknown'});
+   const locale=document.documentElement.lang?.split('-')[0];
+   throw Object.assign(Error(({en:'Auralis server is unavailable. Check your connection and try again.',es:'El servidor de Auralis no está disponible. Comprueba tu conexión e inténtalo de nuevo.'})[locale]??'Сервер Auralis недоступен. Проверь подключение и попробуй снова.'),{status:503});
+  }
+@@ -75,8 +79,8 @@ function installStorage(slots) {
+   get length(){return raw.size},
+   key(i){return [...raw.keys()][i]??null},
+   getItem(key){return raw.get(String(key))??null},
+-  setItem(key,value){key=String(key);value=String(value);const slot=slotFrom(key);if(slot===pendingTravelSlot||raw.get(key)===value)return;raw.set(key,value);if(key===RULES_LANGUAGE_KEY)try{browserStore?.setItem(key,rulesLanguage(value));}catch{}if(key==='auralis_render_profile'&&['cool','smooth','fast','max'].includes(value))try{browserStore?.setItem(key,value);}catch{}if(slot&&!travelWork){dirty.set(slot,value);label();void flush();}},
+-  removeItem(key){key=String(key);const slot=slotFrom(key);if(slot===pendingTravelSlot)return;raw.delete(key);if(slot){dirty.set(slot,null);void flush();}},
++  setItem(key,value){key=String(key);value=String(value);const slot=slotFrom(key);if(slot===pendingTravelSlot||slot&&unresolvedChannelSwitch()&&Number(slot)===pendingChannelSwitch.slot||raw.get(key)===value)return;raw.set(key,value);if(key===RULES_LANGUAGE_KEY)try{browserStore?.setItem(key,rulesLanguage(value));}catch{}if(key==='auralis_render_profile'&&['cool','smooth','fast','max'].includes(value))try{browserStore?.setItem(key,value);}catch{}if(slot&&!travelWork){dirty.set(slot,value);label();void flush();}},
++  removeItem(key){key=String(key);const slot=slotFrom(key);if(slot===pendingTravelSlot||slot&&unresolvedChannelSwitch()&&Number(slot)===pendingChannelSwitch.slot)return;raw.delete(key);if(slot){dirty.set(slot,null);void flush();}},
+   clear(){for(const key of [...raw.keys()])this.removeItem(key)}
+  };
+  // This dedicated LAN origin uses volatile caches only. The existing game's
+@@ -173,7 +177,7 @@ async function refreshTradeNotice(v,notice){
+ }
+ function flush(){
+  if(saveWork)return saveWork;
+- if(fieldConflict)return Promise.resolve(false);
++ if(fieldConflict||unresolvedChannelSwitch())return Promise.resolve(false);
+  saveWork=(async()=>{
+   while(dirty.size||tries.size){
+    const retry=tries.entries().next().value;
+@@ -221,6 +225,15 @@ function performTravel(scene,command){
+  travelWork=(async()=>{
+   if(!await flush())return {ok:false,reason:'storage'};
+   if(!ownsScene())return {ok:false,reason:'transition'};
++  // The pending presence may still own the server's per-character turn.
++  // Stop creating new polls via travelWork, but let the existing one finish.
++  const until=performance.now()+8000;
++  while(busy){
++   if(!ownsScene())return {ok:false,reason:'transition'};
++   if(performance.now()>=until)return {ok:false,reason:'busy'};
++   await new Promise(resolve=>setTimeout(resolve,25));
++  }
++  if(!ownsScene())return {ok:false,reason:'transition'};
+   const transaction=Date.now()+'-t'+(++nextWrite)+'-'+Math.random().toString(36).slice(2);
+   const payload={command,slot:v.slot,visit:v.id,revision:fieldVersions[v.slot-1],transaction};
+   pendingTravelSlot=String(v.slot);
+@@ -342,7 +355,7 @@ async function stopFollowing(v){
+ const strikeReady=v=>!!v?.strike&&(v.strike.retryAt??0)<=performance.now();
+ function nextPresence(urgent=false,afterPoll=false){
+  clearTimeout(scheduledPresence);
+- if(leavingWorld)return;
++ if(leavingWorld||unresolvedChannelSwitch())return;
+  if(busy||travelWork){presenceUrgentPending||=urgent;return;}
+  urgent||=presenceUrgentPending;presenceUrgentPending=false;
+  const delay=onlinePresenceWait({nearby:diagnostics.nearby,active:!!current,visible:!document.hidden,urgent,afterPoll,elapsed:performance.now()-lastPresenceAt});
+@@ -647,7 +660,7 @@ function tickWorld(){
+   diagnostics.nearby=data.players.length;
+   worldText=data.area?'Рядом игроков: '+data.players.length:'Личное подземелье';
+   label();
+- })().catch(e=>{if(current===v){const code=incident.code();if(code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
++ })().catch(e=>{if(current===v){const pending=e.reason==='outcomeUnknown',code=incident.code();if(!pending&&code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':pending?(({en:'Waiting for server confirmation…',es:'Esperando confirmación del servidor…'})[v.scene.language]??'Ожидаем подтверждение сервера…'):'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
+ }
+ // A paused online world still receives damage. A character switch must
+ // settle in-flight presence, persist the last live position, then stop
+@@ -696,6 +709,32 @@ async function selectCharacterChannel(slot,id){
+  raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
+  return true;
+ }
++async function reconcileChannelSwitch(selection,signal){
++ const headers={
++  'x-auralis-channel':selection.epoch,'x-auralis-switch-ticket':selection.ticket,
++  'x-auralis-switch-visit':selection.visit,'x-auralis-switch-channel':selection.channel,
++  'x-auralis-switch-slot':String(selection.slot)
++ };
++ const unknown=()=>Object.assign(Error('Channel switch outcome is unknown'),{reason:'outcomeUnknown'});
++ // A GET checks only this ticket. Only permission to replay the same ticket
++ // can trigger another POST; a slow in-flight operation is left alone.
++ for(let n=0,replays=0;n<12&&!signal.aborted;n++){
++  let outcome;
++  try{
++   const r=await fetch('/api/channels/switch-outcome',{cache:'no-store',headers,signal:AbortSignal.any([signal,AbortSignal.timeout(1500)])});
++   if(r.ok)outcome=await r.json();
++  }catch{}
++  if(outcome?.state==='completed')return outcome;
++  if(outcome?.state==='retry'&&replays<2&&!signal.aborted){
++   replays++;
++   try{return await api('channels/select','POST',selection);}
++   catch(error){if(!uncertainChannelSwitch(error))throw error;}
++  }
++  await new Promise(resolve=>setTimeout(resolve,500));
++ }
++ throw unknown();
++}
++const uncertainChannelSwitch=error=>error.status===503||error.status===409&&['storage','unavailable','busy'].includes(error.reason);
+ async function pickChannel(slot,locale,scene=null){
+  if(channelDialog||!channelsEnabled)return false;
+  if(!scene&&preferredChannel){
+@@ -705,36 +744,42 @@ async function pickChannel(slot,locale,scene=null){
+  if(scene?.input){scene.controls?.reset();scene.input.enabled=false;}
+  const picker=channelDialog=createChannelPicker({
+   language:locale,compact:!!scene,load:loadChannelRows,
++  recheck:()=>scene&&unresolvedChannelSwitch()?pendingChannelSwitch.channel:null,
+   join:async(id,{signal,count})=>{
+    if(!scene){await selectCharacterChannel(slot,id);return {ok:true};}
+    const previous=channelBinding,visit=current?.id;
+    if(!previous||leavingWorld||fieldConflict||current?.scene!==scene||!current.seq)return {ok:false,reason:'busy'};
+-   const intent=await api('channels/prepare','POST',{slot,channel:id,visit});
+-   try{
+-    await waitChannelCountdown(intent.waitMs,signal,count);
+-   }catch(error){
+-    await api('channels/cancel','POST',{ticket:intent.ticket}).catch(()=>{});
+-    throw error;
++   const retry=pendingChannelSwitch?.epoch===previous.token&&pendingChannelSwitch.visit===visit?pendingChannelSwitch:null;
++   if(retry&&retry.channel!==id)return {ok:false,reason:'outcomeUnknown'};
++   let selection=retry;
++   if(!selection){
++    const intent=await api('channels/prepare','POST',{slot,channel:id,visit});
++    try{
++     await waitChannelCountdown(intent.waitMs,signal,count);
++    }catch(error){
++     await api('channels/cancel','POST',{ticket:intent.ticket}).catch(()=>{});
++     throw error;
++    }
++    selection={slot,channel:id,epoch:previous.token,visit,ticket:intent.ticket};
+    }
+    if(current?.id!==visit||current.scene!==scene||channelBinding?.token!==previous.token||pendingTravelSlot)return {ok:false,reason:'busy'};
+    leavingWorld=true;clearTimeout(scheduledPresence);
+    try{
+     const until=performance.now()+8000;
+     while(busy||travelWork){if(performance.now()>=until)return {ok:false,reason:'busy'};await new Promise(r=>setTimeout(r,25));}
+-    if(!scene.save()||!await flush())return {ok:false,reason:'busy'};
+-    const selection={slot,channel:id,epoch:previous.token,visit,ticket:intent.ticket};
++    if(!retry&&(!scene.save()||!await flush()))return {ok:false,reason:'busy'};
+     let selected;
+-    for(let n=0;n<3;n++){
+-     try{selected=await api('channels/select','POST',selection);break;}
++    if(retry)selected=await reconcileChannelSwitch(selection,signal);
++    else{
++     pendingChannelSwitch=selection;
++     try{selected=await api('channels/select','POST',selection);}
+      catch(error){
+-      const uncertain=error.status===503||error.status===409&&['storage','unavailable','busy'].includes(error.reason);
+-      if(!uncertain||n===2||signal.aborted)throw error;
+-      await new Promise(resolve=>setTimeout(resolve,300*(n+1)));
+-      if(signal.aborted||current?.id!==visit||channelBinding?.token!==previous.token)throw error;
++      if(!uncertainChannelSwitch(error))throw error;
++      selected=await reconcileChannelSwitch(selection,signal);
+      }
+     }
+     if(!selected.binding||!selected.character)throw Error('missingChannelState');
+-    transferred=true;saveChannel(selected.binding);preferredChannel=id;
++    pendingChannelSwitch=null;transferred=true;saveChannel(selected.binding);preferredChannel=id;
+     if(fieldVersions)fieldVersions[slot-1]=selected.revision;
+     raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
+     onlineBackground?.clear();detach();diagnostics.nearby=0;worldText='';label();
+@@ -743,6 +788,9 @@ async function pickChannel(slot,locale,scene=null){
+     app.game.scene.stop('world');
+     await app.menu.onPlay();
+     return {ok:true};
++   }catch(error){
++    if(error.reason!=='outcomeUnknown'&&pendingChannelSwitch===selection)pendingChannelSwitch=null;
++    throw error;
+    }finally{leavingWorld=false;nextPresence(true);}
+   },
+  });
+diff --git a/game/js/ui/ChannelPicker.js b/game/js/ui/ChannelPicker.js
+index d3da8f1..1f9394f 100644
+--- a/game/js/ui/ChannelPicker.js
++++ b/game/js/ui/ChannelPicker.js
+@@ -1,12 +1,12 @@
+ const COPY={
+- ru:{memoryPressure:'Вход временно приостановлен из-за нагрузки',switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
+- en:{memoryPressure:'Entry paused due to server load',switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
+- es:{memoryPressure:'Acceso pausado por carga del servidor',switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
++ ru:{recheck:'Проверить переход',outcomeUnknown:'Сервер ещё подтверждает переход. Нажми тот же канал, чтобы проверить результат.',memoryPressure:'Вход временно приостановлен из-за нагрузки',switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
++ en:{recheck:'Check switch',outcomeUnknown:'Channel switch is unconfirmed. Select the same channel to check again.',memoryPressure:'Entry paused due to server load',switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
++ es:{recheck:'Comprobar cambio',outcomeUnknown:'El cambio de canal no está confirmado. Selecciona el mismo canal para comprobarlo.',memoryPressure:'Acceso pausado por carga del servidor',switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
+ };
+ const natural=n=>Number.isSafeInteger(n)&&n>=0;
+ const channelId=s=>typeof s==='string'&&/^CH-[1-9]\d{0,7}$/.test(s);
+ const allowedStatus=new Set(['free','medium','high']);
+-const byError={memoryPressure:'memoryPressure',full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
++const byError={outcomeUnknown:'outcomeUnknown',memoryPressure:'memoryPressure',full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
+ export function channelStatus(row){
+  if(row?.enabled!==true)return 'disabled';
+  if(row?.maintenance===true)return 'maintenance';
+@@ -33,7 +33,7 @@ let sequence=0;
+ function element(tag,cls,msg){
+  const el=document.createElement(tag);if(cls)el.className=cls;if(msg!==undefined)el.textContent=msg;return el;
+ }
+-export function createChannelPicker({language='ru',load,join,compact=false,initial=false,refreshMs=2500}={}){
++export function createChannelPicker({language='ru',load,join,compact=false,initial=false,recheck=()=>null,refreshMs=2500}={}){
+  if(typeof load!=='function'||typeof join!=='function')throw TypeError('ChannelPicker requires load and join');
+  let state=null,disposed=false,counter=0;
+  const period=Number.isFinite(refreshMs)?Math.max(500,Math.min(30000,refreshMs)):2500;
+@@ -85,9 +85,9 @@ export function createChannelPicker({language='ru',load,join,compact=false,initi
+    const amount=row.online===null?'—':row.online,limit=row.capacity??'—';
+    els.count.textContent=amount+' / '+limit+' · '+(row.pct===null?'—':row.pct+'%');
+    els.bar.style.width=(row.pct??0)+'%';
+-   const action=t(compact?'chooseSwitch':initial?'chooseInitial':'choose');
++   const checking=recheck()===key,action=t(checking?'recheck':compact?'chooseSwitch':initial?'chooseInitial':'choose');
+    els.button.textContent=action;els.button.setAttribute('aria-label',action+' '+key);
+-   els.button.disabled=s.stale||s.busy||!allowedStatus.has(row.status)||s.currentId===key;
++   els.button.disabled=s.busy||!checking&&(s.stale||!allowedStatus.has(row.status)||s.currentId===key);
+   }
+   for(const [key,els] of shownRows){if(!present.has(key)){els.item.remove();shownRows.delete(key);}}
+   const status=s.busy?'entering':s.feedback??(s.stale?(s.loading?'loading':'stale'):'hint');
+@@ -108,7 +108,7 @@ export function createChannelPicker({language='ru',load,join,compact=false,initi
+  }
+  async function select(s,key){
+   const row=s.data?.rows.find(x=>x.id===key);
+-  if(state!==s||s.busy||s.stale||key===s.currentId||!allowedStatus.has(row?.status))return;
++  if(state!==s||s.busy||recheck()!==key&&(s.stale||key===s.currentId||!allowedStatus.has(row?.status)))return;
+   s.busy=true;s.feedback=null;s.transferAbort=new AbortController();render(s);
+   try{
+    const result=await join(key,{
+diff --git a/game/js/world/riverhavenCitadel.js b/game/js/world/riverhavenCitadel.js
+index da076a8..f272424 100644
+--- a/game/js/world/riverhavenCitadel.js
++++ b/game/js/world/riverhavenCitadel.js
+@@ -7,7 +7,8 @@ export const WARDEN_POST=Object.freeze([237,-291]);
+ const BASE_CITADEL=Object.freeze({
+  left:-515,right:515,top:-410,bottom:410,outerX:670,outerY:562,
+  gate:79,stairHalf:88,upperEdge:-120,stairFoot:32,levelHeight:49,
+- lowerSpawn:[107,0]
++ // Leave room for the character radius beside the enlarged fountain rim.
++ lowerSpawn:[77,0]
+ });
+ export const CITADEL=Object.freeze({...Object.fromEntries(Object.entries(BASE_CITADEL).map(([k,v])=>[k,k==='levelHeight'||k==='lowerSpawn'?v:v*S])),deckLip:32*S});
+ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+diff --git a/game/js/worldRequestTiming.js b/game/js/worldRequestTiming.js
+new file mode 100755
+index 0000000..8eb18f7
+--- /dev/null
++++ b/game/js/worldRequestTiming.js
+@@ -0,0 +1,7 @@
++// Presence must allow a worker reply plus transport/dispatch overhead. This
++// is not a guarantee for endpoints that perform multiple serial worker calls.
++export const WORLD_WORKER_REPLY_TIMEOUT_MS=6500;
++export const WORLD_PRESENCE_HTTP_TIMEOUT_MS=WORLD_WORKER_REPLY_TIMEOUT_MS+1000;
++
++export const worldPresenceSignal=()=>AbortSignal.timeout(WORLD_PRESENCE_HTTP_TIMEOUT_MS);
++export const worldPresenceTimeout=error=>error?.name==='TimeoutError';
+diff --git a/server/accounts.mjs b/server/accounts.mjs
+index d97af17..eaa17d3 100644
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -90,7 +90,7 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   if(!bossLootWalkable)return;
+   const owner=fileKey(record.canonical),previous=lootByOwner.get(owner)||[];
+   for(const id of previous)durableLoot.delete(id);
+-  const ids=[];
++  const ids=new Set();
+   const now=clock();
+   for(const [stamp,plan] of Object.entries(record.labBossLootPlan??{})){
+    if(plan.partyId&&Number.isSafeInteger(plan.ordinal)&&now-plan.at<GROUND_LOOT_LIFETIME_MS)
+@@ -98,10 +98,10 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    if(!Array.isArray(plan.placed)||now-plan.at>=GROUND_LOOT_LIFETIME_MS)continue;
+    for(const drop of plan.placed)if(drop.item.quantity>0){
+     durableLoot.set(drop.id,{owner,stamp,channel:plan.channel,ownerSlot:plan.ownerSlot,allowed:plan.allowed,witnesses:plan.witnesses,drop});
+-    ids.push(drop.id);
++    ids.add(drop.id);
+    }
+   }
+-  if(ids.length)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
++  if(ids.size)lootByOwner.set(owner,ids);else lootByOwner.delete(owner);
+  }
+  function lootAccess(row,account,slot,pose,now){
+   if(!pose||pose.privateArea||pose.area!==row.drop.region||pose.channelId!==row.channel||
+@@ -305,10 +305,18 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+   authenticate(token){const s=sessions.get(token);if(!s)return null;const now=clock();if(s.expires<=now){revoke(token);return null}s.lastSeen=now;return s.handle},
+   hasPendingChannelJournal(){try{flushTrade();}catch{return true;}return pendingTrade!==null;},
+   sessionAccountKey(account){return handles.get(account)??null;},
+-  slots(account){return resolve(account).slots},
+-  presenceSlot(account,i){
+-   const record=resolve(account),slot=index(i);
+-   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:(record.fieldRewards?.[slot]??[]).filter(e=>!e.credited)};
++  slots(account){return resolve(account).slots},
++  // One fresh disk snapshot for the public view. Never retain a mutable
++  // account object across requests or change write/journal semantics.
++  readAccountView(account,{field=false,actions=false}={}){
++   const record=resolve(account);
++   return {slots:record.slots,...(field?{fieldVersions:record.fieldVersions??[0,0,0],
++    ...(actions?{storage:record.fieldStorage??[],fieldTradeVersions:record.fieldTradeVersions??[0,0,0]}:{})}:{})};
++  },
++  presenceSlot(account,i,{includeReceiptIds=false}={}){
++   const record=resolve(account),slot=index(i),rewards=record.fieldRewards?.[slot]??[];
++   return {character:record.slots[slot],revision:record.fieldVersions?.[slot]??0,pending:rewards.filter(e=>!e.credited),
++    ...(includeReceiptIds?{receiptIds:rewards.map(e=>e.id)}:{})};
+   },
+   isOperator(account){return !!actor(account)||!!account&&testers.has(handles.get(account));},
+   isAdmin(account){return !!actor(account);},
+@@ -550,9 +558,18 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+    if(!bossLootWalkable||!pose)return [];
+    const result=[];
+    for(const [id,r] of durableLoot){
+-    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){durableLoot.delete(id);continue;}
++    if(now-r.drop.createdAt>=GROUND_LOOT_LIFETIME_MS){
++     durableLoot.delete(id);
++     const ids=lootByOwner.get(r.owner);
++     if(ids?.delete(id)&&!ids.size)lootByOwner.delete(r.owner);
++     continue;
++    }
++    // Skip records from other views and those outside the exact existing
++    // radius before resolving the authenticated ownership digest.
++    if(r.channel!==pose.channelId||r.drop.region!==pose.area||pose.privateArea||
++       !(Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS))continue;
+     const access=lootAccess(r,account,i,pose,now);
+-    if(access!=='missing'&&Math.hypot(r.drop.x-pose.x,r.drop.y-pose.y)<=LOOT_VIEW_RADIUS)
++    if(access!=='missing')
+      result.push({...r.drop,canPickup:access==='open'});
+    }
+    return result;
+diff --git a/server/channelBridge/bridge/coordinator.mjs b/server/channelBridge/bridge/coordinator.mjs
+index 3769ac5..44eef84 100644
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -1,3 +1,4 @@
++import {WORLD_WORKER_REPLY_TIMEOUT_MS} from '../../../game/js/worldRequestTiming.js';
+ import {plannedDeathProtection} from '../../../game/js/systems/deathPenalty.js';
+ import {fork} from 'node:child_process';
+ import {randomUUID} from 'node:crypto';
+@@ -6,6 +7,7 @@ import {pathToFileURL} from 'node:url';
+ import {openChannelUncleanEpoch} from './channel-unclean-epoch.mjs';
+ import {availableChannelHostMemory,createChannelMemoryPressure} from '../../channelMemoryPressure.mjs';
+ import {channelMemoryArgs} from '../../channelMemoryProfile.mjs';
++import {createChannelReceiptPump} from './receipt-pump.mjs';
+ import {createChannelTurnGate} from './channel-turn-gate.mjs';
+ import {createChannelOwnerGate} from '../ownership/channel-owner-gate.mjs';
+ 
+@@ -56,7 +58,7 @@ async function worldProcess(fixture,bossFile,{memoryPreset,fieldGroup,bossSolo=f
+    if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
+    const id=++serial;
+    return new Promise((ok,reject)=>{
+-    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},6500);
++    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},WORLD_WORKER_REPLY_TIMEOUT_MS);
+     waiting.set(id,{ok,reject,timer});
+     p.send({id,type,...command},err=>{if(err&&waiting.delete(id)){clearTimeout(timer);reject(err);}});
+    });
+@@ -82,7 +84,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   try{fence.begin(ch);return true;}
+   catch{blockedAtStart.add(ch);return false;}
+  };
+- let pumping=false,closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
++ let closed=false,partyEditing=false,partyRevision=0,partyRosters=[];
+  let preparation;
+  const startWorker=async(ch,crash=false)=>{
+   if(reuseMonsterHomes)preparation??=prepareHomes().catch(e=>{preparation=null;throw e;});
+@@ -306,12 +308,12 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+     const w=workers.get(owner.channel);
+     let response;
+     if(pvpBasic&&command.pvp&&!await settlePvp(owner.channel,w))return fail('unavailable');
+-    const frame=accounts.presenceSlot(c.handle,owner.slot);
++    // Build the worker authority envelope from one fresh disk snapshot.
++    const frame=accounts.presenceSlot(c.handle,owner.slot,{includeReceiptIds:true});
+     if(!frame.character)return fail('character');
+     const hero=structuredClone(frame.character);
+     applyFieldProgress(hero,frame.pending);
+-    const knownReceiptIds=accounts.fieldRewards(c.handle,owner.slot).map(r=>r.id);
+-    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:knownReceiptIds,gear,pvpGuild,staff:staff()}});}
++    try{response=await w.rpc('presence',{...route(owner),command,authority:{hero,revision:frame.revision,receipts:frame.receiptIds,gear,pvpGuild,staff:staff()}});}
+     catch{return fail('unavailable');}
+     if(!response.ok)return response;
+     if(response.pvpPending){
+@@ -524,36 +526,33 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   }catch{return fail('unavailable');}
+   finally{if(replacement&&workers.get(ch)!==replacement)await replacement.stop();restarting.delete(ch);}
+  }
+- async function pump(){
+-  if(pumping||closed)return;
+-  pumping=true;
+-  try{
+-   await Promise.allSettled([...workers.entries()].map(async([channel,w])=>{
+-    if(restarting.has(channel))return;
+-    if(pvpBasic&&!await settlePvp(channel,w))return;
+-    await drainTracked(channel,w);
+-    if(!w.alive||restarting.has(channel))return;
+-    const batch=await w.rpc('drain',{}).catch(()=>null);
+-    if(!batch?.ok||closed)return;
+-    for(const group of batch.groups){
+-     const key=group.key;
+-     const owner=assignments.get(key),session=sessions.get(key);
+-     if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
+-     await exclusive(key,async()=>{
+-      const c=context(session);
+-      if(!c||assignments.get(key)!==owner)return;
+-      await gate.commit(owner,async()=>{
+-       await persistBatch(c.handle,owner.slot,group.receipts,w);
+-       await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
+-      });
+-     },'receipts');
+-    }
+-   }));
+-  }finally{pumping=false;}
+- }
++ const pumpReceipts=createChannelReceiptPump(async(channel,w)=>{
++  const current=()=>!closed&&!restarting.has(channel)&&workers.get(channel)===w;
++  if(!current())return;
++  if(pvpBasic&&!await settlePvp(channel,w))return;
++  if(!current())return;
++  await drainTracked(channel,w);
++  if(!current()||!w.alive)return;
++  const batch=await w.rpc('drain',{}).catch(()=>null);
++  if(!batch?.ok||!current())return;
++  for(const group of batch.groups){
++   if(!current())return;
++   const key=group.key;
++   const owner=assignments.get(key),session=sessions.get(key);
++   if(!owner||owner.channel!==channel||group.epoch!==owner.token||group.slot!==owner.slot)continue;
++   await exclusive(key,async()=>{
++    const c=context(session);
++    if(!current()||!c||assignments.get(key)!==owner)return;
++    await gate.commit(owner,async()=>{
++     await persistBatch(c.handle,owner.slot,group.receipts,w);
++     await w.rpc('ack',{...route(owner),ids:group.receipts.map(r=>r.id)}).catch(()=>{});
++    });
++   },'receipts');
++  }
++ });
+  // Wait for definitive OS exit. Only an unexposed epoch is safe to recreate:
+  // an empty but previously used world may still have wounded mobs or live drops.
+- // Never await worker startup on the shared receipt pump. Retry at most three
++ // Never await worker startup on the receipt pump. Retry at most three
+  // times in a minute and start at most one replacement at a time.
+  const recoveryAttempts=new Map();
+  let autoRecovery=null;
+@@ -579,7 +578,7 @@ export async function createCoordinator({fixture,accounts,capacity=2,registry,id
+   }
+  }
+  const recoveryTimer=setInterval(()=>{try{recoverExited();}catch(e){console.warn('Channel worker recovery check failed:',e.code||'internal error');}},500);recoveryTimer.unref();
+- const timer=setInterval(()=>void pump().catch(()=>{}),200);timer.unref();
++ const timer=setInterval(()=>{if(!closed)pumpReceipts(workers);},200);timer.unref();
+  // Sample outside request and tick loops. One outstanding memory RPC per worker
+  // at most; host pressure still updates if a worker is stalled.
+  let hostSampling=false;
+diff --git a/server/channelBridge/bridge/receipt-pump.mjs b/server/channelBridge/bridge/receipt-pump.mjs
+new file mode 100755
+index 0000000..f7fb8f8
+--- /dev/null
++++ b/server/channelBridge/bridge/receipt-pump.mjs
+@@ -0,0 +1,13 @@
++// One in-flight drain per channel. Per-account writes/fences remain the
++// caller's responsibility. A stalled worker must not block other channels.
++export function createChannelReceiptPump(drainLane){
++ const pending=new Map();
++ return (lanes)=>{
++  for(const [channel,worker] of lanes){
++   if(pending.has(channel))continue;
++   const task=Promise.resolve().then(()=>drainLane(channel,worker))
++    .catch(()=>{}).finally(()=>{if(pending.get(channel)===task)pending.delete(channel);});
++   pending.set(channel,task);
++  }
++ };
++}
+diff --git a/server/start.mjs b/server/start.mjs
+index 719ddeb..93e532a 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -551,6 +551,28 @@ const server=http.createServer(async(req,res)=>{
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+     }
++    if(method==='GET'&&path==='/api/channels/switch-outcome'){
++     res.setHeader('Cache-Control','no-store');
++     const epoch=req.headers['x-auralis-channel'],ticket=req.headers['x-auralis-switch-ticket'];
++     const visit=req.headers['x-auralis-switch-visit'],channel=req.headers['x-auralis-switch-channel'];
++     const slot=Number(req.headers['x-auralis-switch-slot']);
++     const matches=r=>r&&r.ticket===ticket&&r.visit===visit&&r.channel===channel&&r.slot===slot;
++     if(!processBridge||typeof epoch!=='string'||typeof ticket!=='string'||typeof visit!=='string'||typeof channel!=='string'||!Number.isInteger(slot))
++      return reply(res,200,{state:'unknown'});
++     const current=bindingFor(a),recent=recentBridgeSwitches.get(a),pending=pendingBridgeSwitches.get(a),now=Date.now();
++     if(matches(recent)&&recent.epoch===epoch&&now<recent.until&&current?.token===recent.result.binding.token){
++      const fresh=accountPayload(a);
++      return reply(res,200,{state:'completed',...recent.result,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
++     }
++     if(matches(pending)&&pending.owner.token===epoch&&now<pending.until){
++      if(switching.has(a))return reply(res,200,{state:'pending'});
++      if(processBridge.matchesTransfer(token,epoch,channel,ticket))return reply(res,200,{state:'retry'});
++     }
++     const intent=switchIntents.get(epoch);
++     if(current?.token===epoch&&current.slot===slot&&intent?.ticket===ticket&&intent.visit===visit&&intent.channel===channel&&now<intent.expires)
++      return reply(res,200,{state:switching.has(a)?'pending':'retry'});
++     return reply(res,200,{state:'unknown'});
++    }
+     const transferBlocked=(old,body)=>{
+      if(bindingHandles.get(old.token)?.account!==a||req.headers['x-auralis-channel']!==old.token)return 'staleBinding';
+      const own=world.pose(a,old.slot,null),h=accounts.slots(a)[old.slot-1];
+@@ -640,7 +662,7 @@ const server=http.createServer(async(req,res)=>{
+        bindingHandles.set(result.owner.token,{account:a});
+        const fresh=accountPayload(a),output={ok:true,binding:result.owner};
+        if(old&&old.token!==result.owner.token)
+-        recentBridgeSwitches.set(a,{epoch:old.token,channel:newId,slot,ticket:body.ticket,until:Date.now()+45_000,result:output});
++        recentBridgeSwitches.set(a,{epoch:old.token,channel:newId,slot,visit:body.visit,ticket:body.ticket,until:Date.now()+45_000,result:output});
+        return reply(res,200,{...output,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
+       }finally{switching.delete(a);}
+      }
