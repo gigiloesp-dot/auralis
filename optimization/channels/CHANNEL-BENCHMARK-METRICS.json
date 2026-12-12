@@ -389,5 +389,143 @@
       ],
       "rssMiB": 321.5
     }
+  },
+  "3-channel-matrix.ndjson": {
+    "idle": {
+      "samples": 2,
+      "rssMinMedianMaxMiB": [
+        376.8,
+        397.4,
+        418
+      ],
+      "gatewayRSSMiB": [
+        133.6,
+        139.7,
+        145.8
+      ],
+      "workerRSSMiB": [
+        243.2,
+        257.7,
+        272.2
+      ],
+      "meanCPUOneLogicalCorePercent": 5.6
+    },
+    "load": {
+      "samples": 9,
+      "rssMinMedianMaxMiB": [
+        544.2,
+        584.2,
+        683.6
+      ],
+      "gatewayRSSMiB": [
+        141.9,
+        176.1,
+        251.1
+      ],
+      "workerRSSMiB": [
+        402.4,
+        408.1,
+        432.5
+      ],
+      "meanCPUOneLogicalCorePercent": 109.6
+    },
+    "sameFirst90Seconds": {
+      "samples": 9,
+      "rssMinMedianMaxMiB": [
+        544.2,
+        584.2,
+        683.6
+      ],
+      "gatewayRSSMiB": [
+        141.9,
+        176.1,
+        251.1
+      ],
+      "workerRSSMiB": [
+        402.4,
+        408.1,
+        432.5
+      ],
+      "meanCPUOneLogicalCorePercent": 109.6
+    },
+    "result": {
+      "profile": "3 channels",
+      "durationMs": 90000,
+      "clients": 100,
+      "updates": 18000,
+      "skips": 0,
+      "p50": 5.368320999987191,
+      "p95": 15.599916000006488,
+      "p99": 25.90381299999717,
+      "worst": 198.96403099999588,
+      "over250": 0,
+      "meanDecodedBytes": 12188,
+      "attempts": 3088,
+      "accepted": 2820,
+      "skills": {
+        "cannoneer": 89,
+        "assassin": 105,
+        "mage": 101,
+        "archer": 88,
+        "paladin": 93,
+        "warrior": 106
+      },
+      "skillEnd": {
+        "archer": 19,
+        "paladin": 28,
+        "warrior": 30,
+        "cannoneer": 21,
+        "assassin": 27,
+        "mage": 22
+      },
+      "stored": 198,
+      "potions": 0,
+      "respawns": 0,
+      "faults": {},
+      "workerMetrics": [
+        {
+          "active": 34,
+          "rssMiB": 155,
+          "corePercent": 26,
+          "ticks": 900,
+          "lateTicks": 0,
+          "maxTickGapMs": 152,
+          "loopP99Ms": 38
+        },
+        {
+          "active": 33,
+          "rssMiB": 147,
+          "corePercent": 25,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 203,
+          "loopP99Ms": 40
+        },
+        {
+          "active": 33,
+          "rssMiB": 130,
+          "corePercent": 24,
+          "ticks": 899,
+          "lateTicks": 0,
+          "maxTickGapMs": 176,
+          "loopP99Ms": 37
+        },
+        null,
+        null
+      ],
+      "coordinatorRSSMiB": 239,
+      "coordinatorCorePercent": 36
+    },
+    "postDisconnect": {
+      "online": 0,
+      "workerActors": [
+        34,
+        33,
+        33,
+        null,
+        null
+      ],
+      "rssMiB": 458.6
+    }
   }
 }
