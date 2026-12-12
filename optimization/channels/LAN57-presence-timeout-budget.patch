@@ -1,0 +1,126 @@
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {worldPresenceSignal,worldPresenceTimeout} from './worldRequestTiming.js';
+ import {applyBossSpawnNotices} from './ui/bossSpawnAnnouncement.js';
+ import {groundGoldAmount} from './loot/groundGold.js';
+ import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+@@ -44,11 +45,13 @@
+ const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
+ const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
+ async function request(path,method='GET',payload){
+- let r,j;const tracing=path==='world/presence';
+- try{r=await fetch('/api/'+path,{method,...(path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/presence','world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
++ let r,j;const tracing=path==='world/presence',presenceSignal=tracing?worldPresenceSignal():null;
++ try{r=await fetch('/api/'+path,{method,...(tracing?{signal:presenceSignal}:path==='world/chat/translate'?{signal:AbortSignal.timeout(35000)}:path==='admin'||path.startsWith('admin/')||['world/travel','world/character','world/guild','world/warehouse','world/siege'].includes(path)||/^slots\/[1-3]$/.test(path)?{signal:AbortSignal.timeout(9000)}:['world/leave','world/chat','world/trade','world/friend','world/party','party-hunt/state','party-hunt/register','party-hunt/enter','party-caravan/state','party-caravan/register','party-caravan/enter','party-caravan/action','session','account','character/create'].includes(path)?{signal:AbortSignal.timeout(6000)}:{signal:AbortSignal.timeout(9000)}),headers:{...(payload===undefined?{}:{'content-type':'application/json'}),...(tracing?incident.headers():{}),...(channelBinding?{'x-auralis-channel':channelBinding.token}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
+   j=await r.json();
+  }catch(e){
+-   if(tracing)incident.note(incidentCause({error:r?'invalidJson':e?.name,status:r?.status}));
++   const timedOut=tracing&&worldPresenceTimeout(presenceSignal.reason);
++   if(tracing)incident.note(incidentCause({error:timedOut?'TimeoutError':r?'invalidJson':e?.name,status:r?.status}));
++   if(timedOut)throw Object.assign(Error('Presence outcome is unknown'),{status:503,reason:'outcomeUnknown'});
+   const locale=document.documentElement.lang?.split('-')[0];
+   throw Object.assign(Error(({en:'Auralis server is unavailable. Check your connection and try again.',es:'El servidor de Auralis no está disponible. Comprueba tu conexión e inténtalo de nuevo.'})[locale]??'Сервер Auralis недоступен. Проверь подключение и попробуй снова.'),{status:503});
+  }
+@@ -647,7 +650,7 @@
+   diagnostics.nearby=data.players.length;
+   worldText=data.area?'Рядом игроков: '+data.players.length:'Личное подземелье';
+   label();
+- })().catch(e=>{if(current===v){const code=incident.code();if(code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
++ })().catch(e=>{if(current===v){const pending=e.reason==='outcomeUnknown',code=incident.code();if(!pending&&code&&v.lastIncidentCode!==code&&!document.hidden){v.lastIncidentCode=code;const text=({en:'Connection interrupted',es:'Conexión interrumpida'})[v.scene.language]??'Связь прервалась';v.scene.notify?.(text+' · '+code);}worldText=e.status===401?'Сессия истекла: войди заново':pending?(({en:'Waiting for server confirmation…',es:'Esperando confirmación del servidor…'})[v.scene.language]??'Ожидаем подтверждение сервера…'):'Связь потеряна, переподключение…';label();}}).finally(()=>{busy=false;nextPresence(!!current&&(strikeReady(current)||!!current.skill||current.swing?.id!==current.lastSwingSent),pollSucceeded&&current===v);});
+ }
+ // A paused online world still receives damage. A character switch must
+ // settle in-flight presence, persist the last live position, then stop
+--- a/server/channelBridge/bridge/coordinator.mjs
++++ b/server/channelBridge/bridge/coordinator.mjs
+@@ -1,3 +1,4 @@
++import {WORLD_WORKER_REPLY_TIMEOUT_MS} from '../../../game/js/worldRequestTiming.js';
+ import {plannedDeathProtection} from '../../../game/js/systems/deathPenalty.js';
+ import {fork} from 'node:child_process';
+ import {randomUUID} from 'node:crypto';
+@@ -56,7 +57,7 @@
+    if(dead||!p.connected||waiting.size>=64)throw Error('world unavailable');
+    const id=++serial;
+    return new Promise((ok,reject)=>{
+-    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},6500);
++    const timer=setTimeout(()=>{waiting.delete(id);reject(Error('uncertain world reply'));},WORLD_WORKER_REPLY_TIMEOUT_MS);
+     waiting.set(id,{ok,reject,timer});
+     p.send({id,type,...command},err=>{if(err&&waiting.delete(id)){clearTimeout(timer);reject(err);}});
+    });
+--- /dev/null
++++ b/game/js/worldRequestTiming.js
+@@ -0,0 +1,7 @@
++// Presence must allow a worker reply plus transport/dispatch overhead. This
++// is not a guarantee for endpoints that perform multiple serial worker calls.
++export const WORLD_WORKER_REPLY_TIMEOUT_MS=6500;
++export const WORLD_PRESENCE_HTTP_TIMEOUT_MS=WORLD_WORKER_REPLY_TIMEOUT_MS+1000;
++
++export const worldPresenceSignal=()=>AbortSignal.timeout(WORLD_PRESENCE_HTTP_TIMEOUT_MS);
++export const worldPresenceTimeout=error=>error?.name==='TimeoutError';
+--- /dev/null
++++ b/server/world-request-timing.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {
++ WORLD_WORKER_REPLY_TIMEOUT_MS,WORLD_PRESENCE_HTTP_TIMEOUT_MS,
++ worldPresenceSignal,worldPresenceTimeout,
++} from '../game/js/worldRequestTiming.js';
++
++test('legacy transport loses an allowed world reply, presence budget receives it', {timeout:14000},async t=>{
++ const replyMs=(6000+WORLD_WORKER_REPLY_TIMEOUT_MS)/2;
++ const server=createServer((req,res)=>{
++  const timer=setTimeout(()=>res.end('confirmation'),replyMs);
++  res.on('close',()=>clearTimeout(timer));
++ });
++ server.listen(0,'127.0.0.1');
++ await once(server,'listening');
++ t.after(()=>{server.closeAllConnections();server.close();});
++ const endpoint='http://127.0.0.1:'+server.address().port+'/api/world/presence';
++ const oldSignal=AbortSignal.timeout(6000),signal=worldPresenceSignal();
++ const legacy=assert.rejects(fetch(endpoint,{signal:oldSignal}),err=>worldPresenceTimeout(err));
++ const candidate=fetch(endpoint,{signal}).then(r=>r.text());
++ const [,body]=await Promise.all([legacy,candidate]);
++ assert.equal(body,'confirmation');
++ assert.equal(signal.aborted,false);
++ assert.equal(worldPresenceTimeout(new TypeError('network failure')),false);
++ assert.ok(WORLD_PRESENCE_HTTP_TIMEOUT_MS>WORLD_WORKER_REPLY_TIMEOUT_MS);
++});
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -179,6 +179,33 @@
+   return selected?.channel===channel&&!scene?.closed&&scene?.hero&&document.querySelector('#world-loading')?.hidden;
+  },id,{timeout:23000});
+  await placement('CH-1');
++ if(process.env.AURALIS_TEST_PRESENCE_TIMEOUT==='1'){
++  // Delay one actual HTTP response after the isolated LAN57 server accepts
++  // the request. The browser does not see a fabricated presence payload.
++  async function checkPresenceDelay(ms,expected){
++   let removed=false;
++   const matcher='**/api/world/presence';
++   const handler=async route=>{
++    if(removed){await route.continue();return;}
++    removed=true;
++    const upstream=await route.fetch();
++    assert.equal(upstream.status(),200);
++    await delay(ms);
++    try{await route.fulfill({response:upstream});}catch{} // Expected if the browser aborted.
++   };
++   await p.route(matcher,handler);
++   try{
++    const observed=await Promise.race([
++     p.waitForResponse(r=>r.url().endsWith('/api/world/presence')&&r.status()===200,{timeout:16000}).then(()=> 'response'),
++     p.waitForEvent('requestfailed',{predicate:r=>r.url().endsWith('/api/world/presence'),timeout:16000}).then(()=> 'abort')
++    ]);
++    assert.equal(observed,expected);
++   }finally{await p.unroute(matcher,handler);}
++  }
++  await checkPresenceDelay(6200,'response');
++  await checkPresenceDelay(7900,'abort');
++  await p.waitForResponse(r=>r.url().endsWith('/api/world/presence')&&r.status()===200,{timeout:16000});
++ }
+  const hud=p.locator('#channel-hud');
+  await p.getByRole('button',{name:'Канал 1',exact:true}).waitFor();
+  const box=await hud.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=740&&box.y+box.height<=360);
