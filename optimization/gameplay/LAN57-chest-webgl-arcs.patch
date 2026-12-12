@@ -1,0 +1,132 @@
+diff --git a/game/js/loot/GroundLootSystem.js b/game/js/loot/GroundLootSystem.js
+index 1c7aec9..d8fc800 100644
+--- a/game/js/loot/GroundLootSystem.js
++++ b/game/js/loot/GroundLootSystem.js
+@@ -1,3 +1,4 @@
++import {paintLootChestShell} from './lootChestGeometry.js';
+ import {LootPanel} from '../ui/LootPanel.js';
+ import {itemRarityLabel} from '../ui/gearLabels.js';
+ import {LOOT_PICKUP_RADIUS,createGroundDrops,materializeGroundDrops,groundLootState,expireGroundLoot,lootCategory,pickupGroundDrop,nearbyGroundDrops,pickupNearbyGroundDrops} from './groundLoot.js?rev=loot25';
+@@ -33,8 +34,8 @@ export class GroundLootSystem{
+    halo.fillStyle(0xffe6a3,.88).fillCircle(-9,-8,1.3).fillCircle(9,-3,1.6);
+    halo.lineStyle(1,0xffdb8b,.65).lineBetween(3,-11,3,-14).lineBetween(1,-12,5,-12);
+    root.add(halo);g.setScale(.5);
+-   g.fillStyle(0x67452b,.95).lineStyle(1.4,0x362a22,1).fillRoundedRect(-13,-10,26,17,2).strokeRoundedRect(-13,-10,26,17,2);
+-   g.fillStyle(0x87623e,.95).fillRoundedRect(-13,-17,26,10,3).lineStyle(1,0x493521,1).strokeRoundedRect(-13,-17,26,10,3);
++   g.fillStyle(0x67452b,.95).lineStyle(1.4,0x362a22,1);paintLootChestShell(g,!!s.game?.renderer?.gl,-13,-10,26,17,2);
++   g.fillStyle(0x87623e,.95).lineStyle(1,0x493521,1);paintLootChestShell(g,!!s.game?.renderer?.gl,-13,-17,26,10,3);
+    g.lineStyle(1,0x4b3424,.7).lineBetween(-10,-4,10,-4).lineBetween(-10,1,10,1);
+    g.fillStyle(0x6b6855,.95).fillRect(-9,-15,3,21).fillRect(6,-15,3,21).fillStyle(0xa38b53,1).fillRect(-2,-8,4,6);
+   }
+diff --git a/game/js/loot/lootChestGeometry.js b/game/js/loot/lootChestGeometry.js
+new file mode 100644
+index 0000000..bc31093
+--- /dev/null
++++ b/game/js/loot/lootChestGeometry.js
+@@ -0,0 +1,33 @@
++// At half-scale these corners have radius 1–1.5 px. The vendor WebGL
++// renderer tessellates every stock arc at ~100 steps per quarter, every
++// frame. Sixteen steps hold a much smaller than pixel sagitta at any
++// supported gameplay zoom. Keep native Canvas curves unchanged.
++export const LOOT_CHEST_ARC_STEPS=16;
++const unit=Array.from({length:LOOT_CHEST_ARC_STEPS+1},(_,i)=>{
++ const a=i/LOOT_CHEST_ARC_STEPS*Math.PI/2;
++ return [Math.sin(a),Math.cos(a)];
++});
++function path(g,x,y,w,h,r,stroke){
++ g.beginPath().moveTo(x+r,y).lineTo(x+w-r,y);
++ for(let q=0;q<4;q++){
++  const cx=q<2?x+w-r:x+r,cy=q===1||q===2?y+h-r:y+r;
++  if(q===1)g.lineTo(x+w,y+h-r);
++  else if(q===2)g.lineTo(x+r,y+h);
++  else if(q===3)g.lineTo(x,y+r);
++  if(stroke){
++   const b=[[x+w-r,y],[x+w,y+h-r],[x+r,y+h],[x,y+r]][q];
++   g.moveTo(...b);
++  }
++  for(let i=1;i<unit.length;i++){
++   const [s,c]=unit[i];
++   const dx=q===0?s:q===1?c:q===2?-s:-c;
++   const dy=q===0?-c:q===1?s:q===2?c:-s;
++   g.lineTo(cx+dx*r,cy+dy*r);
++  }
++ }
++ return stroke?g.strokePath():g.fillPath();
++}
++export function paintLootChestShell(g,webgl,x,y,w,h,r){
++ if(!webgl)return g.fillRoundedRect(x,y,w,h,r).strokeRoundedRect(x,y,w,h,r);
++ path(g,x,y,w,h,r,false);return path(g,x,y,w,h,r,true);
++}
+diff --git a/server/loot-chest-webgl.browser.mjs b/server/loot-chest-webgl.browser.mjs
+new file mode 100644
+index 0000000..70d1335
+--- /dev/null
++++ b/server/loot-chest-webgl.browser.mjs
+@@ -0,0 +1,67 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile} from 'node:fs/promises';
++import {createServer} from 'node:http';
++import {once} from 'node:events';
++import {fileURLToPath} from 'node:url';
++import {resolve,sep} from 'node:path';
++const driver=process.env.AURALIS_PLAYWRIGHT,executablePath=process.env.AURALIS_CHROMIUM;
++test('existing chest graphics draw substantially fewer WebGL vertices with bounded arcs',{skip:!driver||!executablePath},async t=>{
++ const root=fileURLToPath(new URL('../game/',import.meta.url));
++ const app=createServer(async(req,res)=>{
++  try{
++   const url=new URL(req.url,'http://127.0.0.1');
++   if(url.pathname==='/'){
++    res.setHeader('content-type','text/html');
++    return res.end('<!doctype html><body style="margin:0"><script src="/assets/vendor/phaser-3.90.0.min.js"></script></body>');
++   }
++   const path=resolve(root,'.'+url.pathname);
++   if(!path.startsWith(root.endsWith(sep)?root:root+sep)){res.statusCode=404;return res.end();}
++   res.setHeader('content-type',url.pathname.endsWith('.js')?'text/javascript':'application/octet-stream');
++   res.end(await readFile(path));
++  }catch{res.statusCode=404;res.end();}
++ }).listen(0,'127.0.0.1');
++ await once(app,'listening');t.after(()=>app.close());
++ const {chromium}=await import(driver);
++ const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+app.address().port);
++ await page.evaluate(async()=>{
++  const {GroundLootSystem}=await import('/js/loot/GroundLootSystem.js');
++  const game=new Phaser.Game({type:Phaser.WEBGL,width:740,height:360,backgroundColor:'#423b28',render:{preserveDrawingBuffer:true},scene:{create(){window.chestLab=this;}}});
++  while(!window.chestLab)await new Promise(r=>setTimeout(r,10));
++  const s=window.chestLab,gl=game.renderer.gl;let draws=0,vertices=0;
++  if(!gl)throw Error('WebGL unavailable');
++  const arrays=gl.drawArrays.bind(gl),elements=gl.drawElements.bind(gl);
++  gl.drawArrays=(mode,first,count)=>{draws++;vertices+=count;return arrays(mode,first,count);};
++  gl.drawElements=(mode,count,type,off)=>{draws++;vertices+=count;return elements(mode,count,type,off);};
++  const roots=new Map();
++  window.chestSample=(n,opt)=>new Promise(resolve=>{
++   for(const v of roots.values())v.root.destroy();roots.clear();
++   const actor={markers:roots,scene:{add:s.add,project:(x,y)=>({x,y}),game:opt?game:{renderer:{}}}};
++   for(let i=0;i<n;i++)GroundLootSystem.prototype.createMarker.call(actor,{x:38+(i%9)*77,y:40+Math.floor(i/9)*48,id:'sample-'+i,item:{id:'wolfFang',rarity:'common',quantity:1}});
++   let frames=0,warm=18,last=performance.now();const times=[],counts=[];
++   const frame=()=>{
++    const now=performance.now();frames++;
++    if(frames>warm){times.push(now-last);counts.push([draws,vertices]);}
++    last=now;draws=vertices=0;
++    if(times.length<48)return;
++    game.events.off(Phaser.Core.Events.POST_RENDER,frame);
++    const sorted=times.slice().sort((a,b)=>a-b);
++    resolve({fps:Number((48000/times.reduce((a,b)=>a+b,0)).toFixed(2)),p50:sorted[24],p95:sorted[45],draws:counts[20][0],vertices:counts[20][1],markers:roots.size});
++   };
++   game.events.on(Phaser.Core.Events.POST_RENDER,frame);
++  });
++ });
++ const n=54,results=[];
++ for(const enabled of [false,true,true,false]){
++  const m=await page.evaluate(([n,enabled])=>window.chestSample(n,enabled),[n,enabled]);
++  results.push({...m,enabled});assert.equal(m.markers,n);
++  if(process.env.AURALIS_CHEST_SCREENSHOTS)await page.screenshot({path:process.env.AURALIS_CHEST_SCREENSHOTS+'-'+results.length+'.png'});
++ }
++ t.diagnostic(JSON.stringify(results));
++ assert.ok(results.every(m=>m.vertices>0));
++ assert.ok(results[1].vertices<results[0].vertices*.50);
++ assert.ok(results[2].vertices<results[3].vertices*.50);
++});
