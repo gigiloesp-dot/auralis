@@ -1,0 +1,65 @@
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -267,7 +267,7 @@
+    const a=actors.get(m.key);
+    if(!a?.active||a.epoch!==m.epoch||a.slot!==1||a.hero.region!=='forest'||
+       !Number.isSafeInteger(m.at)||m.at<recoveryAt||typeof m.visit!=='string'||!m.visit||
+-      entries.length||arrivals.size||pvpPending)return fail('lab-scope');
++      (entries.length&&m.op!=='tickEffects')||arrivals.size||pvpPending)return fail('lab-scope');
+    if(a.visit&&a.visit!==m.visit)return fail('lab-visit');
+    const c=recoveryArea,point={x:8878,y:4114};recoveryAt=m.at;
+    const lookup=()=>monsters.actors(c,point,220).find(n=>!n.kind.boss);
+@@ -294,6 +294,7 @@
+     const hit=info(n.post.id,pose,80);
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'stun',duration:500});
+     field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'slow',duration:3200,multiplier:.55});
++    field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'poison',duration:4200,damage:12});
+     const monsterCut=monsters.labExportDirectHit(c,n.post.id),effects=field.labCaptureAfflictions(a.account,a.slot,a.visit);
+     if(!monsterCut||!effects)return fail('lab-incomplete');
+     return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world:monsterCut,effects,pose,presence},
+@@ -315,6 +316,12 @@
+     const hit=info(m.monster,m.pose,15);
+     return {ok:true,hit,effects:field.effects(a.account,a.slot,a.hero),receipts:entries.length,serving:false};
+    }
++   if(m.op==='tickEffects'&&a.visit&&world.pose(a.account,a.slot,a.visit)){
++    // Same field timer and receipt append used by the normal clock's prepare().
++    field.tickAfflictions(a.account,a.slot,a.hero,r=>append(a,r));
++    world.applyPvpState(a.account,a.slot,a.visit,a.hero.hp,a.hero.pkRating,a.hero.pkOrangeUntil);
++    return {ok:true,hp:a.hero.hp,receipts:receiptList(a).map(({at,damage,region})=>({at,damage,region})),serving:false};
++   }
+    return fail('lab-operation');
+   }
+ 
+--- a/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -39,6 +39,13 @@
+  const expected=await control.lab('observe',observe);
+  assert.equal(expected.ok,true);assert.equal(expected.hit.monster.hp,controlCut.hp-15);assert.equal(expected.effects.stun,0);
+  assert.equal(expected.effects.slowMultiplier,.55);assert.equal(expected.receipts,0);
++ const firstDue=controlCut.snapshot.effects.poison.next;
++ assert.equal(firstDue,1_001_000);
++ const beforeDue={ok:true,hp:100,receipts:[],serving:false};
++ const onDue={ok:true,hp:88,receipts:[{at:firstDue,damage:12,region:'forest'}],serving:false};
++ assert.deepEqual(await control.lab('tickEffects',{at:firstDue-1}),beforeDue);
++ assert.deepEqual(await control.lab('tickEffects',{at:firstDue}),onDue);
++ assert.deepEqual(await control.lab('tickEffects',{at:firstDue}),onDue);
+  const controlExit=once(control.worker,'exit');control.worker.kill();await controlExit;
+  const source=await openWorker(t);
+  const own=await source.lab('move',{seq:7,x:8878,y:4114});assert.equal(own.ok,true);
+@@ -57,5 +64,16 @@
+  const fresh=await replacement.lab('move',{at:1_000_650,seq:8,x:own.pose.x+2,y:own.pose.y});
+  assert.equal(fresh.ok,true);assert.equal(fresh.seq,8);assert.equal(fresh.pose.id,own.pose.id);
+  assert.equal(fresh.pose.x,own.pose.x+2);assert.equal(fresh.pose.y,own.pose.y);
++ assert.deepEqual(await replacement.lab('tickEffects',{at:firstDue-1}),beforeDue);
++ assert.deepEqual(await replacement.lab('tickEffects',{at:firstDue}),onDue);
++ assert.deepEqual(await replacement.lab('tickEffects',{at:firstDue}),onDue);
++ const pending=await replacement.rpc('drain');
++ assert.equal(pending.groups.length,1);assert.equal(pending.groups[0].receipts.length,1);
++ assert.equal(pending.groups[0].receipts[0].damage,12);
++ const replacementExit=once(replacement.worker,'exit');replacement.worker.kill();await replacementExit;
++ const overdue=await openWorker(t);
++ assert.deepEqual(await overdue.lab('hydrate',{snapshot,at:firstDue}),{ok:false,reason:'lab-unproven'});
++ assert.equal((await overdue.rpc('stat')).receipts,0);
++ assert.deepEqual(await overdue.lab('tickEffects',{at:firstDue}),{ok:false,reason:'lab-operation'});
+ });
+ 
