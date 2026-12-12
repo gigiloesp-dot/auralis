@@ -1,0 +1,93 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -52,6 +52,7 @@
+ import {createAdminJournal} from './adminJournal.mjs';
+ import {createEconomyAudit} from './economyAudit.mjs';
+ import {validateBugReport,createBugReports} from './bugReports.mjs';
++import {acquireChannelCoordinatorLock} from './channelBridge/bridge/channel-singleton.mjs';
+ import {openChannelEpochLedger} from './channelBridge/bridge/channel-epoch-ledger.mjs';
+ import {parseIncidentHeaders,createIncidentJournal} from './incidentJournal.mjs';
+ import {createHealthMonitor} from './healthMonitor.mjs';
+@@ -102,6 +103,7 @@
+ const arenaBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_ARENA_LAB==='1';
+ if(useProcessBridge&&(!channels||process.env.AURALIS_HANDOFF_LAB!=='1'))throw Error('Explicit isolated process lab required');
+ const clockRoot=fileURLToPath(new URL('../',import.meta.url));
++const unlockChannelStore=useProcessBridge?await acquireChannelCoordinatorLock(dataDir):null;
+ let processBridge=null;
+ const switching=new Set(),recentBridgeSwitches=new WeakMap(),pendingBridgeSwitches=new WeakMap(),bridgeSuspensions=new WeakMap(),bridgeReleased=new WeakMap(),bridgeRooms=new Map();
+ const validatedChannelCapacity=trustedChannelLimits;
+@@ -282,7 +284,7 @@
+   const after=await processBridge.stats();
+   console.info('CHANNEL_RESTART_LAB '+JSON.stringify({result,before,after}));
+  });
+- for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();process.exit(0);});
++ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await processBridge.close();await unlockChannelStore();process.exit(0);});
+ }
+ function atService(a,s,pose,id,role){
+  if(typeof id!=='string'||id.length>100||!pose||pose.privateArea||!Object.hasOwn(REGIONS,pose.area))return false;
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-singleton.mjs
+@@ -0,0 +1,37 @@
++import {createHash} from 'node:crypto';
++import {realpath,open} from 'node:fs/promises';
++import {join} from 'node:path';
++import {spawn} from 'node:child_process';
++import {createServer} from 'node:net';
++
++// Kernel-owned OS lock, not a removable marker. Nobody except the
++// authoritative coordinator writes the account store. No protocol is served.
++export async function acquireChannelCoordinatorLock(directory){
++ const canonical=await realpath(directory);
++ const owned=()=>Object.assign(Error('Another coordinator owns the game store'),{code:'EADDRINUSE'});
++ if(process.platform==='linux'){
++  // flock holds a lock on the inherited *open description*, so the
++  // parent's FD retains the kernel lock after the helper exits.
++  const fd=await open(join(canonical,'.auralis-coordinator.lock'),'a+',0o600);
++  try{
++   await new Promise((ok,bad)=>{
++    const p=spawn('flock',['-n','-E','73','3'],{stdio:['ignore','ignore','ignore',fd.fd]});
++    p.once('error',bad);
++    p.once('exit',code=>code===0?ok():bad(code===73?owned():Error('Channel coordinator flock unavailable')));
++   });
++  }catch(e){await fd.close();throw e;}
++  return ()=>fd.close();
++ }
++ if(process.platform!=='win32')throw Error('Channel coordinator lock not qualified for this OS');
++ const key=createHash('sha256').update(canonical.toLowerCase()).digest('hex');
++ const path=String.raw`\\.\pipe\auralis-channels-`+key;
++ const server=createServer(socket=>socket.destroy());
++ await new Promise((ok,bad)=>{
++  server.once('error',bad);
++  server.listen({path,exclusive:true},()=>{
++   server.off('error',bad);ok();
++  });
++ }).catch(e=>{if(e.code==='EADDRINUSE')throw owned();throw e;});
++ server.unref();
++ return async()=>{if(server.listening)await new Promise((ok,bad)=>server.close(e=>e?bad(e):ok()));};
++}
+--- /dev/null
++++ b/server/channelBridge/bridge/channel-singleton.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {join} from 'node:path';
++import {tmpdir} from 'node:os';
++import {spawn} from 'node:child_process';
++import {once} from 'node:events';
++import {acquireChannelCoordinatorLock} from './channel-singleton.mjs';
++test('one coordinator per canonical game store; a killed process releases the OS lock',{timeout:15000},async t=>{
++ const a=await mkdtemp(join(tmpdir(),'auralis-ownership-')),b=await mkdtemp(join(tmpdir(),'auralis-independent-'));
++ t.after(async()=>{for(const dir of [a,b])await rm(dir,{recursive:true,force:true});});
++ const file=new URL('./channel-singleton.mjs',import.meta.url).href;
++ const p=spawn(process.execPath,['--input-type=module','-e',
++  'const {acquireChannelCoordinatorLock}=await import(process.argv[1]);await acquireChannelCoordinatorLock(process.argv[2]);process.stdout.write("ready");setInterval(()=>{},1000);',file,a],{
++   windowsHide:true,stdio:['ignore','pipe','inherit'],
++  });
++ const exited=once(p,'exit');t.after(async()=>{p.kill('SIGKILL');await exited;});
++ const result=await Promise.race([once(p.stdout,'data').then(([s])=>s.toString()),exited.then(()=>null)]);
++ assert.equal(result,'ready');await assert.rejects(acquireChannelCoordinatorLock(a),{code:'EADDRINUSE'});
++ const release=await acquireChannelCoordinatorLock(b);await release();
++ p.kill('SIGKILL');await exited;
++ const reacquire=await acquireChannelCoordinatorLock(a);await reacquire();
++});
