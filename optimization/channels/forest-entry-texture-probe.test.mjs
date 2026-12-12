@@ -118,12 +118,12 @@ const hp=r=>{const m=r.field.find(v=>(v.id??v[0])===target);assert.ok(m);return 
 test('trace loading reveal and wolf atlases at the reported Forest entry point',
  {timeout:140000,skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN},async t=>{
  const location={x:9944,y:13722,region:'forest',classId:'warrior'};
- const url=await boot(t,1,location,{actors:ids.slice(0,1)});
  const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,
   args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  t.after(()=>b.close());
- for(const artificialDelay of [0,2200,5200]){
+ for(const artificialDelay of [0,2200,5200]) await t.test('atlas delay '+artificialDelay+' ms',async variant=>{
+  const url=await boot(variant,1,location,{actors:ids.slice(0,1)});
   const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
   const requests=[],pending=new Map();
   p.on('request',req=>{
@@ -131,6 +131,8 @@ test('trace loading reveal and wolf atlases at the reported Forest entry point',
    if(/forestWolf\.(?:webp|json)$/i.test(path))pending.set(req,{path,at:performance.now()});
   });
   const finish=(req,ok)=>{const entry=pending.get(req);if(entry){pending.delete(req);requests.push({...entry,ok,ms:Math.round(performance.now()-entry.at)});}};
+  p.on('pageerror',err=>console.error('BROWSER',err.message));
+  p.on('response',r=>{if(r.url().includes('/api/')&&r.status()>=400)console.error('API',new URL(r.url()).pathname,r.status());});
   p.on('requestfinished',req=>finish(req,true));p.on('requestfailed',req=>finish(req,false));
   if(artificialDelay)await p.route(/\/forestWolf\.webp(?:\?|$)/i,async route=>{
    await delay(artificialDelay);await route.continue().catch(()=>{});
@@ -162,7 +164,7 @@ test('trace loading reveal and wolf atlases at the reported Forest entry point',
    await p.goto(url);
    await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
    await p.locator('[data-entry=login] .entry-primary').click();
-   await p.locator('[name=server]').check();
+   await p.locator('[data-entry=servers] label.entry-server').click({timeout:8000});
    await p.locator('[data-entry=servers] .entry-primary').click();
    await p.getByRole('button',{name:'Выбрать CH-1'}).click({timeout:15000});
    await p.locator('[data-menu-action=continue]').click();
@@ -175,9 +177,10 @@ test('trace loading reveal and wolf atlases at the reported Forest entry point',
    const post=diag.visible.filter(v=>v[1]&&v[0]>=reveal);
    const firstReady=post.find(v=>v[2]>0&&v[3]===0);
    const postFrames=diag.frames.filter(r=>r[0]>=reveal&&r[0]<reveal+5000);
-   t.diagnostic(JSON.stringify({artificialDelay,reveal,firstReadyAfterReveal:firstReady?firstReady[0]-reveal:null,
+   variant.diagnostic(JSON.stringify({artificialDelay,reveal,firstReadyAfterReveal:firstReady?firstReady[0]-reveal:null,
     maxPostRevealFrame:Math.max(0,...postFrames.map(r=>r[1])),postRevealFramesOver50:postFrames.filter(r=>r[1]>50).length,
     visibleTransitions:diag.visible.slice(0,45),requests:requests.map(({path,ok,ms})=>({path,ok,ms})),longTasks:diag.longTasks.slice(-20)}));
-  }finally{await p.close();}
- }
+  }catch(e){console.error(await p.locator('[data-entry]:visible').allTextContents());throw e;}finally{await p.close();}
+ });
 });
+
