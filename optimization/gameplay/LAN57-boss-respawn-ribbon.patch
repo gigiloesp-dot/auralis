@@ -150,7 +150,7 @@ index 5573180..0567aae 100644
   advanceSkills:(area,time,players)=>skills.stepArea(area,time,new Set(players.map(p=>p.id))),
   advanceMonsters,
 diff --git a/server/sharedMonsters.mjs b/server/sharedMonsters.mjs
-index ac08b6b..15c295f 100644
+index c76d400..0e51b14 100644
 --- a/server/sharedMonsters.mjs
 +++ b/server/sharedMonsters.mjs
 @@ -64,8 +64,18 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
@@ -158,7 +158,7 @@ index ac08b6b..15c295f 100644
    return maps.get(key);
   }
 - function refresh(m,t){
--  if(!m.hp&&t>=m.respawnAt){m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+-  if(!m.hp&&t>=m.respawnAt){m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,routeGoal:null,routeFailure:null,routeObstacle:false,nextRouteAt:0,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
 + const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
 + let noticeSequence=0;
 + const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
@@ -170,7 +170,7 @@ index ac08b6b..15c295f 100644
 +  bossAnnouncements.set(key,list.slice(-8));
 + }
 + function refresh(m,t,area){
-+  if(!m.hp&&t>=m.respawnAt){noteBoss(m,t,area);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
++  if(!m.hp&&t>=m.respawnAt){noteBoss(m,t,area);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,routeGoal:null,routeFailure:null,routeObstacle:false,nextRouteAt:0,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
    return m;
   }
   const serialize=(m,t=now(),tuple=false)=>{
