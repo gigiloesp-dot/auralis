@@ -1,0 +1,289 @@
+diff --git a/game/js/monsters/MonsterStream.js b/game/js/monsters/MonsterStream.js
+index 7d9b15d..9277c94 100644
+--- a/game/js/monsters/MonsterStream.js
++++ b/game/js/monsters/MonsterStream.js
+@@ -8,7 +8,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ // Monster residency follows the projected camera footprint. The environment
+ // keeps its existing, independent chunk policy. Hysteresis avoids edge churn.
+ export const MONSTER_STREAM_POLICY=Object.freeze({loadRadius:350,unloadRadius:500,loadPadding:96,unloadPadding:192});
+-const extents=m=>(m.outdoorGiant||m.kind?.outdoorGiant)?{half:216,tall:480}:(m.bossType||m.kind?.boss)?{half:160,tall:320}:{half:72,tall:160};
++const extents=m=>(m.capitalSuperBoss||m.kind?.capitalSuperBoss)?{half:288,tall:550}:(m.outdoorGiant||m.kind?.outdoorGiant)?{half:216,tall:480}:(m.bossType||m.kind?.boss)?{half:160,tall:320}:{half:72,tall:160};
+ function outdoorCampSpawns(content,camp){
+  if(!content.outdoorCampReinforcements)return camp.spawns;
+  const offsets=OUTDOOR_CAMP_REINFORCEMENT_OFFSETS[camp.id];
+@@ -29,7 +29,7 @@ export class MonsterStream{
+   this.hero=hero;this.create=create;this.remove=remove;this.options=options;this.cells=new Map();this.loaded=new Map();this.content=content;this.maxLeash=Math.max(leashRadius({kind:{farmCatacomb:content.farmCatacomb},catacombRangedPursuit:true,directHitPursuit:true,fixedLeash:fixedTrialLeash(content)}),...(content.bosses||[]).map(d=>leashRadius({kind:{boss:true,leashRadius:d.leashRadius}})));
+   this.project=options.project||((x,y)=>project(x,y,content.height||0));
+   this.descriptors=monsterDescriptors(content);
+-  this.giantPadding=this.descriptors.some(d=>d.outdoorGiant)?{half:216,tall:480}:{half:160,tall:320};
++  this.giantPadding=this.descriptors.some(d=>d.capitalSuperBoss)?{half:288,tall:550}:this.descriptors.some(d=>d.outdoorGiant)?{half:216,tall:480}:{half:160,tall:320};
+   this.created=0;this.removed=0;
+   for(const d of this.descriptors){const key=Math.floor(d.x/CELL)+','+Math.floor(d.y/CELL);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(d);}
+  }
+diff --git a/game/js/monsters/capitalSuperBosses.js b/game/js/monsters/capitalSuperBosses.js
+new file mode 100644
+index 0000000..0fb7391
+--- /dev/null
++++ b/game/js/monsters/capitalSuperBosses.js
+@@ -0,0 +1,13 @@
++// Fixed outskirts arenas: close to the city entrances, but not inside the
++// existing safe boundary or on service NPCs, bridge decks or spawn points.
++// Use world-boss authority/storage; this does not add a new encounter type.
++const entry=(region,type,level,x,y,bossTheme,patterns,ru,en,es)=>Object.freeze({
++ id:region+'-capital-superboss',region,type,level,x,y,bossType:'world',capitalSuperBoss:true,bossTheme,
++ patterns:Object.freeze(patterns),leashRadius:260,names:Object.freeze({ru,en,es})
++});
++export const CAPITAL_SUPER_BOSSES=Object.freeze({
++ forest:entry('forest','forestGuardian',25,8340,13800,'oakstorm',['slam','charge'],'Дуболом','Oakbreaker','Quiebrarroble'),
++ north:entry('north','frostGolem',38,13314,16476,'iceQuake',['slam','volley'],'Ледокруш','Icecrusher','Quebrantahielo'),
++ ancient:entry('ancient','ancientGargoyle',42,8188,14067,'bronzeShock',['volley','charge'],'Медногрань','Bronzecrest','Broncefilo'),
++ desert:entry('desert','scarab',56,2367,10287,'ashVenom',['charge','slam'],'Бархановласт','Dunelord','Dunarca'),
++});
+diff --git a/game/js/monsters/loot.js b/game/js/monsters/loot.js
+index d9e1bac..379c745 100644
+--- a/game/js/monsters/loot.js
++++ b/game/js/monsters/loot.js
+@@ -115,9 +115,12 @@ export function rollWolfLoot(hero,rng=Math.random){return rollLoot(hero,{type:'w
+ 
+ const group=(rarity,chance,min,max=min)=>Object.freeze({rarity,chance,min,max});
+ const groups=Object.freeze([group('common',.20,3,5),group('uncommon',.03,2,3),group('rare',.007,1,2),group('epic',.001,1)]);
++// Five independent world-boss equipment checks. Existing legendary rarity
++// eligibility remains separate; green remains restricted to weapons.
++const worldGroups=Object.freeze([group('common',.70,1),...Array.from({length:3},()=>group('uncommon',.50,1)),group('epic',.25,1),group('legendary',.0001,1)]);
+ export const BOSS_LOOT_TABLES=Object.freeze({
+  mini:Object.freeze({groups}),
+- world:Object.freeze({groups:Object.freeze([...groups,group('legendary',.0001,1)])}),
++ world:Object.freeze({groups:worldGroups}),
+  // Preserve these encounters' existing ordinary check and guaranteed source roll.
+  // Newly dropped legendary equipment is now restricted to world bosses.
+  dungeon:Object.freeze({epic:.35,legendary:0,slots:Object.freeze(['weapon','chest','pants','gloves','shield','weapon'])}),
+@@ -127,10 +130,12 @@ function groupedBossEquipment(hero,level,table,rng){
+  // Roll all groups before item selection: generating another group's items cannot
+  // consume or cancel an independent rarity check.
+  const successful=table.groups.filter(g=>rng()<g.chance),drops=[];
++ const greenCount=successful.filter(g=>g.rarity==='uncommon').length;let greenOrdinal=0;
+  for(const g of successful){
+   const count=g.min+(g.max>g.min?index(rng,g.max-g.min+1):0),classId=heroClass(hero),start=CLASSES.indexOf(classId);
+   for(let n=0;n<count;n++){
+-   const diverse=count>1&&g.rarity!=='common',chosenClass=diverse?CLASSES[(start+n)%CLASSES.length]:classId;
++   const singleGreens=count===1&&g.rarity==='uncommon'&&greenCount>1;
++   const diverse=singleGreens||count>1&&g.rarity!=='common',chosenClass=diverse?CLASSES[(start+(singleGreens?greenOrdinal++:n))%CLASSES.length]:classId;
+    // Multi-item green/blue groups use real class weapons, making diversity
+    // visible and useful instead of labelling identical generic armor differently.
+    const item=equipment(level,g.rarity,chosenClass,rng,diverse?'weapon':undefined);if(item)drops.push(item);
+diff --git a/game/js/monsters/monsters.js b/game/js/monsters/monsters.js
+index 8dd54e8..a9a3f26 100644
+--- a/game/js/monsters/monsters.js
++++ b/game/js/monsters/monsters.js
+@@ -6,6 +6,7 @@ import {GAME_CONFIG} from '../config/gameConfig.js';
+ import {isOrdinaryPveEnemy,ordinaryForestHealthMultiplier} from '../combat/pveEnemyTuning.js';
+ export const ORDINARY_RESPAWN_MS=30000;
+ export const MINI_BOSS_RESPAWN_MS=6*60*1000;
++export const WORLD_BOSS_RESPAWN_MS=Object.freeze({forest:3*3600_000,north:4*3600_000,ancient:5*3600_000,desert:6*3600_000});
+ export const FARM_CATACOMB_MOB_RESPAWN_MS=CATACOMB_MINION_RESPAWN_MS;
+ export const FARM_CATACOMB_BOSS_RESPAWN_MS=CATACOMB_BOSS_RESPAWN_MS;
+ export const MONSTER_STATES=Object.freeze(['idle','patrol','chase','attack','return','dead']);
+@@ -84,6 +85,8 @@ export function monsterKind(descriptor,homeRegion=descriptor.region){
+  if(descriptor.id==='gala-ember-dragon'&&Number.isFinite(descriptor.defense)){kind.defense=descriptor.defense;kind.magicDefense=Math.round(descriptor.defense*.75);}
+  const speciesId=descriptor.speciesId||descriptor.plannedSpeciesId,traits=!boss&&speciesTraits(speciesId);const tuned=traits?{...kind,...traits,name:traits.names.ru,speciesId}:{...kind,...(speciesId?{speciesId}:{})};
+  if(tuned.bossType==='mini'&&!descriptor.dungeonId)tuned.respawnMs=MINI_BOSS_RESPAWN_MS;
++ if(tuned.bossType==='world'&&!descriptor.dungeonId&&Object.hasOwn(WORLD_BOSS_RESPAWN_MS,descriptor.region??homeRegion))
++  tuned.respawnMs=WORLD_BOSS_RESPAWN_MS[descriptor.region??homeRegion];
+  if(descriptor.farmCatacomb===true){
+   tuned.farmCatacomb=true;
+   tuned.respawnMs=boss?FARM_CATACOMB_BOSS_RESPAWN_MS:FARM_CATACOMB_MOB_RESPAWN_MS;
+@@ -95,7 +98,11 @@ export function monsterKind(descriptor,homeRegion=descriptor.region){
+    tuned.attack=Math.round(tuned.attack*1.3);
+   }
+  }
+- const balanced=applyEncounterBalance(tuned);
++ const balanced=applyEncounterBalance(tuned);
++ if(descriptor.capitalSuperBoss===true&&balanced.bossType==='world'&&!descriptor.dungeonId){
++  balanced.capitalSuperBoss=true;
++  balanced.visualScale=3.4;
++ }
+  if(descriptor.dungeonId==='viper-keep'){
+   balanced.hp=Math.round(balanced.hp*.65);
+   balanced.attack=Math.round(balanced.attack*.65);
+diff --git a/game/js/ui/TargetPanel.js b/game/js/ui/TargetPanel.js
+index eff59e6..a8ce7db 100644
+--- a/game/js/ui/TargetPanel.js
++++ b/game/js/ui/TargetPanel.js
+@@ -44,11 +44,13 @@ export class TargetPanel{
+   const id=String(monster.id||''),recovering=Date.now()<(this.healingUntil||0),last=this.lastPaint;
+   if(!last||last.id!==id)this.root.dataset.monsterId=id;
+   if(!last||last.name!==name){this.name.textContent=name;this.name.title=name;}
+-  if(!last||last.level!==level||last.language!==language)this.level.textContent=targetText('level',language)+' '+level;
++  const superBoss=monster.kind?.capitalSuperBoss===true;
++  if(!last||last.level!==level||last.language!==language||last.superBoss!==superBoss)
++   this.level.textContent=targetText('level',language)+' '+level+(superBoss?' · '+({ru:'Супербосс',en:'Superboss',es:'Superjefe'}[language]??'Супербосс'):'');
+   if(!last||last.hp!==hp||last.max!==max){this.values.textContent=hp+' / '+max;this.fill.style.width=Math.min(100,100*hp/max)+'%';this.track.setAttribute('aria-valuenow',String(hp));this.track.setAttribute('aria-valuemax',String(max));}
+   if(!last||last.recovering!==recovering)this.root.classList.toggle('recovering',recovering);
+   if(!last||last.recovering!==recovering||last.language!==language||last.name!==name)this.root.title=recovering?targetText('recovering',language):name;
+-  if(!last||last.id!==id||last.name!==name||last.level!==level||last.language!==language||last.hp!==hp||last.max!==max||last.recovering!==recovering)this.lastPaint={id,name,level,language,hp,max,recovering};
++  if(!last||last.id!==id||last.name!==name||last.level!==level||last.language!==language||last.hp!==hp||last.max!==max||last.recovering!==recovering||last.superBoss!==superBoss)this.lastPaint={id,name,level,language,hp,max,recovering,superBoss};
+  }
+  destroy(){window.removeEventListener('resize',this.resize);this.root.remove();this.currentKey=null;}
+ }
+diff --git a/game/js/world/regionContent.js b/game/js/world/regionContent.js
+index afb1ce0..9032540 100644
+--- a/game/js/world/regionContent.js
++++ b/game/js/world/regionContent.js
+@@ -1,3 +1,4 @@
++import {CAPITAL_SUPER_BOSSES} from '../monsters/capitalSuperBosses.js';
+ import {addedRegionBridgeTrails} from './addedRegionBridges.js';
+ import {castleSiteLayout} from './castleSites.js';
+ import {LIVE_HUNTING_TRAILS} from './liveHuntingTrails.js';
+@@ -159,7 +160,8 @@ export function getRegionContent(id='forest'){
+   const capitalProps=castleEstate?shaped.capitalProps?.filter(({decoration:d})=>!['dawncamp-eldoras-castle','caravanOasis-sarvel-desert-keep'].includes(d.id)):shaped.capitalProps;
+   // Original point reservations are retained only for scenery placement.
+   // Never draw the obsolete tracks or use their old dead ends for terrain routing.
+-  huntingCache.set(id,{...shaped,capitalProps,castleEstate,sceneryRoadBase:shaped,
++  huntingCache.set(id,{...shaped,capitalProps,castleEstate,sceneryRoadBase:shaped,
++   bosses:[...shaped.bosses,CAPITAL_SUPER_BOSSES[id]],
+    accessPaths:[...(shaped.accessPaths??[]).filter(p=>p.goalKind!=='camp'),...trails,...(castleEstate?[castleEstate.path]:[])],
+    accessApproaches:(shaped.accessApproaches??[]).filter(p=>p.kind!=='camp')
+   });
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 6ca765b..f83d1a1 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2891,3 +2891,48 @@ test('owner can raise an offline character by exact nickname with MFA, without r
+  const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8')).events.filter(e=>e.action==='grant-level');
+  assert.equal(audit.length,1);assert.equal(audit[0].detail,'22 → 27');
+ });
++
++test('capital super boss has a three-hour channel-local timer after a live kill', {timeout:40000},async t=>{
++ const where={region:'forest',x:8340,y:13762,level:25,strength:9000},fixtureState={};
++ const boss='forest-capital-superboss';
++ const bossFrame=frame=>{
++  const m=frame.field?.find(v=>(v.id??v[0])===boss);
++  assert.ok(m,JSON.stringify({position:frame.position,status:frame.status,field:frame.field?.length}));
++  return {x:m.x??m[1],y:m.y??m[2],hp:m.hp??m[3],life:m.life??m[5]};
++ };
++ let url=await boot(t,2,where,{fixtureState});
++ let [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-2')).ok);
++ let frame=await a.presence(),m=bossFrame(frame);
++ const other=bossFrame(await b.presence());
++ assert.ok(m.hp>0);
++ const killedAfter=Date.now();
++ for(let i=0;i<30&&m.hp>0;i++){
++  frame=await a.presence({id:1+i,target:boss,life:m.life,facing:0},undefined,m);
++  await delay(350);
++  frame=await a.presence(null,undefined,m);m=bossFrame(frame);
++ }
++ assert.equal(m.hp,0,JSON.stringify({m,combat:frame.combat}));
++ {const independent=bossFrame(await b.presence());assert.equal(independent.hp,other.hp);assert.equal(independent.life,other.life);}
++ const readBoss=ch=>readFile(join(fixtureState.data,'channel-worlds',ch,'world-boss-respawns-v1.json'),'utf8');
++ const before=JSON.parse(await readBoss('CH-1'));
++ assert.equal(before.version,1);
++ assert.equal(before.records.length,1);
++ assert.equal(before.records[0].key,'forest:'+boss);
++ assert.equal(before.records[0].killedLife,m.life);
++ assert.ok(before.records[0].deadline>=killedAfter+3*3600_000&&before.records[0].deadline<=Date.now()+3*3600_000);
++ await assert.rejects(readBoss('CH-2'),{code:'ENOENT'});
++ await assert.rejects(readBoss('CH-4'),{code:'ENOENT'});
++ await fixtureState.stop();
++ url=await boot(t,2,where,{fixtureState});
++ [a,b]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ assert.ok((await a.choose('CH-1')).ok);
++ assert.ok((await b.choose('CH-2')).ok);
++ const reloaded=bossFrame(await a.presence());
++ assert.equal(reloaded.hp,0);
++ assert.equal(reloaded.life,m.life);
++ assert.deepEqual(JSON.parse(await readBoss('CH-1')),before);
++ {const independent=bossFrame(await b.presence());assert.equal(independent.hp,other.hp);assert.equal(independent.life,other.life);}
++
++});
+diff --git a/server/eastern-giant-packs.test.mjs b/server/eastern-giant-packs.test.mjs
+index f1de310..5b28621 100644
+--- a/server/eastern-giant-packs.test.mjs
++++ b/server/eastern-giant-packs.test.mjs
+@@ -12,7 +12,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const giantCamp=c=>c.id.endsWith('-eastern-giants');
+ test('the first two maps remain unchanged and new 2+2 packs span about 30% of species on maps 3 and 4',()=>{
+  for(const [id,total,n] of [['forest',2414,0],['north',2602,0],['ancient',2325,11],['desert',2525,11]]){
+-  const c=getRegionContent(id),ds=monsterDescriptors(c),p=c.hunting.packs,giants=p.filter(giantCamp),old=p.filter(x=>!giantCamp(x));
++  const c=getRegionContent(id),ds=monsterDescriptors(c).filter(d=>!d.capitalSuperBoss),p=c.hunting.packs,giants=p.filter(giantCamp),old=p.filter(x=>!giantCamp(x));
+   assert.equal(giants.length,n);
+   assert.equal(ds.length,total);
+   assert.equal(new Set(ds.map(q=>q.id)).size,total);
+diff --git a/server/world-boss-timers-loot.test.mjs b/server/world-boss-timers-loot.test.mjs
+new file mode 100644
+index 0000000..a3735d2
+--- /dev/null
++++ b/server/world-boss-timers-loot.test.mjs
+@@ -0,0 +1,71 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync} from 'node:fs';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {monsterDescriptors,MonsterStream} from '../game/js/monsters/MonsterStream.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {isPkSafe} from '../game/js/world/pkSafety.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {monsterKind,MINI_BOSS_RESPAWN_MS} from '../game/js/monsters/monsters.js';
++import {rollMonsterLoot} from '../game/js/monsters/loot.js';
++import {GENERATED_ITEMS} from '../game/js/equipment/catalog.js';
++import {createSharedMonsters} from './sharedMonsters.mjs';
++test('all world boss deaths use the per-map timer and survive store reopen',t=>{
++ const dir=mkdtempSync(join(tmpdir(),'auralis-world-boss-timer-'));
++ t.after(()=>rmSync(dir,{recursive:true,force:true}));
++ for(const [id,h] of Object.entries({forest:3,north:4,ancient:5,desert:6})){
++  const content=getRegionContent(id),p=content.bosses.find(b=>b.bossType==='world'),timer=h*3600_000;
++  assert.ok(p,id);
++  for(const d of content.bosses.filter(b=>b.bossType==='world'))assert.equal(monsterKind(d,id).respawnMs,timer,d.id);
++  for(const d of content.bosses.filter(b=>b.bossType==='mini'))assert.equal(monsterKind(d,id).respawnMs,MINI_BOSS_RESPAWN_MS,d.id);
++  let now=1700000000000;const data={now:()=>now,worldBossFile:join(dir,id+'.json')},m=createSharedMonsters(data);
++  const old=m.inspect(content,p.id);
++  assert.ok(m.resolveStrike(content,{id:p.id,life:old.life,attacker:'synthetic-fighter',damage:old.hp}).kill);
++  now+=timer-1;
++  const reopen=createSharedMonsters(data);
++  assert.equal(reopen.inspect(content,p.id).hp,0);
++  assert.equal(reopen.inspect(content,p.id).respawnAt,now+1);
++  now++;
++  const respawn=reopen.inspect(content,p.id);
++  assert.ok(respawn.hp>0);assert.equal(respawn.life,old.life+1);
++ }
++});
++test('world equipment probabilities are independent, keep levels and retain eligible legendary',()=>{
++ const hero={classId:'warrior'},kind={boss:true,bossType:'world',level:45,loot:'none'};
++ const sample=rolls=>rollMonsterLoot(hero,kind,()=>rolls.shift()??0.3);
++ const rolls=[.6999,.4999,.50,.30,.2499,.00009],a=sample(rolls);
++ assert.deepEqual(a.map(x=>x.rarity),['common','uncommon','uncommon','epic','legendary']);
++ for(const item of a)assert.ok(Math.abs(GENERATED_ITEMS[item.id].level-45)<=5,item.id);
++ assert.notEqual(a[1].id,a[2].id);
++ assert.deepEqual(sample([.70,.5,.5,.5,.25,.0001]),[]);
++ assert.deepEqual(sample([.90,0,0,0,.26,.01]).map(i=>i.rarity),Array(3).fill('uncommon'));
++ const forest=rollMonsterLoot(hero,{...kind,level:17},()=>0);
++ assert.ok(forest.every(x=>x.rarity!=='legendary'&&Math.abs(GENERATED_ITEMS[x.id].level-17)<=5));
++});
++
++test('one distinct super boss near every capital without taking over safe city ground or existing spawn points',()=>{
++ const expected={forest:2415,north:2603,ancient:2326,desert:2526};
++ for(const [id,count] of Object.entries(expected)){
++  const c=getRegionContent(id),ds=monsterDescriptors(c),supers=ds.filter(d=>d.capitalSuperBoss),[p]=supers;
++  assert.equal(supers.length,1,id);assert.equal(ds.length,count);
++  assert.equal(new Set(ds.map(d=>d.id)).size,count);
++  assert.ok(Math.hypot(p.x-c.capital.x,p.y-c.capital.y)<1600);
++  assert.ok(ds.every(d=>d===p||Math.hypot(d.x-p.x,d.y-p.y)>350));
++  const points=[p,...Array.from({length:8},(_,i)=>({x:p.x+140*Math.cos(i*Math.PI/4),y:p.y+140*Math.sin(i*Math.PI/4)}))];
++  for(const d of points){
++   assert.equal(isPkSafe(c,d),false,id);
++   assert.ok(worldWalkable(c,d.x,d.y,35),id+': client terrain');
++   assert.ok(fieldWalkable(c,d.x,d.y,35),id+': server terrain');
++  }
++  const k=monsterKind(p,id);assert.equal(k.visualScale,3.4);assert.equal(k.capitalSuperBoss,true);assert.equal(k.bossType,'world');
++  assert.ok(k.names.ru.match(/^\p{L}+$/u));
++  const m=createSharedMonsters().inspect(c,p.id);
++  assert.equal(m.kind.capitalSuperBoss,true);assert.deepEqual([m.x,m.y],[p.x,p.y]);assert.ok(m.hp>0);
++  const scene=new MonsterStream(c,{x:p.x,y:p.y},()=>null,()=>{}, {project:(x,y)=>({x,y})});
++  const v={x:p.x-100,y:p.y-450,width:200,height:100};
++  assert.equal(scene.inView(p,0,v),true);
++  assert.equal(scene.inView({...p,capitalSuperBoss:false},0,v),false);
++ }
++});
