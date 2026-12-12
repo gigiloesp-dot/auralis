@@ -1,0 +1,61 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -15,7 +15,7 @@
+ import {cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+-import {tmpdir} from 'node:os';
++import {tmpdir,freemem} from 'node:os';
+ import {join} from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ import {setTimeout as delay} from 'node:timers/promises';
+@@ -2093,6 +2093,16 @@
+ 
+ const loadSeconds=Number(process.env.AURALIS_CHANNEL_LOAD_SECONDS||30);
+ test('channel capacity fixture: 100 authenticated clients on four regions', {skip:!process.env.AURALIS_RUN_CHANNEL_LOAD,timeout:Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600?(loadSeconds+150)*1000:240000},async t=>{
++ const guardStart=Number(process.env.AURALIS_CHANNEL_MIN_START_FREE_MIB||0),guardFloor=Number(process.env.AURALIS_CHANNEL_MIN_RUNNING_FREE_MIB||0);
++ const free=()=>Math.floor(freemem()/1048576);
++ assert.ok(Number.isSafeInteger(guardStart)&&Number.isSafeInteger(guardFloor)&&guardStart>=guardFloor&&guardFloor>=0);
++ if(free()<guardStart){t.skip('Insufficient memory headroom to start an isolated load test: '+free()+' MiB available');return;}
++ let halted=false,lowestFree=free();
++ const resourceWatch=guardFloor?setInterval(()=>{
++  const memory=free();lowestFree=Math.min(lowestFree,memory);
++  if(memory<guardFloor)halted=true;
++ },300):null;
++ if(resourceWatch)t.after(()=>clearInterval(resourceWatch));
+  const actors=Array.from({length:100},(_,i)=>'Bench'+String(i).padStart(3,'0'));
+  const classes=['warrior','paladin','archer','mage','assassin','cannoneer'];
+  const regions=['forest','north','ancient','desert'];
+@@ -2127,6 +2137,7 @@
+  const clients=[],coldAdmissions=[];
+  const one=process.env.AURALIS_CHANNEL_LOAD_MODE==='single';
+  for(let i=0;i<actors.length;i+=4){
++  if(halted){t.skip('Stopped during preparation before memory headroom ran out');return;}
+   clients.push(...await Promise.all(actors.slice(i,i+4).map(async(name,j)=>{
+    const n=i+j,c=await authenticate(url,name,locations[n],{'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'});
+    const selected=await c.choose('CH-'+(one?1:n%3+1));
+@@ -2154,8 +2165,9 @@
+  const sample=Object.create(null),faults=Object.create(null),hits=Object.create(null),skills=Object.create(null),skillEnd=Object.create(null),skillErrors=Object.create(null);
+  await Promise.all(clients.map(async(c,i)=>{
+   let next=start+(i%25)*20,frame=null,n=0;
+-  while(next<start+duration){
++  while(!halted&&next<start+duration){
+    await delay(Math.max(0,next-performance.now()));
++   if(halted)break;
+    const sent=performance.now(), late=sent-next;
+    const loc=locations[i];
+    const dist=m=>Math.hypot((m.x??m[1])-loc.x,(m.y??m[2])-loc.y);
+@@ -2199,11 +2211,12 @@
+    while(next<performance.now()-interval){next+=interval;skips++;}
+   }
+  }));
++ if(halted){t.skip('Stopped before memory headroom ran out; minimum observed '+lowestFree+' MiB');return;}
+  const after=await getStats();
+  assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
++ t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted ordinary attack for every saved class');
+  assert.equal(Object.keys(skills).length,classes.length,'Expected an accepted skill for every saved class');
