@@ -154,7 +154,7 @@ index e3c9b6d..bdd7e87 100644
  const actionLabels={disconnect:'отключение сессии','anti-cheat':'античит','test-gold':'тестовая выдача золота','test-gear':'тестовая выдача предмета','test-level':'изменение уровня',ban:'бан блокировка',unban:'бан снят разблокировка',mute:'мут ограничение чата',unmute:'мут снят','grant-gold':'выдача золота','grant-item':'выдача предмета','admin-god-on':'режим бога включён','admin-god-off':'режим бога выключен','admin-teleport':'телепорт','admin-invis-on':'невидимость включена','admin-invis-off':'невидимость выключена','admin-follow-on':'наблюдение включено','admin-follow-off':'наблюдение выключено','case-in-progress':'обращение взято в работу','case-closed':'обращение закрыто'};
  const safeText=(x,max=40)=>typeof x==='string'?x.slice(0,max):'';
 diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
-index 680bb4a..61e7d40 100644
+index 680bb4a..0fc2658 100644
 --- a/server/channel-lab.test.mjs
 +++ b/server/channel-lab.test.mjs
 @@ -32,7 +32,7 @@ const PASSWORD='only lab channel account 20';
@@ -175,7 +175,7 @@ index 680bb4a..61e7d40 100644
   const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
   if(fixtureState){fixtureState.stop=stop;fixtureState.coordinatorPid=server.pid;fixtureState.kill=async()=>{if(server.exitCode!==null||server.signalCode!==null)return;const exited=once(server,'exit');server.kill('SIGKILL');await exited;};}
   if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
-@@ -2566,3 +2566,90 @@ test('memory pressure pauses admissions without disconnecting an existing channe
+@@ -2566,3 +2566,104 @@ test('memory pressure pauses admissions without disconnecting an existing channe
   assert.ok((await b.choose('CH-2')).ok);
   assert.ok((await b.presence()).self);
  });
@@ -207,6 +207,13 @@ index 680bb4a..61e7d40 100644
 + assert.equal((await peer.presence()).staffSummon,undefined);
 + assert.equal((await remote.presence()).staffSummon,undefined);
 + assert.equal((await travel(remote,offer,'bad-owner',vr)).reason,'staleBinding');
++ const targetKey=(await targetUser.presence()).self;
++ const invite=await peer.api('world/trade',{slot:1,visit:peer.visit,action:'invite',target:targetKey});
++ assert.ok(invite.ok,JSON.stringify(invite));
++ const traded=await travel(targetUser,offer,'trade-in-progress',vt);
++ assert.equal(traded.reason,'busy');
++ assert.equal((await targetUser.presence()).exchange.trade.id,invite.trade.id);
++ assert.ok((await peer.api('world/trade',{slot:1,visit:peer.visit,action:'cancel',tradeId:invite.trade.id})).ok);
 + const auditPath=join(fixtureState.data,'.admin-audit-v1.json');
 + await writeFile(auditPath,'corrupt-test-audit');
 + assert.equal((await travel(targetUser,offer,'audit-unavailable',vt)).reason,'storage');
@@ -226,6 +233,13 @@ index 680bb4a..61e7d40 100644
 + const after=await targetUser.presence();
 + assert.ok(after.self);assert.equal(after.staffSummon,undefined);assert.equal(after.channelId,'CH-1');
 + assert.equal((await remote.api('account')).fieldVersions[0],vr);
++ assert.equal((await queue(staff,ids[1])).queued,true);
++ const staleOnExit=(await targetUser.presence()).staffSummon;
++ assert.ok(staleOnExit&&staleOnExit!==offer);
++ assert.equal((await staff.api('admin/mode',{active:false})).active,false);
++ assert.equal((await targetUser.presence()).staffSummon,undefined);
++ assert.equal((await travel(targetUser,staleOnExit,'owner-mode-ended',arrival.revision)).reason,'staleBinding');
++ assert.equal(await versions(targetUser),arrival.revision);
 + const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8'));
 + assert.equal(audit.events.filter(e=>e.action==='admin-summon').length,1);
 +});
