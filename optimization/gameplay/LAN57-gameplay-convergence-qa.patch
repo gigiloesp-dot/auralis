@@ -1,0 +1,543 @@
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 680bb4a..a0bb607 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -32,7 +32,7 @@ const PASSWORD='only lab channel account 20';
+ const spot={x:9588,y:13713};
+ const target='forest-starter-wolves-hunt-1-mob-3';
+ const ids=['AlphaWolf','BetaWolf','GammaWolf','DeltaWolf'];
+-async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,preparedHomes=false,adminHost='',huntClock,actors=ids,releaseFixture=null,memorySample=false}={}){
++async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtureState,bossSolo=false,bossCrash=false,bossGroup=false,bossLootRng=false,restartSignal=false,pvpBasic=false,pvpCrash=false,pvpSkills=false,pvpLoss=false,pvpBag=.1,pvpGear=.05,pkGuards=false,guardCrash=false,seedGuild=false,guildRace=false,guildAfter=false,arenaLab=false,catacombLab=false,huntLab=false,caravanLab=false,siegeLab=false,checkpointCrash=false,handoffPhase,fieldBreak,fieldGroup=false,durableFence=false,portableLedger=false,preparedHomes=false,adminHost='',huntClock,actors=ids,releaseFixture=null,memorySample=false,staffSummon=false}={}){
+  const data=fixtureState?.data??await mkdtemp(join(tmpdir(),'auralis-channel-lab-'));
+  if(!fixtureState?.data){
+   if(fixtureState)fixtureState.data=data;
+@@ -65,7 +65,7 @@ async function boot(t,capacity=1,location=spot,{dropMapConfirmation=false,fixtur
+  }
+  if(Number.isSafeInteger(huntClock))await writeFile(join(data,'hunt-clock.lab'),String(huntClock));
+  if(memorySample)await writeFile(join(data,'memory-sample.lab'),'2400');
+- const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_PROFILE_FILE:releaseFixture?profilePath:'',AURALIS_CHANNEL_MEMORY_PRESSURE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_MEMORY_SAMPLE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:releaseFixture?'0':'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal==='observe'?'observe':restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_PREPARED_HOMES_LAB:preparedHomes?'1':'0',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger&&!releaseFixture?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
++ const server=spawn(process.execPath,[fileURLToPath(new URL('./start.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...(adminHost?{AURALIS_PRIVATE_ORIGIN:'https://'+adminHost,AURALIS_OPERATOR_CANONICAL:'email:'+actors[0].toLowerCase()+'@example.com'}:{}),HOST:'127.0.0.1',PORT:'0',AURALIS_CHANNEL_PROFILE_FILE:releaseFixture?profilePath:'',AURALIS_CHANNEL_STAFF_SUMMON_LAB:staffSummon?'1':'0',AURALIS_CHANNEL_MEMORY_PRESSURE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_MEMORY_SAMPLE_LAB:memorySample?'1':'0',AURALIS_CHANNEL_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CAPACITY:String(capacity),AURALIS_CHANNEL_PROCESS_LAB:releaseFixture?'0':'1',AURALIS_BOSS_SOLO_LAB:bossSolo?'1':'0',AURALIS_BOSS_GROUP_LAB:bossGroup?'1':'0',AURALIS_BOSS_LOOT_TEST_RNG:bossLootRng?'1':'0',AURALIS_CHANNEL_RESTART_SIGNAL_LAB:restartSignal==='observe'?'observe':restartSignal?'1':'0',AURALIS_CHANNEL_PVP_BASIC_LAB:pvpBasic?'1':'0',AURALIS_CHANNEL_PVP_CRASH_LAB:pvpCrash?'1':'0',AURALIS_CHANNEL_PVP_SKILL_LAB:pvpSkills?'1':'0',AURALIS_CHANNEL_PVP_LOSS_LAB:pvpLoss?'1':'0',AURALIS_CHANNEL_PK_GUARD_LAB:pkGuards?'1':'0',AURALIS_CHANNEL_PK_GUARD_CRASH_LAB:guardCrash?'1':'0',AURALIS_CHANNEL_GUILD_RACE_LAB:guildRace?'1':'0',AURALIS_CHANNEL_GUILD_AFTER_LAB:guildAfter?'1':'0',AURALIS_CHANNEL_ARENA_LAB:arenaLab?'1':'0',AURALIS_CHANNEL_CATACOMB_LAB:catacombLab?'1':'0',AURALIS_CHANNEL_CHECKPOINT_LAB:checkpointCrash||handoffPhase?'1':'0',AURALIS_CHANNEL_HANDOFF_PHASE_LAB:handoffPhase??'',AURALIS_CHANNEL_PREPARED_HOMES_LAB:preparedHomes?'1':'0',AURALIS_CHANNEL_DURABLE_LEDGER_LAB:portableLedger&&!releaseFixture?'1':'0',AURALIS_CHANNEL_DURABLE_FENCE_LAB:durableFence?'1':'0',AURALIS_CHANNEL_FIELD_GROUP_LAB:fieldGroup?'1':'0',AURALIS_CHANNEL_FIELD_CRASH_LAB:fieldBreak?'1':'0',AURALIS_CHANNEL_FIELD_BREAK_LAB:fieldBreak??'',AURALIS_CHANNEL_CHECKPOINT_CRASH_LAB:checkpointCrash?'1':'0',AURALIS_CHANNEL_SIEGE_LAB:siegeLab?'1':'0',AURALIS_CHANNEL_CARAVAN_LAB:caravanLab?'1':'0',AURALIS_CHANNEL_HUNT_LAB:huntLab?'1':'0',AURALIS_CHANNEL_HUNT_CLOCK_LAB:Number.isSafeInteger(huntClock)?'1':'0',AURALIS_PK_BAG_CHANCE:String(pvpBag),AURALIS_PK_GEAR_CHANCE:String(pvpGear),AURALIS_BOSS_SOLO_CRASH_LAB:bossCrash?'1':'0',AURALIS_CHANNEL_LAB_DROP_MAP_CONFIRMATION:dropMapConfirmation?'1':'0',AURALIS_HANDOFF_LAB:releaseFixture?'0':'1',AURALIS_CHANNEL_CLOCK_FIXTURE:process.env.AURALIS_CHANNEL_CLOCK_FIXTURE,AURALIS_DATA_DIR:data,AURALIS_DIAG_DIR:join(data,'diag'),...Object.fromEntries(flags.map(x=>['AURALIS_'+x,'1']))},stdio:['ignore','pipe','inherit']});
+  const stop=async()=>{if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited;}};
+  if(fixtureState){fixtureState.stop=stop;fixtureState.coordinatorPid=server.pid;fixtureState.kill=async()=>{if(server.exitCode!==null||server.signalCode!==null)return;const exited=once(server,'exit');server.kill('SIGKILL');await exited;};}
+  if(fixtureState&&(guildRace||guildAfter))fixtureState.guildGate=()=>new Promise((res,rej)=>{
+@@ -2025,6 +2025,13 @@ test('automatic isolated channel recovery replaces only clean exited workers',{s
+   assert.equal((await a.api('channels')).channels[0].maintenance,true);
+   await delay(250);
+  }
++ // Confirmed healthy neighbors can leave normally. Do not expect an occupied
++ // channel to reopen after stopping its coordinator without first draining.
++ for(const healthy of [b,c]){
++  assert.ok((await healthy.api('world/leave',{slot:1,visit:healthy.visit,characterSwitch:true})).ok);
++  const released=await healthy.api('channels/release',{});
++  assert.ok(released.ok,JSON.stringify(released));
++ }
+  // Read the same synthetic durable store from a fresh coordinator, not its RAM cache.
+  await fixtureState.stop();
+  const cold=await boot(t,3,where,{fixtureState,portableLedger:true});
+@@ -2535,11 +2542,21 @@ test('expired channel owner is saved and detached before returning through anoth
+  const old=a.binding.token;const saved=(await a.api('account')).slots[0];
+  for(let i=0;i<11;i++){await delay(2050);assert.equal((await b.presence()).self,peer);}
+  assert.equal((await b.api('channels')).channels[0].online,0);
+- const fresh=await authenticate(url,ids[0],where);
+- assert.ok((await fresh.choose('CH-2')).ok);
+- assert.ok((await fresh.presence()).self);
+- assert.notEqual(fresh.binding.token,old);
+- const now=(await fresh.api('account')).slots[0];
++ // The session remains protected by the independent 60-second login window.
++ // A returning browser has its cookie but may have lost the expired visit.
++ const duplicate=await fetch(url+'/api/login',{method:'POST',
++  headers:{'content-type':'application/json'},
++  body:JSON.stringify({email:ids[0].toLowerCase()+'@example.com',password:PASSWORD})
++ });
++ assert.equal(duplicate.status,409);
++ await duplicate.arrayBuffer();
++ a.unassign();
++ const next=await a.choose('CH-2');
++ assert.ok(next.ok,JSON.stringify(next));
++ assert.ok((await a.presence()).self);
++ assert.notEqual(a.binding.token,old);
++ assert.equal((await a.presence(null,old)).reason,'staleBinding');
++ const now=(await a.api('account')).slots[0];
+  for(const k of ['name','xp','gold','hp','mp','x','y','region','inventory','equipment','quests'])assert.deepEqual(now[k],saved[k],k);
+  assert.equal((await b.presence()).self,peer);
+ });
+@@ -2566,3 +2583,186 @@ test('memory pressure pauses admissions without disconnecting an existing channe
+  assert.ok((await b.choose('CH-2')).ok);
+  assert.ok((await b.presence()).self);
+ });
++
++test('private staff summons only a live target in the same visit and records one movement',{timeout:45000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net',headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const points=[{x:8900,y:12800},{x:9000,y:12810},{x:9050,y:12800},{x:8940,y:12830}].map(p=>({...p,region:'forest',level:22}));
++ const url=await boot(t,4,points,{fixtureState,adminHost,portableLedger:true,staffSummon:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const [staff,targetUser,remote,peer]=await Promise.all(ids.map((name,i)=>authenticate(url,name,points[i],headers)));
++ const users=[staff,targetUser,remote,peer];
++ for(let i=0;i<users.length;i++){assert.ok((await users[i].choose(i===2?'CH-2':'CH-1')).ok);assert.ok((await users[i].presence()).self);}
++ const queue=(u,nick,visit=u.visit)=>u.api('admin/summon',{slot:1,visit,nick,x:5000,y:5000});
++ const versions=async u=>(await u.api('account')).fieldVersions[0];
++ const travel=(u,ticket,transaction,revision,visit=u.visit)=>u.api('world/travel',{slot:1,visit,revision,transaction,command:{type:'admin_summon',ticket,x:5000,y:5000}});
++ const vr=await versions(remote),vt=await versions(targetUser);
++ const save=(await targetUser.api('account')).slots[0];
++ assert.equal((await queue(staff,ids[1])).status,403);
++ assert.equal((await queue(peer,ids[1])).status,403);
++ assert.equal((await travel(targetUser,'wrong-ticket','pre-issue',vt)).reason,'staleBinding');
++ assert.equal((await staff.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ assert.equal((await queue(staff,ids[2])).reason,'outside');
++ assert.equal((await queue(staff,ids[1],'905-old')).reason,'outside');
++ assert.equal((await queue(staff,ids[1])).queued,true);
++ assert.equal((await queue(staff,ids[1])).reason,'busy');
++ const offer=(await targetUser.presence()).staffSummon;
++ assert.match(offer,/^[0-9a-f-]{36}$/);
++ assert.equal((await peer.presence()).staffSummon,undefined);
++ assert.equal((await remote.presence()).staffSummon,undefined);
++ assert.equal((await travel(remote,offer,'bad-owner',vr)).reason,'staleBinding');
++ const targetKey=(await targetUser.presence()).self;
++ const invite=await peer.api('world/trade',{slot:1,visit:peer.visit,action:'invite',target:targetKey});
++ assert.ok(invite.ok,JSON.stringify(invite));
++ const traded=await travel(targetUser,offer,'trade-in-progress',vt);
++ assert.equal(traded.reason,'busy');
++ assert.equal((await targetUser.presence()).exchange.trade.id,invite.trade.id);
++ assert.ok((await peer.api('world/trade',{slot:1,visit:peer.visit,action:'cancel',tradeId:invite.trade.id})).ok);
++ const auditPath=join(fixtureState.data,'.admin-audit-v1.json');
++ await writeFile(auditPath,'corrupt-test-audit');
++ assert.equal((await travel(targetUser,offer,'audit-unavailable',vt)).reason,'storage');
++ assert.equal(await versions(targetUser),vt);
++ assert.ok((await targetUser.presence()).self);
++ await rm(auditPath);
++ const arrival=await travel(targetUser,offer,'valid-once',vt);
++ assert.ok(arrival.ok,JSON.stringify(arrival));
++ assert.equal(arrival.destination.region,'forest');
++ assert.ok(Math.hypot(arrival.destination.x-points[0].x,arrival.destination.y-points[0].y)<110);
++ assert.equal(arrival.revision,vt+1);
++ for(const key of ['name','level','xp','gold','hp','mp','inventory','equipment','quests'])
++  assert.deepEqual(arrival.character[key],save[key],key);
++ assert.deepEqual(await travel(targetUser,offer,'valid-once',vt),arrival);
++ assert.equal((await travel(targetUser,offer,'not-a-retry',arrival.revision)).reason,'staleBinding');
++ targetUser.arrive(arrival.destination);
++ const after=await targetUser.presence();
++ assert.ok(after.self);assert.equal(after.staffSummon,undefined);assert.equal(after.channelId,'CH-1');
++ assert.equal((await remote.api('account')).fieldVersions[0],vr);
++ assert.equal((await queue(staff,ids[1])).queued,true);
++ const staleOnExit=(await targetUser.presence()).staffSummon;
++ assert.ok(staleOnExit&&staleOnExit!==offer);
++ assert.equal((await staff.api('admin/mode',{active:false})).active,false);
++ assert.equal((await targetUser.presence()).staffSummon,undefined);
++ assert.equal((await travel(targetUser,staleOnExit,'owner-mode-ended',arrival.revision)).reason,'staleBinding');
++ assert.equal(await versions(targetUser),arrival.revision);
++ const audit=JSON.parse(await readFile(join(fixtureState.data,'.admin-audit-v1.json'),'utf8'));
++ assert.equal(audit.events.filter(e=>e.action==='admin-summon').length,1);
++});
++
++test('browser applies a real staff summon ticket through its own visit',{skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:65000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net',headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const origin={region:'forest',x:8900,y:12800,level:22},before={region:'forest',x:9100,y:12830,level:22};
++ const url=await boot(t,3,[origin,before],{actors:ids.slice(0,2),fixtureState,adminHost,portableLedger:true,staffSummon:true});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const owner=await authenticate(url,ids[0],origin,headers);
++ assert.ok((await owner.choose('CH-1')).ok);assert.ok((await owner.presence()).self);
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const p=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
++ const errors=[];
++ p.on('pageerror',e=>errors.push(String(e)));
++ await p.goto(url);
++ await p.locator('[name=identifier]').fill(ids[1].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
++ await p.locator('[data-entry=login] .entry-primary').click();
++ await p.locator('[name=server]').check();
++ await p.locator('[data-entry=servers] .entry-primary').click();
++ await p.getByRole('button',{name:'Выбрать CH-1'}).click();
++ await p.locator('[data-menu-action=continue]').click();
++ await p.locator('.slot-row .primary').first().click();
++ await p.waitForFunction(()=>window.AuralisOnlineDiagnostics?.presenceSamples>1&&document.querySelector('#world-loading')?.hidden);
++ assert.ok((await owner.presence()).self);
++ assert.equal((await owner.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ const previous=await (await p.request.get(url+'/api/account')).json();
++ const wait=p.waitForResponse(r=>r.url().endsWith('/api/world/travel')&&r.request().postDataJSON().command?.type==='admin_summon');
++ const sent=await owner.api('admin/summon',{slot:1,visit:owner.visit,nick:ids[1]});
++ assert.equal(sent.queued,true,JSON.stringify(sent));
++ const result=await (await wait).json();
++ assert.ok(result.ok,JSON.stringify(result));assert.equal(result.destination.region,'forest');
++ await p.waitForFunction(({x,y})=>{const h=window.Auralis?.game.scene.getScene('world').hero;return h&&Math.hypot(h.x-x,h.y-y)<3&&document.querySelector('#world-loading')?.hidden;},result.destination);
++ const after=await (await p.request.get(url+'/api/account')).json();
++ assert.equal(after.fieldVersions[0],previous.fieldVersions[0]+1);
++ assert.deepEqual(errors,[]);
++});
++
++test('native capital NPC can send a player to a named same-map waypoint on each of four maps',{timeout:60000},async t=>{
++ const {NAMED_LOCAL_ARRIVALS}=await import('../game/js/world/npcTravelData.js');
++ const {CAPITAL_LOCATIONS}=await import('../game/js/world/capitalLocations.js');
++ const {NPCS}=await import('../game/js/npc/npcData.js');
++ const {isNpcTeleporter}=await import('../game/js/world/npcTravel.js');
++ const capitalRoutes=routes.map(({region})=>{
++  const npc=NPCS.find(n=>n.region===region&&n.townId===CAPITAL_LOCATIONS[region].townId&&isNpcTeleporter(n));
++  assert.ok(npc);return {region,x:npc.x,y:npc.y,service:npc.id};
++ });
++ const url=await boot(t,2,capitalRoutes);
++ const clients=await Promise.all(ids.map((n,i)=>authenticate(url,n,capitalRoutes[i])));
++ for(let i=0;i<clients.length;i++){
++  const route=capitalRoutes[i],u=clients[i],channel=['CH-1','CH-2','CH-3','CH-1'][i];
++  const landing=NAMED_LOCAL_ARRIVALS.find(p=>p.region===route.region);
++  assert.ok((await u.choose(channel)).ok);
++  const old=await u.presence();assert.ok(old.self);
++  const cmd={type:'npc',service:route.service,destination:landing.id};
++  const moved=await warp(u,route,0,'local-qa-'+i,cmd);
++  assert.ok(moved.ok,JSON.stringify(moved));
++  assert.deepEqual(moved.destination,{region:landing.region,x:landing.x,y:landing.y});
++  assert.equal(moved.revision,1);
++  assert.deepEqual(await warp(u,route,0,'local-qa-'+i,cmd),moved);
++  u.arrive(moved.destination);
++  const frame=await u.presence();assert.ok(frame.self,JSON.stringify(frame));
++  assert.equal(frame.channelId,channel);
++  const saved=(await u.api('account')).slots[0];assert.equal(saved.gold,100);
++  assert.deepEqual({region:saved.region,x:saved.x,y:saved.y},moved.destination);
++ }
++});
++
++test('mobile forest map shows the three named new arrival labels',{skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:65000},async t=>{
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const url=await boot(t,3,spot,{actors:ids.slice(0,1),preparedHomes:true});
++ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>browser.close());
++ const p=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
++ await p.goto(url);
++ await p.locator('[name=identifier]').fill(ids[0].toLowerCase()+'@example.com');await p.locator('[data-entry=login] [name=password]').fill(PASSWORD);
++ await p.locator('[data-entry=login] .entry-primary').click();
++ await p.locator('[name=server]').check();
++ await p.locator('[data-entry=servers] .entry-primary').click();
++ await p.getByRole('button',{name:'Выбрать CH-1'}).click();
++ await p.locator('[data-menu-action=continue]').click();
++ await p.locator('.slot-row .primary').first().click();
++ await p.waitForFunction(()=>window.AuralisOnlineDiagnostics?.presenceSamples>0&&document.querySelector('#world-loading')?.hidden);
++ await p.locator('#minimap').click();
++ for(const [suffix,caption] of [['oak-trail','Тропа дубовой рощи'],['hill-lookout','Дозор Зелёных холмов'],['meadow-trail','Тропа Южных лугов']]){
++  const label=p.locator('[data-map-id="label-receiver-forest-'+suffix+'"]');
++  await label.waitFor({timeout:8000});
++  assert.equal(await label.getAttribute('aria-label'),caption);
++  const box=await label.boundingBox();
++  assert.ok(box&&box.width>0&&box.height>0&&box.x>=0&&box.y>=0&&box.x+box.width<=741&&box.y+box.height<=361,JSON.stringify(box));
++ }
++});
++
++test('native trading transfers a recovery potion without consuming legacy counters',{timeout:35000},async t=>{
++ const where={region:'forest',x:8900,y:12800,level:22,potions:{hp:3,mp:4}};
++ const url=await boot(t,3,[{...where,inventory:[{id:'lootHpPotion',rarity:'common',quantity:2}]},where],{actors:ids.slice(0,2)});
++ const [seller,buyer]=await Promise.all(ids.slice(0,2).map(n=>authenticate(url,n,where)));
++ for(const u of [seller,buyer])assert.ok((await u.choose('CH-1')).ok);
++ const views=await Promise.all([seller.presence(),buyer.presence()]);
++ assert.ok(views.every(v=>v.self));
++ const trade=(u,action,rest={})=>u.api('world/trade',{slot:1,visit:u.visit,action,...rest});
++ const invitation=await trade(seller,'invite',{target:views[1].self});
++ assert.ok(invitation.ok,JSON.stringify(invitation));
++ const tradeId=invitation.trade.id;
++ const accepted=await trade(buyer,'accept',{tradeId});
++ assert.ok(accepted.ok,JSON.stringify(accepted));
++ let stage=await trade(seller,'offer',{tradeId,version:accepted.trade.version,entries:[{index:0,quantity:1}],gold:0});
++ assert.ok(stage.ok,JSON.stringify(stage));
++ for(const u of [seller,buyer,seller,buyer]){
++  if(!stage.trade)break;
++  stage=await trade(u,'confirm',{tradeId,version:stage.trade.version});
++  assert.ok(stage.ok,JSON.stringify(stage));
++ }
++ const results=await Promise.all([seller.api('account'),buyer.api('account')]);
++ for(const x of results){
++  assert.deepEqual(x.slots[0].potions,{hp:3,mp:4});
++  assert.equal(x.slots[0].inventory.find(i=>i.id==='lootHpPotion')?.quantity,1);
++ }
++});
+diff --git a/server/desert-pack-spacing.test.mjs b/server/desert-pack-spacing.test.mjs
+new file mode 100644
+index 0000000..67afe1a
+--- /dev/null
++++ b/server/desert-pack-spacing.test.mjs
+@@ -0,0 +1,34 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {worldWalkable} from '../game/js/world/chunkGeometry.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {fieldSettlementSafe} from './fieldPkGuards.mjs';
++
++test('desert pack shifts as one unit and preserves the quest anchor and the seven valid actors',()=>{
++ const area=getRegionContent('desert'),packs=area.hunting.packs,zone=area.hunting.zones.get('desert-spot-003');
++ const fixed=packs.find(z=>z.id==='desert-spot-003-hunt-1'),moved=packs.find(z=>z.id==='desert-spot-003-hunt-8');
++ assert.deepEqual([zone.x,zone.y,fixed.x,fixed.y],[984,11187,984,11187]);
++ assert.deepEqual([moved.x,moved.y,moved.spawns.length],[1236,11060,7]);
++ const old=[[1013,10985],[1066,11053],[1141,11135],[1085,10950],[1147,11048],[1224,11109],[1172,10970]];
++ for(const [i,s] of moved.spawns.entries()){
++  assert.equal(s.id,moved.id+'-mob-'+(i+1));
++  assert.deepEqual([s.x,s.y],[old[i][0]+90,old[i][1]-45]);
++ }
++ for(const p of [moved,...moved.spawns]){
++  assert.equal(worldWalkable(area,p.x,p.y,18),true);
++  assert.equal(fieldWalkable(area,p.x,p.y,18),true);
++  assert.equal(fieldSettlementSafe(area,p),false);
++ }
++ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
++ assert.ok(distance(moved,fixed)-distance({x:1146,y:11105},fixed)>=100);
++ assert.ok(packs.every(p=>p===moved||distance(p,moved)>235));
++});
++test('all four maps preserve authored pack counts and have no centres closer than the hunt radius',()=>{
++ for(const [id,groups,total] of [['forest',344,2414],['north',371,2602],['ancient',325,2281],['desert',353,2481]]){
++  const area=getRegionContent(id),p=area.hunting.packs;
++  assert.equal(p.length,groups);
++  assert.equal(p.reduce((n,x)=>n+x.spawns.length,0)+area.bosses.length,total);
++  for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)assert.ok(Math.hypot(p[i].x-p[j].x,p[i].y-p[j].y)>=235,p[i].id+' / '+p[j].id);
++ }
++});
+diff --git a/server/named-regional-arrivals.test.mjs b/server/named-regional-arrivals.test.mjs
+new file mode 100644
+index 0000000..f53c9e0
+--- /dev/null
++++ b/server/named-regional-arrivals.test.mjs
+@@ -0,0 +1,32 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {NPCS} from '../game/js/npc/npcData.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {CAPITAL_LOCATIONS} from '../game/js/world/capitalLocations.js';
++import {NAMED_LOCAL_ARRIVALS,regionTravelReceivers} from '../game/js/world/npcTravelData.js';
++import {npcTravelOptions,npcTravelDestination,isNpcTeleporter} from '../game/js/world/npcTravel.js';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {mapAreaLabels,mapName,mapPlaces} from '../game/js/world/mapPresentation.js';
++import {fieldWalkable} from './fieldNavigation.mjs';
++import {prepareFieldTravel} from './fieldPlayer.mjs';
++for(const id of ['forest','north','ancient','desert'])test(id+' three named capital arrivals are walkable and match the map',()=>{
++ const content=getRegionContent(id),a=NAMED_LOCAL_ARRIVALS.filter(p=>p.region===id),labels=mapAreaLabels(content);
++ const npc=NPCS.find(n=>n.region===id&&n.townId===CAPITAL_LOCATIONS[id].townId&&isNpcTeleporter(n));
++ assert.ok(npc);assert.equal(a.length,3);
++ const hero=createCharacter({name:'RegionalTest',classId:'warrior',region:id,x:npc.x,y:npc.y,level:56});
++ const pose={area:id,x:npc.x,y:npc.y,visit:'qa-route'};
++ const menu=npcTravelOptions(hero,npc);
++ for(const p of a){
++  const shown=menu.find(x=>x.id===p.id),label=labels.find(x=>x.id==='label-'+p.id);
++  assert.ok(label&&shown,p.id);
++  for(const lang of ['ru','en','es'])assert.equal(mapName(label,lang),shown.names[lang],lang);
++  assert.equal(fieldWalkable(content,p.x,p.y,18),true,p.id);
++  assert.equal(regionTravelReceivers(id).some(x=>x.id===p.id),false);
++  assert.equal(mapPlaces(content).some(x=>x.id===p.id),false);
++  assert.equal(npcTravelDestination({...hero,x:npc.x+600},npc.id,p.id).ok,false);
++  assert.equal(npcTravelDestination(hero,npc.id,p.id,{occupied:()=>true}).reason,'blocked');
++  const moved=prepareFieldTravel(hero,pose,{type:'npc',service:npc.id,destination:p.id});
++  assert.ok(moved.ok,JSON.stringify({p:p.id,moved}));
++  assert.deepEqual(moved.destination,{region:id,x:p.x,y:p.y});
++ }
++});
+diff --git a/server/ordinary-gear-odds.test.mjs b/server/ordinary-gear-odds.test.mjs
+new file mode 100644
+index 0000000..89c293f
+--- /dev/null
++++ b/server/ordinary-gear-odds.test.mjs
+@@ -0,0 +1,43 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollOrdinaryGearGroups,rollMonsterLoot} from '../game/js/monsters/loot.js';
++import {itemDefinition} from '../game/js/equipment/items.js';
++const ordinary={boss:false,level:25,loot:'none'};
++test('ordinary gear checks exact independent thresholds; chance alone is multiplied',()=>{
++ for(const [area,factor] of [[{id:'forest'},1],[{dungeon:true},2],[{farmCatacomb:true,dungeon:true},3]]){
++  for(const [delta,want] of [[-.0001,['common','uncommon','epic']],[.0001,[]]]){
++   const rolls=[.3,.1,.03].map(x=>x*factor+delta);
++   assert.deepEqual(rollOrdinaryGearGroups(area,ordinary,()=>rolls.shift()),want);
++  }
++ }
++ assert.equal(rollOrdinaryGearGroups({id:'forest'},{boss:true},()=>0),null);
++ assert.equal(rollOrdinaryGearGroups({dungeon:true,partyHunt:true},ordinary,()=>0),null);
++});
++test('three successes generate actual weapon or armor, never replace boss tables',()=>{
++ const hero={classId:'warrior'},rolls=[.5,.1,.03,.35,0, .35,0, .35,0];
++ const output=rollMonsterLoot(hero,ordinary,()=>rolls.shift()??0,{farmCatacomb:true,dungeon:true});
++ assert.deepEqual(output.map(x=>x.rarity),['common','uncommon','epic']);
++ assert.ok(output.every(item=>['weapon','shield','chest','pants','gloves','boots'].includes(itemDefinition(item)?.slot)));
++ const boss={boss:true,bossType:'world',level:35};
++ const without=rollMonsterLoot(hero,boss,()=>.99),withArea=rollMonsterLoot(hero,boss,()=>.99,{id:'forest'});
++ assert.deepEqual(withArea,without);
++});
++
++test('authoritative reward applies the area odds without changing the existing rarity system',async()=>{
++ const {makeFieldReward}=await import('./fieldRewards.mjs');
++ const kill={post:{id:'qa-actor',type:'rat',x:10,y:15,campId:'qa'},kind:{...ordinary,xp:10,gold:3}};
++ const hero={classId:'warrior',region:'forest'};
++ const at=1700000000000;
++ const rollsByArea=[
++  [{id:'forest'},[.31,.09,.04],['uncommon']],
++  [{id:'snake-hall',dungeon:true},[.59,.19,.061],['common','uncommon']],
++  [{id:'catacomb',dungeon:true,farmCatacomb:true},[.89,.29,.089],['common','uncommon','epic']]
++ ];
++ for(const [area,initial,expected] of rollsByArea){
++  const values=[...initial,...Array.from({length:3},()=>[.4,.5]).flat()];
++  const receipt=makeFieldReward({id:'lab-only',at,kill,area,hero,rng:()=>values.shift()??.99});
++  const gear=receipt.drops.filter(x=>['weapon','shield','chest','pants','gloves','boots'].includes(itemDefinition(x)?.slot));
++  assert.deepEqual(gear.map(x=>x.rarity),expected,area.id);
++  assert.equal(itemDefinition(gear.find(x=>x.rarity==='uncommon'))?.slot,'weapon',area.id);
++ }
++});
+diff --git a/server/pk-zone-labels.test.mjs b/server/pk-zone-labels.test.mjs
+new file mode 100644
+index 0000000..53d7b25
+--- /dev/null
++++ b/server/pk-zone-labels.test.mjs
+@@ -0,0 +1,9 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {pkCampFor,PK_REFUGE_NPCS} from '../game/js/world/pkSettlements.js';
++test('four PK zones have intact local names and unchanged coordinates',()=>{
++ const rows=Object.fromEntries(['forest','north','ancient','desert'].map(id=>[id,pkCampFor(id)]));
++ assert.deepEqual(Object.values(rows).map(x=>[x.x,x.y]),[[17220,720],[1720,720],[720,720],[19220,15470]]);
++ for(const camp of Object.values(rows))assert.deepEqual(camp.names,{ru:'ПК-зона',en:'PK zone',es:'Zona PK'});
++ assert.ok(PK_REFUGE_NPCS.every(n=>!n.name.includes('\ufffd')));
++});
+diff --git a/server/tradable-recovery-potions.test.mjs b/server/tradable-recovery-potions.test.mjs
+new file mode 100644
+index 0000000..124328f
+--- /dev/null
++++ b/server/tradable-recovery-potions.test.mjs
+@@ -0,0 +1,63 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollTradableRecoveryPotions} from '../game/js/loot/groundConsumables.js';
++import {createGroundDrops, pickupGroundDrop, nearbyGroundDrops} from '../game/js/loot/groundLoot.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++import {marketAllowed,marketCategory} from '../game/js/equipment/marketRules.js';
++import {quickItemCount, commitBagRecovery} from '../game/js/systems/quickItems.js';
++import {sellMaterial} from '../game/js/systems/trading.js';
++import {makeTradeSide} from './playerTrade.mjs';
++import {resolveFieldCharacterAction} from './fieldCharacterActions.mjs';
++import {makeFieldReward} from './fieldRewards.mjs';
++const at=1_700_000_000_000,monster={id:'qa-rat',key:'forest:qa-rat',x:1000,y:1000,type:'rat',kind:{level:12,loot:'none',xp:10,gold:3}};
++const areas=[{id:'forest'},{id:'viper',dungeon:true},{id:'catacomb',dungeon:true,farmCatacomb:true}];
++const player=()=>createCharacter({name:'PotionQA',classId:'warrior',region:'forest',x:1000,y:1000,level:12,gold:100,potions:{hp:3,mp:4}});
++test('per-type independent drop odds are 3/6/9% and special content and bosses are unchanged',()=>{
++ for(const [i,area] of areas.entries()){
++  const rate=.03*(i+1),f=rollTradableRecoveryPotions;
++  const half=f(monster,at,area,(_k,_t,s)=>s.endsWith('HpPotion')?rate-.0001:rate+.0001);
++  assert.deepEqual(half,[{id:'lootHpPotion',quantity:1,rarity:'common'}]);
++  assert.equal(f(monster,at,area,()=>rate).length,0);
++  assert.equal(f(monster,at,area,()=>0).length,2);
++ }
++ for(const opt of ['arena','siege','partyHunt','partyCaravan','noEncounterRewards']){
++  assert.deepEqual(rollTradableRecoveryPotions(monster,at,{id:'forest',[opt]:true},()=>0),[]);
++ }
++ assert.deepEqual(rollTradableRecoveryPotions({...monster,kind:{...monster.kind,boss:true}},at,areas[0],()=>0),[]);
++ const when=Array.from({length:500},(_,i)=>at+i).find(t=>rollTradableRecoveryPotions(monster,t,areas[0]).length);
++ assert.ok(when);
++ const reward=makeFieldReward({id:'lab-only',at:when,kill:{post:monster,kind:monster.kind},area:areas[0],hero:player(),rng:()=>.999});
++ assert.ok(reward.drops.some(d=>d.id==='lootHpPotion'||d.id==='lootMpPotion'));
++});
++test('ground potions enter normal bag, can be exchanged and sold, and preserve old pouch counts',()=>{
++ const h=player(),old={...h.potions};
++ const loot=[{id:'lootHpPotion',quantity:2},{id:'lootMpPotion',quantity:3}];
++ const planted=createGroundDrops(h,monster,loot,at,{now:at});
++ assert.equal(planted.ids.length,2);
++ const first=planted.ids[0];
++ assert.equal(pickupGroundDrop(h,first,{now:at,save:()=>false}).reason,'save');
++ assert.equal(nearbyGroundDrops(h,250,{now:at}).length,2);
++ for(const id of planted.ids)assert.ok(pickupGroundDrop(h,id,{now:at}).ok);
++ assert.deepEqual(h.potions,old);
++ assert.equal(quickItemCount(h,'lootHpPotion'),2);
++ for(const [index,item] of h.inventory.entries()){
++  assert.equal(item.bound,undefined);assert.equal(marketAllowed(item),true);assert.equal(marketCategory(item),'consumable');
++  assert.equal(makeTradeSide(h,[{index,quantity:1}],0).ok,true);
++ }
++ assert.equal(sellMaterial(h,0,1).ok,true);
++ assert.equal(h.inventory[0].quantity,1);
++});
++test('bag and legacy potions share the existing cooldown, save atomically, and are not deducted from each other',()=>{
++ const h=player(),before={...h.potions},state={readyAt:0};
++ h.inventory=[{id:'lootHpPotion',rarity:'common',quantity:2},{id:'lootMpPotion',rarity:'common',quantity:2}];
++ h.hp=10;h.mp=10;
++ assert.equal(commitBagRecovery(h,'lootHpPotion',at,state,()=>false).reason,'save');
++ assert.equal(h.hp,10);assert.equal(h.inventory[0].quantity,2);assert.equal(state.readyAt,0);
++ const a=resolveFieldCharacterAction(h,{type:'bag_potion',id:'lootHpPotion'},state,{now:at});
++ assert.ok(a.ok);assert.ok(h.hp>10);assert.equal(h.inventory[0].quantity,1);
++ assert.deepEqual(h.potions,before);
++ assert.equal(resolveFieldCharacterAction(h,{type:'potion',resource:'mp'},state,{now:at+2500}).reason,'cooldown');
++ const b=resolveFieldCharacterAction(h,{type:'bag_potion',id:'lootMpPotion'},state,{now:at+3000});
++ assert.ok(b.ok);assert.ok(h.mp>10);assert.equal(h.inventory[1].quantity,1);
++ assert.deepEqual(h.potions,before);
++});
+diff --git a/server/trail-road-finish.browser.mjs b/server/trail-road-finish.browser.mjs
+new file mode 100644
+index 0000000..bb63c72
+--- /dev/null
++++ b/server/trail-road-finish.browser.mjs
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {fileURLToPath} from 'node:url';
++test('four regional road materials render narrow continuous trails on the same canvas',{skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:40000},async t=>{
++ const root=fileURLToPath(new URL('../game',import.meta.url));
++ const host=createServer(async(req,res)=>{
++  const path=resolve(root,'.'+new URL(req.url,'http://127.0.0.1').pathname);
++  if(!path.startsWith(root+sep)){res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta charset=utf-8>');return;}
++  try{res.writeHead(200,{'content-type':path.endsWith('.js')?'text/javascript':'image/webp'}).end(await readFile(path));}
++  catch{res.writeHead(404).end();}
++ });
++ await new Promise(ok=>host.listen(0,'127.0.0.1',ok));t.after(()=>host.close());
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox']});
++ t.after(()=>b.close());const page=await b.newPage();
++ await page.goto('http://127.0.0.1:'+host.address().port+'/');
++ const rows=await page.evaluate(async()=>{
++  const {paintApprovedRoads,ROAD_ART_URL}=await import('/js/world/render/RoadAppearance.js');
++  const {regionRoads}=await import('/js/world/chunkGeometry.js');
++  const i=new Image();i.src=ROAD_ART_URL;await i.decode();
++  const scene={textures:{exists:()=>true,get:()=>({getSourceImage:()=>i})}};
++  const main={id:'main',width:90,from:{x:10,y:180},to:{x:260,y:180}};
++  const trail={id:'trail',width:70,secondary:true,from:{x:136,y:25},to:{x:136,y:180}};
++  const straight={...trail,secondary:false,width:90};
++  const paint=(id,lines)=>{
++   const c=document.createElement('canvas');c.width=280;c.height=240;
++   const ctx=c.getContext('2d',{willReadFrequently:true});
++   const content={id,width:20000,height:20000,roads:lines,authoredSidePaths:[],accessPaths:[]};
++   let ops=0; const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(...args)=>{ops++;return draw(...args);};
++   if(!paintApprovedRoads(ctx,scene,content,{x:0,y:0,width:280,height:240},regionRoads(content)))throw Error(id);
++   return {get:(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data),ops};
++  };
++  return ['forest','north','ancient','desert'].map(id=>{
++   const linked=paint(id,[main,trail]),full=paint(id,[straight]);
++   return {id,ops:linked.ops,road:Array.from({length:240},(_,y)=>linked.get(220,y)[3]).filter(a=>a>240).length,
++    path:Array.from({length:280},(_,x)=>linked.get(x,80)[3]).filter(a=>a>240).length,
++    sameRGB:linked.get(136,80).join()===full.get(136,80).join(),
++    continuous:Array.from({length:90},(_,j)=>linked.get(136,96+j)[3]).every(a=>a>240)};
++  });
++ });
++ for(const x of rows){assert.equal(x.ops,3);assert.ok(x.road>=99&&x.road<=112);assert.ok(x.path>=28&&x.path<=40);
++  assert.equal(x.sameRGB,true);assert.equal(x.continuous,true);}
++ t.diagnostic(JSON.stringify(rows));
++});
+diff --git a/server/trail-road-finish.test.mjs b/server/trail-road-finish.test.mjs
+new file mode 100644
+index 0000000..ab20f07
+--- /dev/null
++++ b/server/trail-road-finish.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {regionRoads} from '../game/js/world/chunkGeometry.js';
++import {isTrail,roadDisplayWidth,buildRoadRoundPlan} from '../game/js/world/render/RoadCurves.js';
++const road={id:'road',width:90,from:{x:10,y:180},to:{x:260,y:180}};
++const trail={id:'trail',width:70,secondary:true,from:{x:136,y:25},to:{x:136,y:180}};
++test('wide main paving stays unchanged, narrow trails use a third width and retain fillets',()=>{
++ assert.equal(roadDisplayWidth(road),108);
++ assert.equal(roadDisplayWidth(trail),36);
++ const plan=buildRoadRoundPlan([road,trail]);
++ assert.ok(plan.get(road).fillets.length+plan.get(trail).fillets.length>=1);
++});
++test('authored paths and world dimensions are not touched by the visual width or turn plan',()=>{
++ for(const id of ['forest','north','ancient','desert']){
++  const c=getRegionContent(id),paths=regionRoads(c),before=JSON.stringify(paths);
++  assert.ok(paths.some(isTrail));
++  for(const p of paths.filter(isTrail))assert.ok(roadDisplayWidth(p)<=36);
++  for(const p of paths.filter(p=>!isTrail(p)))assert.equal(roadDisplayWidth(p),p.width*1.2);
++  buildRoadRoundPlan(paths);
++  assert.equal(JSON.stringify(paths),before);
++ }
++});
