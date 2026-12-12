@@ -1,0 +1,156 @@
+--- a/game/js/world/render/DungeonInteriorArt.js
++++ b/game/js/world/render/DungeonInteriorArt.js
+@@ -411,11 +411,16 @@
+  }
+  for(const e of envelope)bedrockEdge(ctx,e,t);
+  ctx.save();ctx.beginPath();
+- for(const r of rects)if(hits(chunk,r.x,r.y,r.width,r.height))ctx.rect(r.x,r.y,r.width,r.height);
+- ctx.clip();if(content.partyCaravan)caravanPaving(ctx,chunk,t,textures);else material(ctx,chunk,t);
+- if(content.partyCaravan)caravanTerrain(ctx,content,chunk,t);
+- for(const [i,r] of rooms.entries())if(hits(chunk,r.x,r.y,r.width,r.height,35))decorateRoom(ctx,r,t,i,i===rooms.length-1);
+- for(const e of envelope)wearEdge(ctx,e,t);
++ let hasFloor=false;
++ for(const r of rects)if(hits(chunk,r.x,r.y,r.width,r.height)){
++  hasFloor=true;ctx.rect(r.x,r.y,r.width,r.height);
++ }
++ if(hasFloor){
++  ctx.clip();if(content.partyCaravan)caravanPaving(ctx,chunk,t,textures);else material(ctx,chunk,t);
++  if(content.partyCaravan)caravanTerrain(ctx,content,chunk,t);
++  for(const [i,r] of rooms.entries())if(hits(chunk,r.x,r.y,r.width,r.height,35))decorateRoom(ctx,r,t,i,i===rooms.length-1);
++  for(const e of envelope)wearEdge(ctx,e,t);
++ }
+  ctx.restore();paintBackdrops(ctx,content,chunk,t);ctx.restore();return true;
+ }
+ export function bakeDungeonInterior(scene,content,chunk,key){
+--- a/game/js/world/render/TerrainSurfaceArt.js
++++ b/game/js/world/render/TerrainSurfaceArt.js
+@@ -195,8 +195,11 @@
+  paintTerrainDetail(ctx,c,chunk,terrainMaterialSample);
+  paintApprovedRoads(ctx,scene,c,chunk,roads);
+  ctx.drawImage(decalsCanvas,0,0);
+- // Register once after all pixels are ready; no blank upload or refresh.
+- scene.textures.addCanvas(key,canvas);
++ // The completed canvas never changes. With pinned Phaser, addImage registers
++ // its pixels as a plain Texture without CanvasTexture's synchronous readback.
++ if(globalThis.Phaser?.VERSION==='3.90.0'&&typeof scene.textures.addImage==='function')
++  scene.textures.addImage(key,canvas);
++ else scene.textures.addCanvas(key,canvas);
+ }
+ 
+ // The exterior has no detailed decals, colliders or game objects. Small
+--- /dev/null
++++ b/server/qa-dungeon-floor-pixels.mjs
+@@ -0,0 +1,52 @@
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {join,resolve} from 'node:path';
++import {once} from 'node:events';
++import assert from 'node:assert/strict';
++const root=resolve('game'),s=createServer(async (req,res)=>{
++ if(req.url==='/'){res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta charset=utf-8>Local dungeon canvas fixture');return;}
++ const path=resolve(join(root,decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)));
++ if(!path.startsWith(root+'/')||!path.endsWith('.js')){res.writeHead(404).end();return;}
++ try{res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(path));}
++ catch{res.destroy();}
++});
++s.listen(0,'127.0.0.1');await once(s,'listening');
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ const p=await browser.newPage({viewport:{width:740,height:360}});
++ await p.goto('http://127.0.0.1:'+s.address().port);
++ const summary=await p.evaluate(async()=>{
++  const [{DUNGEONS,createDungeonContent},{CHUNK_SIZE:side},{paintDungeonInterior:before},{paintDungeonInterior:after}]=await Promise.all([
++   import('/js/dungeons/dungeonData.js'),import('/js/world/chunkGeometry.js'),import('/js/world/render/DungeonInteriorArt-before-lab.js'),import('/js/world/render/DungeonInteriorArt.js')
++  ]);
++  const ct=(w,h)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas.getContext('2d',{willReadFrequently:true});};
++  let pieces=0,blankPieces=0;
++  let byteCount=0,baseTimes=[],nextTimes=[],blankBefore=[],blankAfter=[];
++  function pixels(ctx,w,h){return new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer);}
++  for(const {id} of DUNGEONS){
++   const c=createDungeonContent(id);
++   const classed={empty:[],occupied:[],border:[]};
++   for(let y=0;y<c.height;y+=side)for(let x=0;x<c.width;x+=side){
++    const chunk={x,y,width:Math.min(side,c.width-x),height:Math.min(side,c.height-y)};
++    const floor=c.walkableRects.some(r=>r.x+r.width>=x&&r.y+r.height>=y&&r.x<=x+chunk.width&&r.y<=y+chunk.height);
++    classed[!floor?'empty':chunk.width<side||chunk.height<side?'border':'occupied'].push({chunk,floor});
++   }
++   for(const {chunk,floor} of [...classed.empty.slice(0,2),...classed.occupied.slice(0,2),...classed.border.slice(0,1)]){
++    const {width:w,height:h}=chunk,a=ct(w,h),b=ct(w,h);
++    const measure=(function_,ctx)=>{const t=performance.now();if(!function_(ctx,c,chunk))throw Error('Missing dungeon '+id);return performance.now()-t;};
++    let aa,bb;
++    if(pieces%2===0){aa=measure(before,a);bb=measure(after,b);}else{bb=measure(after,b);aa=measure(before,a);}
++    const x=pixels(a,w,h),y=pixels(b,w,h);
++    if(x.length!==y.length||x.some((v,i)=>v!==y[i]))throw Error('Pixel mismatch '+id+':'+chunk.x+':'+chunk.y);
++    byteCount+=x.byteLength;pieces++;baseTimes.push(aa);nextTimes.push(bb);
++    if(!floor){blankPieces++;blankBefore.push(aa);blankAfter.push(bb);}
++   }
++  }
++  const stat=arr=>{const a=arr.slice().sort((x,y)=>x-y);return [a[Math.floor(a.length/2)],a[Math.ceil(.95*a.length)-1],a.reduce((x,y)=>x+y,0)].map(v=>Math.round(v*100)/100);};
++  return {dungeons:DUNGEONS.length,pieces,blankPieces,byteCount,base:stat(baseTimes),candidate:stat(nextTimes),blankBefore:stat(blankBefore),blankAfter:stat(blankAfter)};
++ });
++ assert.ok(summary.pieces>=60&&summary.blankPieces>=20);
++ console.log(JSON.stringify(summary));
++}finally{await browser?.close();s.close();}
+--- /dev/null
++++ b/server/qa-static-canvas-pixels.mjs
+@@ -0,0 +1,58 @@
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {once} from 'node:events';
++import assert from 'node:assert/strict';
++const vendor=await readFile(new URL('../game/assets/vendor/phaser-3.90.0.min.js',import.meta.url));
++const s=createServer((req,res)=>{
++ if(req.url==='/phaser.js'){res.writeHead(200,{'content-type':'text/javascript'}).end(vendor);return;}
++ res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><meta charset=utf-8><div id=game></div><script src=/phaser.js></script>');
++});
++s.listen(0,'127.0.0.1');await once(s,'listening');
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++let b;
++try{
++ b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ const results=[];
++ for(const renderer of ['WEBGL','CANVAS']){
++  const p=await b.newPage();
++  await p.goto('http://127.0.0.1:'+s.address().port);
++  const r=await p.evaluate(renderer=>new Promise((resolve,reject)=>{
++   function canvas(){
++    const a=document.createElement('canvas');a.width=a.height=512;
++    const c=a.getContext('2d');const grad=c.createLinearGradient(0,0,512,512);
++    grad.addColorStop(0,'rgba(76,99,31,.7)');grad.addColorStop(1,'#c7af61');
++    c.fillStyle=grad;c.fillRect(0,0,512,512);c.strokeStyle='#e6d627';c.lineWidth=5;
++    c.beginPath();c.moveTo(15,35);c.lineTo(120,290);c.lineTo(512,174);c.stroke();
++    c.clearRect(120,130,65,41);c.fillStyle='rgba(12,54,149,.35)';c.fillRect(60,40,230,110);
++    return a;
++   }
++   const frame=renderer=>new Promise(done=>renderer.snapshot(image=>{
++    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
++    const x=c.getContext('2d');x.drawImage(image,0,0);
++    done(new Uint32Array(x.getImageData(0,0,c.width,c.height).data.buffer));
++   }));
++   new Phaser.Game({type:Phaser[renderer],width:640,height:400,parent:'game',backgroundColor:'#221b77',banner:false,audio:{noAudio:true},scene:{
++    create(){void (async()=>{
++     const a=canvas(), d=canvas();let readsA=0,readsB=0;
++     for(const [src,tally] of [[a,()=>readsA++],[d,()=>readsB++]]){
++      const ctx=src.getContext('2d'),real=ctx.getImageData;
++      ctx.getImageData=function(...args){tally();return real.apply(this,args);};
++     }
++     const before=this.textures.addCanvas('before',a),after=this.textures.addImage('after',d);
++     if(!before||!after||before.getSourceImage()!==a||after.getSourceImage()!==d)throw Error('Incorrect backing source');
++     const image=this.add.image(294,186,'before').setScale(.83,.58).setRotation(Math.PI/4);
++     this.cameras.main.setZoom(1.02);
++     const first=await frame(this.game.renderer);image.setTexture('after');
++     const next=await frame(this.game.renderer);
++     const same=first.length===next.length&&first.every((v,i)=>v===next[i]);
++     const hasArt=first.some(v=>v!==first[0]);
++     image.destroy();this.textures.remove('before');this.textures.remove('after');
++     const released=!this.textures.exists('before')&&!this.textures.exists('after');
++     resolve({renderer,readsA,readsB,same,hasArt,released,pixels:first.length});
++    })().catch(reject);}
++   }});
++  }),renderer);
++  assert.deepEqual([r.readsA,r.readsB,r.same,r.hasArt,r.released],[1,0,true,true,true],JSON.stringify(r));results.push(r);await p.close();
++ }
++ console.log(JSON.stringify(results));
++}finally{await b?.close();s.close();}
