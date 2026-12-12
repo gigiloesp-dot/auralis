@@ -1,0 +1,145 @@
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -97,6 +97,9 @@
+   const c=areaFor(hero,account,slot);
+   return c?.id===pose?.area?skills.projectiles(c,pose):[];
+  },
++ labApplyAffliction(account,slot,hp,status){afflictions.apply({account,slot,hp},status,now());},
++ labCaptureAfflictions(account,slot,visit){return afflictions.labCapture(account,slot,visit,now());},
++ labRestoreAfflictions(account,slot,hp,visit,s){return afflictions.labRestore(account,slot,visit,hp,now(),s);},
+  resetAfflictions(account,slot){afflictions.clear(account,slot);limits.delete(account.username+'\0'+slot);},
+  movement(account,slot,hero){return enableAbilities?afflictions.speed(account,slot,hero.hp,now()):1;},
+  effects(account,slot,hero){return enableAbilities?afflictions.snapshot(account,slot,hero.hp,now()):null;},
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -33,7 +33,11 @@
+ const worldBossFile=process.argv[3]||undefined,bossSolo=process.env.AURALIS_BOSS_SOLO_LAB==='1',bossGroup=process.env.AURALIS_BOSS_GROUP_LAB==='1';
+ let partyPause=0,partyRevision=0,bossGroups=new Map();
+ const preparedHomes=new Map();
+-const monsters=createSharedMonsters({worldBossFile,preparedHomes});
++const recoveryLab=process.env.AURALIS_OCCUPIED_RECOVERY_LAB==='1';
++let recoveryAt=0;
++const recoveryClock=recoveryLab?()=>recoveryAt:Date.now;
++const recoveryArea=recoveryLab?(await load('game/js/world/regionContent.js')).getRegionContent('forest'):null;
++const monsters=createSharedMonsters({worldBossFile,preparedHomes,now:recoveryClock});
+ if(bossSolo&&(!worldBossFile||typeof monsters.pendingBossRewards!=='function'))throw Error('Solo boss lab requires durable clock');
+ const bossQuestDrops=(h,drops)=>splitPartyQuestLoot(drops,neededPartyQuestItems(h));
+ const hash=key=>createHash('sha256').update(key).digest('hex');
+@@ -68,6 +72,7 @@
+  return {groupAward:true,id:r.id,at:r.at,life:kill.life,rows,lootPlan};
+ }
+ const field=createFieldCombat({
++ now:recoveryClock,
+  ...(bossGroup?{partyCount:(account,slot,point,area)=>Math.max(1,localParty(byIdentity.get(account),point,area).members.length)}:{}),
+  monsters,
+  enableAbilities:true,authoredBasics:true,
+@@ -256,6 +261,51 @@
+ }
+ function route(m){
+  switch(m.type){
++  // No production path calls this conditional isolated IPC witness.
++  case 'occupiedRecoveryLab':{
++   if(!recoveryLab)return fail('unsupported');
++   const a=actors.get(m.key);
++   if(!a?.active||a.epoch!==m.epoch||a.slot!==1||a.hero.region!=='forest'||
++      !Number.isSafeInteger(m.at)||m.at<recoveryAt||typeof m.visit!=='string'||!m.visit||
++      entries.length||arrivals.size||pvpPending)return fail('lab-scope');
++   if(a.visit&&a.visit!==m.visit)return fail('lab-visit');
++   const c=recoveryArea,point={x:8878,y:4114};recoveryAt=m.at;
++   const lookup=()=>monsters.actors(c,point,220).find(n=>!n.kind.boss);
++   const info=(id,pose,damage)=>{
++    const hit=monsters.resolveStrike(c,{id,life:1,attacker:a.key,pose,damage});
++    if(!hit.ok||hit.kill)throw Error('lab requires nonlethal hit');
++    return hit;
++   };
++   if(m.op==='capture'&&!a.visit){
++    const n=lookup();if(!n||n.hp<=95)return fail('lab-target');
++    a.visit=m.visit;
++    const pose={id:m.visit,x:n.x,y:n.y+10,hp:a.hero.hp};
++    const hit=info(n.post.id,pose,80);
++    field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'stun',duration:500});
++    field.labApplyAffliction(a.account,a.slot,a.hero.hp,{type:'slow',duration:3200,multiplier:.55});
++    const world=monsters.labExportDirectHit(c,n.post.id),effects=field.labCaptureAfflictions(a.account,a.slot,a.visit);
++    if(!world||!effects)return fail('lab-incomplete');
++    return {ok:true,snapshot:{key:a.key,slot:a.slot,epoch:a.epoch,visit:a.visit,at:recoveryAt,world,effects,pose},
++      hp:hit.monster.hp,receipts:entries.length,serving:false};
++   }
++   if(m.op==='hydrate'&&!a.visit){
++    const s=m.snapshot;
++    if(s?.key!==a.key||s.slot!==a.slot||s.epoch!==a.epoch||s.visit!==m.visit||
++       s.pose?.id!==m.visit||s.effects?.visit!==m.visit||s.at>m.at)return fail('lab-visit');
++    monsters.activate(c);
++    // A failed hydration instance must be discarded; it cannot serve traffic.
++    if(!monsters.labImportDirectHit(c,s.world,new Set([m.visit]))||
++       !field.labRestoreAfflictions(a.account,a.slot,a.hero.hp,m.visit,s.effects))return fail('lab-unproven');
++    a.visit=m.visit;
++    return {ok:true,receipts:entries.length,serving:false};
++   }
++   if(m.op==='observe'&&a.visit===m.visit&&m.pose?.id===m.visit){
++    const hit=info(m.monster,m.pose,15);
++    return {ok:true,hit,effects:field.effects(a.account,a.slot,a.hero),receipts:entries.length,serving:false};
++   }
++   return fail('lab-operation');
++  }
++
+   case 'initializeHomes':
+    if(actors.size||preparedHomes.size||!(m.regions instanceof Map)||m.regions.size!==Object.keys(REGIONS).length)return fail('unsettled');
+    for(const [id,rows] of m.regions){
+--- /dev/null
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -0,0 +1,55 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {fork} from 'node:child_process';
++import {once} from 'node:events';
++import {mkdtempSync,openSync,writeFileSync,readFileSync,closeSync,fsyncSync,rmSync} from 'node:fs';
++import {tmpdir} from 'node:os';
++import {resolve,join} from 'node:path';
++import {createHash} from 'node:crypto';
++
++const onlyLinux={skip:process.platform!=='linux',timeout:45000};
++const TEST_ROOT=resolve(import.meta.dirname,'../../../');
++const KEY='fixture-recovery', EPOCH=17, VISIT='prior-synthetic-bound-visit';
++const hash=data=>createHash('sha256').update(data).digest('hex');
++const message=(process,event)=>new Promise((resolve,reject)=>{
++ const onExit=(_c,signal)=>{cleanup();reject(Error('worker exited: '+signal));};
++ const onMessage=value=>{if(event(value)){cleanup();resolve(value);}};
++ function cleanup(){process.off('message',onMessage);process.off('exit',onExit);}
++ process.on('message',onMessage);process.on('exit',onExit);
++});
++async function openWorker(t){
++ const worker=fork(join(TEST_ROOT,'server/channelBridge/bridge/world-child.mjs'),[TEST_ROOT],{env:{...process.env,AURALIS_HANDOFF_LAB:'1',AURALIS_OCCUPIED_RECOVERY_LAB:'1'},stdio:['ignore','ignore','inherit','ipc']});
++ t.after(async()=>{if(worker.exitCode===null&&worker.signalCode===null){const exited=once(worker,'exit');worker.kill();await exited;}});
++ await message(worker,m=>m.ready===true);let seq=0;
++ const rpc=async(type,data={})=>{
++  const id=++seq,pending=message(worker,m=>m.id===id);worker.send({id,type,...data});
++  const response=await pending;if(response.error)throw Error(response.error);return response.result;
++ };
++ assert.equal((await rpc('activate',{key:KEY,epoch:EPOCH,slot:1,hero:{region:'forest',hp:100}})).ok,true);
++ const state=await rpc('stat');assert.equal(state.active,1);assert.equal(state.bound,1);assert.equal(state.receipts,0);
++ return {worker,rpc,lab:(op,data={})=>rpc('occupiedRecoveryLab',{op,key:KEY,epoch:EPOCH,visit:VISIT,at:1_000_000,...data})};
++}
++test('real occupied LAN57 world child loses process, then restores one cut into a fresh isolated child',onlyLinux,async t=>{
++ const dir=mkdtempSync(join(tmpdir(),'auralis-occupied-e2e-'));
++ t.after(()=>rmSync(dir,{recursive:true,force:true}));
++ const control=await openWorker(t);
++ const controlCut=await control.lab('capture');assert.equal(controlCut.ok,true);
++ const observe={at:1_000_550,monster:controlCut.snapshot.world.id,pose:controlCut.snapshot.pose};
++ const expected=await control.lab('observe',observe);
++ assert.equal(expected.ok,true);assert.equal(expected.hit.monster.hp,controlCut.hp-15);assert.equal(expected.effects.stun,0);
++ assert.equal(expected.effects.slowMultiplier,.55);assert.equal(expected.receipts,0);
++ const controlExit=once(control.worker,'exit');control.worker.kill();await controlExit;
++ const source=await openWorker(t);
++ const capture=await source.lab('capture');assert.deepEqual(capture,controlCut);assert.equal(capture.serving,false);
++ const bytes=Buffer.from(JSON.stringify(capture.snapshot)),digest=hash(bytes),file=join(dir,'occupied.lab');
++ const fd=openSync(file,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
++ const parent=openSync(dir,'r');try{fsyncSync(parent);}finally{closeSync(parent);}
++ // No further combat request reaches the occupied source after the cut.
++ const killed=once(source.worker,'exit');source.worker.kill('SIGKILL');assert.equal((await killed)[1],'SIGKILL');
++ const retained=readFileSync(file);assert.equal(hash(retained),digest);const snapshot=JSON.parse(retained);
++ const replacement=await openWorker(t);assert.notEqual(replacement.worker.pid,source.worker.pid);
++ assert.equal((await replacement.lab('hydrate',{snapshot,visit:'fresh-visit',at:1_000_400})).reason,'lab-visit');
++ assert.deepEqual(await replacement.lab('hydrate',{snapshot,at:1_000_400}),{ok:true,receipts:0,serving:false});
++ assert.deepEqual(await replacement.lab('observe',observe),expected);
++});
++
