@@ -1,0 +1,170 @@
+--- a/server/playerGuild.mjs
++++ b/server/playerGuild.mjs
+@@ -41,7 +41,19 @@
+ 
+ export function createPlayerGuild({world,accounts,storage,nearNpc=()=>false,now=Date.now,uuid=randomUUID}){
+  const requests=new Map(), presenceMeta=new Map();
+- let lastPrune=0;
++ let lastPrune=0,nextTagRefresh=-Infinity,tagIndex=new Map();
++ function guildNameFor(account,slot,name){
++  const t=now();
++  if(t>=nextTagRefresh){
++   const next=new Map();
++   for(const g of storage.read().guilds){
++    const tag=validGuildName(g.name);if(!tag)continue;
++    for(const member of g.members)next.set(member.key,tag);
++   }
++   tagIndex=next;nextTagRefresh=t+1000;
++  }
++  return tagIndex.get(key(account,slot,{name}))??null;
++ }
+  const characterOf=(account,slot)=>accounts.slots(account)?.[slot-1]??null;
+  const fetchLink=(account,slot,book=storage.read(),character=null)=>{
+   if(!account?.username||!slotOK(slot))return null;
+@@ -196,10 +208,11 @@
+    }
+    return fail('invalid');
+   },{revision:body.characterRevision,transaction:body.transaction});
++  if(result.ok)nextTagRefresh=-Infinity;
+   if((action==='guildAccept'||action==='guildCreate')&&result.ok)requests.delete(selfKey);
+   return withState(result);
+  }
+- return {command,view,request,
++ return {command,view,request,guildNameFor,
+   sweep:prune,
+   canInvite(account,slot){const pose=world.partyPlayer(account,slot),row=inGuild(storage.read(),key(account,slot,pose));return !!row&&mayInvite(row.guild,row.member)&&row.guild.members.length<guildCap(row.guild);},
+   peers(account,slot){
+--- a/server/presence.mjs
++++ b/server/presence.mjs
+@@ -23,7 +23,7 @@
+  return castleSiegeArea(id)||restoredCatacombContent(character);
+ }
+ 
+-export function createPresence({now=Date.now,authority=false,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false}={}){
++export function createPresence({now=Date.now,authority=false,guildNameFor=()=>null,sharedPartyHuntArea=()=>null,onImpossibleMotion=()=>false,isInvisible=()=>false,canSeeInvisible=()=>false}={}){
+  const byAccount=new Map(), byArea=new Map();
+  function remove(username){
+   const row=byAccount.get(username);if(!row)return;
+@@ -42,10 +42,12 @@
+   for(const p of byArea.get(row.scope)?.values()||[]){
+    const invisible=isInvisible(p.account,p.slot);
+    if(p===row||invisible&&!canSeeInvisible(row.account)||p.id!==view?.id&&Math.hypot(p.x-center.x,p.y-center.y)>VIEW_RADIUS)continue;
+-   players.push({id:p.id,name:p.name,...(invisible?{invisible:true}:{}),hp:p.hp,maxHp:p.maxHp,rating:p.rating,orange:p.rating>=0&&p.orangeUntil>t,level:p.combatant?.level,canInviteGuild:false,x:p.x,y:p.y,...(motionWire?{motion:(p.motionSamples??[]).filter(s=>t-s.at<=620||s.id===p.motionId).map(s=>[s.id,Math.max(0,Math.min(9000,t-s.at)),Math.round(s.x*10)/10,Math.round(s.y*10)/10])}:{}),screenFacing:p.screenFacing,classId:p.classId,equipment:p.equipment,special:p.special&&t-p.special.at<p.special.duration?{...p.special,age:Math.max(0,t-p.special.at)}:null,
++   const guildName=guildNameFor(p.account,p.slot,p.name);
++   players.push({id:p.id,name:p.name,...(guildName?{guildName}:{}),...(invisible?{invisible:true}:{}),hp:p.hp,maxHp:p.maxHp,rating:p.rating,orange:p.rating>=0&&p.orangeUntil>t,level:p.combatant?.level,canInviteGuild:false,x:p.x,y:p.y,...(motionWire?{motion:(p.motionSamples??[]).filter(s=>t-s.at<=620||s.id===p.motionId).map(s=>[s.id,Math.max(0,Math.min(9000,t-s.at)),Math.round(s.x*10)/10,Math.round(s.y*10)/10])}:{}),screenFacing:p.screenFacing,classId:p.classId,equipment:p.equipment,special:p.special&&t-p.special.at<p.special.duration?{...p.special,age:Math.max(0,t-p.special.at)}:null,
+     swing:p.swing&&t-p.swing.at<p.swing.duration?{...p.swing,age:Math.max(0,t-p.swing.at)}:null});
+   }
+-  return {area:row.publicArea?row.area:null,self:row.id,players,...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
++  const selfGuild=guildNameFor(row.account,row.slot,row.name);
++  return {area:row.publicArea?row.area:null,self:row.id,players,...(selfGuild?{selfGuild}:{}),...(authority?{position:{area:row.area,x:row.x,y:row.y}}:{})};
+  }
+  return {
+   input(account,slot,character,gear,cmd,movement=1,view=null){
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -98,7 +98,7 @@
+ const sendWelcome=createWelcomeMailer({deliver:mailDelivery});
+ const supportThreads=createSupportThreads({file:resolve(dataDir,'.support-threads-v1.json')});
+ const observer=createAdminObserver(a=>adminGameplay.allowed(a));
+-const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
++const accounts=createAccounts({dataDir,ownerCanonical,secondAdminSubject,adminJournal,economyAudit,operatorCanonical:[ownerCanonical,localSetting('.auralis-testers')].join('\n')}),world=createPresence({authority,guildNameFor:(a,s,n)=>playerGuild?.guildNameFor(a,s,n),isInvisible:(a,s)=>observer.invisible(a,s),canSeeInvisible:a=>adminGameplay.allowed(a),onImpossibleMotion:a=>antiCheat.observe(a,'impossibleMotion'),sharedPartyHuntArea:(h,a,s)=>partyHuntRuntime?.area(h,a,s)||partyCaravanRuntime?.area(h,a,s)}),chat=createFieldChat({supportReply:request=>supportThreads.capture(request)});
+ const adminPinKey=localSetting('.auralis-admin-pin-key');
+ const mfaByActor=new Map();
+ function adminMfaFor(a){
+--- /dev/null
++++ b/game/js/ui/actorNameplate.js
+@@ -0,0 +1 @@
++export const actorNameplate=(name,guild)=>typeof guild==='string'&&/^[\p{L}0-9]{4,14}$/u.test(guild)?guild+'\n'+name:name;
+--- a/game/js/LanActors.js
++++ b/game/js/LanActors.js
+@@ -1,3 +1,4 @@
++import {actorNameplate} from './ui/actorNameplate.js';
+ import {pvpNameColor} from './ui/PvpHud.js';
+ import {remoteMotion,pushRemoteMotion,stepRemoteMotion,pushAuthoritativeMotion} from './world/remotePlayerMotion.js?rev=remoteblend2';
+ import {PaintedActor} from './characters/PaintedActor.js';
+@@ -22,7 +23,7 @@
+  create(key,appearance,hero,p,tag){
+   const scene=this.scene,at=scene.project(p.x,p.y),root=scene.add.container(at.x,at.y);
+   root.setDepth(scene.depthAt(p.x,p.y)+2).setData('lanActor',key).setData('lanClass',hero.classId);
+-  const label=scene.add.text(0,0,tag,{fontFamily:'Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#fff1c8',stroke:'#21180f',strokeThickness:2}).setResolution(Math.min(3,Math.max(2,window.devicePixelRatio||1))).setOrigin(.5,1);
++  const label=scene.add.text(0,0,tag,{fontFamily:'Arial, sans-serif',fontSize:'12px',fontStyle:'bold',align:'center',color:'#fff1c8',stroke:'#21180f',strokeThickness:2}).setResolution(Math.min(3,Math.max(2,window.devicePixelRatio||1))).setOrigin(.5,1);
+   const poseRoot=scene.add.container(0,0);root.add([poseRoot,label]);
+   const a={key,root,poseRoot,label,painted:new PaintedActor(scene,poseRoot,appearance,hero),hero,p,tag,motion:remoteMotion(p.x,p.y,performance.now()),dir:Math.PI/2,attackAt:0};
+   a.painted.ready.then(ok=>{if(ok&&root.scene){root.bringToTop(label);root.setData('lanPainted',true);label.setY(-Math.max(28,appearance.annotationHeight??(appearance.scale*165)));}});
+@@ -36,11 +37,11 @@
+    this.ensureClass(classId);const gearKey=JSON.stringify(p.equipment??{});
+    if(this.models.get(p.id)?.hero?.classId!==classId)this.remove(p.id);
+    let a=this.models.get(p.id);
+-   if(!a)a=this.create(p.id,ACTOR_ART[classId],{classId,equipment:equip(p.equipment)},p,p.name);
++   if(!a)a=this.create(p.id,ACTOR_ART[classId],{classId,equipment:equip(p.equipment)},p,actorNameplate(p.name,p.guildName));
+    else if(a.gearKey!==gearKey)a.hero.equipment=equip(p.equipment);
+    a.gearKey=gearKey;
+    a.root.setAlpha(p.invisible===true?.4:1);
+-   if(a.tag!==p.name){a.tag=p.name;a.label.setText(p.name);}
++   const tag=actorNameplate(p.name,p.guildName);if(a.tag!==tag){a.tag=tag;a.label.setText(tag);}
+    const color=pvpNameColor(p.rating,p.orange);if(a.nameColor!==color){a.nameColor=color;a.label.setColor(color);}
+    if(Number.isFinite(p.hp)){
+     if(p.hp<=0&&a.deadAt===undefined){
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -1,3 +1,4 @@
++import {actorNameplate} from '../ui/actorNameplate.js';
+ import {warnPanelDamage} from '../ui/panelDamageWarning.js';
+ import {pvpNameColor} from '../ui/PvpHud.js';
+ import {isPkSafe} from './pkSafety.js';
+@@ -106,7 +107,7 @@
+   this.language=localStorage.getItem('auralis_language')||'ru';this.saveSlot=Save.activeSlot;this.closed=false;this.playNow=0;this.lastSave=0;this.lastHud=0;this.facing=0;this.attackFacing=0;this.basicPoseIndex=0;this.heroMovedThisFrame=false;
+   SharedStorage.load();this.actorTextures=new ActorTextureCache(this);this.hero=createCharacter(Save.load(this.saveSlot)||undefined);
+   this.cameras.main.setBackgroundColor('#263b39');this.shadow=this.add.ellipse(0,0,32,13,0x071d13,.4);this.targetRing=this.add.ellipse(0,0,39,20,0xff3229,.12).setStrokeStyle(2,0xff514a,.9).setVisible(false);this.body=this.add.container(0,0);this.rig=new HeroRig(this,this.body);
+-  this.selfNameplate=this.add.text(0,-(ACTOR_ART[this.hero.classId]?.bodyHeight??82)-8,this.hero.name,{fontFamily:'Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#ffffff',stroke:'#21180f',strokeThickness:2})
++  this.selfNameplate=this.add.text(0,-(ACTOR_ART[this.hero.classId]?.bodyHeight??82)-8,this.hero.name,{fontFamily:'Arial, sans-serif',fontSize:'12px',fontStyle:'bold',align:'center',color:'#ffffff',stroke:'#21180f',strokeThickness:2})
+    .setResolution(Math.min(3,Math.max(2,window.devicePixelRatio||1))).setOrigin(.5,1).setName('self-nameplate');
+   this.body.add(this.selfNameplate);
+   this.targetState=new TargetState();this.controls=new TouchControls({canKeyboard:()=>!this.adminSpectatorPoint&&this.sys.isActive()&&this.hero?.hp>0&&!this.panelsOpen()&&!window.Auralis?.pauseInterface?.active&&!worldLoadingActive()&&!document.body.classList.contains('menu-open')&&!document.querySelector('dialog[open]')});this.axis=this.controls.axis;this.attackCycle=new AttackCycle();this.attackApproach=new BasicAttackApproach();this.heldBasicTarget=new HeldBasicTarget();this.basicSwingTarget=null;this.siegePanel=new CastleSiegePanel(this);this.world=new WorldRuntime(this);this.groundLoot=new GroundLootSystem(this,this.hero);this.exitPortal=new DungeonExitPortal(this);this.cameras.main.startFollow(this.body,true,.16,.16);this.cameraPinch=new CameraPinch(this.game.canvas,this.cameras.main,{enabled:()=>!this.closed&&this.hero.hp>0&&!document.hidden&&window.innerWidth>=window.innerHeight&&!window.Auralis?.pauseInterface?.active&&!this.panelsOpen()&&!worldLoadingActive()});this.resizeViewport(this.scale.width,this.scale.height);this.scale.on('resize',this.onGameResize,this);
+@@ -404,7 +405,7 @@
+  updateSelfNameplate(){
+   const h=this.hero,label=this.selfNameplate;if(!h||!label)return;
+   const state=this.onlinePvp?.state,color=pvpNameColor(state?.rating??h.pkRating,state?.orange??(h.pkOrangeUntil>Date.now()));
+-  if(label.text!==h.name)label.setText(h.name);
++  const tag=actorNameplate(h.name,this.onlineGuildName);if(label.text!==tag)label.setText(tag);
+   if(label.style.color!==color)label.setColor(color);
+   if(label.visible!==(h.hp>0))label.setVisible(h.hp>0);
+  }
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -609,6 +609,8 @@
+   }
+   if(data.mailFull===true&&!v.mailFull)scene.gameChat?.notice(mailFullLine(scene.language));
+   if(typeof data.mailFull==='boolean')v.mailFull=data.mailFull;
++  const guildName=data.selfGuild??null;
++  if(scene.onlineGuildName!==guildName){scene.onlineGuildName=guildName;scene.updateSelfNameplate?.();}
+   v.actors.receive(data,diagnostics.presenceMs);
+   scene.world?.receiveGuards?.(data.guards);
+   if((v.playerExchange?.epoch||0)===playerEpoch&&v.playerExchange?.pending&&data.party!==undefined)v.partyHud?.syncMap(data.party);
+--- /dev/null
++++ b/server/guild-nameplates.test.mjs
+@@ -0,0 +1,24 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createPlayerGuild} from './playerGuild.mjs';
++import {createPresence} from './presence.mjs';
++import {actorNameplate} from '../game/js/ui/actorNameplate.js';
++const key=(a,s,n)=>JSON.stringify([a,s,n.toLowerCase()]);
++test('nameplates are tagged from authoritative handle/slot, not from client nickname data',()=>{
++ const A={username:'internal-a'},B={username:'internal-b'};
++ let reads=0;
++ const book={guilds:[{name:'Дубрава',members:[{key:key(A.username,1,'Alpha')},{key:key(B.username,1,'Beta')}]}]};
++ const guild=createPlayerGuild({world:{},accounts:{},storage:{read(){reads++;return book;}},now:()=>2000});
++ const world=createPresence({now:()=>2000,guildNameFor:guild.guildNameFor});
++ const hero=name=>({name,level:15,classId:'warrior',region:'forest',hp:100,maxHp:100,mp:30,maxMp:30,x:9510,y:13720});
++ const input=(a,h,seq)=>world.input(a,1,h,{}, {visit:'1550-a',seq,area:'forest',x:h.x,y:h.y,guildName:'Forged'});
++ input(A,hero('Alpha'),1);
++ const result=input(B,hero('Beta'),1);
++ assert.equal(result.selfGuild,'Дубрава');
++ assert.equal(result.players[0]?.guildName,'Дубрава');
++ assert.equal(actorNameplate(result.players[0].name,result.players[0].guildName),'Дубрава\nAlpha');
++ assert.equal(guild.guildNameFor(A,2,'Alpha'),null);
++ assert.equal(guild.guildNameFor({username:'unrelated'},1,'Alpha'),null);
++ assert.equal(actorNameplate('Alpha','<fake>'),'Alpha');
++ assert.equal(reads,1);
++});
