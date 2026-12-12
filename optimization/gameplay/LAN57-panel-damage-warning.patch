@@ -1,0 +1,110 @@
+--- /dev/null
++++ b/game/js/ui/panelDamageWarning.js
+@@ -0,0 +1,27 @@
++const cornerGlow=[
++ 'radial-gradient(ellipse at top left,#97222290,transparent 36%)',
++ 'radial-gradient(ellipse at top right,#97222290,transparent 36%)',
++ 'radial-gradient(ellipse at bottom left,#97222290,transparent 36%)',
++ 'radial-gradient(ellipse at bottom right,#97222290,transparent 36%)'
++].join(',');
++export function warnPanelDamage(scene,amount){
++ if(!(amount>0)||!scene||scene.closed||typeof document==='undefined'||document.hidden)return false;
++ const showing=()=>scene.panelsOpen?.()||globalThis.Auralis?.pauseInterface?.active;
++ if(!showing())return false;
++ const previous=scene.panelDamageWarning;
++ if(previous&&performance.now()-previous.at<110)return true;
++ previous?.close();
++ const glow=document.createElement('div');
++ glow.setAttribute('aria-hidden','true');
++ glow.className='panel-damage-warning';
++ Object.assign(glow.style,{position:'fixed',inset:'0',pointerEvents:'none',zIndex:'9101',background:cornerGlow,opacity:'0'});
++ document.body.append(glow);
++ const pulse=glow.animate([{opacity:.85},{opacity:0}],{duration:420,easing:'ease-out'});
++ let frame;
++ const close=()=>{cancelAnimationFrame(frame);pulse.cancel();glow.remove();if(scene.panelDamageWarning?.close===close)scene.panelDamageWarning=null;};
++ const tick=()=>{if(scene.closed||!showing()||pulse.playState==='finished'){close();return;}frame=requestAnimationFrame(tick);};
++ scene.panelDamageWarning={close,at:performance.now()};
++ frame=requestAnimationFrame(tick);
++ if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)scene.cameras?.main?.shake(145,.0015,true);
++ return true;
++}
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -1,3 +1,4 @@
++import {warnPanelDamage} from '../ui/panelDamageWarning.js';
+ import {pvpNameColor} from '../ui/PvpHud.js';
+ import {isPkSafe} from './pkSafety.js';
+ import {citadelCameraWeight} from './riverhavenCitadel.js';
+@@ -113,7 +114,7 @@
+   this.canRestoreCharacter=data=>{const c=castleSiegeArea(data.region)||(data.region==='arena'?generateArenaContent(data):(isCatacombVisit(data.dungeonSession)?restoredCatacombContent(data):dungeonContentForHero(data)))||REGIONS[data.region];return !!c&&data.x>=0&&data.y>=0&&data.x<=c.width&&data.y<=c.height;};this.savePanel=new SavePanel(this);this.battleHud=new BattleHud(this);this.effectsHud=new EffectsHud(this);this.minimap=new Minimap(this);this.targetPanel=new TargetPanel(this);this.interactions=new InteractionController(this);this.interactions.update();
+   this.onSelectPointer=pointer=>{if(this.adminSpectatorPoint||this.cameraPinch.active||worldLoadingActive()||this.panelsOpen()||this.hero.hp<=0)return;const p=pointer.positionToCamera(this.cameras.main);const social=this.onlinePlayerSelection;if(social){const peer=social.actors.pick(p);social.panel.select(peer);if(peer)return;}const hit=this.monsters.monsters.filter(m=>this.monsters.canSee(m)&&m.body.getBounds?.().contains(p.x,p.y)).sort((a,b)=>(b.x+b.y)-(a.x+a.y))[0];if(hit)this.monsters.select(hit,this.playNow);};this.input.on('pointerdown',this.onSelectPointer);
+   this.onPageHide=()=>this.save();this.onVisibilityChange=()=>{if(document.hidden){this.controls.reset();this.save();}};window.addEventListener('pagehide',this.onPageHide);document.addEventListener('visibilitychange',this.onVisibilityChange);
+-  this.events.once('shutdown',()=>{if(this.loadingTicket)hideWorldLoading(this.loadingTicket);this.loadingTicket=null;cancelMonsterStun(this.hero);this.save();this.closed=true;this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.cameraPinch.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.selfNameplate?.destroy();this.selfNameplate=null;this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>{
++  this.events.once('shutdown',()=>{if(this.loadingTicket)hideWorldLoading(this.loadingTicket);this.loadingTicket=null;cancelMonsterStun(this.hero);this.save();this.closed=true;this.panelDamageWarning?.close();this.questTracker.destroy();this.input.off('pointerdown',this.onSelectPointer);this.interactions.destroy();this.groundLoot.destroy();this.exitPortal.destroy();this.targetState.clear();this.targetPanel.destroy();this.cameraPinch.destroy();this.controls.destroy();this.monsters.destroy();this.world.destroy();for(const name of PANEL_NAMES){this[name]?.destroy();this[name]=null;}this.selfNameplate?.destroy();this.selfNameplate=null;this.rig.destroy();this.actorTextures.destroy();this.battleHud.destroy();this.effectsHud.destroy();this.minimap.destroy();window.removeEventListener('pagehide',this.onPageHide);document.removeEventListener('visibilitychange',this.onVisibilityChange);this.scale.off('resize',this.onGameResize,this);});this.refreshHud();this.events.once('create',()=>{
+    window.Auralis?.pauseInterface?.onSceneReady(this);
+    const ticket=this.loadingTicket;
+    this.prepareWorldReveal(ticket).catch(error=>{this.clearWorldLoading(ticket);throw error;});
+@@ -271,7 +272,8 @@
+  cancelBasicAttack(){this.attackApproach?.cancel();this.heldBasicTarget?.clear();this.heldBasicTracking=false;this.basicSwingTarget=null;this.basicSwingPvp=null;this.basicSwingLife=undefined;if(this.attackCycle){this.attackCycle.impactDone=true;this.attackCycle.discardInput();}}
+  clearTarget(){this.updateTargetRing(null);this.cancelBasicAttack();this.targetState?.clear();if(this.monsters)this.monsters.selected=null;this.targetPanel?.update(null);}
+  onMonsterKilled(m,xp){this.gameChat?.event(xp===0&&this.hero.level>=GAME_CONFIG.maxLevel?'xpCap':'xp',xp,m.kind?.names||m.name||m.type);this.world?.onKill(m);}
+- onHeroDamage(amount,source,displayDamage=amount){this.gameChat?.event('damage',displayDamage,source?.kind?.names||source?.names||source?.name||source?.type);}
++ warnPanelDamage(amount){return warnPanelDamage(this,amount);}
++ onHeroDamage(amount,source,displayDamage=amount){this.warnPanelDamage(amount);this.gameChat?.event('damage',displayDamage,source?.kind?.names||source?.names||source?.name||source?.type);}
+  onQuestAward(quest,xp){this.gameChat?.event('xp',xp,Object.fromEntries(['ru','en','es'].map(lang=>[lang,questTitle(quest,lang)])));}
+  onDungeonAward(content,xp){this.gameChat?.event('xp',xp,content.names||content.name);}
+  refreshSkillSlots(){this.battleHud?.update();}
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -102,6 +102,7 @@
+  if(scene?.hero&&!scene.closed&&String(scene.saveSlot)===key){
+    const applied=merge(scene.hero);
+    if(applied.damage){
++    scene.warnPanelDamage?.(applied.damage);
+     scene.hero.hurtUntil=scene.playNow+220;scene.hero.lastHitAt=scene.playNow;
+     let hitIndex=0;
+     for(const event of applied.events)if(event.type==='damage')drawHitNumber(scene.monsters,scene.hero.x,scene.hero.y,event.amount,{incoming:true,critical:event.critical,language:scene.language,offsetX:-9+(hitIndex++%5)*13});
+--- /dev/null
++++ b/server/panel-damage.browser.mjs
+@@ -0,0 +1,41 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ const data=await page.evaluate(async()=>{
++  const {warnPanelDamage}=await import('/panel-damage/game/js/ui/panelDamageWarning.js');
++  const {applyFieldProgress}=await import('/panel-damage/game/js/systems/fieldProgress.js');
++  let open=false,shakes=0;const hero={hp:40,maxHp:40};
++  const scene={panelsOpen:()=>open,cameras:{main:{shake:()=>{shakes++;}}}};
++  const off=warnPanelDamage(scene,5);const whenClosed=document.querySelectorAll('.panel-damage-warning').length;
++  open=true;
++  const harmless=warnPanelDamage(scene,0);
++  const pve=applyFieldProgress(hero,[{damage:5}]);
++  const pvp=applyFieldProgress(hero,[{pvp:{damage:7}}]);
++  warnPanelDamage(scene,pve.damage);warnPanelDamage(scene,pvp.damage);
++  const during=[document.querySelectorAll('.panel-damage-warning').length,shakes];
++  const clickThrough=getComputedStyle(document.querySelector('.panel-damage-warning')).pointerEvents;
++  open=false;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
++  const after=document.querySelectorAll('.panel-damage-warning').length;
++  return {off,whenClosed,harmless,during,clickThrough,after,hp:hero.hp};
++ });
++ assert.deepEqual(data,{off:false,whenClosed:0,harmless:false,during:[1,1],clickThrough:'none',after:0,hp:28});
++ console.log(data);
++}finally{await browser?.close();server.close();}
