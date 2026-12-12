@@ -1,0 +1,156 @@
+diff --git a/game/js/monsters/loot.js b/game/js/monsters/loot.js
+index 1a02ce7..d9e1bac 100644
+--- a/game/js/monsters/loot.js
++++ b/game/js/monsters/loot.js
+@@ -13,6 +13,15 @@ export const MATERIAL_DROP_RATES=Object.freeze({wolfFang:.175,wolfPelt:.10});
+ const CLASSES=['warrior','archer','mage','paladin','assassin','cannoneer'];
+ const SLOTS=EQUIPMENT_SLOTS;
+ const FARM_SLOTS=SLOTS.filter(slot=>!isJewelry(slot));
++const outdoorMaps=new Set(['forest','north','ancient','desert']);
++export const ORDINARY_GEAR_ODDS=Object.freeze({common:.30,uncommon:.10,epic:.03});
++export function rollOrdinaryGearGroups(area,kind,rng=Math.random){
++ if(kind.boss||!area||area.arena||area.siege||area.partyHunt||area.partyCaravan||area.noEncounterRewards)return null;
++ const multiplier=area.farmCatacomb||kind.farmCatacomb?3:area.dungeon?2:outdoorMaps.has(area.id)?1:0;
++ if(!multiplier)return null;
++ // Independent color rolls. Catacomb probabilities total 129%, so more than one can succeed.
++ return Object.entries(ORDINARY_GEAR_ODDS).filter(([,odds])=>rng()<odds*multiplier).map(([color])=>color);
++}
+ const catalog=Object.entries(GENERATED_ITEMS);
+ const index=(rng,length)=>Math.min(length-1,Math.max(0,Math.floor(rng()*length)));
+ const enemyLevel=value=>Math.max(1,Math.min(GAME_CONFIG.maxLevel,Math.trunc(Number(value)||1)));
+@@ -66,11 +75,11 @@ function materials(hero,type,rng){
+  if(type==='wolf')for(const [id,rate]of Object.entries(MATERIAL_DROP_RATES))if(rng()<Math.min(1,rate*bonus))drops.push({id,rarity:rollRarity(rng),quantity:1});
+  return drops;
+ }
+-function equipment(level,rarity,classId,rng,slot){
++function equipment(level,rarity,classId,rng,slot,respectSlot=false){
+  const target=enemyLevel(level),minimum=Math.max(1,target-5),maximum=Math.min(GAME_CONFIG.maxLevel,target+5);
+  const optionsFor=slot=>catalog.filter(([,d])=>d.slot===slot&&d.level>=minimum&&d.level<=maximum&&(rarity!=='legendary'||(!isJewelry(d.slot)&&d.level>=LEGENDARY_ITEM_MIN_LEVEL))&&(!d.allowedClasses||d.allowedClasses.includes(classId)));
+  const selected=slot||SLOTS[index(rng,SLOTS.length)];
+- let options=optionsFor(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected))?'weapon':selected);
++ let options=optionsFor(!respectSlot&&(rarity==='uncommon'||(rarity==='common'&&isJewelry(selected)))?'weapon':selected);
+  if(!options.length)options=optionsFor('weapon');
+  if(!options.length)return null;
+  return normalizeEquipmentItem({id:options[index(rng,options.length)][0],rarity,quantity:1},{rng});
+@@ -83,8 +92,17 @@ function ordinaryEquipment(hero,level,rng,farmCatacomb=false){
+  }
+  return null;
+ }
+-function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false}={},rng=Math.random,thematic=false){
+- const drops=materials(hero,type,rng),item=ordinaryEquipment(hero,level,rng,farmCatacomb);if(item)drops.push(item);
++function lootRoll(hero,{type='wolf',level=1,farmCatacomb=false,area=null}={},rng=Math.random,thematic=false){
++ const drops=materials(hero,type,rng),groups=rollOrdinaryGearGroups(area,{boss:false,farmCatacomb},rng);
++ if(groups){
++  for(const rarity of groups){
++   const item=equipment(level,rarity,heroClass(hero),rng,rarity==='uncommon'?'weapon':FARM_SLOTS[index(rng,FARM_SLOTS.length)],true);
++   if(item)drops.push(item);
++  }
++ }else{
++  const item=ordinaryEquipment(hero,level,rng,farmCatacomb);
++  if(item)drops.push(item);
++ }
+  // New family materials roll AFTER the original equipment decision/selection,
+  // preserving the exact earlier equipment RNG result. Wolf and boss paths never
+  // enter this branch; their complete original roll sequence stays unchanged.
+@@ -120,9 +138,9 @@ function groupedBossEquipment(hero,level,table,rng){
+  }
+  return drops;
+ }
+-export function rollMonsterLoot(hero,kind,rng=Math.random){
++export function rollMonsterLoot(hero,kind,rng=Math.random,area=null){
+  const level=enemyLevel(kind.level),type=kind.bossType||'mini';
+- if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true},rng);
++ if(!kind.boss)return rollLoot(hero,{type:kind.loot,level,farmCatacomb:kind.farmCatacomb===true,area},rng);
+  const table=BOSS_LOOT_TABLES[type]||BOSS_LOOT_TABLES.mini;
+  if(table.groups)return [...materials(hero,kind.loot,rng),...groupedBossEquipment(hero,level,table,rng)];
+  const drops=lootRoll(hero,{type:kind.loot,level},rng,false),rarity=rng()<table.epic?'epic':'rare',slot=table.slots[index(rng,table.slots.length)];
+diff --git a/game/js/monsters/encounterLoot.js b/game/js/monsters/encounterLoot.js
+index fd27049..338b770 100644
+--- a/game/js/monsters/encounterLoot.js
++++ b/game/js/monsters/encounterLoot.js
+@@ -3,8 +3,8 @@ import {STONE_GIANT_CORE_ID} from '../equipment/endgameMaterials.js';
+ import {rollPartyHuntPassDrop} from '../loot/partyHuntPassDrops.js';
+ // All existing equipment/material RNG tables are unchanged. The unique trophy
+ // is an additional material from this one actual world encounter only.
+-export function rollEncounterLoot(hero,kind,rng=Math.random){
+- const drops=rollMonsterLoot(hero,kind,rng);
++export function rollEncounterLoot(hero,kind,rng=Math.random,area=null){
++ const drops=rollMonsterLoot(hero,kind,rng,area);
+  return kind.bossType==='world'&&kind.encounter==='stoneGiant'?[...drops,{id:STONE_GIANT_CORE_ID,rarity:'legendary',quantity:1}]:drops;
+ }
+ 
+diff --git a/game/js/monsters/MonsterSystem.js b/game/js/monsters/MonsterSystem.js
+index f4468db..6af0267 100644
+--- a/game/js/monsters/MonsterSystem.js
++++ b/game/js/monsters/MonsterSystem.js
+@@ -465,7 +465,7 @@ export class MonsterSystem{
+    const deadUntil=minion?DUNGEON_VISIT_DEAD_UNTIL:deathAt+respawnMs;m.respawnAt=deadUntil;
+    this.hero.worldState.monsters[m.key]={deadUntil,killedAt:deathAt,hp:0};if(minion)recordDungeonMinionKill(this.hero,this.content,m.id,deathAt);
+    cancelAur203Tactics(m);this.cancelWindup(m);this.cancelGiant(m);cancelMonsterAbility(m);this.setMonsterVisible(m,m.active);let xpAwarded=0;grantXp(this.hero,monsterKillXp(m.kind.xp*(this.content?.galaSanctum?3:1),m.kind.level,this.hero.level),{onAward:amount=>{xpAwarded=amount;}});recordKill(this.hero,m.type,{id:m.id,campId:m.campId,speciesId:m.kind.speciesId,region:this.hero.region,boss:m.kind.boss,bossType:m.bossType});this.hero.gold=(this.hero.gold||0)+m.kind.gold*(this.content?.viperKeep||this.content?.galaSanctum?3:1);
+-   const drops=rollEncounterLoot(this.hero,m.kind);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
++   const drops=rollEncounterLoot(this.hero,m.kind,Math.random,this.content);drops.push(...(m.kind.farmCatacomb?rollFarmCatacombPotions(m,deathAt):rollAur203GroundConsumables(m,deathAt)),...rollRefinementScrollDrop(m,deathAt),...rollGalaKeyPartDrop(m,deathAt,this.content),...rollCraftingMaterialDrop(m,deathAt,this.content?.arena?null:(this.content?.region||this.content?.id||this.hero.region)));this.scene.onMonsterKilled?.(m,xpAwarded);const rewards=this.content?.viperKeep?viperLoot(drops,m.kind.boss):this.content?.galaSanctum?[...tripleGalaLoot(drops),...(m.kind.boss?rollGalaJewelryDrop(m,deathAt,this.content.galaTier):[])]:drops;this.scene.groundLoot?.dropMonster(m,finalizeEncounterLoot(this.hero,this.content,m,deathAt,rewards),deathAt);this.onChange();
+   }
+   return true;
+  }
+diff --git a/server/fieldRewards.mjs b/server/fieldRewards.mjs
+index 53f61e4..78c516c 100644
+--- a/server/fieldRewards.mjs
++++ b/server/fieldRewards.mjs
+@@ -11,7 +11,7 @@ import {rollFarmCatacombPotions} from '../game/js/monsters/loot.js';
+ export function makeFieldReward({id,at,kill,area,hero,rng=Math.random}){
+  const {kind,post}=kill;
+  const mob={...post,kind,key:area.id+':'+post.id};
+- const drops=[...rollEncounterLoot(hero,kind,rng),
++ const drops=[...rollEncounterLoot(hero,kind,rng,area),
+   ...(kind.farmCatacomb?rollFarmCatacombPotions(mob,at):rollAur203GroundConsumables(mob,at)),
+   ...rollRefinementScrollDrop(mob,at),...rollGalaKeyPartDrop(mob,at,area),
+   ...rollCraftingMaterialDrop(mob,at,area.arena?null:(area.region||area.id))];
+diff --git a/server/ordinary-gear-odds.test.mjs b/server/ordinary-gear-odds.test.mjs
+new file mode 100644
+index 0000000..89c293f
+--- /dev/null
++++ b/server/ordinary-gear-odds.test.mjs
+@@ -0,0 +1,43 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {rollOrdinaryGearGroups,rollMonsterLoot} from '../game/js/monsters/loot.js';
++import {itemDefinition} from '../game/js/equipment/items.js';
++const ordinary={boss:false,level:25,loot:'none'};
++test('ordinary gear checks exact independent thresholds; chance alone is multiplied',()=>{
++ for(const [area,factor] of [[{id:'forest'},1],[{dungeon:true},2],[{farmCatacomb:true,dungeon:true},3]]){
++  for(const [delta,want] of [[-.0001,['common','uncommon','epic']],[.0001,[]]]){
++   const rolls=[.3,.1,.03].map(x=>x*factor+delta);
++   assert.deepEqual(rollOrdinaryGearGroups(area,ordinary,()=>rolls.shift()),want);
++  }
++ }
++ assert.equal(rollOrdinaryGearGroups({id:'forest'},{boss:true},()=>0),null);
++ assert.equal(rollOrdinaryGearGroups({dungeon:true,partyHunt:true},ordinary,()=>0),null);
++});
++test('three successes generate actual weapon or armor, never replace boss tables',()=>{
++ const hero={classId:'warrior'},rolls=[.5,.1,.03,.35,0, .35,0, .35,0];
++ const output=rollMonsterLoot(hero,ordinary,()=>rolls.shift()??0,{farmCatacomb:true,dungeon:true});
++ assert.deepEqual(output.map(x=>x.rarity),['common','uncommon','epic']);
++ assert.ok(output.every(item=>['weapon','shield','chest','pants','gloves','boots'].includes(itemDefinition(item)?.slot)));
++ const boss={boss:true,bossType:'world',level:35};
++ const without=rollMonsterLoot(hero,boss,()=>.99),withArea=rollMonsterLoot(hero,boss,()=>.99,{id:'forest'});
++ assert.deepEqual(withArea,without);
++});
++
++test('authoritative reward applies the area odds without changing the existing rarity system',async()=>{
++ const {makeFieldReward}=await import('./fieldRewards.mjs');
++ const kill={post:{id:'qa-actor',type:'rat',x:10,y:15,campId:'qa'},kind:{...ordinary,xp:10,gold:3}};
++ const hero={classId:'warrior',region:'forest'};
++ const at=1700000000000;
++ const rollsByArea=[
++  [{id:'forest'},[.31,.09,.04],['uncommon']],
++  [{id:'snake-hall',dungeon:true},[.59,.19,.061],['common','uncommon']],
++  [{id:'catacomb',dungeon:true,farmCatacomb:true},[.89,.29,.089],['common','uncommon','epic']]
++ ];
++ for(const [area,initial,expected] of rollsByArea){
++  const values=[...initial,...Array.from({length:3},()=>[.4,.5]).flat()];
++  const receipt=makeFieldReward({id:'lab-only',at,kill,area,hero,rng:()=>values.shift()??.99});
++  const gear=receipt.drops.filter(x=>['weapon','shield','chest','pants','gloves','boots'].includes(itemDefinition(x)?.slot));
++  assert.deepEqual(gear.map(x=>x.rarity),expected,area.id);
++  assert.equal(itemDefinition(gear.find(x=>x.rarity==='uncommon'))?.slot,'weapon',area.id);
++ }
++});
