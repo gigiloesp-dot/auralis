@@ -1,0 +1,452 @@
+diff --git a/game/js/monsters/monsterDisplayNames.js b/game/js/monsters/monsterDisplayNames.js
+new file mode 100644
+index 0000000..21572c6
+--- /dev/null
++++ b/game/js/monsters/monsterDisplayNames.js
+@@ -0,0 +1,328 @@
++// Player-facing aliases only. Keep authored names, encounter IDs, species IDs
++// and objective/progression references unchanged on the wire and in saves.
++const aliases = new Map([
++  ["Лесной волк",{"ru":"Волк","en":"Wolf","es":"Lobo"}],
++  ["Желудёвый волк",{"ru":"Желудегрив","en":"Acornmane","es":"Bellocrín"}],
++  ["Веретенохвостая крылатка",{"ru":"Веретёно","en":"Spindle","es":"Huso"}],
++  ["Янтарнохвостая стрекоза",{"ru":"Янтарница","en":"Amberdart","es":"Ambarina"}],
++  ["Янтарнокрылый светляк",{"ru":"Светляк","en":"Glowbat","es":"Luciélago"}],
++  ["Желудёвый прыгун",{"ru":"Желудепрыг","en":"Acornhop","es":"Bellotasalto"}],
++  ["Корешок-колокольчик",{"ru":"Колокорень","en":"Bellroot","es":"Campanarraíz"}],
++  ["Корнекоронный волк",{"ru":"Корнегрив","en":"Rootmane","es":"Raicrín"}],
++  ["Ольховая гадюка",{"ru":"Ольхогад","en":"Alderfang","es":"Alisófida"}],
++  ["Жёлудевый секач",{"ru":"Секач","en":"Acornjaw","es":"Colmillota"}],
++  ["Трутовиковый медведь",{"ru":"Трутовик","en":"Bracketback","es":"Yesquero"}],
++  ["Разбойник в орешниковой маске",{"ru":"Орешник","en":"Hazelmask","es":"Avellano"}],
++  ["Клеверная черепаха",{"ru":"Клеверница","en":"Cloverback","es":"Trebolina"}],
++  ["Ночная крылатка",{"ru":"Ночница","en":"Duskwing","es":"Ocasina"}],
++  ["Камышеклювая цапля",{"ru":"Камышеклюв","en":"Reedbeak","es":"Juncopico"}],
++  ["Каштановый краб-репей",{"ru":"Репейник","en":"Burrclaw","es":"Erizapinza"}],
++  ["Чертополоховый волк",{"ru":"Чертогрив","en":"Thistlemane","es":"Cardocrín"}],
++  ["Ягодный паук",{"ru":"Ягодница","en":"Berryweaver","es":"Bayatejedora"}],
++  ["Дубравный орк",{"ru":"Дуборог","en":"Groveorc","es":"Roblórquido"}],
++  ["Дымоходный крабопаук",{"ru":"Дымопаук","en":"Chimneyweaver","es":"Humaraña"}],
++  ["Мотыльковая крылатка",{"ru":"Мотылекрыл","en":"Mothwing","es":"Polilala"}],
++  ["Клеверный листожвал",{"ru":"Листожвал","en":"Leafjaw","es":"Foliomandíbula"}],
++  ["Сотовый медведь",{"ru":"Сотолап","en":"Honeymaw","es":"Panaloso"}],
++  ["Белогривый руинный волк",{"ru":"Белогрив","en":"Palecloak","es":"Blancomanto"}],
++  ["Костегривый волк",{"ru":"Костегрив","en":"Bonemane","es":"Huesocrín"}],
++  ["Тернокостный скелет",{"ru":"Тернокост","en":"Briarbones","es":"Zarzahueso"}],
++  ["Дикий кабан",{"ru":"Кабан","en":"Boar","es":"Jabalí"}],
++  ["Ромбохвостый волк руин",{"ru":"Ромбохвост","en":"Diamondtail","es":"Rombocola"}],
++  ["Орешниковый удав",{"ru":"Орешкозмей","en":"Hazelcoil","es":"Avellavíbora"}],
++  ["Папоротниковый стрелок",{"ru":"Папоротник","en":"Fernquiver","es":"Helechero"}],
++  ["Терновый рогогад",{"ru":"Рогогад","en":"Thornhorn","es":"Espinacuerno"}],
++  ["Фонарный паук",{"ru":"Фонарник","en":"Lanternshell","es":"Farolaraña"}],
++  ["Волк часовой арки",{"ru":"Часоволк","en":"Clockwolf","es":"Cronolobo"}],
++  ["Меднокрылый водосток",{"ru":"Меднокрыл","en":"Copperwing","es":"Cobriala"}],
++  ["Плющевой орк руин",{"ru":"Плющеорк","en":"Ivybound","es":"Hiedrorco"}],
++  ["Медведь витражной розы",{"ru":"Витражник","en":"Roseglass","es":"Rosetón"}],
++  ["Колокольночелюстный мозаичный скелет-дуэлянт",{"ru":"Колоколочелюст","en":"Belljaw","es":"Campaníbula"}],
++  ["Терновый страж",{"ru":"Терностраж","en":"Thornward","es":"Zarzaguarda"}],
++  ["Матка ежевики",{"ru":"Ежевика","en":"Briarqueen","es":"Morazarza"}],
++  ["Старый клык",{"ru":"Староклык","en":"Oldtusk","es":"Viejocolmillo"}],
++  ["Серая грива",{"ru":"Серогрив","en":"Greymane","es":"Griscrín"}],
++  ["Сердце дубравы",{"ru":"Дубосерд","en":"Oakheart","es":"Roblecor"}],
++  ["Король изгнанников",{"ru":"Изгнанник","en":"Outcast","es":"Desterrado"}],
++  ["Ледяной веерохвост",{"ru":"Веерохвост","en":"Fanfrost","es":"Abanihielo"}],
++  ["Волк лентохвост",{"ru":"Лентохвост","en":"Ribbontail","es":"Cintacola"}],
++  ["Снегоступный компасозуб",{"ru":"Компасозуб","en":"Compasstooth","es":"Brújudiente"}],
++  ["Лентохвостый снежный шакал",{"ru":"Снеголис","en":"Snowribbon","es":"Nievecinta"}],
++  ["Снегоступный веерохвостый куон",{"ru":"Снегоступ","en":"Snowdhole","es":"Nivicuón"}],
++  ["Снежноцветный долгоносик",{"ru":"Долгоносик","en":"Snowweevil","es":"Gorgojo"}],
++  ["Костяной налётчик",{"ru":"Костеграб","en":"Bonebandit","es":"Huesoladrón"}],
++  ["Венценосный снежный медведь",{"ru":"Снеговенец","en":"Crownfrost","es":"Nivecorona"}],
++  ["Овцебык снежной гривы",{"ru":"Овцебык","en":"Muskox","es":"Bueyalmizclero"}],
++  ["Сугробный медведь-лопатолап",{"ru":"Лопатолап","en":"Shovelpaw","es":"Palapata"}],
++  ["Снеголикий совокрыл",{"ru":"Совокрыл","en":"Owlwing","es":"Buholá"}],
++  ["Мускусный роговолк",{"ru":"Роговолк","en":"Hornwolf","es":"Cuernolobo"}],
++  ["Снежный медведь",{"ru":"Сугроб","en":"Driftbear","es":"Ventiscoso"}],
++  ["Снегомельный голем",{"ru":"Мельник","en":"Snowmiller","es":"Molinieve"}],
++  ["Саблезубый снежный красный волк",{"ru":"Саблезуб","en":"Sabrefang","es":"Sablediente"}],
++  ["Снежный лопатонос",{"ru":"Лопатонос","en":"Shovelnose","es":"Palanariz"}],
++  ["Кристаллический ледяной голем",{"ru":"Кристаллит","en":"Crystallite","es":"Cristalita"}],
++  ["Луннокрылая морозная моль",{"ru":"Луномоль","en":"Moonmoth","es":"Poliluna"}],
++  ["Ледниковый голем серповидных плеч",{"ru":"Серпоисполин","en":"Sickleback","es":"Segagólem"}],
++  ["Бивневый снежный рысак",{"ru":"Бивнеход","en":"Tuskstrider","es":"Colmipaso"}],
++  ["Северный налётчик",{"ru":"Налётчик","en":"Marauder","es":"Saqueador"}],
++  ["Колесорукий сосульчатый колосс",{"ru":"Колёсник","en":"Wheelhand","es":"Ruedamano"}],
++  ["Ледяной хищник",{"ru":"Криоклык","en":"Frostfang","es":"Escarchillo"}],
++  ["Венценосная ледуза",{"ru":"Ледуза","en":"Frostjelly","es":"Gelimedusa"}],
++  ["Стихия льда",{"ru":"Ледовей","en":"Icewind","es":"Vientohielo"}],
++  ["Клинкерный жуконалётчик",{"ru":"Клинкер","en":"Clinker","es":"Clinca"}],
++  ["Ледокрыл",{"ru":"Ледокрыл","en":"Frostwing","es":"Hieloala"}],
++  ["Печерёберный пепельный волк",{"ru":"Печерёбер","en":"Kilnrib","es":"Hornocosta"}],
++  ["Бивнебородый белый медведь",{"ru":"Бивнебород","en":"Tuskbeard","es":"Colmibarba"}],
++  ["Печной базальтовый исполин",{"ru":"Базальт","en":"Basalt","es":"Basalto"}],
++  ["Обсидиановый пращник",{"ru":"Пращник","en":"Slingshot","es":"Hondero"}],
++  ["Шлаковый шакал",{"ru":"Шлаковик","en":"Slagjack","es":"Escorión"}],
++  ["Серпоухая ледяная мышь",{"ru":"Серпоух","en":"Sickleear","es":"Hozoreja"}],
++  ["Горбомедведь-печь",{"ru":"Печегорб","en":"Kilnhump","es":"Hornogiba"}],
++  ["Пепельный колоколочелюст",{"ru":"Пеплочелюст","en":"Ashjaw","es":"Cenizíbula"}],
++  ["Пепельные песочные часы",{"ru":"Пеплочас","en":"Ashglass","es":"Cenizorario"}],
++  ["Инеиглый волк",{"ru":"Инеигл","en":"Rimequill","es":"Escarchaespina"}],
++  ["Пепельный саванник",{"ru":"Саванник","en":"Shrouder","es":"Sudario"}],
++  ["Пепельный призрак кадильной клетки",{"ru":"Кадильник","en":"Censer","es":"Incensario"}],
++  ["Обсидиановое веретено",{"ru":"Веретенник","en":"Obsidispindle","es":"Husobsidiana"}],
++  ["Белый оскал",{"ru":"Белооскал","en":"Whitefang","es":"Blancofauces"}],
++  ["Кулак ледника",{"ru":"Ледолом","en":"Glacierfist","es":"Glaciapuño"}],
++  ["Жнец инея",{"ru":"Инеежнец","en":"Rimeharvest","es":"Escarchasega"}],
++  ["Страж перевала",{"ru":"Заставник","en":"Passguard","es":"Portaguarda"}],
++  ["Король метели",{"ru":"Метелевик","en":"Blizzardking","es":"Inverrey"}],
++  ["Снежный призрак",{"ru":"Снегопризрак","en":"Snowwraith","es":"Fantanieve"}],
++  ["Щитоворотная лесная гадюка",{"ru":"Щитогад","en":"Shieldviper","es":"Escudóspid"}],
++  ["Мохожабрый аксолотль",{"ru":"Мхожабр","en":"Mossgill","es":"Musgobranquia"}],
++  ["Грибокоронный скарабей",{"ru":"Грибовенец","en":"Sporecrown","es":"Fungicorona"}],
++  ["Тростниковый утопленный рыцарь",{"ru":"Утопленник","en":"Drowned","es":"Ahogado"}],
++  ["Пепельная гадюка",{"ru":"Пеплогад","en":"Ashviper","es":"Cenizófida"}],
++  ["Древний корневой страж",{"ru":"Корнехран","en":"Rootkeeper","es":"Guardarraíz"}],
++  ["Корнеколёсая цикада",{"ru":"Корнеколёс","en":"Rootwheel","es":"Raicirrueda"}],
++  ["Жёлудевый короед",{"ru":"Короед","en":"Barkborer","es":"Descortezador"}],
++  ["Веслохвостая болотная гадюка",{"ru":"Веслохвост","en":"Oartail","es":"Remocola"}],
++  ["Кувшиноспинный прыгун",{"ru":"Кувшинник","en":"Pitcherback","es":"Cántaromo"}],
++  ["Кородоспешный падший рыцарь",{"ru":"Кородоспех","en":"Barkplate","es":"Corazacorteza"}],
++  ["Астролябовая черепаха",{"ru":"Астроляб","en":"Astrolabe","es":"Astrolabio"}],
++  ["Часовой скарабей руин",{"ru":"Часожук","en":"Clockscarab","es":"Cronobicho"}],
++  ["Реброкрылая горгулья пустошей",{"ru":"Реброкрыл","en":"Ribwing","es":"Costialas"}],
++  ["Болотный серпоогонёк",{"ru":"Серпоогонёк","en":"Sicklewisp","es":"Fulgorhoz"}],
++  ["Камышевенчанная болотная гадюка",{"ru":"Камышегад","en":"Reedadder","es":"Juncófida"}],
++  ["Колесоспинный страж пустошей",{"ru":"Колесоспин","en":"Wheelback","es":"Rodalomo"}],
++  ["Скарабей с панцирем-амфорой",{"ru":"Амфорник","en":"Amphorashell","es":"Anforón"}],
++  ["Костегривая пепельная гадюка",{"ru":"Костегад","en":"Boneviper","es":"Huesóspid"}],
++  ["Костеворотная горгулья",{"ru":"Костекрыл","en":"Bonewing","es":"Huesoala"}],
++  ["Рунный скарабей",{"ru":"Руножук","en":"Runescarab","es":"Runabicho"}],
++  ["Страж колокольни",{"ru":"Звонарь","en":"Bellkeeper","es":"Campanero"}],
++  ["Костезвонный огонёк",{"ru":"Костезвон","en":"Bonechime","es":"Huesotintín"}],
++  ["Древняя горгулья",{"ru":"Горгулья","en":"Gargoyle","es":"Gárgola"}],
++  ["Чародейский огонёк",{"ru":"Огонёк","en":"Wisp","es":"Candil"}],
++  ["Латунный веерошлем",{"ru":"Веерошлем","en":"Fanhelm","es":"Abaniyelmo"}],
++  ["Падший рыцарь",{"ru":"Падший","en":"Fallen","es":"Caído"}],
++  ["Гаргулья солнечной печати",{"ru":"Солнцепечать","en":"Sunseal","es":"Sellosol"}],
++  ["Древний страж",{"ru":"Древлестраж","en":"Elderward","es":"Antiguardián"}],
++  ["Солекоронный панголин",{"ru":"Солекат","en":"Saltroller","es":"Salarrodado"}],
++  ["Вилорогий элементаль пустошей",{"ru":"Вилорог","en":"Forkhorn","es":"Horquicuerno"}],
++  ["Длиннорукий страж акведука",{"ru":"Акведуктник","en":"Aquaguard","es":"Acuaguarda"}],
++  ["Мозаичный молотобоец",{"ru":"Мозаичник","en":"Mosaicmaul","es":"Mosaico"}],
++  ["Рогокрылая солнечная горгулья",{"ru":"Солнцекрыл","en":"Sunwing","es":"Alasolar"}],
++  ["Дух расколотой амфоры",{"ru":"Черепковик","en":"Shardspirit","es":"Cascajón"}],
++  ["Бронзовый дозорный",{"ru":"Бронзостраж","en":"Bronzeward","es":"Bronceguarda"}],
++  ["Ткач пепла",{"ru":"Пеплоткач","en":"Ashweaver","es":"Cenicetejedor"}],
++  ["Хранитель рун",{"ru":"Рунохран","en":"Runekeeper","es":"Guardarruna"}],
++  ["Забытый оракул",{"ru":"Оракул","en":"Oracle","es":"Oráculo"}],
++  ["Колосс Ауралиса",{"ru":"Колосс","en":"Colossus","es":"Coloso"}],
++  ["Владыка пустоты",{"ru":"Пустовласт","en":"Voidlord","es":"Vaciarca"}],
++  ["Дух солнечной пыли",{"ru":"Пылесвет","en":"Dustglow","es":"Polviluz"}],
++  ["Соляной баранолит",{"ru":"Баранолит","en":"Saltstone","es":"Carnerolito"}],
++  ["Кактус-кувшин корнеход",{"ru":"Корнеход","en":"Rootwalker","es":"Raiciante"}],
++  ["Миражный дух граната",{"ru":"Гранатник","en":"Garnetwraith","es":"Granatín"}],
++  ["Саблезубый дюнный жук",{"ru":"Дюноклык","en":"Dunefang","es":"Dunadiente"}],
++  ["Соляной носорог-наковальня",{"ru":"Наковал","en":"Anvilhorn","es":"Yunquecuerno"}],
++  ["Граблерогий песчаный змей",{"ru":"Граблерог","en":"Rakehorn","es":"Rastricuerno"}],
++  ["Шафрановый фонарь-наутилус",{"ru":"Наутилус","en":"Nautilus","es":"Nautilo"}],
++  ["Кольчатый песчаный змей",{"ru":"Кольчегад","en":"Ringwyrm","es":"Anillófida"}],
++  ["Песчаный гончар",{"ru":"Гончар","en":"Potter","es":"Alfarero"}],
++  ["Гранитный страж-паланкин",{"ru":"Паланкин","en":"Palanquin","es":"Palanquín"}],
++  ["Миражный колокольчик",{"ru":"Миражник","en":"Miragebell","es":"Espejiluz"}],
++  ["Песчаный краб-сито",{"ru":"Ситокраб","en":"Sievecrab","es":"Tamicangrejo"}],
++  ["Призрачный призмо-чайник",{"ru":"Призмочай","en":"Prismgeist","es":"Prismasma"}],
++  ["Ложкочелюстная гадюка",{"ru":"Ложкочелюст","en":"Spoonjaw","es":"Cucharíbula"}],
++  ["Кувшиноспинный отшельник",{"ru":"Кувшиноспин","en":"Jarhermit","es":"Anformaño"}],
++  ["Печеспинный ходок",{"ru":"Печеспин","en":"Stoveback","es":"Hornolomo"}],
++  ["Рогатая песчаная гадюка",{"ru":"Рогогадюка","en":"Hornadder","es":"Cuernóspid"}],
++  ["Игломёт караванных песков",{"ru":"Игломёт","en":"Needlethrow","es":"Lanzapúas"}],
++  ["Медный чайник-скарабей",{"ru":"Чайникет","en":"Kettlescarab","es":"Teterabicho"}],
++  ["Меднокрылый планер",{"ru":"Меднопланер","en":"Copperglider","es":"Planeacobre"}],
++  ["Солнцеколёсый василиск",{"ru":"Солнцеколёс","en":"Sunwheel","es":"Ruedasol"}],
++  ["Кактусовый чашеколосс",{"ru":"Чашеколосс","en":"Cupcolossus","es":"Copacoloso"}],
++  ["Дух песочных часов",{"ru":"Пескочас","en":"Hourshade","es":"Relojarena"}],
++  ["Песчаная пиявка-песочница",{"ru":"Пескопий","en":"Sandleech","es":"Arenijuela"}],
++  ["Обелисковый ходок",{"ru":"Обелиск","en":"Obelisk","es":"Obelisco"}],
++  ["Скорпион обсидианового жала",{"ru":"Обсидиожало","en":"Obsidisting","es":"Obsidipúa"}],
++  ["Жук трезубомантия",{"ru":"Трезубомант","en":"Tridentshell","es":"Tridentón"}],
++  ["Стеклогребневая змея",{"ru":"Стеклогребень","en":"Glasscrest","es":"Vidricresta"}],
++  ["Терракотовый страж",{"ru":"Терракот","en":"Terraguard","es":"Terracota"}],
++  ["Луч солнечных часов",{"ru":"Солнцелуч","en":"Sundial","es":"Solarrayo"}],
++  ["Пилогребневый червь",{"ru":"Пилогребень","en":"Sawcrest","es":"Sierrocresta"}],
++  ["Коронозубый дюнный червь",{"ru":"Коронозуб","en":"Crownfang","es":"Coronadiente"}],
++  ["Ситоспинный муравьелов",{"ru":"Ситоспин","en":"Sieveback","es":"Tamicresta"}],
++  ["Жук-носорог дюн",{"ru":"Дюноносорог","en":"Dunerhino","es":"Rhinoduna"}],
++  ["Кобра фонарочелюсть",{"ru":"Фонарочелюсть","en":"Lanternjaw","es":"Farolíbula"}],
++  ["Шиповенчанный песчаный угорь",{"ru":"Шиповенец","en":"Thorncrown","es":"Pinchacorona"}],
++  ["Серповидный песчаный богомол",{"ru":"Серпомол","en":"Sickleclaw","es":"Hozgarra"}],
++  ["Алое жало барханов",{"ru":"Багрожало","en":"Scarletsting","es":"Escarlapúa"}],
++  ["Ткач песчаных воронок",{"ru":"Воронкоткач","en":"Funnelweaver","es":"Embudotejedor"}],
++  ["Клюв иссохшего неба",{"ru":"Сухоклюв","en":"Drybeak","es":"Picoseco"}],
++  ["Эмир разбитого каравана",{"ru":"Караванэмир","en":"Caravaneer","es":"Caravanero"}],
++  ["Бронзовый рог пустоши",{"ru":"Бронзорог","en":"Bronzehorn","es":"Broncecuerno"}],
++  ["Соляной раскольник",{"ru":"Солекол","en":"Saltsplit","es":"Salquiebra"}],
++  ["Провидец зыбких миражей",{"ru":"Миражевид","en":"Seer","es":"Vidente"}],
++  ["Двуликая рогатая гадюка",{"ru":"Двуликая","en":"Twoface","es":"Bifaz"}],
++  ["Феникс полуденного пламени",{"ru":"Феникс","en":"Phoenix","es":"Fénix"}],
++  ["Поглотитель караванных путей",{"ru":"Поглотитель","en":"Devourer","es":"Devorador"}],
++  ["Каменный гигант",{"ru":"Каменолом","en":"Stonebreaker","es":"Rompepiedras"}],
++  ["Ядовитый паук",{"ru":"Ядопаук","en":"Venomweaver","es":"Venenaraña"}],
++  ["Лесной медведь",{"ru":"Медведь","en":"Bear","es":"Oso"}],
++  ["Скелет",{"ru":"Скелет","en":"Skeleton","es":"Esqueleto"}],
++  ["Лесной разбойник",{"ru":"Разбойник","en":"Brigand","es":"Bandido"}],
++  ["Смотритель · Корни под старой мельницей",{"ru":"Мельностраж","en":"Millkeeper","es":"Guardamolino"}],
++  ["Смотритель · Паутина каменного колодца",{"ru":"Паутиностраж","en":"Webkeeper","es":"Telaguarda"}],
++  ["Смотритель · Гробница дубового короля",{"ru":"Дубогроб","en":"Oakcrypt","es":"Criptarroble"}],
++  ["Ледяной исполин",{"ru":"Исполин","en":"Frostgolem","es":"Glaciagólem"}],
++  ["Смотритель · Тоннели Брастока",{"ru":"Тоннельник","en":"Tunnelwatch","es":"Tunelero"}],
++  ["Палач · Тоннели Брастока",{"ru":"Шахтопалач","en":"Tunnelbane","es":"Tunelario"}],
++  ["Смотритель · Рудник синего льда",{"ru":"Синельд","en":"Blueice","es":"Hieloazul"}],
++  ["Палач · Рудник синего льда",{"ru":"Ледоруб","en":"Icecleaver","es":"Cortahielo"}],
++  ["Смотритель · Крепость белой бури",{"ru":"Бурестраж","en":"Stormwarden","es":"Guardatormenta"}],
++  ["Палач · Крепость белой бури",{"ru":"Бурепалач","en":"Stormbane","es":"Tormentario"}],
++  ["Смотритель · Предел северного дозора",{"ru":"Северостраж","en":"Northward","es":"Nordeguarda"}],
++  ["Палач · Предел северного дозора",{"ru":"Крайник","en":"Borderbane","es":"Fronterizo"}],
++  ["Смотритель · Забытый архив",{"ru":"Архивариус","en":"Archivist","es":"Archivero"}],
++  ["Палач · Забытый архив",{"ru":"Фолиант","en":"Tomecleaver","es":"Tomofilo"}],
++  ["Хранитель · Забытый архив",{"ru":"Переплётчик","en":"Bookwarden","es":"Guardalibros"}],
++  ["Смотритель · Храм расколотой луны",{"ru":"Лунник","en":"Moonwarden","es":"Guardaluna"}],
++  ["Палач · Храм расколотой луны",{"ru":"Селенит","en":"Mooncleaver","es":"Selenita"}],
++  ["Хранитель · Храм расколотой луны",{"ru":"Храмовник","en":"Templeward","es":"Templario"}],
++  ["Смотритель · Катакомбы вечного света",{"ru":"Светостраж","en":"Lightward","es":"Guardaluz"}],
++  ["Палач · Катакомбы вечного света",{"ru":"Светолом","en":"Lightbane","es":"Quiebraluz"}],
++  ["Хранитель · Катакомбы вечного света",{"ru":"Лампадник","en":"Lamplord","es":"Farolero"}],
++  ["Смотритель · Залы безмолвного суда",{"ru":"Судья","en":"Judge","es":"Juez"}],
++  ["Палач · Залы безмолвного суда",{"ru":"Приговор","en":"Verdict","es":"Veredicto"}],
++  ["Хранитель · Залы безмолвного суда",{"ru":"Печатник","en":"Sealer","es":"Sellador"}],
++  ["Смотритель · Сердце Ауралиса",{"ru":"Сердцестраж","en":"Heartward","es":"Guardacorazón"}],
++  ["Палач · Сердце Ауралиса",{"ru":"Сердцерез","en":"Heartshear","es":"Cortalatidos"}],
++  ["Хранитель · Сердце Ауралиса",{"ru":"Сердцехран","en":"Heartkeeper","es":"Guardalátidos"}],
++  ["Царица запечатанного водоёма",{"ru":"Чаша","en":"Sealqueen","es":"Sellarreina"}],
++  ["Оракул алого жала",{"ru":"Рубинщик","en":"Rubyseer","es":"Rubividente"}],
++  ["Корневая корона гробницы",{"ru":"Корнекорон","en":"Cryptcrown","es":"Cripticorona"}],
++  ["Базальтовый шакал акведука",{"ru":"Базальтоклык","en":"Basaltjack","es":"Basaltino"}],
++  ["Стихия пустоты",{"ru":"Пустотник","en":"Voidling","es":"Vacuante"}],
++  ["Джинн погасшего солнца",{"ru":"Джинн","en":"Djinn","es":"Genio"}],
++  ["Пеплогривый дракон",{"ru":"Пеплогрив","en":"Ashmane","es":"Cenizacrín"}],
++  ["Терновая змея",{"ru":"Терновка","en":"Thornsnake","es":"Zarzófida"}],
++  ["Зелёный змей",{"ru":"Зеленозмей","en":"Greensnake","es":"Culebraverde"}],
++  ["Жёлтый змей",{"ru":"Златозмей","en":"Goldsnake","es":"Culebradorada"}],
++  ["Красный змей",{"ru":"Алозмей","en":"Redsnake","es":"Culebrarroja"}],
++  ["Носитель инеевой печати",{"ru":"Инеепечать","en":"Rimeseal","es":"Selloescarcha"}],
++  ["Носитель каменной печати",{"ru":"Камнепечать","en":"Stoneseal","es":"Sellopiedra"}],
++  ["Призрак перевала",{"ru":"Перевальник","en":"Passwraith","es":"Pasoespectro"}],
++  ["Носитель пепельной печати",{"ru":"Пеплопечать","en":"Ashseal","es":"Selloceniza"}],
++  ["Страж чащи · мини-босс",{"ru":"Чащобник","en":"Grovekeeper","es":"Guardabosque"}],
++  ["Улитка фонарного панциря",{"ru":"Фонарочка","en":"Lanternsnail","es":"Caracoluz"}],
++  ["Росянка-душитель руин",{"ru":"Росянка","en":"Dewtrap","es":"Tramporocío"}],
++  ["Мшистая жаба-гудок",{"ru":"Мхогуд","en":"Mossbellows","es":"Musgofuelle"}],
++  ["Папоротниковый тритон",{"ru":"Тритон","en":"Fernnewt","es":"Tritón"}],
++  ["Инеебородый морж",{"ru":"Инеебород","en":"Rimewhisker","es":"Escarchabarba"}],
++  ["Обсидиановая фонарная сколопендра",{"ru":"Сколофонарь","en":"Obsidicentipede","es":"Obsidiciempiés"}],
++  ["Хрустальная медуза-колокол",{"ru":"Хрустамедуза","en":"Crystalbell","es":"Cristalmedusa"}],
++  ["Фарфоровый колоколоход",{"ru":"Фарфорозвон","en":"Porcelainchime","es":"Porcelanilla"}],
++  ["Призмогребневая каракатица",{"ru":"Призмоспинка","en":"Prismcuttle","es":"Prismasépia"}],
++  ["Древний свиткоткач",{"ru":"Свиткоткач","en":"Scrollweaver","es":"Pergatejedor"}],
++  ["Песчаниковый трилобит",{"ru":"Трилобит","en":"Trilobite","es":"Trilobites"}],
++  ["Тушканчик стеклянного веера",{"ru":"Стеклоскок","en":"Glassjerboa","es":"Vidrisalto"}],
++  ["Дюнный парусный скат",{"ru":"Дюноскат","en":"Duneray","es":"Dunarraya"}],
++  ["Крылатка клёна",{"ru":"Кленолёт","en":"Maplewing","es":"Alarce"}],
++  ["Желобный фонарник",{"ru":"Желобник","en":"Guttershell","es":"Canalcaracol"}],
++  ["Орешниковый ложкоклюв",{"ru":"Ложкоклюв","en":"Spoonbill","es":"Cucharepico"}],
++  ["Кадильная штукатурница",{"ru":"Штукатурница","en":"Mortarmoth","es":"Argamasilla"}],
++  ["Ключечелюстный клещ",{"ru":"Ключечелюст","en":"Keyjaw","es":"Llavequijada"}],
++  ["Дымоходный ходулочник",{"ru":"Дымоходец","en":"Chimneystilt","es":"Chimenzanco"}],
++  ["Витражный переплётник",{"ru":"Витражескат","en":"Folioray","es":"Vitrraya"}],
++  ["Ледокоронный тупик",{"ru":"Ледотупик","en":"Frostpuffin","es":"Hielofraile"}],
++  ["Снежнофонарный паук",{"ru":"Снежнофонар","en":"Snowlantern","es":"Nieveluz"}],
++  ["Северосиянный куду",{"ru":"Сиянерог","en":"Aurorahorn","es":"Auroricuerno"}],
++  ["Ледяной шестизвон",{"ru":"Шестизвон","en":"Hexachime","es":"Hexatín"}],
++  ["Ковшеклювый зимник",{"ru":"Ковшеклюв","en":"Ladlebill","es":"Cucharonpico"}],
++  ["Печной богомол",{"ru":"Печемол","en":"Furnacemantis","es":"Hornomantis"}],
++  ["Снежносферный отшельник",{"ru":"Снежносфер","en":"Snowglobe","es":"Nievesfera"}],
++  ["Жароколёсый скорпион",{"ru":"Жароколёс","en":"Emberwheel","es":"Ascuarrueda"}],
++  ["Базальтовый лопатокрот",{"ru":"Базальтокрот","en":"Basaltmole","es":"Basaltopo"}],
++  ["Вьюжная воронкомоль",{"ru":"Вьюгомоль","en":"Blizzardmoth","es":"Ventiscapolilla"}],
++  ["Ледострунный ходульник",{"ru":"Ледострун","en":"Iceharp","es":"Hieloarpa"}],
++  ["Кальдерный броненосец",{"ru":"Кальдерник","en":"Caldera","es":"Calderón"}],
++  ["Мозаичный богомол",{"ru":"Мозаёмол","en":"Mosaicmantis","es":"Mosaicomantis"}],
++  ["Замковый баран",{"ru":"Замкорог","en":"Keystoner","es":"Clavicuerno"}],
++  ["Обсидиановый коршун",{"ru":"Обсидиокрыл","en":"Obsidikite","es":"Obsidiala"}],
++  ["Фумарольный ежовик",{"ru":"Фумарол","en":"Fumarole","es":"Fumarola"}],
++  ["Медношапочный заяц",{"ru":"Медношап","en":"Coppercap","es":"Cobrimanto"}],
++  ["Болотный арфоугорь",{"ru":"Арфоугорь","en":"Bogharp","es":"Turbarpa"}],
++  ["Базальтовый як",{"ru":"Базальтояк","en":"Basaltyak","es":"Basaltuyac"}],
++  ["Семяфонарный геккон",{"ru":"Семяфонарь","en":"Seedlantern","es":"Semiluz"}],
++  ["Рогокрылый сыч",{"ru":"Рогофилин","en":"Antlerowl","es":"Cornibúho"}],
++  ["Скорпион-наковальня",{"ru":"Наковалоклеш","en":"Anvilclaw","es":"Yuncepinza"}],
++  ["Песочный ткач",{"ru":"Пескоткач","en":"Sandweaver","es":"Arenatejedor"}],
++  ["Печной исполин",{"ru":"Печеисполин","en":"Kilncolossus","es":"Hornocoloso"}],
++  ["Лунноклешнёвый скорпион",{"ru":"Луноклеш","en":"Moonclaw","es":"Lunapinza"}],
++  ["Соляной розетник",{"ru":"Солерозет","en":"Saltrosette","es":"Salarrosa"}],
++  ["Жаба-меховик",{"ru":"Меховик","en":"Bellowtoad","es":"Soplosapo"}],
++  ["Стеклоколоколый скорпион",{"ru":"Стеклозвон","en":"Glassbell","es":"Vidricampana"}],
++  ["Веретённый пескозмей",{"ru":"Веретёнозмей","en":"Spindlewyrm","es":"Ofihuso"}],
++  ["Баранорогий титан",{"ru":"Баранорог","en":"Ramtitan","es":"Carnitán"}],
++  ["Шафранный лопатокрот",{"ru":"Шафранокрот","en":"Saffronmole","es":"Azafratopo"}],
++  ["Серповеерный богомол",{"ru":"Серповеер","en":"Sicklefan","es":"Hozabanico"}],
++  ["Камнеклювый пескоскакун",{"ru":"Камнеклюв","en":"Pebblebill","es":"Pedripico"}],
++  ["Коронопанцирный скорпион",{"ru":"Короноклеш","en":"Crownclaw","es":"Coronapinza"}],
++  ["Пескостеклянный козерог",{"ru":"Дюностекло","en":"Sandglass","es":"Vidriarén"}],
++  ["Миражная раковина",{"ru":"Миражерак","en":"Mirageconch","es":"Espejicaracola"}],
++  ["Пеплогривый дракончик",{"ru":"Пеплодракон","en":"Cinderwyrm","es":"Cenidraco"}],
++  ["Дюнный барабанщик",{"ru":"Дюнобой","en":"Dunedrum","es":"Tamborduna"}],
++  ["Лентопастный пескоугорь",{"ru":"Лентопасть","en":"Ribbonjaw","es":"Cintíbula"}],
++  ["Колодезный глотун",{"ru":"Колодеглот","en":"Wellgulper","es":"Pozotrago"}],
++  ["Солнечный гребнеход",{"ru":"Солнцегребень","en":"Suncomb","es":"Solpeine"}],
++  ["Барханный парусоклюв",{"ru":"Парусоклюв","en":"Sailbill","es":"Velapico"}],
++  ["Соляной зонтонос",{"ru":"Зонтонос","en":"Parasol","es":"Quitasol"}],
++  ["Термитовый горн",{"ru":"Термиторог","en":"Termitehorn","es":"Termicorno"}],
++  ["Обсидиановый веретенник",{"ru":"Обсидиоход","en":"Obsidiwalker","es":"Obsidipaso"}],
++  ["Бронзовый пескокрут",{"ru":"Пескокрут","en":"Sandwhirl","es":"Arenavórtice"}],
++  ["Ледяной хранитель Трои",{"ru":"Троянец","en":"Troykeeper","es":"Troyano"}],
++  ["Дозорный чёрного свода",{"ru":"Сводостраж","en":"Vaultwatch","es":"Guardabóveda"}],
++  ["Бестия песчаного свода",{"ru":"Пескосвод","en":"Sandvault","es":"Arenabóveda"}],
++].map(([name,labels])=>[name,Object.freeze(labels)]));
++
++const giantPrefix=/^Гигантск(?:ий|ая) /u;
++const arenaMaster=Object.freeze({ru:'Мастер',en:'Master',es:'Maestro'});
++const giantLabels=new Map();
++const initialUpper=s=>s.charAt(0).toUpperCase()+s.slice(1);
++const initialLower=s=>s.charAt(0).toLowerCase()+s.slice(1);
++
++export function monsterDisplayNames(monster){
++ const kind=monster?.kind;
++ const raw=kind?.names??monster?.names;
++ const base=raw?.ru??kind?.name??monster?.name;
++ if(!base)return raw;
++ if(kind?.bossType==='arena'&&/^Мастер арены · испытание \d+$/u.test(base))return arenaMaster;
++ const direct=aliases.get(base);
++ if(direct)return direct;
++ // The intentionally named giant variant keeps its explicit marker (task 8).
++ if(!kind?.outdoorGiant||!giantPrefix.test(base))return raw;
++ const cached=giantLabels.get(base);
++ if(cached)return cached;
++ const label=aliases.get(initialUpper(base.replace(giantPrefix,'')));
++ if(!label)return raw;
++ const short=Object.freeze({ru:base.match(giantPrefix)[0]+initialLower(label.ru),en:'Giant '+label.en,es:label.es+' gigante'});
++ giantLabels.set(base,short);
++ return short;
++}
++export function monsterDisplayName(monster,language='ru'){
++ const names=monsterDisplayNames(monster);
++ return names?.[language]??names?.ru??monster?.name??monster?.kind?.name??monster?.type??'';
++}
+diff --git a/game/js/ui/TargetPanel.js b/game/js/ui/TargetPanel.js
+index 40877fb..eff59e6 100644
+--- a/game/js/ui/TargetPanel.js
++++ b/game/js/ui/TargetPanel.js
+@@ -1,3 +1,4 @@
++import {monsterDisplayName} from '../monsters/monsterDisplayNames.js';
+ import {targetText} from '../i18n/targetText.js';
+ import {effectTime} from './temporaryEffects.js';
+ const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
+@@ -34,7 +35,7 @@ export class TargetPanel{
+  }
+  update(monster){
+   if(!monster||monster.alive===false||!(monster.hp>0)||this.scene.hero?.hp<=0){if(!this.root.hidden)this.root.hidden=true;this.currentKey=null;this.updatePoison('');return;}
+-  const language=this.scene.language||'ru',name=monster.kind?.names?.[language]||monster.name||monster.kind?.name||monster.type||'',level=Math.max(1,Math.floor(finite(monster.level,finite(monster.kind?.level,1)))),max=Math.max(1,Math.ceil(finite(monster.maxHp,1))),hp=Math.max(0,Math.min(max,Math.ceil(monster.hp))),key=monster.key||monster.id||monster;
++  const language=this.scene.language||'ru',name=monsterDisplayName(monster,language),level=Math.max(1,Math.floor(finite(monster.level,finite(monster.kind?.level,1)))),max=Math.max(1,Math.ceil(finite(monster.maxHp,1))),hp=Math.max(0,Math.min(max,Math.ceil(monster.hp))),key=monster.key||monster.id||monster;
+   if(this.currentKey!==key){this.healingUntil=0;this.lastHp=hp;}else if(hp>this.lastHp)this.healingUntil=Date.now()+650;
+   this.updatePoison(targetPoisonLabel(monster,this.scene.playNow,language));
+   this.currentKey=key;this.lastHp=hp;if(this.root.hidden)this.root.hidden=false;
+diff --git a/game/js/world/WorldScene.js b/game/js/world/WorldScene.js
+index 9d61480..d0fefb8 100644
+--- a/game/js/world/WorldScene.js
++++ b/game/js/world/WorldScene.js
+@@ -1,3 +1,4 @@
++import {monsterDisplayNames} from '../monsters/monsterDisplayNames.js';
+ import {pvpNameColor} from '../ui/PvpHud.js';
+ import {isPkSafe} from './pkSafety.js';
+ import {citadelCameraWeight} from './riverhavenCitadel.js';
+@@ -270,8 +271,8 @@ export class WorldScene extends Phaser.Scene{
+  onTargetLost(m){if(!m.alive&&this.targetState?.clear(m))this.targetPanel?.update(null);}
+  cancelBasicAttack(){this.attackApproach?.cancel();this.heldBasicTarget?.clear();this.heldBasicTracking=false;this.basicSwingTarget=null;this.basicSwingPvp=null;this.basicSwingLife=undefined;if(this.attackCycle){this.attackCycle.impactDone=true;this.attackCycle.discardInput();}}
+  clearTarget(){this.updateTargetRing(null);this.cancelBasicAttack();this.targetState?.clear();if(this.monsters)this.monsters.selected=null;this.targetPanel?.update(null);}
+- onMonsterKilled(m,xp){this.gameChat?.event(xp===0&&this.hero.level>=GAME_CONFIG.maxLevel?'xpCap':'xp',xp,m.kind?.names||m.name||m.type);this.world?.onKill(m);}
+- onHeroDamage(amount,source,displayDamage=amount){this.gameChat?.event('damage',displayDamage,source?.kind?.names||source?.names||source?.name||source?.type);}
++ onMonsterKilled(m,xp){this.gameChat?.event(xp===0&&this.hero.level>=GAME_CONFIG.maxLevel?'xpCap':'xp',xp,monsterDisplayNames(m)||m.name||m.type);this.world?.onKill(m);}
++ onHeroDamage(amount,source,displayDamage=amount){this.gameChat?.event('damage',displayDamage,(source?.kind?monsterDisplayNames(source):source?.names)||source?.name||source?.type);}
+  onQuestAward(quest,xp){this.gameChat?.event('xp',xp,Object.fromEntries(['ru','en','es'].map(lang=>[lang,questTitle(quest,lang)])));}
+  onDungeonAward(content,xp){this.gameChat?.event('xp',xp,content.names||content.name);}
+  refreshSkillSlots(){this.battleHud?.update();}
+diff --git a/server/monster-display-names.test.mjs b/server/monster-display-names.test.mjs
+new file mode 100644
+index 0000000..e274166
+--- /dev/null
++++ b/server/monster-display-names.test.mjs
+@@ -0,0 +1,74 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {monsterDescriptors} from '../game/js/monsters/MonsterStream.js';
++import {monsterKind,MONSTER_TYPES} from '../game/js/monsters/monsters.js';
++import {monsterDisplayNames,monsterDisplayName} from '../game/js/monsters/monsterDisplayNames.js';
++import {DUNGEONS,createDungeonContent} from '../game/js/dungeons/dungeonData.js';
++import {CATACOMBS,createCatacombContent} from '../game/js/dungeons/catacombData.js';
++import {generateArenaContent} from '../game/js/world/arena.js';
++import {PARTY_HUNT_ARENA_BRACKETS,buildPartyHuntArena} from '../game/js/world/partyHuntArena.js';
++
++test('live maps, dungeon modes, catacomb floors, seal encounters and registered species have distinct short localized labels',()=>{
++ const locales=['ru','en','es'],seen=Object.fromEntries(locales.map(l=>[l,new Map()])),authored=new Set();
++ const content=['forest','north','ancient','desert'].map(getRegionContent);
++ for(const id of new Set([...DUNGEONS.map(d=>d.id),'gala-sanctum','viper-keep']))for(const mode of ['easy','medium','hard'])content.push(createDungeonContent(id,mode));
++ for(const c of CATACOMBS)for(let f=1;f<=5;f++)content.push(createCatacombContent(c.id,f));
++ for(const bracket of PARTY_HUNT_ARENA_BRACKETS)for(const phase of ['hunt','final'])content.push(buildPartyHuntArena({instanceId:'0'.repeat(32),bracket,phase}));
++ content.push({id:'forest',camps:[],bosses:Object.keys(MONSTER_TYPES).map(type=>({type,id:type}))});
++ for(const c of content){
++  for(const d of monsterDescriptors(c)){
++   const kind=monsterKind(d,c.region??c.id);
++   if(d.outdoorGiant)continue;
++   const source=kind.names?.ru??kind.name;
++   const labels=monsterDisplayNames({kind});
++   assert.ok(labels,source);
++   for(const l of locales){
++    const value=labels[l],other=seen[l].get(value);
++    assert.match(value,/^\p{L}+$/u,source+' ('+l+')');
++    assert.ok(!other||other===source,`${l}: ${value} collides between ${other} and ${source}`);
++    seen[l].set(value,source);
++   }
++   assert.equal(kind.names?.ru??kind.name,source);
++   authored.add(source);
++  }
++ }
++ assert.ok(authored.size>=295);
++});
++test('trial names remain compact across levels while encounter IDs and level are retained',()=>{
++ for(const level of [1,8,22,35,56]){
++  const [d]=monsterDescriptors(generateArenaContent({level}));
++  const kind=monsterKind(d,'forest');
++  assert.equal(monsterDisplayName({kind},'ru'),'Мастер');
++  assert.equal(monsterDisplayName({kind},'en'),'Master');
++  assert.equal(monsterDisplayName({kind},'es'),'Maestro');
++  assert.equal(d.id,'trial-'+level);
++  assert.equal(kind.level,level);
++ }
++});
++test('desert examples, intentional giant marker, and unknown names are safe',()=>{
++ const monsters=monsterDescriptors(getRegionContent('desert')).map(d=>monsterKind(d,'desert'));
++ const n=monsters.find(k=>k.names.ru==='Шафрановый фонарь-наутилус');
++ const bell=monsters.find(k=>k.names.ru==='Миражный колокольчик');
++ assert.equal(monsterDisplayName({kind:n}),'Наутилус');
++ assert.equal(monsterDisplayName({kind:bell}),'Миражник');
++ const giant={kind:{outdoorGiant:true,names:{ru:'Гигантский шафрановый фонарь-наутилус'}}};
++ const giantNames=monsterDisplayNames(giant);
++ assert.deepEqual(giantNames,{ru:'Гигантский наутилус',en:'Giant Nautilus',es:'Nautilo gigante'});
++ assert.equal(monsterDisplayNames(giant),giantNames,'do not allocate a new object for each target update');
++ const future={ru:'Новый вид',en:'New species'};
++ assert.equal(monsterDisplayNames({kind:{names:future}}),future);
++ assert.equal(monsterDisplayName({name:'Existing player'}),'Existing player');
++});
++test('target HUD paints the localized alias and preserves live HP',async()=>{
++ const {TargetPanel}=await import('../game/js/ui/TargetPanel.js');
++ const panel={scene:{language:'ru',hero:{hp:30}},root:{hidden:true,dataset:{},classList:{toggle(){}}},name:{},level:{},values:{},fill:{style:{}},track:{setAttribute(){}},updatePoison(){}};
++ const target={id:'starter-wolf-1',level:3,hp:12,maxHp:38,kind:monsterKind({type:'forestWolf'})};
++ for(const [language,name] of [['ru','Волк'],['en','Wolf'],['es','Lobo']]){
++  panel.scene.language=language;TargetPanel.prototype.update.call(panel,target);
++  assert.equal(panel.name.textContent,name);
++  assert.equal(panel.values.textContent,'12 / 38');
++  assert.equal(panel.root.dataset.monsterId,target.id);
++  assert.equal(panel.root.hidden,false);
++ }
++});
