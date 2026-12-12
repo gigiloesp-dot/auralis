@@ -1,0 +1,176 @@
+--- a/game/js/world/render/DungeonStoneArt.js
++++ b/game/js/world/render/DungeonStoneArt.js
+@@ -3,6 +3,7 @@
+ import {project} from '../projection.js';
+ import {partyHuntArtKey} from '../../assets/partyHuntArt.js';
+ import {dungeonInteriorStyle,dungeonPerimeter} from './DungeonInteriorArt.js';
++import {applyDungeonWallCullLab,makeDungeonWallBounds} from './DungeonWallGraphicBounds.js';
+ 
+ const cache=new WeakMap();
+ const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+@@ -280,14 +281,19 @@
+  const g=(layer||scene.add.graphics()).setDepth(-99980).setData('dungeonStone',walls.length).setData('dungeonRockProfile',terrain.style)
+   .setData('dungeonStairs',courses.filter(p=>p.mode==='stairs').length).setData('dungeonSlopes',courses.filter(p=>p.mode==='slope').length).setData('dungeonBridges',courses.filter(p=>p.mode==='bridge').length);
+  const objects=[g];
+- if(!layer)drawWalls(g);
++ // Opt-in lab; keep real render order, texture, animation, and chunk ownership.
++ const cullLab=globalThis.__AURALIS_DUNGEON_WALL_CULL_LAB;
++ const boundsLab=cullLab&&!layer&&!c.partyCaravan&&c.dungeon?makeDungeonWallBounds(g):null;
++ if(!layer)drawWalls(boundsLab?.writer??g);
+  if(mouths.length)g.setData('caravanTunnelMouths',mouths.length);
+  const relief=layer&&courses.length?scene.add.graphics().setDepth(-99979):g;
+  if(relief!==g)objects.push(relief);
++ const reliefWriter=relief===g&&boundsLab?boundsLab.writer:relief;
+  for(const p of courses){
+-  if(p.mode==='bridge')objects.push(crossing(scene,relief,c,t,p));
+-  else if(p.mode==='slope')slope(relief,c,t,p);
+-  else stairs(relief,c,t,p);
++  if(p.mode==='bridge')objects.push(crossing(scene,reliefWriter,c,t,p));
++  else if(p.mode==='slope')slope(reliefWriter,c,t,p);
++  else stairs(reliefWriter,c,t,p);
+  }
++ if(boundsLab)applyDungeonWallCullLab(g,boundsLab.bounds(),cullLab);
+  return objects;
+ }
+--- /dev/null
++++ b/game/js/world/render/DungeonWallGraphicBounds.js
+@@ -0,0 +1,54 @@
++// Laboratory only: bounds in projected Graphics-local units, not chunk/pixel units.
++export function makeDungeonWallBounds(graphics){
++ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity,stroke=0,unsafe=false;
++ const point=(x,y,rx=0,ry=rx)=>{
++  if(![x,y,rx,ry].every(Number.isFinite)||rx<0||ry<0){unsafe=true;return;}
++  left=Math.min(left,x-rx);right=Math.max(right,x+rx);top=Math.min(top,y-ry);bottom=Math.max(bottom,y+ry);
++ };
++ // The authored ordinary-dungeon wall/relief code uses only these primitives.
++ const rules={
++  moveTo:(x,y)=>point(x,y),lineTo:(x,y)=>point(x,y),
++  lineStyle:w=>{stroke=w/2;if(!(stroke>=0))unsafe=true;},
++  lineBetween:(x,y,u,v)=>{point(x,y,stroke);point(u,v,stroke);},
++  fillCircle:(x,y,r)=>point(x,y,r),fillEllipse:(x,y,w,h)=>point(x,y,w/2,h/2),
++  fillStyle:null,beginPath:null,closePath:null,fillPath:null
++ };
++ const writer=new Proxy({},{
++  get(_target,name){
++   if(!Object.hasOwn(rules,name))unsafe=true;
++   const fn=graphics[name];
++   if(typeof fn!=='function')return fn;
++   return (...args)=>{rules[name]?.(...args);const out=fn.apply(graphics,args);return out===graphics?writer:out;};
++  }
++ });
++ return {writer,bounds:()=>unsafe||![left,top,right,bottom].every(Number.isFinite)?null:{left,top,right,bottom}};
++}
++
++export function wallFootprintOutside(camera,bounds,padding=3){
++ if(!camera||!bounds)return false;
++ const {x,y,width,height,scrollX,scrollY}=camera;
++ const m=camera.matrix?.matrix;
++ if(camera.disableCull||!m||m.length<6||![x,y,width,height,scrollX,scrollY,padding,...m].every(Number.isFinite)||width<=0||height<=0||padding<0||m[0]*m[3]-m[1]*m[2]===0)return false;
++ const {left,top,right,bottom}=bounds;
++ const tx=m[4]-scrollX*m[0]-scrollY*m[2],ty=m[5]-scrollX*m[1]-scrollY*m[3];
++ const p0x=left*m[0]+top*m[2]+tx,p0y=left*m[1]+top*m[3]+ty;
++ const p1x=left*m[0]+bottom*m[2]+tx,p1y=left*m[1]+bottom*m[3]+ty;
++ const p2x=right*m[0]+top*m[2]+tx,p2y=right*m[1]+top*m[3]+ty;
++ const p3x=right*m[0]+bottom*m[2]+tx,p3y=right*m[1]+bottom*m[3]+ty;
++ return Math.max(p0x,p1x,p2x,p3x)<x-padding||Math.min(p0x,p1x,p2x,p3x)>x+width+padding||
++        Math.max(p0y,p1y,p2y,p3y)<y-padding||Math.min(p0y,p1y,p2y,p3y)>y+height+padding;
++}
++
++export function applyDungeonWallCullLab(graphics,bounds,lab){
++ if(!bounds)return;
++ const original=graphics.willRender;
++ graphics.willRender=function(camera){
++  const render=original.call(this,camera);
++  if(!render||!lab?.enabled||this.parentContainer||this.mask||this.hasPostPipeline||this.postPipelines?.length||
++    this.x!==0||this.y!==0||this.rotation!==0||this.scaleX!==1||this.scaleY!==1||this.scrollFactorX!==1||this.scrollFactorY!==1||
++    this.commandBuffer.length!==capturedLength||!wallFootprintOutside(camera,bounds))return render;
++  lab.culled=(lab.culled??0)+1;
++  return false;
++ };
++ const capturedLength=graphics.commandBuffer.length;
++}
+--- /dev/null
++++ b/server/dungeon-wall-frustum-lab.test.mjs
+@@ -0,0 +1,82 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {resolve,sep} from 'node:path';
++import {readFile} from 'node:fs/promises';
++const root=resolve(import.meta.dirname,'../game');
++const html='<!doctype html><meta charset="utf-8"><script src="/assets/vendor/phaser-3.90.0.min.js"></script><script type="module" src="/wall-test.js"></script>';
++const body=`
++import {createDungeonContent} from '/js/dungeons/dungeonData.js';
++import {paintDungeonStone} from '/js/world/render/DungeonStoneArt.js';
++import {describeChunk,CHUNK_SIZE} from '/js/world/chunkGeometry.js';
++import {projectSurface} from '/js/world/surface.js';
++const lab=globalThis.__AURALIS_DUNGEON_WALL_CULL_LAB={enabled:false,culled:0};
++const c=createDungeonContent('dungeon1','easy');
++const type=new URL(location.href).searchParams.get('type')==='canvas'?Phaser.CANVAS:Phaser.WEBGL;
++const game=new Phaser.Game({type,width:740,height:360,transparent:false,backgroundColor:'#303031',preserveDrawingBuffer:true,scene:{create(){
++ const scene=this;
++ const objects=[];
++ for(let cy=0;cy<Math.ceil(c.height/CHUNK_SIZE);cy++)for(let cx=0;cx<Math.ceil(c.width/CHUNK_SIZE);cx++)
++  objects.push(...paintDungeonStone(this,c,describeChunk(c,cx,cy)));
++ window.wallProbe={
++  config({site,zoom=360/460,rotation=0,viewport=[0,0,740,360]}){
++   game.loop.sleep();
++   const camera=scene.cameras.main,p=projectSurface(...site,c);
++   camera.setViewport(...viewport);camera.setZoom(zoom);camera.setRotation(rotation);
++   camera.setBounds(0,0,(c.width+c.height)*Math.SQRT1_2,(c.width+c.height)*Math.SQRT1_2/2);
++   camera.centerOn(p.x,p.y);
++  },
++  async frame(enabled){
++   lab.enabled=enabled;lab.culled=0;
++   const renderer=game.renderer;
++   renderer.preRender();game.scene.render(renderer);renderer.postRender();
++   const canvas=game.canvas,gl=renderer.gl;
++   let pixels;
++   if(gl){pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);}
++   else pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
++   const signature=await crypto.subtle.digest('SHA-256',pixels);
++   return {culled:lab.culled,rendered:scene.cameras.main.renderList.length,objects:objects.length,colored:pixels.some((v,i)=>i%4!==3&&v!==pixels[i%4]),sha:[...new Uint8Array(signature)].map(x=>x.toString(16).padStart(2,'0')).join('')};
++  }
++ };
++}}});
++`;
++test('ordinary dungeon Graphics frustum: unchanged actual viewport pixels', {timeout:140000},async t=>{
++ const server=createServer(async(req,res)=>{
++  const path=new URL(req.url,'http://127.0.0.1').pathname;
++  if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'}).end(html);return;}
++  if(path==='/wall-test.js'){res.writeHead(200,{'Content-Type':'text/javascript'}).end(body);return;}
++  const file=resolve(root,'.'+path);
++  if(!file.startsWith(root+sep)||!path.startsWith('/js/')&&path!=='/assets/vendor/phaser-3.90.0.min.js'){res.writeHead(404).end();return;}
++  try{const b=await readFile(file);res.writeHead(200,{'Content-Type':'text/javascript'}).end(b);}catch{res.writeHead(404).end();}
++ });
++ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
++ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++ const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
++ t.after(()=>b.close());
++ const cases=[
++  {site:[170,300]},{site:[400,300]},{site:[678,300]},{site:[700,509]},{site:[780,595]},
++  {site:[2020,595]},{site:[780,595],zoom:.7},{site:[700,509],zoom:1.3},
++  {site:[700,509],rotation:.22},{site:[700,509],rotation:-.31},
++  {site:[700,509],viewport:[110,35,460,260]},{site:[650,500],viewport:[90,80,480,250],rotation:.19,zoom:1.13}
++ ];
++ for(const type of ['webgl','canvas'])await t.test(type,async variant=>{
++  const p=await b.newPage({viewport:{width:740,height:360}});variant.after(()=>p.close());
++  const errors=[];p.on('pageerror',err=>errors.push(err.message));
++  await p.goto('http://127.0.0.1:'+server.address().port+'/?type='+type);
++  await p.waitForFunction(()=>window.wallProbe,{},{timeout:20000});
++  const visible=[];
++  for(const cam of cases){
++   const [baseline,candidate]=await p.evaluate(async params=>{
++    window.wallProbe.config(params);
++    return [await window.wallProbe.frame(false),await window.wallProbe.frame(true)];
++   },cam);
++   assert.ok(baseline.colored&&candidate.colored,JSON.stringify({cam,baseline,candidate}));
++   assert.equal(baseline.sha,candidate.sha,JSON.stringify({cam,baseline,candidate}));
++   assert.equal(baseline.rendered-candidate.rendered,candidate.culled,JSON.stringify({cam,baseline,candidate}));
++   visible.push({site:cam.site,baseline:baseline.rendered,candidate:candidate.rendered,culled:candidate.culled});
++  }
++  assert.ok(visible.some(r=>r.culled>0));
++  assert.deepEqual(errors,[]);
++  variant.diagnostic(JSON.stringify(visible));
++ });
++});
