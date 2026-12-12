@@ -14,6 +14,13 @@ const read=(dir,name)=>JSON.parse(readFileSync(join(dir,name),'utf8'));
 const stageName=name=>'.'+name+'.stage';
 const MAX_STAGE_BYTES=1024*1024;
 class UnprovenStage extends Error {}
+class UnconfirmedDirectory extends Error {}
+function syncPublicationDirectory(dir){
+ let fd;
+ try {fd=openSync(dir,'r');fsyncSync(fd);}
+ catch(e){throw new UnconfirmedDirectory('directory durability not acknowledged',{cause:e});}
+ finally{if(fd!==undefined)closeSync(fd);}
+}
 function durableReplace(dir,name,state,boundary,stop) {
  const temp=join(dir,stageName(name));
  const bytes=Buffer.from(JSON.stringify(state),'utf8');
@@ -38,7 +45,8 @@ function durableReplace(dir,name,state,boundary,stop) {
  // Only consume the exact stage we just verified under the cooperative lock.
  // Rename removes its temporary name; never unlink or overwrite any unknown file.
  renameSync(temp,join(dir,name));
- const parent=openSync(dir,'r');try{fsyncSync(parent);}finally{closeSync(parent);}
+ stop('renamed-'+boundary);
+ syncPublicationDirectory(dir);
 }
 export function runUnderLease(dir,ticket,stop=()=>{}){
  const {tx,channel,previousOwner,candidateOwner,epoch,nextEpoch,receipt,amount,account,accountRevision}=ticket??{};
@@ -62,9 +70,17 @@ export function runUnderLease(dir,ticket,stop=()=>{}){
     prior?.stage==='prepared'&&!matching.length||!prior&&matching.length)
     return reject('receipt-conflict');
  if(ledger.revision!==accountRevision+matching.length)return reject('account-revision-drift');
- if(prior?.stage==='prepared')return {ok:true,status:'prepared',repeat:true};
  const saved={tx,digest:tag,candidateOwner,nextEpoch};
  try{
+ // A preceding process can die between rename and directory fsync. After
+ // validating the canonical records under the same lease, re-establish that
+ // acknowledgement boundary before acting on or returning observed progress.
+ if(prior){
+  stop('reconciling-publication');
+  syncPublicationDirectory(dir);
+  stop('reconciled-publication');
+ }
+ if(prior?.stage==='prepared')return {ok:true,status:'prepared',repeat:true};
  if(!prior){
   durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'intent'}},'intent',stop);
   stop('after-intent');
@@ -77,5 +93,5 @@ export function runUnderLease(dir,ticket,stop=()=>{}){
  durableReplace(dir,'world.lab.json',{...world,recovery:{...saved,stage:'prepared'}},'prepared',stop);
  stop('after-prepared');
  return {ok:true,status:'prepared',repeat:false};
- }catch(e){if(e instanceof UnprovenStage)return reject('unproven-stage');throw e;}
+ }catch(e){if(e instanceof UnprovenStage)return reject('unproven-stage');if(e instanceof UnconfirmedDirectory)return reject('directory-durability-unconfirmed');throw e;}
 }

@@ -102,3 +102,26 @@ test('fixed stage symlink is rejected without following or deleting it',onlyLinu
  assert.equal(readFileSync(other,'utf8'),'keep me');assert.equal(lstatSync(stage).isSymbolicLink(),true);
  assert.equal(f.get('world').recovery,undefined);f.fenced();
 });
+test('post-rename crashes reconcile visible milestones before progressing under a fresh lease',onlyLinux,t=>{
+ const f=fixture(t);
+ f.invoke('renamed-intent');f.fenced();assert.equal(f.get('world').recovery.stage,'intent');
+ assert.equal(f.get('account').gold,100);
+ f.invoke('renamed-award');f.fenced();assert.equal(f.get('world').recovery.stage,'intent');
+ assert.equal(f.get('account').gold,140);assert.equal(f.get('account').receipts.length,1);
+ f.invoke('renamed-prepared');f.fenced();assert.equal(f.get('world').recovery.stage,'prepared');
+ // Observing a prepared canonical record is insufficient to return success:
+ // the fresh worker must pass the reconciliation call, including directory fsync.
+ f.invoke('reconciling-publication');f.fenced();
+ f.invoke('reconciled-publication');f.fenced();
+ assert.deepEqual(f.invoke(),{ok:true,status:'prepared',repeat:true});
+ assert.equal(f.get('account').gold,140);assert.equal(f.get('account').receipts.length,1);
+ assert.deepEqual(readdirSync(f.dir).filter(n=>n.endsWith('.stage')),[]);
+});
+test('post-rename conflicting receipt evidence is refused before reconciliation or retry',onlyLinux,t=>{
+ const f=fixture(t);
+ f.invoke('renamed-award');
+ const old=f.get('account');f.put('account',{...old,receipts:[]});
+ assert.deepEqual(f.invoke(),{ok:false,reason:'account-revision-drift'});
+ assert.equal(f.get('world').recovery.stage,'intent');
+ assert.equal(f.get('account').gold,140);f.fenced();
+});
