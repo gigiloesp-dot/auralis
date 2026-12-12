@@ -1,0 +1,149 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -20,7 +20,8 @@
+ import {project} from '../game/js/world/projection.js';
+ import {GROUND_LOOT_LIFETIME_MS,lootPosition} from '../game/js/loot/groundLoot.js';
+ import {createHash,createHmac,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
+-import {mkdirSync,readFileSync,renameSync,readdirSync,writeFileSync,rmSync} from 'node:fs';
++import {channelKey,isRewardFrontier,rewardFrontierDecision,rewardFrontierTransition,valueDigest} from './rewardFrontier.mjs';
++import {mkdirSync,readFileSync,renameSync,readdirSync,writeFileSync,rmSync,lstatSync} from 'node:fs';
+ import {join,basename} from 'node:path';
+ import {promisify} from 'node:util';
+ const derive=promisify(scrypt), hash=(password,salt)=>derive(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024*1024});
+@@ -48,7 +49,7 @@
+  return rewards.filter(r=>(!r.channelId||r.channelId===pose.channelId)&&r.region===pose.area&&(r.instanceVisit??null)===(pose.instanceVisit??null)&&now-r.at<GROUND_LOOT_LIFETIME_MS&&Math.hypot(r.x-pose.x,r.y-pose.y)<950).flatMap(r=>
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.dropPositions?.[n]?.x??r.x,y:r.dropPositions?.[n]?.y??r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+-export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,bossLootWalkable=null}){
++export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,bossLootWalkable=null,recoveryRewardLab=false}){
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -65,13 +66,33 @@
+  function write(record){atomicWrite(file(record.canonical),record);}
+  const durableLoot=new Map(),lootByOwner=new Map(),bossTurns=new Map();
+  try{pendingTrade=JSON.parse(readFileSync(tradeJournal,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
++ // Lab-only: do not infer a new frontier from a missing or expired receipt.
++ function rewardFrontierFile(channel){
++  if(!recoveryRewardLab||!channelKey(channel))throw Error('Recovery reward lane unavailable');
++  return join(dataDir,'.recovery-reward-frontier-'+channel+'.json');
++ }
++ function readRewardFrontier(channel){
++  const target=rewardFrontierFile(channel),meta=lstatSync(target);
++  if(!meta.isFile()||meta.size>8192)throw Error('Invalid recovery reward frontier file');
++  const state=JSON.parse(readFileSync(target,'utf8'));
++  if(!isRewardFrontier(state)||state.channel!==channel)throw Error('Invalid recovery reward frontier');
++  return state;
++ }
+  function flushTrade(){
+   if(!pendingTrade)return;
+   const admin=pendingTrade.version===7,partyTravel=pendingTrade.version===8;
+-  if(partyTravel&&(!Array.isArray(pendingTrade.records)||pendingTrade.records.length<2||pendingTrade.records.length>(pendingTrade.channelBossLoot===true?FIELD_LOOT_BATCH_LIMIT+1:pendingTrade.channelGuardDamage===true?32:4)||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))))throw Error('Invalid party dungeon recovery record');
++  const proof=Object.hasOwn(pendingTrade,'recoveryRewardFrontier')?pendingTrade.recoveryRewardFrontier:undefined;
++  if(Object.hasOwn(pendingTrade,'recoveryRewardFrontier')){
++   if(!recoveryRewardLab||!partyTravel||pendingTrade.channelBossLoot||pendingTrade.channelGuardDamage||
++      !proof||!rewardFrontierTransition(proof.previous,proof.next))throw Error('Invalid recovery reward journal');
++   const actual=valueDigest(readRewardFrontier(proof.next.channel));
++   if(actual!==valueDigest(proof.previous)&&actual!==valueDigest(proof.next))throw Error('Stale recovery reward journal');
++  }
++  if(partyTravel&&(!Array.isArray(pendingTrade.records)||pendingTrade.records.length<(proof?1:2)||pendingTrade.records.length>(pendingTrade.channelBossLoot===true?FIELD_LOOT_BATCH_LIMIT+1:pendingTrade.channelGuardDamage===true?32:4)||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))))throw Error('Invalid party dungeon recovery record');
+   if(admin&&(!adminJournal||!pendingTrade.audit?.id||!Array.isArray(pendingTrade.records)||pendingTrade.records.length!==1||typeof pendingTrade.records[0]?.canonical!=='string'||!Array.isArray(pendingTrade.records[0].slots)||pendingTrade.mail&&(pendingTrade.mail.version!==1||!Array.isArray(pendingTrade.mail.letters))))throw Error('Invalid admin recovery record');
+   const combined=pendingTrade.version===5,market=pendingTrade.version===2||combined,batchMail=pendingTrade.version===6,mail=pendingTrade.version===3||batchMail,guild=pendingTrade.version===4||combined,economy=market||mail||guild;if(!admin&&!partyTravel&&((!economy&&pendingTrade.version!==1)||!Array.isArray(pendingTrade.records)||(batchMail?pendingTrade.records.length<3||pendingTrade.records.length>4||new Set(pendingTrade.records.map(r=>r?.canonical)).size!==pendingTrade.records.length||(!Array.isArray(pendingTrade.mail?.partyHuntRegistrations)&&!Array.isArray(pendingTrade.mail?.partyHuntAdmissions)):pendingTrade.records.length!==(economy?1:2))||mail&&(!Array.isArray(pendingTrade.mail?.letters)||pendingTrade.mail.version!==1)||market&&(!Array.isArray(pendingTrade.market?.lots)||pendingTrade.market.version!==1)||guild&&(!Array.isArray(pendingTrade.guild?.guilds)||pendingTrade.guild.version!==1)||pendingTrade.records.some(r=>typeof r?.canonical!=='string'||!Array.isArray(r.slots))||!economy&&pendingTrade.records[0].canonical===pendingTrade.records[1].canonical))throw Error('Invalid trade recovery record');
+   for(const record of pendingTrade.records)atomicWrite(file(record.canonical),record,true);
++  if(proof)atomicWrite(rewardFrontierFile(proof.next.channel),proof.next,true);
+   for(const record of pendingTrade.records)indexBossLoot(record);
+   if(market)atomicWrite(marketFile,pendingTrade.market,true);
+   if(mail||admin&&pendingTrade.mail){atomicWrite(mailFile,pendingTrade.mail,true);cachedMail=pendingTrade.mail;}
+@@ -948,6 +969,38 @@
+    r.fieldRewards[i]=[...pending.filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2),{...reward,channelId:channel}];
+    atomicWrite(target,r,true);return true;
+   },
++  // Isolated AccountStore lab: queue + frontier through the SAME v8 journal.
++  // Not called by LAN57 runtime, not a permission to reopen quarantined worlds.
++  commitRecoveryDungeonRewardLab(event,rows){
++   if(!recoveryRewardLab)throw Error('Recovery reward lab disabled');
++   if(!Array.isArray(rows)||!rows.length||rows.length>4)throw Error('Invalid recovery reward recipients');
++   flushTrade();
++   const entries=rows.map(({account,slot,reward})=>{
++    if(!Number.isInteger(slot)||slot<1||slot>3||!reward?.nativeDungeonKill||reward.id!==event?.id||
++       reward.channelId!==event?.channel||!Number.isSafeInteger(reward.at)||!Array.isArray(reward.drops))throw Error('Invalid recovery reward row');
++    const record=resolve(account),i=index(slot),hero=record.slots[i];
++    if(!hero||typeof hero.name!=='string'||!hero.name||hero.dungeonSession?.visitId!==reward.instanceVisit||hero.region!==reward.region)throw Error('Recovery reward visit mismatch');
++    return {record,i,reward,source:[record.canonical,slot,hero.name,reward]};
++   }).sort((a,b)=>a.record.canonical<b.record.canonical?-1:a.record.canonical>b.record.canonical?1:0);
++   if(new Set(entries.map(e=>e.record.canonical)).size!==entries.length)throw Error('Duplicate recovery reward recipient');
++   const payload=entries.map(e=>e.source);
++   if(Buffer.byteLength(JSON.stringify(payload))>32768)throw Error('Recovery reward envelope too large');
++   const previous=readRewardFrontier(event.channel),checked=rewardFrontierDecision(previous,event,valueDigest(payload));
++   if(!checked.ok||checked.action==='already-queued')return checked;
++   for(const {record,i,reward} of entries){
++    record.fieldRewards??=[[],[],[]];
++    const pending=record.fieldRewards[i]??[];
++    if(pending.some(e=>e.id===event.id))throw Error('Receipt present without matching frontier');
++    const retained=pending.filter(e=>!e.credited||reward.at-e.at<GROUND_LOOT_LIFETIME_MS*2);
++    if(retained.length>=512)return {ok:false,reason:'reward-queue-cap'};
++    record.fieldRewards[i]=[...retained,reward];
++   }
++   const journal={version:8,records:entries.map(e=>e.record),recoveryRewardFrontier:{previous,next:checked.next}};
++   if(Buffer.byteLength(JSON.stringify(journal))>16*1024*1024)throw Error('Recovery reward journal too large');
++   atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
++   flushTrade();
++   return {ok:true,action:'queued'};
++  },
+   commitChannelDungeonRewards(rows){
+    if(!Array.isArray(rows)||!rows.length||rows.length>4)throw Error('Invalid dungeon recipients');
+    const entries=rows.map(({account,slot,reward})=>({record:resolve(account),index:index(slot),reward}));
+--- /dev/null
++++ b/server/rewardFrontier.mjs
+@@ -0,0 +1,51 @@
++import {createHash} from 'node:crypto';
++
++// Lab contract. Ordinals come from a trusted durable issuer, never a request.
++// Preserve each event's ORIGINAL (channel, epoch, ordinal) across recovery;
++// a new epoch must not renumber old intents. Numeric order counts reward batches
++// only, not combat events. A missing frontier must not be silently initialized.
++export const PROOF_WINDOW = 64;
++export const channelKey = s=>typeof s==='string' && /^CH-[1-9][0-9]{0,3}$/.test(s);
++const int = n=>Number.isSafeInteger(n)&&n>=0;
++const digest = s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
++export const rewardId = (channel,epoch,ordinal)=>'recovery-'+channel+'-'+epoch+'-'+ordinal;
++export const valueDigest = value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
++const no=(reason)=>({ok:false,reason});
++
++export function initialRewardFrontier(channel,epoch=1){
++ if(!channelKey(channel)||!int(epoch)||epoch!==1)throw Error('Fresh channel requires epoch one');
++ return {schema:1,channel,epoch,through:0,recent:[]};
++}
++export function isRewardFrontier(s){
++ return !!s&&Object.keys(s).length===5&&s.schema===1&&channelKey(s.channel)&&int(s.epoch)&&s.epoch>0&&int(s.through)&&
++  Array.isArray(s.recent)&&s.recent.length===Math.min(PROOF_WINDOW,s.through)&&
++  s.recent.every((p,i)=>Array.isArray(p)&&p.length===2&&p[0]===s.through-s.recent.length+i+1&&digest(p[1]));
++}
++export function rewardFrontierDecision(state,event,bodyHash){
++ if(!isRewardFrontier(state)||!event||event.channel!==state.channel||!int(event.epoch)||event.epoch===0||
++    !int(event.ordinal)||event.ordinal===0||event.id!==rewardId(event.channel,event.epoch,event.ordinal)||!digest(bodyHash))return no('invalid-intent');
++ if(event.epoch<state.epoch)return no('closed-epoch');
++ if(event.epoch>state.epoch)return no('unopened-epoch');
++ if(event.ordinal<=state.through){
++  const first=state.through-state.recent.length+1;
++  if(event.ordinal<first)return no('retired-ordinal'); // no proof of payload, and NEVER grant
++  return state.recent[event.ordinal-first][1]===bodyHash?{ok:true,action:'already-queued'}:no('receipt-conflict');
++ }
++ if(event.ordinal!==state.through+1)return no('missing-prior-intent');
++ const next={...state,through:event.ordinal,recent:[...state.recent,[event.ordinal,bodyHash]].slice(-PROOF_WINDOW)};
++ return {ok:true,action:'queue-once',next};
++}
++// This pure check never publishes. terminal must come from an independently
++// sealed known-complete issuer cut; agreeing numbers supplied by a caller alone
++// are NOT authority. Persist as part of handoff, before admitting next epoch.
++export function planRewardFrontierSeal(state,{channel,epoch,terminal,nextEpoch}={}){
++ if(!isRewardFrontier(state)||channel!==state.channel||epoch!==state.epoch||terminal!==state.through||
++    nextEpoch!==epoch+1||!int(nextEpoch))return no('unproven-epoch-seal');
++ return {ok:true,next:{schema:1,channel,epoch:nextEpoch,through:0,recent:[]}};
++}
++export function rewardFrontierTransition(previous,next){
++ if(!isRewardFrontier(previous)||!isRewardFrontier(next)||next.channel!==previous.channel||next.epoch!==previous.epoch||
++    next.through!==previous.through+1)return false;
++ const expected=[...previous.recent,next.recent.at(-1)].slice(-PROOF_WINDOW);
++ return JSON.stringify(expected)===JSON.stringify(next.recent);
++}
