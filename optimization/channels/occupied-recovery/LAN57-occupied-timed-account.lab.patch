@@ -1,0 +1,56 @@
+--- a/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
++++ b/server/channelBridge/recovery/occupied-worker-cut.lab.test.mjs
+@@ -2,14 +2,18 @@
+ import assert from 'node:assert/strict';
+ import {fork} from 'node:child_process';
+ import {once} from 'node:events';
+-import {mkdtempSync,openSync,writeFileSync,readFileSync,closeSync,fsyncSync,rmSync} from 'node:fs';
++import {mkdtempSync,mkdirSync,openSync,writeFileSync,readFileSync,closeSync,fsyncSync,rmSync} from 'node:fs';
+ import {tmpdir} from 'node:os';
+ import {resolve,join} from 'node:path';
+ import {createHash} from 'node:crypto';
+ 
++import {createAccounts} from '../../accounts.mjs';
++import {createCharacter} from '../../../game/js/characters/Character.js';
++import {applyFieldProgress} from '../../../game/js/systems/fieldProgress.js';
++
+ const onlyLinux={skip:process.platform!=='linux',timeout:45000};
+ const TEST_ROOT=resolve(import.meta.dirname,'../../../');
+-const KEY='fixture-recovery', EPOCH=17, VISIT='1000000-fixture';
++const KEY='fixturerecovery', EPOCH=17, VISIT='1000000-fixture';
+ const hash=data=>createHash('sha256').update(data).digest('hex');
+ const message=(process,event)=>new Promise((resolve,reject)=>{
+  const onExit=(_c,signal)=>{cleanup();reject(Error('worker exited: '+signal));};
+@@ -70,7 +74,31 @@
+  const pending=await replacement.rpc('drain');
+  assert.equal(pending.groups.length,1);assert.equal(pending.groups[0].receipts.length,1);
+  assert.equal(pending.groups[0].receipts[0].damage,12);
+- const replacementExit=once(replacement.worker,'exit');replacement.worker.kill();await replacementExit;
++ // The real source receipt, not a reconstruction from the poison timer.
++ const frame=pending.groups[0], receipt=frame.receipts[0];
++ assert.equal(frame.key,KEY);assert.equal(frame.epoch,EPOCH);assert.equal(frame.slot,1);
++ const storeDir=join(dir,'accounts');mkdirSync(storeDir,'0700');
++ const clock=()=>firstDue;
++ let accounts=createAccounts({dataDir:storeDir,clock});
++ const credentials={username:'FixtureRecovery',password:'only-a-synthetic-account-fixture'};
++ let auth=accounts.authenticate((await accounts.register(credentials)).token);
++ assert.equal(accounts.sessionAccountKey(auth),KEY);
++ accounts.putSlot(auth,1,{...createCharacter({name:'Fixture',classId:'warrior',level:10,region:'forest',x:8878,y:4114}),hp:100,version:3});
++ assert.equal(accounts.queueFieldReward(auth,1,receipt,{durable:true}),true);
++ const {character,revision}=accounts.presenceSlot(auth,1);
++ const write={character,revision,transaction:'poison-recovery-original-save'};
++ const saved=accounts.putFieldSlot(auth,1,write,applyFieldProgress,null,firstDue);
++ assert.equal(saved.ok,true);
++ assert.equal(accounts.presenceSlot(auth,1).character.hp,88);
++ // Kill actual worker after settlement but before any acknowledgment.
++ const replacementExit=once(replacement.worker,'exit');replacement.worker.kill('SIGKILL');assert.equal((await replacementExit)[1],'SIGKILL');
++ accounts=createAccounts({dataDir:storeDir,clock});
++ auth=accounts.authenticate((await accounts.login(credentials)).token);
++ assert.equal(accounts.queueFieldReward(auth,1,receipt,{durable:true}),false);
++ assert.deepEqual(accounts.putFieldSlot(auth,1,write,()=>assert.fail('save replay reapplied damage'),null,firstDue),saved);
++ const reopened=accounts.presenceSlot(auth,1);
++ assert.equal(reopened.character.hp,88);assert.equal(reopened.pending.length,0);
++ assert.equal(accounts.fieldRewards(auth,1).filter(row=>row.id===receipt.id&&row.credited===true).length,1);
+  const overdue=await openWorker(t);
+  assert.deepEqual(await overdue.lab('hydrate',{snapshot,at:firstDue}),{ok:false,reason:'lab-unproven'});
+  assert.equal((await overdue.rpc('stat')).receipts,0);
