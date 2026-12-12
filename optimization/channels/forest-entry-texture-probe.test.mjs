@@ -122,7 +122,9 @@ test('trace loading reveal and wolf atlases at the reported Forest entry point',
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,
   args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  t.after(()=>b.close());
- for(const artificialDelay of [0,2200,5200]) await t.test('atlas delay '+artificialDelay+' ms',async variant=>{
+ const delays=(process.env.AURALIS_FOREST_TEST_DELAYS??'0,2200,5200').split(',').map(Number);
+ assert.ok(delays.length<=5&&delays.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=15000));
+ for(const artificialDelay of delays) await t.test('atlas delay '+artificialDelay+' ms',async variant=>{
   const url=await boot(variant,1,location,{actors:ids.slice(0,1)});
   const p=await b.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
   const requests=[],pending=new Map();
