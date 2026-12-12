@@ -22,8 +22,25 @@ One sequential A/B, clean Chromium SwiftShader viewport 740×360 with touch. A s
 
 Every first visible dungeon frame had all 9 sprites and no placeholders in both builds without induced network delay. The candidate recorded one early atlas registration on each channel scene; the baseline recorded none. Eight visible/retained source atlases checked in the first dungeon had exactly matching decoded RGBA SHA-256, frame counts (32 each), and dimensions (1536×1024), including the early forest mini-boss atlas and spider/bear/skeleton. This is pixel equivalence of the source art as rendered into canvas, not identical whole-screen screenshots or physical GPU allocations. Decode-byte counts estimate RGBA and exclude browser/GPU overhead.
 
-No accumulating atlas entries, texture keys, completion listeners, or pending loads in these three repeated cycles. Post-GC JS heap did increase in both builds; the small sample cannot establish or exclude a general JS leak. Settled median FPS did not deteriorate here, but p95 intervals were worse in the single candidate series; repeat A/B with longer windows and a physical Android before declaring frametime stable. Repeated public-map changes in one session, GPU memory and Android remain open; the separate [four-map delayed-atlas test](LAN57-MONSTER-ATLAS-FOUR-REGIONS-2026-12-12.md) covers independent entries and the targeted delay previously reproduced.
+No accumulating atlas entries, texture keys, completion listeners, or pending loads in these three repeated cycles. Post-GC JS heap did increase in both builds; the small sample cannot establish or exclude a general JS leak. Settled median FPS did not deteriorate here, but p95 intervals were worse in the single candidate series; repeat A/B with longer windows and a physical Android before declaring frametime stable. Network-authoritative public-map repetition, GPU memory and Android remain open; the separate [four-map delayed-atlas test](LAN57-MONSTER-ATLAS-FOUR-REGIONS-2026-12-12.md) covers independent entries and the targeted delay previously reproduced.
 
 ## Re-run on sanitized cloud copies only
 
 Apply `LAN57-travel-wait-for-current-presence.patch` to both trees and `LAN57-monster-atlas-early-decode.patch` to candidate only; match assets in both. The [test tail](monster-atlas-lifecycle.test.tail) uses the already-published dungeon fixture bootstrap. Concatenate the beginning of `dungeon-entry-texture-probe.test.mjs` (everything before the `test('trace readiness` line) and the tail into `server/monster-atlas-lifecycle.test.mjs` in each copy. Run sequentially with `PLAYWRIGHT_MODULE=/absolute/path/index.mjs CHROMIUM_BIN=/absolute/path/chromium node --test server/monster-atlas-lifecycle.test.mjs`. Leave `TMPDIR` unset or match parent and child temp configuration to pass the built-in loopback/isolated-store guard. The synthetic user and profile are removed afterward.
+
+
+## Follow-up: same-scene public map replay
+
+Two loops North → Ancient → Desert → Forest on each build (eight transitions), using the real `WorldScene.withWorldLoading` and `WorldRuntime.load` in Chromium. This subtest boots the renderer offline through browser routing and makes only the synthetic local hero survive combat to prevent automatic respawn from replacing a measured scene. It covers the actual client handoff, not travel validation on the server. The online dungeon/channel runs above exercise the real server.
+
+The selected authored atlases served 26–44 visible monsters per transition, and none of these monsters showed fallback art on the first visible frame. Same scene throughout, no uncaught page errors or stuck requests. The cache stayed within 30 MiB idle, at most seven settled records, two loader listeners. Both builds had 23 load starts (including non-target atlases); the candidate additionally reported eight early registrations. Final forest pass after forced collection: 39.4 MiB baseline vs 39.2 MiB candidate (JS, not GPU memory).
+
+| Phase | Median of eight per-transition p95 frame intervals: base → candidate |
+| --- | ---: |
+| Loading cover active | 433.5 → 350 ms |
+| First 500 ms after reveal | 250 → 200 ms |
+| Settled | 67 → 66.5 ms |
+
+This was one short sequential software-rendered A/B; not evidence of a stable speedup or a physical Android FPS result. Both variants had their longest intervals around scene handoff. Separately, a Node-only warmup probe measured 2,326–2,603 descriptor records per map, median 0.35–1.21 ms and p95 1.35–4.22 ms. The duplicate preview enumeration is a possible small allocation optimization, not an explanation for the observed hundreds-of-milliseconds intervals. No speculative descriptor change shipped.
+
+To repeat, use [map loop tail](monster-atlas-map-loop.test.tail) instead of the earlier test tail, leaving the same harness prefix and synthetic-only boot. 
