@@ -549,23 +549,23 @@
       "meanCPUOneLogicalCorePercent": 6.2
     },
     "load": {
-      "samples": 60,
+      "samples": 121,
       "rssMinMedianMaxMiB": [
         537.7,
-        744.5,
-        767.2
+        760.5,
+        794.2
       ],
       "gatewayRSSMiB": [
         145.2,
-        276.1,
-        298.9
+        283.8,
+        305.7
       ],
       "workerRSSMiB": [
         392.5,
-        468.4,
-        469.8
+        469.8,
+        489.6
       ],
-      "meanCPUOneLogicalCorePercent": 133.4
+      "meanCPUOneLogicalCorePercent": 135.2
     },
     "sameFirst90Seconds": {
       "samples": 9,
@@ -587,23 +587,23 @@
       "meanCPUOneLogicalCorePercent": 116
     },
     "matureGrowth": {
-      "firstQuarterMedianMiB": 741.2,
-      "lastQuarterMedianMiB": 755.3,
-      "deltaMiB": 14.2,
+      "firstQuarterMedianMiB": 751.2,
+      "lastQuarterMedianMiB": 775.4,
+      "deltaMiB": 24.2,
       "lastSamplesMiB": [
-        753.6,
-        752.2,
-        755.7,
-        754.5,
-        750.8,
-        756.3,
-        761.8,
-        754.9,
-        757.3,
-        756.8
+        771.4,
+        770,
+        771.2,
+        781.4,
+        774.3,
+        776,
+        776.6,
+        769.2,
+        770,
+        778.9
       ]
     },
     "status": "partial, not proof of completed 30-minute test",
-    "elapsedMinutes": 10
+    "elapsedMinutes": 20
   }
 }
