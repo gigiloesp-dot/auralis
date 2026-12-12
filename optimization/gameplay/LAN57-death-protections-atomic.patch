@@ -193,7 +193,7 @@ index 8ce4291..99f8196 100644
      const counts=lossTicket?.counts??(lossTicket&&losses.length===1?[lossTicket.count]:null);
      if(!Array.isArray(drops)||drops.length!==losses.length||
        lossTicket&&((second.fieldVersions?.[r]??0)!==lossTicket.revision||!Array.isArray(counts)||counts.length!==losses.length))
-@@ -804,10 +805,16 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
+@@ -804,10 +805,15 @@ export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',s
       if(!item||fieldItemKey(item)!==loss.key||!drop||drop.quantity!==1||fieldItemKey(drop)!==loss.key||
         lossTicket&&itemCount(item)!==counts[i])return rejected();
      }
@@ -205,7 +205,7 @@ index 8ce4291..99f8196 100644
 +     if(count<1||lossTicket&&(ticket?.[0]!==id||ticket[1]!==count))return rejected();
 +     useDeathProtection(updated,id);
 +    }
-     applyFieldProgress(updated,[{pvp:{losses}}]);
+-    applyFieldProgress(updated,[{pvp:{losses}}]);
      second.slots[r]=updated;
 -    incoming[1][2]={...to,pvp:{...to.pvp,lossMaterialized:true}};
 +    incoming[1][2]={...to,pvp:{...to.pvp,...(losses.length?{lossMaterialized:true}:{}),...(protection.length?{protectionMaterialized:true}:{})}};
