@@ -1,0 +1,336 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -1,4 +1,5 @@
+ import {plannedDeathProtection,protectionQuantity,useDeathProtection} from '../game/js/systems/deathPenalty.js';
++import {attachSharedPickupReceipts} from './channelBridge/recovery/shared-pickup-outbox-lab.mjs';
+ import {pvpItemLosses,pvpLossItem} from '../game/js/systems/pvpItemLosses.js';
+ import {adminItem,ADMIN_MAX_GOLD,ADMIN_MAX_STACK} from './adminCatalog.mjs';
+ import {RULES_VERSION} from '../game/js/config/gameRules.js';
+@@ -48,7 +49,7 @@
+  return rewards.filter(r=>(!r.channelId||r.channelId===pose.channelId)&&r.region===pose.area&&(r.instanceVisit??null)===(pose.instanceVisit??null)&&now-r.at<GROUND_LOOT_LIFETIME_MS&&Math.hypot(r.x-pose.x,r.y-pose.y)<950).flatMap(r=>
+   r.drops.map((item,n)=>r.taken?.includes(n)?null:{id:dropId(r,n),region:r.region,x:r.dropPositions?.[n]?.x??r.x,y:r.dropPositions?.[n]?.y??r.y,item,createdAt:r.at}).filter(Boolean));
+ }
+-export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,bossLootWalkable=null}){
++export function createAccounts({dataDir,operatorCanonical='',ownerCanonical='',secondAdminSubject='',clock=Date.now,adminJournal=null,economyAudit=null,bossLootWalkable=null,sharedPickupOutboxLab=false}){
+  const owner=String(ownerCanonical).trim(),testers=new Set(String(operatorCanonical).split(/\s+/).filter(Boolean)),moderated=new Map(), adminRefSecret=randomBytes(32);
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  const secondary=/^player-[a-f0-9]{32}$/.test(secondAdminSubject)?secondAdminSubject:'';
+@@ -621,6 +622,12 @@
+    const pvpInventory=receipts.some(e=>e.pvp?.lossMaterialized||e.pvp?.protectionMaterialized)?Object.fromEntries(['inventory','equipment','potions','maxHp','maxMp','hp','mp'].map(k=>[k,character[k]])):null;
+    const result={ok:true,...(pvpInventory?{pvpInventory}:{}),revision:r.fieldVersions[slot],receipts:receipts.map(({drops,credited,taken,...r})=>r),pickup,...(batch?{pickups}:{}),quests};
+    r.fieldWrites[slot]={transaction,from:revision,result};
++   // Isolated proof only. No start.mjs caller; no production format migration.
++   const labShared=sharedPickupOutboxLab===true&&sharedChanges.length>0;
++   if(labShared){
++    if(bossOwners.size)throw Error('Mixed durable boss and shared loot not qualified in lab');
++    attachSharedPickupReceipts(r,{from:revision,revision:result.revision,transaction,slot:i,changes:sharedChanges});
++   }
+    // Commit the receiving account first, then update the shared drops synchronously.
+    r.slots[slot]=character;
+    if(bossOwners.size){
+@@ -634,7 +641,7 @@
+      for(const [claim,remaining] of sharedChanges.splice(0))claim.consume(remaining);
+      flushTrade();
+     }
+-   }else write(r);
++   }else if(labShared)atomicWrite(file(r.canonical),r,true);else write(r);
+    for(const [claim,remaining] of sharedChanges)claim.consume(remaining);return result;
+   },
+   systemCaseNotice(id,notice){
+--- a/server/sharedFieldLoot.mjs
++++ b/server/sharedFieldLoot.mjs
+@@ -1,10 +1,11 @@
+ import {realmKey,realmId,channelOf,sameRealm,realmArea,DEFAULT_CHANNEL} from './channelScope.mjs';
+ import {GROUND_LOOT_LIFETIME_MS,lootPosition} from '../game/js/loot/groundLoot.js';
+ import {project} from '../game/js/world/projection.js';
++import {makeSharedPickupStamp} from './channelBridge/recovery/shared-pickup-outbox-lab.mjs';
+ export const LOOT_KILLER_ONLY_MS=60_000, LOOT_WITNESS_RADIUS=500, LOOT_VIEW_RADIUS=950;
+ const identity=(account,slot)=>account?.username&&Number.isInteger(slot)?account.username+'\0'+slot:null;
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+-export function createSharedFieldLoot({clock=Date.now,walkable=()=>true}={}){
++export function createSharedFieldLoot({clock=Date.now,walkable=()=>true,sharedPickupEpochLab=null}={}){
+  const byId=new Map(),byRegion=new Map(),kills=new Map();
+  function remove(row){
+   byId.delete(row.drop.id);
+@@ -46,7 +47,10 @@
+    if(!row||!sameScope(row,pose,who))return {reason:'missing'};
+    if(now-row.drop.createdAt>=GROUND_LOOT_LIFETIME_MS)return {reason:'expired'};
+    if(!allowed(row,who,now))return {reason:'reserved'};
+-   return {drop:row.drop,consume(remaining=0){
++   const recovery=sharedPickupEpochLab===null?null:{
++    stamp:makeSharedPickupStamp({...row,epoch:sharedPickupEpochLab}),recipient:who,
++   };
++   return {drop:row.drop,...(recovery?{recovery}:{}),consume(remaining=0){
+     if(remaining>0)row.drop={...row.drop,item:{...row.drop.item,quantity:remaining}};
+     else remove(row);
+    }};
+--- /dev/null
++++ b/server/channelBridge/recovery/shared-pickup-outbox-lab.mjs
+@@ -0,0 +1,99 @@
++import {createHash} from 'node:crypto';
++import {GROUND_LOOT_LIFETIME_MS} from '../../../game/js/loot/groundLoot.js';
++const FIELD='sharedPickupRecoveryLabV1',MAX_PER_ACCOUNT=256;
++const text=(value,n=160)=>typeof value==='string'&&value.length>0&&value.length<=n;
++const integer=x=>Number.isSafeInteger(x)&&x>=0;
++const channel=x=>typeof x==='string'&&/^CH-[1-9][0-9]{0,3}$/.test(x);
++const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
++const pos=(x,low=-100000,high=200000)=>Number.isFinite(x)&&x>=low&&x<=high;
++const validOwner=x=>{
++ if(!text(x))return false;
++ const a=x.split('\0');return a.length===2&&text(a[0],128)&&['1','2','3'].includes(a[1]);
++};
++const assert=(ok,code)=>{if(!ok)throw Error('Shared pickup lab: '+code);};
++
++// Source identity only. Whole-world recovery still has to reconcile publication.
++export function makeSharedPickupStamp({drop,owner,channelId,instanceVisit,privateLoot,epoch}){
++ assert(drop&&text(drop.id,96)&&drop.id.startsWith('field-shared-')&&text(drop.region)&&
++  pos(drop.x)&&pos(drop.y)&&integer(drop.createdAt)&&drop.item&&text(drop.item.id)&&integer(drop.item.quantity)&&drop.item.quantity>0&&
++  validOwner(owner)&&channel(channelId)&&text(epoch)&&typeof privateLoot==='boolean'&&
++  (privateLoot?text(instanceVisit):instanceVisit==null),'invalid-drop');
++ const {quantity,...kind}=drop.item;
++ return {version:1,id:drop.id,area:drop.region,x:drop.x,y:drop.y,at:drop.createdAt,
++  itemHash:digest(kind),owner,channelId,instanceVisit:instanceVisit??null,privateLoot,epoch};
++}
++function validStamp(s){
++ return s?.version===1&&text(s.id,96)&&s.id.startsWith('field-shared-')&&text(s.area)&&
++  pos(s.x)&&pos(s.y)&&integer(s.at)&&/^[a-f0-9]{64}$/.test(s.itemHash)&&validOwner(s.owner)&&
++  channel(s.channelId)&&text(s.epoch)&&typeof s.privateLoot==='boolean'&&(s.privateLoot?text(s.instanceVisit):s.instanceVisit===null);
++}
++// Called by the synthetic opt-in AccountStore *before* its pickup write. The
++// stack grant and terminal/remainder record live in the same account payload.
++export function attachSharedPickupReceipts(record,{from,revision,transaction,slot,changes}){
++ assert(integer(from)&&revision===from+1&&text(transaction,80)&&[1,2,3].includes(slot)&&
++  text(record?.canonical,254)&&Array.isArray(changes)&&changes.length>0,'invalid-boundary');
++ const existing=record[FIELD]??[];
++ assert(Array.isArray(existing)&&existing.length+changes.length<=MAX_PER_ACCOUNT,'ledger-full-or-missing');
++ const additions=changes.map(([claim,remaining])=>{
++  const stamp=claim?.recovery?.stamp,recipient=claim?.recovery?.recipient,before=claim?.drop?.item?.quantity;
++  assert(validStamp(stamp)&&validOwner(recipient)&&recipient.endsWith('\0'+slot)&&
++   (!stamp.privateLoot||stamp.owner===recipient)&&integer(before)&&before>0&&integer(remaining)&&remaining<before&&
++   claim.drop.id===stamp.id&&claim.drop.region===stamp.area,'invalid-claim');
++  return {version:1,stamp,accountHash:digest(record.canonical),recipient,slot,transaction,from,revision,before,remaining};
++ });
++ assert(new Set(additions.map(row=>digest(row.stamp))).size===additions.length,'duplicate-batch-drop');
++ assert(!existing.some(row=>row.slot===slot&&row.transaction===transaction),'replayed-operation');
++ record[FIELD]=[...existing,...additions];
++}
++
++export function readSharedPickupLabReceipts(record){
++ const rows=record?.[FIELD]??[];
++ assert(Array.isArray(rows)&&rows.length<=MAX_PER_ACCOUNT,'invalid-ledger');
++ return structuredClone(rows);
++}
++
++// Read-only shadow projection. Callers must externally establish the complete
++// same-cut account roster and anchored original drop before trusting numbers.
++export function inspectSharedPickupRemainder({stamp,initial,expectedAccounts,accountRows,cut,verifyCut}={}){
++ const fail=reason=>({ok:false,reason,publishAllowed:false});
++ if(!validStamp(stamp)||!integer(initial)||initial<1||!cut||cut.channel!==stamp.channelId||cut.epoch!==stamp.epoch||
++  !integer(cut.at)||cut.at<stamp.at||!text(cut.id)||!Array.isArray(expectedAccounts)||!expectedAccounts.length||
++  !Array.isArray(accountRows)||accountRows.length!==expectedAccounts.length||
++  new Set(expectedAccounts).size!==expectedAccounts.length)return fail('unverified-cut');
++ try{
++  const verified=typeof verifyCut==='function'&&verifyCut({stamp,initial,cut,expectedAccounts,accountRows});
++  if(verified instanceof Promise)void verified.catch(()=>{});
++  if(verified!==true)return fail('unverified-cut');
++ }catch{return fail('unverified-cut');}
++ const expected=new Set(expectedAccounts),seen=new Set(),ops=new Set(),chain=[];
++ const stamped=digest(stamp);
++ for(const source of accountRows){
++  const who=source?.accountHash;
++  if(!expected.has(who)||seen.has(who)||!/^[a-f0-9]{64}$/.test(who)||!Array.isArray(source.receipts)||source.receipts.length>MAX_PER_ACCOUNT)
++   return fail('incomplete-account-coverage');
++  seen.add(who);
++  for(const row of source.receipts){
++   if(row?.stamp?.id!==stamp.id)continue;
++   if(digest(row.stamp)!==stamped||row.version!==1||row.accountHash!==who||!validOwner(row.recipient)||![1,2,3].includes(row.slot)||
++    !row.recipient.endsWith('\0'+row.slot)||stamp.privateLoot&&row.recipient!==stamp.owner||!text(row.transaction,80)||
++    !integer(row.from)||row.revision!==row.from+1||!integer(row.before)||!integer(row.remaining)||row.remaining>=row.before)
++    return fail('divergent-claim');
++   const op=digest([who,row.slot,row.transaction,row.from]);
++   if(ops.has(op))return fail('duplicate-operation');
++   ops.add(op);chain.push(row);
++  }
++ }
++ chain.sort((a,b)=>b.before-a.before);
++ let remaining=initial;
++ const lanes=new Map();
++ for(const row of chain){
++  if(row.before!==remaining)return fail('quantity-chain-gap-or-fork');
++  const lane=row.accountHash+':'+row.slot,last=lanes.get(lane);
++  if(last!==undefined&&row.from<last)return fail('receiver-revision-rewind');
++  lanes.set(lane,row.revision);
++  remaining=row.remaining;
++ }
++ const expired=cut.at-stamp.at>=GROUND_LOOT_LIFETIME_MS;
++ return {ok:true,grantCount:chain.length,claimed:initial-remaining,remaining:expired?0:remaining,expired,publishAllowed:false};
++}
++export const sharedPickupLabAccountHash=digest;
+--- /dev/null
++++ b/server/channelBridge/recovery/shared-pickup-outbox-lab.test.mjs
+@@ -0,0 +1,165 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,readFile,writeFile,rm,access} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {randomUUID,createHash} from 'node:crypto';
++import {spawnSync} from 'node:child_process';
++import {createAccounts} from '../../accounts.mjs';
++import {createSharedFieldLoot} from '../../sharedFieldLoot.mjs';
++import {createCharacter} from '../../../game/js/characters/Character.js';
++import {applyFieldProgress} from '../../../game/js/systems/fieldProgress.js';
++import {GROUND_LOOT_LIFETIME_MS as TTL} from '../../../game/js/loot/groundLoot.js';
++import {readSharedPickupLabReceipts,inspectSharedPickupRemainder as inspect,sharedPickupLabAccountHash as ah} from './shared-pickup-outbox-lab.mjs';
++
++const NOW=1780000000000, EPOCH='synthetic-recovery-epoch-only', CH='CH-2';
++const pass='synthetic-ground-outbox-only';
++const people=['GroundOne','GroundTwo'];
++const creds=i=>({username:people[i],password:pass});
++const canonical=i=>people[i].toLowerCase();
++const accountFile=i=>createHash('sha256').update(canonical(i)).digest('hex')+'.json';
++const raw=(dir,i)=>readFile(join(dir,accountFile(i)),'utf8').then(JSON.parse);
++const reward={id:'synthetic-drop-pub',at:NOW,region:'forest',x:900,y:2400,drops:[{id:'hpPotion',rarity:'common',quantity:5}]};
++const room={id:'forest',channelId:CH};
++async function synth(t,enabled=true){
++ const dir=await mkdtemp(join(tmpdir(),'auralis-ground-outbox-'));t.after(()=>rm(dir,{recursive:true,force:true}));
++ const acc=createAccounts({dataDir:dir,clock:()=>NOW,sharedPickupOutboxLab:enabled});
++ const users=[];
++ for(let i=0;i<people.length;i++){
++  const {token}=await acc.register(creds(i)),a=acc.authenticate(token);users.push(a);
++  const c=createCharacter({name:'LootHero'+i,classId:'warrior',level:10,region:'forest',x:reward.x,y:reward.y,potions:{hp:i===0?98:3,mp:3}});
++  acc.putSlot(a,1,{...c,version:3});
++ }
++ return {acc,users,dir};
++}
++async function auth(service,i){return service.authenticate((await service.login(creds(i))).token);}
++function startWorld(users,{privateLoot=false,epoch=EPOCH,visit=null,area=room}={}){
++ const w=createSharedFieldLoot({clock:()=>NOW,sharedPickupEpochLab:epoch});
++ const owner=users[0],partyPickup=privateLoot?null:()=>users.map(u=>u.username+'\0'+'1');
++ const [d]=w.publish({...reward,region:area.id,instanceVisit:visit},owner,1,{privateLoot,area,partyPickup});
++ const p={area:area.id,x:d.x,y:d.y,channelId:area.channelId,instanceVisit:visit,privateArea:privateLoot};
++ const stamp=w.claim(d.id,owner,1,p,NOW).recovery?.stamp;
++ return {w,d,p,stamp};
++}
++const stores=async dir=>Promise.all([0,1].map(async i=>({accountHash:ah(canonical(i)),receipts:readSharedPickupLabReceipts(await raw(dir,i))})));
++const cut={id:'frozen-fixture-cut',channel:CH,epoch:EPOCH,at:NOW};
++const project=async(dir,stamp,{at=NOW,expectedAccounts=[0,1].map(i=>ah(canonical(i))),verifyCut,accountRows}={})=>{
++ const frozen={...cut,at},accountEvidence=accountRows??await stores(dir);
++ return inspect({stamp,initial:5,expectedAccounts,accountRows:accountEvidence,cut:frozen,
++  verifyCut:verifyCut??(p=>p.stamp===stamp&&p.cut===frozen&&p.accountRows===accountEvidence&&p.expectedAccounts===expectedAccounts)});
++};
++function pick(acc,a,{w,d,p},transaction,enabled=true){
++ const saved=acc.presenceSlot(a,1);
++ return acc.putFieldSlot(a,1,{character:saved.character,revision:saved.revision,transaction,
++  ...(enabled?{lootIds:[d.id]}:{})},applyFieldProgress,p,NOW,null,null,w);
++}
++
++test('Exact LAN57: different authorized accounts form a single partial/full pickup chain',async t=>{
++ const {acc,users,dir}=await synth(t),s=startWorld(users);
++ assert.equal(pick(acc,users[0],s,'A-first').pickups[0].remaining,3);
++ assert.equal(pick(acc,users[1],s,'B-final').pickups[0].remaining,0);
++ assert.equal(acc.presenceSlot(users[0],1).character.potions.hp,100);
++ assert.equal(acc.presenceSlot(users[1],1).character.potions.hp,6);
++ assert.deepEqual(s.w.view(users[0],1,s.p),[]);
++ // The original one-result fieldWrites slot no longer contains either pickup.
++ pick(acc,users[0],s,'A-next-save',false);
++ pick(acc,users[1],s,'B-next-save',false);
++ assert.equal((await raw(dir,0)).fieldWrites[0].result.pickup,null);
++ assert.equal((await raw(dir,1)).fieldWrites[0].result.pickup,null);
++ const result=await project(dir,s.stamp);
++ assert.deepEqual(result,{ok:true,grantCount:2,claimed:5,remaining:0,expired:false,publishAllowed:false});
++ const rows=await stores(dir);
++ // No cross-account, stale, or forked snapshot interpretation.
++ assert.equal((await project(dir,s.stamp,{accountRows:rows.slice(0,1)})).reason,'unverified-cut');
++ assert.equal((await project(dir,s.stamp,{verifyCut:()=>false})).reason,'unverified-cut');
++ const forged=structuredClone(rows);forged[1].receipts[0].before=5;
++ assert.equal((await project(dir,s.stamp,{accountRows:forged})).reason,'quantity-chain-gap-or-fork');
++ const wrong=structuredClone(rows);wrong[1].receipts[0].stamp.epoch='old';
++ assert.equal((await project(dir,s.stamp,{accountRows:wrong})).reason,'divergent-claim');
++ const revision=structuredClone(rows);revision[1].receipts[0].revision=800;
++ assert.equal((await project(dir,s.stamp,{accountRows:revision})).reason,'divergent-claim');
++ const duplicated=structuredClone(rows);duplicated[0].receipts.push(duplicated[0].receipts[0]);
++ assert.equal((await project(dir,s.stamp,{accountRows:duplicated})).reason,'duplicate-operation');
++});
++
++test('Exact LAN57: private visit/owner reservation is unchanged and remains bound in proof',async t=>{
++ const {acc,users,dir}=await synth(t);
++ const s=startWorld(users,{privateLoot:true,visit:'fixture-visit',area:{id:'dungeon:dungeon1:easy',channelId:CH}});
++ assert.equal(s.w.claim(s.d.id,users[1],1,s.p,NOW).reason,'missing');
++ assert.equal(s.w.claim(s.d.id,users[0],1,{...s.p,instanceVisit:'wrong-visit'},NOW).reason,'missing');
++ assert.equal(s.w.claim(s.d.id,users[0],1,{...s.p,channelId:'CH-1'},NOW).reason,'missing');
++ assert.equal(pick(acc,users[0],s,'private-one').pickups[0].remaining,3);
++ assert.equal((await project(dir,s.stamp)).remaining,3);
++ const rows=await stores(dir);rows[0].receipts[0].recipient=users[1].username+'\0'+'1';
++ assert.equal((await project(dir,s.stamp,{accountRows:rows})).reason,'divergent-claim');
++ const exp=await project(dir,s.stamp,{at:NOW+TTL});
++ assert.equal(exp.remaining,0);assert.equal(exp.claimed,2);assert.equal(exp.expired,true);
++});
++
++test('Default AccountStore does not write lab pickup metadata',async t=>{
++ const {acc,users,dir}=await synth(t,false),s=startWorld(users,{epoch:null});
++ assert.equal(pick(acc,users[0],s,'ordinary-shared').pickups[0].remaining,3);
++ assert.equal(Object.hasOwn(await raw(dir,0),'sharedPickupRecoveryLabV1'),false);
++});
++
++const child=String.raw`
++const {createAccounts}=await import(process.env.SOURCE);
++const {createSharedFieldLoot}=await import(process.env.LOOT);
++const {applyFieldProgress}=await import(process.env.PROGRESS);
++const {writeFileSync}=await import('node:fs');
++const {dir,NOW,EPOCH,CH,reward,room,pass,who,victim}=JSON.parse(process.env.FIXTURE);
++const acc=createAccounts({dataDir:dir,clock:()=>NOW,sharedPickupOutboxLab:true});
++const users=[];
++for(const username of who)users.push(acc.authenticate((await acc.login({username,password:pass})).token));
++const world=createSharedFieldLoot({clock:()=>NOW,sharedPickupEpochLab:EPOCH});
++const [drop]=world.publish(reward,users[0],1,{area:room,partyPickup:()=>users.map(u=>u.username+'\0'+'1')});
++const pose={area:room.id,channelId:CH,x:drop.x,y:drop.y};
++const adapter={claim(...args){
++ const picked=world.claim(...args);
++ return {...picked,consume(remaining){
++  writeFileSync(dir+'/consume-started',String(remaining));
++  picked.consume(remaining);
++  writeFileSync(dir+'/consume-finished',String(world.view(users[0],1,pose)[0]?.item.quantity??0));
++  if(process.env.CUT==='after-consume')process.kill(process.pid,'SIGKILL');
++ }};
++}};
++if(victim===1){
++ const before=acc.presenceSlot(users[0],1);
++ const result=acc.putFieldSlot(users[0],1,{character:before.character,revision:before.revision,transaction:'initial-owner',lootIds:[drop.id]},applyFieldProgress,pose,NOW,null,null,world);
++ if(result.pickups[0].remaining!==3)throw Error('Missing first partial pickup');
++}
++const state=acc.presenceSlot(users[victim],1);
++process.env.ARM='yes';
++acc.putFieldSlot(users[victim],1,{character:state.character,revision:state.revision,transaction:'crash-case',lootIds:[drop.id]},applyFieldProgress,pose,NOW,null,null,adapter);
++throw Error('SIGKILL did not occur');
++`;
++test('Exact LAN57 process death: account rename before consume, and after actual consume', {skip:process.platform!=='linux'},async t=>{
++ const src=await readFile(new URL('../../accounts.mjs',import.meta.url),'utf8'),marker='renameSync(temp,target)';
++ assert.equal(src.split(marker).length,2);
++ const hook=when=>"if(process.env.ARM==='yes'&&process.env.CUT==='"+when+"'&&target.endsWith('/'+process.env.ACCOUNT_FILE))process.kill(process.pid,'SIGKILL');";
++ const file=new URL('../../accounts-shared-cut-'+randomUUID()+'.mjs',import.meta.url);
++ await writeFile(file,src.replace(marker,hook('before-save')+marker+';'+hook('after-save')),{flag:'wx',mode:0o600});
++ t.after(()=>rm(file,{force:true}));
++ for(const victim of [0,1])for(const phase of ['before-save','after-save','after-consume'])await t.test('recipient-'+victim+' '+phase,async sub=>{
++  const {acc,users,dir}=await synth(sub),s=startWorld(users),request=acc.presenceSlot(users[victim],1);
++  const result=spawnSync(process.execPath,['--input-type=module','-e',child],{encoding:'utf8',timeout:17000,env:{
++   PATH:process.env.PATH,SOURCE:file.href,LOOT:new URL('../../sharedFieldLoot.mjs',import.meta.url).href,
++   PROGRESS:new URL('../../../game/js/systems/fieldProgress.js',import.meta.url).href,
++   FIXTURE:JSON.stringify({dir,NOW,EPOCH,CH,reward,room,pass,who:people,victim}),CUT:phase,ACCOUNT_FILE:accountFile(victim)
++  }});
++  assert.equal(result.signal,'SIGKILL',result.stderr||String(result.error));
++  if(phase==='after-consume')assert.equal(await readFile(join(dir,'consume-finished'),'utf8'),victim===1?'0':'3');
++  else await assert.rejects(access(join(dir,'consume-started')),e=>e.code==='ENOENT');
++  const service=createAccounts({dataDir:dir,clock:()=>NOW,sharedPickupOutboxLab:true}),a=await auth(service,victim);
++  assert.equal(service.presenceSlot(a,1).character.potions.hp,victim===1?(phase==='before-save'?3:6):(phase==='before-save'?98:100));
++  if(phase!=='before-save'){
++   const retry=service.putFieldSlot(a,1,{character:request.character,revision:request.revision,transaction:'crash-case',lootIds:[s.d.id]},
++    ()=>assert.fail('stale retry paid again'),s.p,NOW,null,null,{claim:()=>assert.fail('stale shadow drop was queried')});
++   assert.equal(retry.pickups[0].remaining,victim===1?0:3);
++   pick(service,a,s,'compacting-latest-write',false);
++  }
++  const plan=await project(dir,s.stamp);
++  const after=phase!=='before-save',claimed=victim===1?(after?5:2):(after?2:0);
++  assert.deepEqual(plan,{ok:true,grantCount:victim+Number(after),claimed,remaining:5-claimed,expired:false,publishAllowed:false});
++ });
++});
