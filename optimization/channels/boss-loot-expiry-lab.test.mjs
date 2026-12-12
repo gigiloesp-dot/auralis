@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, rm, writeFile, readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {createAccounts} from './accounts.mjs';
+test('expired boss loot does not retain reverse owner IDs',async t=>{
+ let now=100000;
+ const dir=await mkdtemp(join(tmpdir(),'auralis-loot-expiry-lab-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const file=key=>join(dir,createHash('sha256').update(key).digest('hex')+'.json');
+ const plan=(id,at)=>({at,channel:'CH-1',ownerSlot:1,allowed:null,witnesses:[],placed:[{id,region:'forest',x:10,y:15,item:{id:'wolfFang',quantity:1},createdAt:at}]});
+ const owners=[['lab-account-a',{a:plan('a-expiring',99000),b:plan('a-preserved',100000)}],['lab-account-b',{a:plan('b-expiring',99000)}]];
+ for(const [canonical,labBossLootPlan] of owners)await writeFile(file(canonical),JSON.stringify({canonical,labBossLootPlan}));
+ const before=await Promise.all(owners.map(([key])=>readFile(file(key),'utf8')));
+ const a=createAccounts({dataDir:dir,clock:()=>now,bossLootWalkable:()=>true});
+ const counts=()=>{const r=a.labRetention();return [r.durableLoot,r.lootOwners,r.lootOwnerRefs];};
+ const pose={area:'forest',channelId:'CH-1',x:10,y:15};
+ assert.deepEqual(counts(),[3,2,3]);
+ now=189000;a.bossLootView(null,1,pose);
+ assert.deepEqual(counts(),[1,1,1]);
+ assert.deepEqual(await Promise.all(owners.map(([key])=>readFile(file(key),'utf8'))),before);
+ now=190000;a.bossLootView(null,1,pose);
+ assert.deepEqual(counts(),[0,0,0]);
+ assert.deepEqual(await Promise.all(owners.map(([key])=>readFile(file(key),'utf8'))),before);
+});
