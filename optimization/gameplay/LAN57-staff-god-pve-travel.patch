@@ -1,0 +1,182 @@
+diff --git a/game/js/ui/AdminGameplayPanel.js b/game/js/ui/AdminGameplayPanel.js
+index 17a6499..abcd95f 100644
+--- a/game/js/ui/AdminGameplayPanel.js
++++ b/game/js/ui/AdminGameplayPanel.js
+@@ -4,9 +4,9 @@ import {mapName,mapPlaces} from '../world/mapPresentation.js';
+ import {renderAdminAtlas} from './MapPanel.js?rev=adminzoom1';
+ 
+ const copy={
+- ru:{god:'Режим бога',on:'вкл.',off:'выкл.',teleport:'Телепорт',title:'Телепорт по карте',hint:'Нажми на проходимое место карты. Работает на открытой карте, в том числе в бою.',close:'Закрыть',active:'Наблюдатель: без урона, атак и наград',busy:'Перемещение…',blocked:'Эта точка непроходима. Выбери другое место.',occupied:'Место занято. Выбери другую точку.',combat:'Дождись окончания боя.',outside:'Телепорт доступен только на открытых картах.',error:'Не удалось переместиться. Проверь подключение.'},
+- en:{god:'God mode',on:'on',off:'off',teleport:'Teleport',title:'Map teleport',hint:'Click walkable ground. Available in open regions, including during combat.',close:'Close',active:'Observer: no damage, attacks, or rewards',busy:'Teleporting…',blocked:'That spot is blocked. Choose another.',occupied:'That spot is occupied. Choose another.',combat:'Wait for combat to end.',outside:'Teleport is only available in open regions.',error:'Could not teleport. Check your connection.'},
+- es:{god:'Modo dios',on:'sí',off:'no',teleport:'Teletransporte',title:'Teletransporte por mapa',hint:'Pulsa una zona transitable. Disponible en regiones abiertas, incluso en combate.',close:'Cerrar',active:'Observador: sin daño, ataques ni recompensas',busy:'Teletransportando…',blocked:'La zona no es transitable. Elige otra.',occupied:'La zona está ocupada. Elige otra.',combat:'Espera a que termine el combate.',outside:'Solo disponible en regiones abiertas.',error:'No se pudo viajar. Comprueba tu conexión.'}
++ ru:{god:'Режим бога',on:'вкл.',off:'выкл.',teleport:'Телепорт',title:'Телепорт по карте',hint:'Нажми на проходимое место карты. Работает на открытой карте, в том числе в бою.',close:'Закрыть',active:'Неуязвимость. Атаки по монстрам без наград.',busy:'Перемещение…',blocked:'Эта точка непроходима. Выбери другое место.',occupied:'Место занято. Выбери другую точку.',combat:'Дождись окончания боя.',outside:'Телепорт доступен только на открытых картах.',error:'Не удалось переместиться. Проверь подключение.'},
++ en:{god:'God mode',on:'on',off:'off',teleport:'Teleport',title:'Map teleport',hint:'Click walkable ground. Available in open regions, including during combat.',close:'Close',active:'Invulnerable. Monster attacks earn no rewards.',busy:'Teleporting…',blocked:'That spot is blocked. Choose another.',occupied:'That spot is occupied. Choose another.',combat:'Wait for combat to end.',outside:'Teleport is only available in open regions.',error:'Could not teleport. Check your connection.'},
++ es:{god:'Modo dios',on:'sí',off:'no',teleport:'Teletransporte',title:'Teletransporte por mapa',hint:'Pulsa una zona transitable. Disponible en regiones abiertas, incluso en combate.',close:'Cerrar',active:'Invulnerable. Atacar monstruos no da recompensas.',busy:'Teletransportando…',blocked:'La zona no es transitable. Elige otra.',occupied:'La zona está ocupada. Elige otra.',combat:'Espera a que termine el combate.',outside:'Solo disponible en regiones abiertas.',error:'No se pudo viajar. Comprueba tu conexión.'}
+ };
+ const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
+ const button=(label)=>{const b=make('button',label);b.type='button';return b;};
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index f83d1a1..f77e109 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2456,18 +2456,26 @@ test('owner god and invisibility use worker authority and do not alter another c
+  assert.equal((await mode(a,'gameplay',{god:true})).status,403);
+  assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
+  assert.equal((await mode(a,'gameplay',{god:true})).god,true);
+- const af=await a.presence();
+- assert.equal(af.adminGod,true);
+- const monster=hp(af);
+- const strike=await a.presence({id:1,target,life:monster.life,facing:0});
+- assert.equal(strike.adminGod,true);assert.ok(!strike.combat);
+- await delay(400);assert.equal(hp(await b.presence()).hp,monster.hp);
+  assert.ok(await sees(b));
+  assert.equal((await mode(a,'invisible',{active:true})).invisible,true);
+  assert.equal((await a.presence()).adminInvisible,true);
+  assert.equal(await sees(b),false);
+  assert.equal((await mode(a,'invisible',{active:false})).invisible,false);
+  assert.equal(await sees(b),true);
++ const af=await a.presence();
++ assert.equal(af.adminGod,true);
++ const monster=hp(af);
++ const strike=await a.presence({id:1,target,life:monster.life,facing:0});
++ assert.equal(strike.adminGod,true);assert.equal(strike.combat?.ok,true,JSON.stringify(strike.combat));
++ await delay(500);assert.ok(hp(await b.presence()).hp<monster.hp);
++ assert.equal(hp(await c.presence()).hp,monster.hp);
++ assert.equal((await a.api('account')).slots[0].gold,(await b.api('account')).slots[0].gold);
++ assert.notEqual((await a.pvp({toggle:true})).pvp?.enabled,true);
++ const invite=await b.pvp({toggle:true});
++ assert.equal(invite.pvp?.enabled,true,JSON.stringify(invite));
++ const blocked=await b.pvp({attack:{seq:1,id:own}});
++ assert.notEqual(blocked.pvp?.attack?.ok,true);
++ assert.equal((await a.api('account')).slots[0].level,(await b.api('account')).slots[0].level);
+  assert.equal((await mode(a,'gameplay',{god:false})).god,false);
+  assert.equal((await a.presence()).adminGod,false);
+  assert.equal((await c.presence()).self,other);
+@@ -2936,3 +2944,21 @@ test('capital super boss has a three-hour channel-local timer after a live kill'
+  {const independent=bossFrame(await b.presence());assert.equal(independent.hp,other.hp);assert.equal(independent.life,other.life);}
+ 
+ });
++
++test('owner can use the normal city teleporter in God mode',{timeout:45000},async t=>{
++ const fixtureState={},adminHost='channels-fixture.ts.net',where=routes[0];
++ const url=await boot(t,3,where,{fixtureState,adminHost});
++ const secret=randomBytes(20);
++ await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':adminHost,'x-forwarded-proto':'https'};
++ const a=await authenticate(url,ids[0],where,headers);
++ assert.ok((await a.choose('CH-1')).ok);assert.ok((await a.presence()).self);
++ assert.equal((await a.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
++ assert.equal((await a.api('admin/gameplay',{slot:1,visit:a.visit,god:true})).god,true);
++ const revision=(await a.api('account')).fieldVersions[0];
++ const wrong=await warp(a,where,revision,'god-wrong-destination',{type:'npc',service:where.service,destination:'invalid-point'});
++ assert.equal(wrong.ok,false);assert.equal((await a.api('account')).fieldVersions[0],revision);
++ const moved=await warp(a,where,revision,'god-city-teleport');
++ assert.equal(moved.ok,true,JSON.stringify(moved));assert.equal(moved.destination.region,'north');
++ assert.equal((await a.api('account')).slots[0].region,'north');
++});
+diff --git a/server/channelBridge/bridge/world-child.mjs b/server/channelBridge/bridge/world-child.mjs
+index 3cafa59..3e899fe 100644
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -74,14 +74,16 @@ const field=createFieldCombat({
+  events:{
+   ...(bossSolo?{prepareBossReward(p,kill,hero){
+    const actor=byIdentity.get(p.account);
+-   if(!actor?.active||actor.hero.name!==hero.name)throw Error('Missing boss claimant');
++   if(!actor?.active||actor.hero.name!==hero.name)throw Error('Missing boss claimant');
++   if(isProtected(p.account,p.slot))return null;
+    const r=makeFieldReward({id:randomUUID(),at:kill.at,kill,area:kill.area,hero,...(process.env.AURALIS_BOSS_LOOT_TEST_RNG==='1'?{rng:()=>.1}:{})});
+    if(bossGroup)return freezeGroup(actor,kill,hero,r);
+    return {id:r.id,at:r.at,life:kill.life,accountKey:hash(actor.key),
+     slot:actor.slot,characterName:hero.name,reward:{...r,xp:monsterKillXp(r.xp,r.pkMonsterLevel,hero.level,0)}};
+   }}:{}),
+-  receipt(p,r){const a=byIdentity.get(p.account);if(a&&(r.damage>0||r.deltaHp<0))a.lastDamage=Date.now();append(a,r);},
++  receipt(p,r){const a=byIdentity.get(p.account);if(isProtected(p.account,p.slot)&&(r.damage>0||r.deltaHp<0))return;if(a&&(r.damage>0||r.deltaHp<0))a.lastDamage=Date.now();append(a,r);},
+   kill(p,kill,hero){
++   if(isProtected(p.account,p.slot))return;
+    if(kill.bossRewardPrepared){
+     if(process.env.AURALIS_BOSS_SOLO_CRASH_LAB==='1')process.kill(process.pid,'SIGKILL');
+     return; // consumed through the durable outbox, never also the volatile queue
+@@ -200,14 +202,14 @@ const clock=createFieldClock({
+   clockDiagnostic.last=time;clockDiagnostic.ticks++;
+   return world.simulationVisits();
+  },frame:p=>byIdentity.get(p.account)?.hero,
+- eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true&&!isProtected(p.account,p.slot),failed:()=>false,onError:e=>{throw e;},
++ eligible:p=>!partyPause&&!pvpPending&&byIdentity.get(p.account)?.active===true&&!staffMode(p.account,p.slot)?.invisible,failed:()=>false,onError:e=>{throw e;},
+  prepare(p,h){
+-  if(pvpSkillsLab&&h.pkPoison?.next<=Date.now()){
++  if(!isProtected(p.account,p.slot)&&pvpSkillsLab&&h.pkPoison?.next<=Date.now()){
+    const pose=world.pose(p.account,p.slot,p.visit);
+    pvp.advancePoison(p.account,p.slot,h,pose);
+    if(pvpPending)return null;
+   }
+-  field.tickAfflictions(p.account,p.slot,h,r=>append(byIdentity.get(p.account),r));
++  if(!isProtected(p.account,p.slot))field.tickAfflictions(p.account,p.slot,h,r=>append(byIdentity.get(p.account),r));
+   field.updateSimulationActor(p,h);
+   world.applyPvpState(p.account,p.slot,p.visit,h.hp,h.pkRating,h.pkOrangeUntil);
+   return {...p,hp:h.hp,combatant:h,content:field.simulationArea(h,p.account,p.slot)};
+@@ -215,8 +217,9 @@ const clock=createFieldClock({
+  tickSkills(area,time,players){if(!pvpPending)field.advanceSkills(area,time,players);},
+  tickMonsters(area,players){
+   if(pvpPending)return;
+-  advanceGuards(area,players);
+-  if(!pvpPending)field.advanceMonsters(area,players.map(p=>({...p,hp:p.combatant.hp})),true);
++  const vulnerable=players.filter(p=>!isProtected(p.account,p.slot));
++  advanceGuards(area,vulnerable);
++  if(!pvpPending&&vulnerable.length)field.advanceMonsters(area,vulnerable.map(p=>({...p,hp:p.combatant.hp})),true);
+  },
+ });
+ clock.start();
+@@ -409,8 +412,9 @@ function route(m){
+   else world.applySkillPose(a.account,a.slot,a.visit,cast);
+  }
+  const pvpUsed=pvpStatus?.attack?.ok&&pvpStatus.attack.seq===cmd.pvp?.attack?.seq;
+- const skill=pvpPending||protectedMode?null:field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
+- const combat=cmd.strike&&!pvpUsed&&!pvpPending&&!protectedMode?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
++ const observeOnly=a.staff?.invisible===true;
++ const skill=pvpPending||observeOnly?null:field.skill(a.account,a.slot,h,pose,pvpUsed?null:cmd.skill??null,{autonomous:true});
++ const combat=cmd.strike&&!pvpUsed&&!pvpPending&&!observeOnly?field.basic(a.account,a.slot,h,pose,cmd.strike):null;
+  if(combat?.kill)throw Error('Unexpected non-authored kill in restricted lab');
+  if(skill?.ok&&skill.cast)world.applySkillPose(a.account,a.slot,a.visit,{...skill.cast,seq:'skill-'+skill.seq},skill.position);
+  const live=world.pose(a.account,a.slot,a.visit),camera=watch?{...live,x:watch.x,y:watch.y}:live;
+diff --git a/server/start.mjs b/server/start.mjs
+index ce54cab..ad3dacc 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1231,7 +1231,7 @@ const server=http.createServer(async(req,res)=>{
+       if(isSummon)return summonPlan(hero,position,options);
+       if(isAdminFollow)return mayTeleport()?prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedFor(a,slot)),options):{ok:false,reason:'forbidden'};
+       if(isAdminTeleport)return mayTeleport()?prepareAdminTeleport(hero,position,cmd,options):{ok:false,reason:'forbidden'};
+-      if(observer.following(a,slot)||adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
++      if(observer.following(a,slot)||observer.invisible(a,slot)||(adminGameplay.god(a,slot,hero.region)&&cmd.type!=='npc'))return {ok:false,reason:'observer'};
+       return prepareFieldTravel(hero,position,cmd,options);
+      };
+      const grouped=party&&party.members.length>1;
+@@ -1324,7 +1324,7 @@ const server=http.createServer(async(req,res)=>{
+      if(follow)return prepareFollowArrival(hero,position,observer.snapshot(a,slot,observedFor(a,slot)),options);
+      if(privilege)return prepareAdminTeleport(hero,position,command,options);
+      if(observer.following(a,slot))return {ok:false,reason:'observer'};
+-     if(adminGameplay.god(a,slot,hero.region))return {ok:false,reason:'observer'};
++     if(observer.invisible(a,slot)||(adminGameplay.god(a,slot,hero.region)&&command.type!=='npc'))return {ok:false,reason:'observer'};
+      if(command.type?.startsWith('party_hunt_')||hero.partyHuntSession)return partyHuntRuntime.travel(hero,position,command,a,slot,options,partyHunt.view(a).registration?.startAt);
+      if(command.type?.startsWith('party_caravan_')||hero.partyCaravanSession)return partyCaravanRuntime.travel(hero,position,command,a,slot,options);
+      return prepareFieldTravel(hero,position,command,options);
+@@ -1467,7 +1467,8 @@ const server=http.createServer(async(req,res)=>{
+     if(presence.pvp?.changed){const fresh=accounts.pendingFieldRewards(a,slot);if(fresh.length){effective={...structuredClone(player),...maxResources(player)};applyFieldProgress(effective,fresh);}}
+     const pvpUsed=presence.pvp?.attack?.ok&&presence.pvp.attack.seq===cmd.pvp?.attack?.seq;
+     let skill=null;
+-    if(enableSkills&&pose&&!god){
++    const observeOnly=observer.invisible(a,slot)||observer.following(a,slot);
++    if(enableSkills&&pose&&!observeOnly){
+      skill=field.skill(a,slot,effective,pose,pvpUsed||presence.pvp?.stun?null:cmd.skill,{
+       emit:r=>{try{if(!adminGameplay.god(a,slot,effective.region))accounts.queueFieldReward(a,slot,r);}catch(e){if(e.status!==401)throw e;}},
+       kill:(k,actor)=>{try{queueKill(a,slot,k,actor);}catch(e){if(e.status!==401)throw e;}},
+@@ -1475,7 +1476,7 @@ const server=http.createServer(async(req,res)=>{
+      });
+      if(skill?.ok){world.applySkillPose(a,slot,cmd.visit,{...skill.cast,seq:skill.seq},skill.position);}
+     }
+-    const combat=field&&pose&&!god&&cmd.strike&&!pvpUsed&&!presence.pvp?.stun?field.basic(a,slot,effective,pose,cmd.strike):null;
++    const combat=field&&pose&&!observeOnly&&cmd.strike&&!pvpUsed&&!presence.pvp?.stun?field.basic(a,slot,effective,pose,cmd.strike):null;
+     if(combat?.kill){
+      const kill=combat.kill;
+      queueKill(a,slot,kill,effective);
