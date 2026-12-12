@@ -1,0 +1,18 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -2131,11 +2131,12 @@
+  const full=qualifiedLoad||process.env.AURALIS_CHANNEL_FULL_GAMEPLAY==='1';
+  const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
+   arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
+- const qualification=qualifiedLoad?{profile:{version:1,channels:[100,100,100,100,100].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity:i<3?[34,33,33][i]:34})),qualification:{
+-  host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),...(process.env.AURALIS_CHANNEL_LIMITED_PROFILE_LOAD==='1'?{memoryPreset:'limited-v1'}:{}),revision:'1'.repeat(40),
++ const perLane=stageCount===3?34:Math.ceil(100/stageCount);
++ const qualification=qualifiedLoad?{profile:{version:1,channels:Array.from({length:5},(_,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity:stageCount===3?[34,33,33,33,33][i]:perLane})),qualification:{
++  host:process.platform,capacityWorkers:3,simultaneous:stageCount===3?100:perLane*3,perChannel:perLane,durationSeconds:Math.max(300,loadSeconds),...(process.env.AURALIS_CHANNEL_LIMITED_PROFILE_LOAD==='1'?{memoryPreset:'limited-v1'}:{}),revision:'1'.repeat(40),
+   verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
+  }}}:null;
+- const actualProfile=stageCount===3?qualification:null;
++ const actualProfile=qualification;
+  const url=await boot(t,100,[null,...locations],{...(!actualProfile?profile:{}),fixtureState,actors:['BenchOperator',...actors],portableLedger:true,preparedHomes:process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:actualProfile});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
