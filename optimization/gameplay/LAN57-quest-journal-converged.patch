@@ -1,0 +1,442 @@
+diff --git a/game/js/quests/accordCampaign.js b/game/js/quests/accordCampaign.js
+index 98afd10..95c8301 100644
+--- a/game/js/quests/accordCampaign.js
++++ b/game/js/quests/accordCampaign.js
+@@ -44,7 +44,7 @@ export const ACCORD_STEPS=Object.freeze([
+   tr('Дорога под фонарём','The Road Below the Lantern','El camino bajo el farol'),
+   tr('По тракту доберись до дозора в Тальмероне и поговори с Лирой. Она выдаст награду и передаст поручение для возвращения в Веларон.','Follow the road to the watch post in Talmeron and speak to Lyra. She has your reward and a task for your return to Velaron.','Sigue el camino hasta el puesto de guardia de Talmeron y habla con Lyra. Te dará la recompensa y un encargo para tu regreso a Velaron.'),
+   [tr('После пропажи телеги Орен послал двух дозорных расставить фонари. Один вернулся без сапога: в глине у обочины нащупал что-то металлическое. Второй отнёс находку в дозор Тальмерона. «До моста они могли дойти по тракту, но спрятались от городского караула. Поговори с Лирой: она дежурила в ту ночь».','Oren sent two scouts to mark the road. One returned without a boot after striking metal in the ditch. The other took the find to the Talmeron watch. “They could have taken the road to the bridge, but chose to hide from the city guards. Speak to Lyra; she was on watch that night.”','Oren envió a dos vigías a marcar el camino. Uno volvió sin una bota tras pisar metal en la cuneta. El otro llevó el hallazgo a la guardia de Talmeron. «Podían haber ido al puente por el camino, pero se escondieron de la guardia de la ciudad. Habla con Lyra: ella estaba de guardia esa noche».')]),
+- talk('accord-lantern-report','forest',4,'lyra','oren',['accord-gatewatch'],0,0,
++ talk('accord-lantern-report','forest',4,'lyra','oren',['accord-gatewatch'],350,100,
+   tr('Дозорный жетон','The Watch Token','La ficha de la guardia'),
+   tr('Возьми у Лиры показания дозора и передай их Орену в Велароне.','Take Lyra’s watch report back to Oren in Velaron.','Lleva el informe de guardia de Lyra a Oren en Velaron.'),
+   [tr('Лира достала из фонаря погнутый жетон городского караула. «Дозорный нашёл его рядом с телегой. Он обошёл мост по старому мельничному тракту, чтобы никто не видел, что он несёт. Отнеси жетон Орену и скажи, какой дорогой шёл наш человек».','Lyra lifted a bent city-watch token from the lantern. “A scout found it beside the cart. He walked round the bridge on the old mill road so nobody could see what he carried. Bring the token to Oren and tell him which way our scout came.”','Lyra sacó del farol una ficha doblada de la guardia de la ciudad. «Un vigía la encontró junto al carro. Rodeó el puente por el camino del molino para que nadie viera lo que llevaba. Entrega la ficha a Oren y dile por dónde vino nuestro vigía».')]),
+@@ -90,7 +90,7 @@ export const ACCORD_STEPS=Object.freeze([
+    tr('На кольце обсерватории нашли отметки четырёх городов. Если совместить их, видно: общий колодец не пересох. Его течение отвели в закрытую цистерну под частным складом. Рашид разложил на столе счета, карту водоводов и выписку суда. Свидетелем оказался человек, который все эти недели водил ночные караваны вместо погибших возчиков.', 'Aligning the four marks on the observatory ring showed that the public well hadn’t dried up. It was diverted into a locked cistern beneath a private storehouse. Rashid laid out the bills, the waterways and the testimony. Your witness had spent those weeks driving at night for the carters who never came home.', 'Al alinear las cuatro marcas del observatorio se vio que el pozo común no se secó: lo desviaron a un aljibe cerrado bajo un almacén privado. Rashid puso sobre la mesa las cuentas, los conductos y el testimonio. El testigo había guiado de noche a las caravanas de los carreteros que nunca regresaron.'),
+    tr('Советника отстранили, но Рашид не дал поставить на колодце новую королевскую печать. Вместо этого он достал четыре старые чаши. Три подписал именами общин. Четвёртую поставил на краю, где пьющий не обязан объяснять, из какого он города. «Отвези решение Орену. А первыми через мост пройдут не стражники. Пойдёт мучная телега».', 'The adviser was removed, but Rashid refused to put another royal seal on the well. He brought out four old cups, marked three for the towns and left the last on the edge for anyone who needed it. “Tell Oren. And send no guards across the bridge first. Let it be the flour cart.”', 'Destituyeron al consejero, pero Rashid no quiso otro sello real en el pozo. Sacó cuatro copas antiguas: marcó tres para los pueblos y dejó la última al alcance de cualquiera. «Díselo a Oren. Que no crucen primero los guardias, sino el carro de harina».')
+   ]),
+- talk('accord-the-fifth-road','desert',56,'desert-guide','desert-daily',['accord-epilogue'],0,0,
++ talk('accord-the-fifth-road','desert',56,'desert-guide','desert-daily',['accord-epilogue'],25000,1000,
+   tr('Письмо с пятой дороги','A Letter from the Fifth Road','Una carta de la quinta ruta'),
+   tr('В Сарвеле поговори с Надирой и передай ей запечатанное письмо Рашида.','In Sarvel, speak with Nadira and give her Rashid’s sealed letter.','En Sarvel, habla con Nadira y entrégale la carta sellada de Rashid.'),
+   [
+diff --git a/game/js/quests/journal.js b/game/js/quests/journal.js
+index 8eb7f3c..2783c3d 100644
+--- a/game/js/quests/journal.js
++++ b/game/js/quests/journal.js
+@@ -3,6 +3,8 @@ import {ACCORD_ACTS,ACCORD_NAME,ACCORD_ORDER} from './accordCampaign.js';
+ import {NPCS} from '../npc/npcData.js';
+ import {npcDisplayName} from '../npc/npcNames.js';
+ import {townDisplayName} from '../world/towns.js';
++
++const byLevel=(a,b)=>(a.quest.level||1)-(b.quest.level||1);
+ 
+ // Claimed records remain in the save for prerequisites and one-time rewards.
+ // The active journal is only a view of accepted, unfinished turn-ins.
+@@ -10,12 +12,12 @@ export function activeJournalEntries(hero){
+  return QUESTS.flatMap(quest=>{
+   const progress=questProgress(hero,quest.id);
+   return ['active','completed'].includes(progress.state)?[{quest,progress}]:[];
+- });
++ }).sort(byLevel);
+ }
+-// Older saves can contain more than six accepted contracts. Original records
++// Older saves can contain more than ten accepted contracts. Original records
+ // stay intact and resume in saved order as active slots become free.
+ export function queuedJournalEntries(hero){
+- return QUESTS.flatMap(quest=>{const progress=questProgress(hero,quest.id);return progress.state==='queued'?[{quest,progress}]:[];});
++ return QUESTS.flatMap(quest=>{const progress=questProgress(hero,quest.id);return progress.state==='queued'?[{quest,progress}]:[];}).sort(byLevel);
+ }
+ 
+ const sharedNpc=new Map(NPCS.map(n=>[n.id,n]));
+diff --git a/game/js/quests/quests.js b/game/js/quests/quests.js
+index 750c4ab..ce42af0 100644
+--- a/game/js/quests/quests.js
++++ b/game/js/quests/quests.js
+@@ -79,7 +79,7 @@ const withLiveQuestGold=q=>Number.isSafeInteger(q.gold)&&q.gold>0
+  ?Object.freeze({...q,gold:q.gold*QUEST_GOLD_MULTIPLIER}):q;
+ const repeatQuests=bindHuntingObjectives(makeRepeatQuests(regions,ordinaryQuests),regions).map(withLiveQuestGold); export const REPEAT_QUESTS=Object.freeze(repeatQuests.map(balanceQuest));
+ const existingQuests=bindHuntingObjectives([...ACCORD_STEPS.map(withLiveQuestGold),...ordinaryQuests.map(withLiveQuestGold),...repeatQuests,...VIPER_BOUNTIES],regions); export const QUESTS=Object.freeze([...existingQuests,...localHuntingQuests(existingQuests,regions).map(withLiveQuestGold)].map(balanceQuest));
+-export const MAX_ACTIVE_QUESTS=6;
++export const MAX_ACTIVE_QUESTS=10;
+ const DAILY_CYCLES=Object.freeze([...TASK10_DAILY_QUESTS,...VIPER_BOUNTIES]);
+ export const dailyQuestViewKey=hero=>dailyEpoch(hero,DAILY_CYCLES)+':'+hero.level;
+ export const STARTER_QUESTS=Object.freeze(QUESTS.filter(q=>q.id==='forestWolves'));
+@@ -131,21 +131,35 @@ export function questProgress(hero,id='forestWolves'){
+  if(frontValid?inFront:questSlotOrder(hero).indexOf(id)<MAX_ACTIVE_QUESTS)return p;
+  return {...p,state:'queued',progress:Math.max(0,Math.min(p.required,Math.trunc(Number(hero.quests?.[id]?.progress)||0)))};
+ }
+-export function questsForNpc(hero,npcId){const main=accordNextQuestId(hero);return QUESTS.filter(q=>{
+- if(q.npcId!==npcId&&questTurnInNpcId(q)!==npcId)return false;
+- const state=questProgress(hero,q.id).state;
+- // Prerequisites and level gates use the same authoritative state as accepting
+- // the contract. Claimed one-time records stay saved, never become offers.
+- // Keep today's completed daily status; the existing daily epoch reopens it.
+- if(state==='locked'||state==='claimed'&&!q.daily)return false;
+- return q.npcId===npcId||questTurnInNpcId(q)===npcId&&['active','completed','queued'].includes(state);
+-}).sort((a,b)=>Number(b.id===main)-Number(a.id===main));}
++export function questsForNpc(hero,npcId){
++ const main=accordNextQuestId(hero),rows=[];
++ for(const q of QUESTS){
++  const turnIn=questTurnInNpcId(q)===npcId;
++  if(q.npcId!==npcId&&!turnIn)continue;
++  const state=questProgress(hero,q.id).state;
++  // Only ready-to-claim cards go above offers; gated and queued quests keep their rules.
++  if(state==='locked'||state==='claimed'&&!q.daily)continue;
++  if(q.npcId===npcId||turnIn&&['active','completed','queued'].includes(state))
++   rows.push({q,ready:turnIn&&state==='completed'});
++ }
++ return rows.sort((a,b)=>Number(b.ready)-Number(a.ready)||(a.q.level||1)-(b.q.level||1)||Number(b.q.id===main)-Number(a.q.id===main)).map(row=>row.q);
++}
+ export const activeQuestCount=hero=>QUESTS.filter(q=>['active','completed'].includes(questProgress(hero,q.id)?.state)).length;
+ export function acceptQuestResult(hero,id='forestWolves',npcId){
+  const q=questDefinition(id);if(!q||npcId&&q.npcId!==npcId||questProgress(hero,id)?.state!=='available')return {ok:false,reason:'state'};
+  if(activeQuestCount(hero)>=MAX_ACTIVE_QUESTS)return {ok:false,reason:'activeLimit'};
+  hero.quests??={};if(q.daily)acceptDailyQuest(hero,q,DAILY_CYCLES);else hero.quests[id]={state:'active',progress:0};syncQuestQueue(hero);return {ok:true};
+ }
++export function cancelQuest(hero,id){
++ const q=questDefinition(id),record=hero.quests?.[id];
++ const state=q&&record&&questProgress(hero,id)?.state;
++ if(!['active','completed','queued'].includes(state))return {ok:false,reason:'state'};
++ if(q.daily)syncDailyQuests(hero,DAILY_CYCLES);
++ if(q.daily&&Number.isSafeInteger(record.lastClaimDay))hero.quests[id]={lastClaimDay:record.lastClaimDay};
++ else delete hero.quests[id];
++ syncQuestQueue(hero);
++ return {ok:true};
++}
+ export function acceptQuest(hero,id='forestWolves',npcId){
+  return acceptQuestResult(hero,id,npcId).ok;
+ }
+diff --git a/game/js/quests/task10QuestStrings.js b/game/js/quests/task10QuestStrings.js
+index 661bcbe..7efe97a 100644
+--- a/game/js/quests/task10QuestStrings.js
++++ b/game/js/quests/task10QuestStrings.js
+@@ -1,5 +1,5 @@
+ export const TASK10_QUEST_TEXT=Object.freeze({
+- ru:{queued:'В очереди — продолжится после сдачи активного задания.',queueTitle:'Сохранённые задания в очереди',queueBody:'В работе не больше 6 заданий. Прогресс остальных сохранён; следующее возобновится автоматически после сдачи.',activeLimit:'Можно принять не больше 6 заданий. Сдай готовое задание, чтобы освободить место.',daily:'Ежедневное задание',potionCapacity:'Используй зелья, чтобы осталось место для всей награды: 10 ОЗ и 5 ОМ (максимум 99 каждого вида).',potionReward:'10 зелий ОЗ · 5 зелий ОМ',todayClaimed:'Сегодня награда уже получена. Новое задание появится после 00:00 UTC.'},
+- en:{queued:'Queued — resumes after an active quest is turned in.',queueTitle:'Saved quests in the queue',queueBody:'At most 6 quests are active. Other progress is preserved; the next quest resumes automatically after a turn-in.',activeLimit:'You can accept at most 6 quests. Turn in a completed quest to make room.',daily:'Daily quest',potionCapacity:'Use potions to make room for the full reward: 10 HP and 5 MP (maximum 99 of each).',potionReward:'10 HP potions · 5 MP potions',todayClaimed:'Today’s reward was already claimed. A new quest appears after 00:00 UTC.'},
+- es:{queued:'En espera — se reanuda al entregar una misión activa.',queueTitle:'Misiones guardadas en espera',queueBody:'Solo hay 6 misiones activas. El resto conserva su progreso y se reanuda automáticamente después de una entrega.',activeLimit:'Puedes aceptar como máximo 6 misiones. Entrega una completada para dejar espacio.',daily:'Misión diaria',potionCapacity:'Usa pociones para dejar espacio para la recompensa completa: 10 PV y 5 PM (máximo 99 de cada).',potionReward:'10 pociones de PV · 5 pociones de PM',todayClaimed:'Ya recibiste la recompensa de hoy. La nueva misión aparece después de las 00:00 UTC.'}
++ ru:{queued:'В очереди — продолжится после сдачи активного задания.',queueTitle:'Сохранённые задания в очереди',queueBody:'В работе не больше 10 заданий. Прогресс остальных сохранён; следующее возобновится автоматически после сдачи.',activeLimit:'Можно принять не больше 10 заданий. Сдай готовое задание, чтобы освободить место.',daily:'Ежедневное задание',potionCapacity:'Используй зелья, чтобы осталось место для всей награды: 10 ОЗ и 5 ОМ (максимум 99 каждого вида).',potionReward:'10 зелий ОЗ · 5 зелий ОМ',todayClaimed:'Сегодня награда уже получена. Новое задание появится после 00:00 UTC.'},
++ en:{queued:'Queued — resumes after an active quest is turned in.',queueTitle:'Saved quests in the queue',queueBody:'At most 10 quests are active. Other progress is preserved; the next quest resumes automatically after a turn-in.',activeLimit:'You can accept at most 10 quests. Turn in a completed quest to make room.',daily:'Daily quest',potionCapacity:'Use potions to make room for the full reward: 10 HP and 5 MP (maximum 99 of each).',potionReward:'10 HP potions · 5 MP potions',todayClaimed:'Today’s reward was already claimed. A new quest appears after 00:00 UTC.'},
++ es:{queued:'En espera — se reanuda al entregar una misión activa.',queueTitle:'Misiones guardadas en espera',queueBody:'Solo hay 10 misiones activas. El resto conserva su progreso y se reanuda automáticamente después de una entrega.',activeLimit:'Puedes aceptar como máximo 10 misiones. Entrega una completada para dejar espacio.',daily:'Misión diaria',potionCapacity:'Usa pociones para dejar espacio para la recompensa completa: 10 PV y 5 PM (máximo 99 de cada).',potionReward:'10 pociones de PV · 5 pociones de PM',todayClaimed:'Ya recibiste la recompensa de hoy. La nueva misión aparece después de las 00:00 UTC.'}
+ });
+diff --git a/game/js/ui/MapPanel.js b/game/js/ui/MapPanel.js
+index 6398ea4..73fe58a 100644
+--- a/game/js/ui/MapPanel.js
++++ b/game/js/ui/MapPanel.js
+@@ -225,9 +225,7 @@ export class MapPanel{
+   const at=this.projection.point(wp),g=create('g',{transform:'translate('+at.x+' '+at.y+')','data-map-kind':'tracked-quest','data-map-id':nav.questId,'data-world-x':wp.x,'data-world-y':wp.y,'aria-label':title,role:'img'},this.questLayer);
+   create('title',{},g).textContent=title;
+   const ink=nav.ready?'#d4e4ae':'#ffe3a2',stroke=nav.ready?'#324d2f':'#593b25';
+-  create('path',{d:'M0-15V-5M-4-9 0-5 4-9',fill:'none',stroke,'stroke-width':3.7,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+-  create('path',{d:'M0-15V-5M-4-9 0-5 4-9',fill:'none',stroke:ink,'stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+-  create('path',{d:'M0-2 2 0 0 2-2 0Z',fill:ink,stroke,'stroke-width':.85},g);
++  create('circle',{r:3.6,fill:ink,stroke,'stroke-width':.85,'data-selected-quest-dot':''},g);
+  }
+  updatePlayer(){const s=this.scene,h=s.hero;if(!this.player)return;this.updatePartyPins();const angle=mapSceneBearing(s),at=this.projection.point(h);this.player.setAttribute('transform',`translate(${at.x} ${at.y}) rotate(${angle*180/Math.PI})`);this.player.dataset.worldX=h.x;this.player.dataset.worldY=h.y;this.coordinates.textContent=`X ${Math.round(h.x)} / Y ${Math.round(h.y)}`;}
+  updatePartyPins(){
+diff --git a/game/js/ui/PauseInterface.js b/game/js/ui/PauseInterface.js
+index 7eff03e..43a6fc4 100644
+--- a/game/js/ui/PauseInterface.js
++++ b/game/js/ui/PauseInterface.js
+@@ -1,14 +1,20 @@
+ import {isGearTestHost} from '../systems/testGear.js';
+ import {buildTestGearSettings} from './TestGearSettings.js';
+ import {PAUSE_ACTIONS,pauseText} from './pauseText.js';
+-import {QUEST_TEXT,questTitle,questDescription} from '../quests/quests.js';
++import {QUEST_TEXT,questTitle,questDescription,cancelQuest} from '../quests/quests.js';
+ import {accordJournal,activeJournalEntries,queuedJournalEntries} from '../quests/journal.js';
++import {commitQuestChange} from './NpcPanel.js';
+ import {TASK10_QUEST_TEXT} from '../quests/task10QuestStrings.js';
+ const combatSwitchCopy={
+  ru:n=>'Нельзя менять персонажа во время боя. Повтори через '+n+' сек.',
+  en:n=>'You can’t switch characters in combat. Try again in '+n+' sec.',
+  es:n=>'No puedes cambiar de personaje en combate. Inténtalo en '+n+' s.'
+ };
++const cancelCopy={
++ ru:['Отмена','Отменить задание?','Не удалось отменить задание.'],
++ en:['Abandon','Abandon this quest?','Could not abandon the quest.'],
++ es:['Abandonar','¿Abandonar la misión?','No se pudo abandonar la misión.']
++};
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ export class PauseInterface{
+  constructor(game,menu){this.game=game;this.menu=menu;this.active=false;this.panelOpened=false;menu.pauseAction=action=>this.open(action);menu.backupAction=()=>this.openBackup();this.root=el('section');this.root.className='pause-panel';this.root.hidden=true;this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');document.body.append(this.root);
+@@ -78,6 +84,24 @@ export class PauseInterface{
+  open(action){if(action==='channel'&&this.active&&!this.exitInFlight){void globalThis.AuralisSwitchChannel?.(this.scene(),this.menu.lang).catch(()=>{});return;}if(this.exitInFlight||!this.active||!PAUSE_ACTIONS.includes(action))return;if(action==='fullscreen')return this.toggleFullscreen();const s=this.scene();if(action==='main'){this.exit();return;}if(action==='settings'){this.menu.settingsReturn='pause';this.menu.show('settings');return;}
+   this.menu.hide();if(action==='guild'&&s.guildPanel){void s.guildPanel.show();return;}const target={inventory:'inventoryPanel',equipment:'equipmentPanel',skills:'skillsPanel',character:'characterPanel',backups:'savePanel'}[action];if(target){s[target].show();return;}this.showReadOnly(action);
+  }
++ questCancelButton(quest,body){
++  const copy=cancelCopy[this.menu.lang]||cancelCopy.ru,button=el('button',copy[0]),scene=this.scene();
++  button.type='button';button.className='quest-journal-cancel';button.dataset.questCancel=quest.id;
++  button.setAttribute('aria-label',copy[0]+': '+questTitle(quest,this.menu.lang));
++  let confirming=false;
++  button.onclick=async()=>{
++   if(!confirming){confirming=true;button.textContent=copy[1];button.setAttribute('aria-label',copy[1]+' '+questTitle(quest,this.menu.lang));return;}
++   button.disabled=true;
++   let result;
++   try{
++    result=window.AuralisCharacterAction?await window.AuralisCharacterAction(scene,{type:'quest_cancel',quest:quest.id}):
++     window.AuralisOnline?null:commitQuestChange(scene.hero,()=>cancelQuest(scene.hero,quest.id),()=>scene.save());
++   }catch{}
++   if(result?.ok){scene.questTracker?.update(true);if(body.isConnected)this.showReadOnly('quests');return;}
++   if(body.isConnected){const warning=el('p',copy[2]);warning.setAttribute('role','status');button.after(warning);button.disabled=false;confirming=false;button.textContent=copy[0];}
++  };
++  return button;
++ }
+  showReadOnly(action){this.panelOpened=true;this.root.replaceChildren();const head=el('header'),close=el('button',this.t('close'));close.type='button';close.onclick=()=>this.back();head.append(el('h2',this.t(action)),close);const body=el('div');body.className='pause-panel-body';this.root.append(head,body);this.root.setAttribute('aria-label',this.t(action));
+   if(action==='guild'){/* Reserved for future guild content. */}
+   else if(action==='friends'){
+@@ -94,7 +118,7 @@ export class PauseInterface{
+    const guide=accordJournal(hero,this.menu.lang),summary=el('aside');summary.className='quest-journal-entry';summary.dataset.campaignJournal='accord';
+    const guideText=el('div');guideText.className='quest-journal-content';guideText.append(el('h3',guide.title+' · '+guide.count));
+    if(guide.act)guideText.append(el('strong',guide.act));guideText.append(el('p',guide.body));summary.append(guideText);body.append(summary);
+-   if(!list.length)body.append(el('p',this.t('empty')));for(const {quest:q,progress:p} of list){const card=el('article');card.className='quest-journal-entry';card.dataset.questId=q.id;const content=el('div');content.className='quest-journal-content';content.append(el('h3',questTitle(q,this.menu.lang)),el('p',questDescription(q,this.menu.lang,p.required)),el('p',(p.state==='completed'?(QUEST_TEXT[this.menu.lang]||QUEST_TEXT.ru).claim:this.t(p.state))+' · '+p.progress+' / '+p.required));const track=this.scene().questTracker?.createButton(q.id,()=>this.showReadOnly('quests'));if(track)card.append(track);card.append(content);body.append(card);}if(queued.length){const queue=el('section');queue.dataset.questQueue='legacy';queue.append(el('h3',extra.queueTitle),el('p',extra.queueBody));for(const {quest:q,progress:p}of queued){const card=el('article');card.dataset.queuedQuestId=q.id;card.append(el('h4',questTitle(q,this.menu.lang)),el('p',extra.queued+' · '+p.progress+' / '+p.required));queue.append(card);}body.append(queue);}body.append(el('p',this.t('return')));}
++   if(!list.length)body.append(el('p',this.t('empty')));for(const {quest:q,progress:p} of list){const card=el('article');card.className='quest-journal-entry';card.dataset.questId=q.id;const content=el('div');content.className='quest-journal-content';content.append(el('h3',questTitle(q,this.menu.lang)),el('p',questDescription(q,this.menu.lang,p.required)),el('p',(p.state==='completed'?(QUEST_TEXT[this.menu.lang]||QUEST_TEXT.ru).claim:this.t(p.state))+' · '+p.progress+' / '+p.required));const track=this.scene().questTracker?.createButton(q.id,()=>this.showReadOnly('quests'));if(track)card.append(track);card.append(content,this.questCancelButton(q,body));body.append(card);}if(queued.length){const queue=el('section');queue.dataset.questQueue='legacy';queue.append(el('h3',extra.queueTitle),el('p',extra.queueBody));for(const {quest:q,progress:p}of queued){const card=el('article');card.dataset.queuedQuestId=q.id;card.append(el('h4',questTitle(q,this.menu.lang)),el('p',extra.queued+' · '+p.progress+' / '+p.required),this.questCancelButton(q,body));queue.append(card);}body.append(queue);}body.append(el('p',this.t('return')));}
+   else for(const [heading,description]of [['movement','movementBody'],['skills','skillsBody'],['loot','lootBody'],['saves','savesBody']])body.append(el('h3',this.t(heading)),el('p',this.t(description)));
+   this.root.hidden=false;
+  }
+diff --git a/server/fieldCharacterActions.mjs b/server/fieldCharacterActions.mjs
+index 3f47d94..bb5316b 100644
+--- a/server/fieldCharacterActions.mjs
++++ b/server/fieldCharacterActions.mjs
+@@ -14,7 +14,7 @@ import {buyBagRow,inventoryCapacity} from '../game/js/equipment/bagExpansion.js'
+ import {insertStack} from '../game/js/equipment/stacking.js';
+ import {STORAGE_CAPACITY} from '../game/js/systems/storage.js';
+ import {claimStarterGift} from '../game/js/systems/starterGift.js';
+-import {acceptQuestResult,claimQuest,recordEvent,updateQuestProgress} from '../game/js/quests/quests.js';
++import {acceptQuestResult,cancelQuest,claimQuest,recordEvent,updateQuestProgress} from '../game/js/quests/quests.js';
+ import {npcShopCategory} from '../game/js/npc/shopCategories.js';
+ import {isVipMerchant} from '../game/js/npc/settlementVipMerchants.js';
+ import {buyPotion,buyWindPotion,buyBluePotion,buyReturnScroll,merchantReturnScroll,buyRefinementScroll,buyVipItem,buyEquipment,sellItem} from '../game/js/systems/trading.js';
+@@ -133,6 +133,7 @@ export function resolveFieldCharacterAction(hero,command,state,{now=Date.now(),p
+    if(!item||itemKey(item)!==command.itemKey)return refusal('stale');
+    return sellItem(hero,command.index,command.amount,{expectedItem:item,confirmedRank:command.confirmedRank});
+   }
++  case 'quest_cancel':return smallId(command.quest)?cancelQuest(hero,command.quest):refusal('invalid');
+   case 'quest_talk':
+   case 'quest_accept':
+   case 'quest_claim': {
+diff --git a/server/journal-ten.test.mjs b/server/journal-ten.test.mjs
+new file mode 100644
+index 0000000..f629a14
+--- /dev/null
++++ b/server/journal-ten.test.mjs
+@@ -0,0 +1,21 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,MAX_ACTIVE_QUESTS,activeQuestCount,acceptQuestResult,questProgress,cancelQuest} from '../game/js/quests/quests.js';
++import {activeJournalEntries,queuedJournalEntries} from '../game/js/quests/journal.js';
++test('ten accepted quests are active, eleventh blocked, journal sorted low to high',()=>{
++ const h={level:56,quests:{},inventory:[]};
++ const q=QUESTS.filter(x=>!x.daily&&!x.requires?.length&&questProgress(h,x.id).state==='available')
++  .sort((a,b)=>b.level-a.level).slice(0,11);
++ assert.equal(MAX_ACTIVE_QUESTS,10);assert.equal(q.length,11);
++ for(const x of q.slice(0,10))assert.ok(acceptQuestResult(h,x.id,x.npcId).ok);
++ assert.equal(activeQuestCount(h),10);
++ assert.equal(acceptQuestResult(h,q[10].id,q[10].npcId).reason,'activeLimit');
++ const entries=activeJournalEntries(h).map(x=>x.quest.level);
++ assert.deepEqual(entries,[...entries].sort((a,b)=>a-b));
++ h.quests[q[10].id]={state:'active',progress:2};
++ assert.equal(queuedJournalEntries(h).length,1);
++ const first=activeJournalEntries(h)[0].quest.id;
++ assert.equal(cancelQuest(h,first).ok,true);
++ assert.equal(queuedJournalEntries(h).length,0);
++ assert.equal(activeQuestCount(h),10);
++});
+diff --git a/server/npc-quest-cancel.browser.mjs b/server/npc-quest-cancel.browser.mjs
+new file mode 100644
+index 0000000..b85231d
+--- /dev/null
++++ b/server/npc-quest-cancel.browser.mjs
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ const results=await page.evaluate(async()=>{
++  const {PauseInterface}=await import('/quest-cancel/game/js/ui/PauseInterface.js');
++  const {createCharacter}=await import('/quest-cancel/game/js/characters/Character.js');
++  const out=[];
++  for(const lang of ['ru','en','es']){
++   const hero=createCharacter({name:'Tester',classId:'warrior',level:10,quests:{forestWolves:{state:'completed',progress:99}}});
++   const scene={hero,save:()=>true};
++   const menu={root:document.createElement('div'),lang};
++   const ui=new PauseInterface({scene:{getScene:()=>scene}},menu);
++   ui.showReadOnly('quests');
++   const button=ui.root.querySelector('[data-quest-cancel="forestWolves"]');
++   const first=button?.textContent;await button.onclick();
++   if(!hero.quests.forestWolves)throw Error('cancelled before confirmation');
++   const second=button.textContent;await button.onclick();
++   out.push({first,second,vanished:!ui.root.querySelector('[data-quest-cancel="forestWolves"]'),saved:!hero.quests.forestWolves});
++   ui.destroy();
++  }
++  return out;
++ });
++ assert.deepEqual(results.map(x=>x.first),['Отмена','Abandon','Abandonar']);
++ assert.ok(results.every(x=>x.first!==x.second&&x.vanished&&x.saved));
++ console.log(results);
++}finally{await browser?.close();server.close();}
+diff --git a/server/npc-quest-cancel.test.mjs b/server/npc-quest-cancel.test.mjs
+new file mode 100644
+index 0000000..74afacb
+--- /dev/null
++++ b/server/npc-quest-cancel.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,acceptQuestResult,cancelQuest,claimQuest,questProgress} from '../game/js/quests/quests.js';
++import {resolveFieldCharacterAction} from './fieldCharacterActions.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++const hero=()=>createCharacter({name:'Quest',classId:'warrior',level:10,gold:100});
++test('server-side journal cancels a ready quest with no inventory or XP changes',()=>{
++ const h=hero(),id='forestWolves',q=QUESTS.find(r=>r.id===id);
++ h.quests[id]={state:'completed',progress:q.required};
++ const before=structuredClone({inventory:h.inventory,level:h.level,xp:h.xp,gold:h.gold});
++ assert.equal(resolveFieldCharacterAction(h,{type:'quest_cancel',quest:id},{}).ok,true);
++ assert.equal(questProgress(h,id).state,'available');
++ assert.equal(claimQuest(h,id).ok,false);
++ assert.equal(cancelQuest(h,id).ok,false);
++ assert.deepEqual({inventory:h.inventory,level:h.level,xp:h.xp,gold:h.gold},before);
++ assert.equal(acceptQuestResult(h,id,q.npcId).ok,true);
++ assert.equal(questProgress(h,id).progress,0);
++});
++test('claimed dailies and old claim metadata cannot reopen through cancel',()=>{
++ const q=QUESTS.find(q=>q.daily),h=hero(),day=Math.floor(Date.now()/86400000);
++ h.quests[q.id]={state:'claimed',progress:q.required,day,lastClaimDay:day};
++ assert.equal(cancelQuest(h,q.id).ok,false);
++ assert.equal(questProgress(h,q.id).state,'claimed');
++ h.quests[q.id]={state:'active',progress:0,day,lastClaimDay:day-1};
++ assert.equal(cancelQuest(h,q.id).ok,true);
++ assert.equal(h.quests[q.id]?.lastClaimDay,day-1);
++ assert.equal(h.quests.__dailyV1.epochDay,day);
++});
+diff --git a/server/npc-quest-levels.test.mjs b/server/npc-quest-levels.test.mjs
+new file mode 100644
+index 0000000..f061b25
+--- /dev/null
++++ b/server/npc-quest-levels.test.mjs
+@@ -0,0 +1,28 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,questsForNpc,questProgress,claimQuest} from '../game/js/quests/quests.js';
++import {questTurnInNpcId} from '../game/js/quests/questReturnNpc.js';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('all NPCs order levels inside ready and non-ready tasks separately',()=>{
++ const h={level:56,quests:{'accord-wolves':{state:'completed',progress:1000},'accord-lantern-report':{state:'completed',progress:1}},inventory:[]};
++ for(const n of new Set(QUESTS.flatMap(q=>[q.npcId,questTurnInNpcId(q)]))){
++  const rows=questsForNpc(h,n);
++  const ready=q=>questProgress(h,q.id).state==='completed'&&questTurnInNpcId(q)===n;
++  for(let i=1;i<rows.length;i++){
++   const a=rows[i-1],b=rows[i];assert.ok(Number(ready(a))>=Number(ready(b)),n);
++   if(ready(a)===ready(b))assert.ok((a.level||1)<=(b.level||1),n);
++  }
++ }
++});
++test('catalog has no quest missing both XP and gold and both repaired quests award once',()=>{
++ assert.deepEqual(QUESTS.filter(q=>!(q.xp>0)&&!(q.gold>0)).map(q=>q.id),[]);
++ for(const id of ['accord-lantern-report','accord-the-fifth-road']){
++  const q=QUESTS.find(x=>x.id===id),h=createCharacter({name:'Quest',classId:'warrior',level:q.level,gold:100,quests:{[id]:{state:'completed',progress:q.required||1}}});
++  const npc=questTurnInNpcId(q),gold=h.gold;
++  assert.ok(q.xp>0&&q.gold>0);
++  assert.equal(claimQuest(h,id,npc).ok,true);
++  assert.equal(h.gold,gold+q.gold);
++  assert.equal(claimQuest(h,id,npc).ok,false);
++  assert.equal(h.gold,gold+q.gold);
++ }
++});
+diff --git a/server/npc-quest-ready.browser.mjs b/server/npc-quest-ready.browser.mjs
+new file mode 100644
+index 0000000..44812a6
+--- /dev/null
++++ b/server/npc-quest-ready.browser.mjs
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ for(const variant of ['clock','quest-ready']){
++  const rows=await page.evaluate(async variant=>{
++   const {NpcPanel}=await import('/'+variant+'/game/js/ui/NpcPanel.js');
++   const {QUESTS}=await import('/'+variant+'/game/js/quests/quests.js');
++   const ready='accord-wolves',q=QUESTS.find(a=>a.id===ready),out=[];
++   for(const language of ['ru','en','es']){
++    const hero={level:56,quests:{[ready]:{state:'completed',progress:q.required}},inventory:[],region:'forest',hp:100};
++    const panel=new NpcPanel({language,hero});panel.npc={id:'oren'};
++    panel.renderQuests();
++    const [first,second]=panel.root.querySelectorAll('.npc-quest');
++    out.push({language,ids:[first.dataset.questId,second.dataset.questId],claim:!!first.querySelector('[data-quest-claim]'),
++     offer:!!second.querySelector('[data-quest-accept]')});
++   }
++   return out;
++  },variant);
++  for(const row of rows){
++   assert.deepEqual(row.ids,variant==='clock'?['accord-prologue','accord-wolves']:['accord-wolves','accord-prologue']);
++   assert.equal(row.claim,variant==='quest-ready');
++   assert.equal(row.offer,variant==='quest-ready');
++  }
++  console.log(variant,rows);
++ }
++}finally{await browser?.close();server.close();}
+diff --git a/server/npc-quest-ready.test.mjs b/server/npc-quest-ready.test.mjs
+new file mode 100644
+index 0000000..66de87e
+--- /dev/null
++++ b/server/npc-quest-ready.test.mjs
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {QUESTS,questsForNpc,questProgress} from '../game/js/quests/quests.js';
++import {questTurnInNpcId} from '../game/js/quests/questReturnNpc.js';
++const level=56, inventory=[];
++const done=id=>({state:'completed',progress:QUESTS.find(q=>q.id===id).required||1});
++const ids=(h,npc)=>questsForNpc(h,npc).map(q=>q.id);
++test('ready rewards precede both next story and available offers',()=>{
++ const h={level,inventory,quests:{'accord-wolves':done('accord-wolves'),'accord-lantern-report':done('accord-lantern-report')}};
++ const ordered=ids(h,'oren');
++ assert.deepEqual(ordered.slice(0,3),['accord-wolves','accord-lantern-report','accord-prologue']);
++ assert.deepEqual(ids({level,inventory,quests:{}},'oren'),ordered.slice(2));
++ assert.deepEqual(h.quests,{'accord-wolves':done('accord-wolves'),'accord-lantern-report':done('accord-lantern-report')});
++});
++test('ready means claim at this NPC, not only complete in journal',()=>{
++ const q=QUESTS.find(q=>!q.daily&&!['collect','deliver'].includes(q.type)&&q.npcId!==questTurnInNpcId(q));
++ const h={level,inventory,quests:{[q.id]:done(q.id)}};
++ const target=questTurnInNpcId(q);
++ assert.equal(questProgress(h,q.id).state,'completed');
++ assert.equal(ids(h,target)[0],q.id);
++ const offers=ids({level,inventory,quests:{}},q.npcId).filter(id=>id!==q.id);
++ assert.deepEqual(ids(h,q.npcId).filter(id=>id!==q.id),offers);
++});
