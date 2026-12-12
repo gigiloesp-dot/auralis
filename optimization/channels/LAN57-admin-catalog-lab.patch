@@ -1,0 +1,152 @@
+--- /dev/null
++++ b/server/channelCatalogFile.mjs
+@@ -0,0 +1,36 @@
++import {randomUUID} from 'node:crypto';
++import {openSync,closeSync,fsyncSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs';
++import {dirname} from 'node:path';
++
++export function openChannelCatalogFile(file,defaults){
++ const limits=new Map(defaults.map(row=>[row.id,row.capacity]));
++ const rows=list=>{
++  if(!Array.isArray(list)||list.length!==limits.size)throw Error('Invalid channel catalog length');
++  const seen=new Set();
++  return list.map(row=>{
++   if(!limits.has(row?.id)||seen.has(row.id)||typeof row.enabled!=='boolean'||typeof row.maintenance!=='boolean'||
++    typeof row.draining!=='boolean'||!Number.isSafeInteger(row.capacity)||row.capacity<1||row.capacity>limits.get(row.id)||
++    row.draining&&(!row.enabled||!row.maintenance)||!row.enabled&&row.maintenance)throw Error('Invalid saved channel row');
++   seen.add(row.id);
++   return {id:row.id,enabled:row.enabled,maintenance:row.maintenance,draining:row.draining,capacity:row.capacity};
++  });
++ };
++ return {
++  load(){
++   let raw;try{raw=readFileSync(file,'utf8');}catch(e){if(e.code==='ENOENT')return defaults;throw e;}
++   const doc=JSON.parse(raw);
++   if(doc?.version!==1)throw Error('Invalid channel catalog version');
++   return rows(doc.channels);
++  },
++  save(list){
++   const temp=file+'.'+randomUUID()+'.tmp';
++   try{
++    writeFileSync(temp,JSON.stringify({version:1,channels:rows(list)}),{flag:'wx',mode:0o600,flush:true});
++    renameSync(temp,file);
++    if(process.platform!=='win32'){
++     const dir=openSync(dirname(file),'r');try{fsyncSync(dir);}finally{closeSync(dir);}
++    }
++   }finally{rmSync(temp,{force:true});}
++  }
++ };
++}
+--- /dev/null
++++ b/server/channel-catalog-file.test.mjs
+@@ -0,0 +1,19 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {openChannelCatalogFile} from './channelCatalogFile.mjs';
++test('unreadable, corrupt or unmeasured channel limits fail closed without rewriting',async t=>{
++ const root=await mkdtemp(join(tmpdir(),'auralis-channel-catalog-'));t.after(()=>rm(root,{recursive:true,force:true}));
++ const file=join(root,'config.json'),rows=[{id:'CH-1',enabled:true,maintenance:false,draining:false,capacity:4}];
++ const f=openChannelCatalogFile(file,rows);
++ assert.deepEqual(f.load(),rows);
++ f.save([{...rows[0],capacity:2}]);assert.equal(f.load()[0].capacity,2);
++ assert.throws(()=>f.save([{...rows[0],capacity:5}]),/Invalid saved channel row/);
++ assert.equal(f.load()[0].capacity,2);
++ await writeFile(file,'{');
++ assert.throws(()=>f.load(),SyntaxError);
++ const dir=join(root,'no-file');await mkdir(dir);
++ assert.throws(()=>openChannelCatalogFile(dir,rows).save(rows));
++});
+--- a/server/channel-registry.mjs
++++ b/server/channel-registry.mjs
+@@ -17,9 +17,9 @@
+   let guarding = false;
+   let previousTime = -Infinity;
+   for (const spec of channels) {
+-    const { id, enabled, maintenance = false, capacity: limit = typeof capacity === 'number' ? capacity : capacity && Object.hasOwn(capacity, spec?.id) ? capacity[spec.id] : undefined } = spec ?? {};
+-    if (typeof id !== 'string' || !channelId.test(id) || catalog.has(id) || typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || !positive(limit)) throw new TypeError('Invalid channel configuration: ' + id);
+-    catalog.set(id, { id, enabled, maintenance, capacity: limit, online: 0, reserved: 0, draining: false });
++    const { id, enabled, maintenance = false, draining = false, capacity: limit = typeof capacity === 'number' ? capacity : capacity && Object.hasOwn(capacity, spec?.id) ? capacity[spec.id] : undefined } = spec ?? {};
++    if (typeof id !== 'string' || !channelId.test(id) || catalog.has(id) || typeof enabled !== 'boolean' || typeof maintenance !== 'boolean' || typeof draining !== 'boolean' || draining && (!enabled||!maintenance) || !positive(limit)) throw new TypeError('Invalid channel configuration: ' + id);
++    catalog.set(id, { id, enabled, maintenance, capacity: limit, online: 0, reserved: 0, draining });
+   }
+   function time() {
+     const t = now();
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1,3 +1,4 @@
++import {openChannelCatalogFile} from './channelCatalogFile.mjs';
+ import {fieldSettlementSafe} from './fieldPkGuards.mjs';
+ import {restoredCatacombContent} from '../game/js/dungeons/catacombSystem.js';
+ import {lootPosition} from '../game/js/loot/groundLoot.js';
+@@ -80,7 +81,12 @@
+ const channelCapacity=process.env.AURALIS_CHANNEL_LAB==='1'?process.env.AURALIS_CHANNEL_CAPACITY:null;
+ if(channelCapacity&&(host!=='127.0.0.1'||port!==0||!/^auralis-channel-lab-[A-Za-z0-9]+$/.test(resolve(dataDir).split(/[\\/]/).at(-1))||
+  !resolve(dataDir).startsWith(resolve(tmpdir())+sep)))throw Error('Channel lab requires loopback and an isolated temporary store');
+-const channels=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
++const defaultRegistry=channelCapacity?createChannelRegistry({capacity:channelCapacity.startsWith('{')?JSON.parse(channelCapacity):Number(channelCapacity),activeMs:20000}):null;
++const trustedChannelLimits=new Map(defaultRegistry?.status().channels.map(c=>[c.id,c.capacity]));
++const channelCatalog=defaultRegistry&&process.env.AURALIS_CHANNEL_PROCESS_LAB==='1'?
++ openChannelCatalogFile(resolve(dataDir,'.channel-catalog-v1.json'),defaultRegistry.status().channels):null;
++const channels=channelCatalog?createChannelRegistry({channels:channelCatalog.load(),activeMs:20000}):defaultRegistry;
++let channelConfigFrozen=false;
+ const useProcessBridge=process.env.AURALIS_CHANNEL_PROCESS_LAB==='1';
+ const huntBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_HUNT_LAB==='1';
+ const caravanBridgeLab=useProcessBridge&&process.env.AURALIS_CHANNEL_CARAVAN_LAB==='1';
+@@ -96,12 +102,12 @@
+ if(useProcessBridge&&(!channels||process.env.AURALIS_HANDOFF_LAB!=='1'||!process.env.AURALIS_CHANNEL_CLOCK_FIXTURE))throw Error('Explicit isolated process lab and clock fixture required');
+ let processBridge=null;
+ const switching=new Set(),recentBridgeSwitches=new WeakMap(),pendingBridgeSwitches=new WeakMap(),bridgeSuspensions=new WeakMap(),bridgeReleased=new WeakMap(),bridgeRooms=new Map();
+-const validatedChannelCapacity=new Map(channels?.status().channels.map(c=>[c.id,c.capacity]));
++const validatedChannelCapacity=trustedChannelLimits;
+ const channelAdminStatus=async()=>{
+  const {online,channels:list}=channels.status();
+  const stats=processBridge?new Map((await processBridge.stats()).map(({id,worker})=>[id,worker])):null;
+  return {online,lab:!stats,channels:list.map(c=>{
+-  const w=stats?.get(c.id),unavailable=processBridge?.unavailable(c.id);
++  const w=stats?.get(c.id),unavailable=channelConfigFrozen||processBridge?.unavailable(c.id);
+   return {...c,...(c.enabled&&unavailable?{maintenance:true,status:'maintenance'}:{}),validatedCapacity:validatedChannelCapacity.get(c.id),
+    ...(stats?{simulation:w?{active:w.active,rss:w.rss,cpuUs:w.cpuUs}:null}:{})};
+  })};
+@@ -485,7 +491,7 @@
+    if(channels){
+     if(method==='GET'&&path==='/api/channels'){
+      const registry=channels.status();
+-     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>(processBridge.restarting(c.id)||processBridge.unavailable(c.id))?{...c,maintenance:true}:c)}:registry);
++     return reply(res,200,processBridge?{...registry,channels:registry.channels.map(c=>(channelConfigFrozen||processBridge.restarting(c.id)||processBridge.unavailable(c.id))?{...c,maintenance:true}:c)}:registry);
+     }
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+@@ -499,6 +505,7 @@
+      if(field?.inCombat(a,old.slot)||accounts.recentFieldDamage(a,old.slot)||combatLock.remaining(a,old.slot,{durable:true})>0)return 'combat';
+      return null;
+     };
++    if(channelConfigFrozen&&method==='POST'&&['/api/channels/prepare','/api/channels/select'].includes(path))return reply(res,503,{ok:false,reason:'maintenance'});
+     if(method==='POST'&&path==='/api/channels/prepare'){
+      const body=await read(req,650);
+      if(accounts.authenticate(token)!==a)throw fail(401,'Войди в аккаунт');
+@@ -629,6 +636,7 @@
+     if(path==='/api/admin/channels'&&['GET','POST'].includes(method)){
+      if(!adminGameplay.allowed(a)||!accounts.isPrimaryAdmin(a)||!connection.secure)throw fail(403,'Нужен режим владельца по HTTPS.');
+      if(method==='GET')return reply(res,200,await channelAdminStatus());
++     if(channelConfigFrozen)return reply(res,503,{ok:false,reason:'storage'});
+      const body=await read(req,650);
+      if(accounts.authenticate(token)!==a||!adminGameplay.allowed(a))throw fail(403,'Нужен режим владельца.');
+      const id=body?.channel,max=validatedChannelCapacity.get(id),proposed=body?.changes?.capacity;
+@@ -638,6 +646,14 @@
+      const out=processBridge?await processBridge.manageChannel(id,fn,options,()=>accounts.hasPendingChannelJournal()):fn==='drain'?channels.beginDrain(id):fn==='finishDrain'?channels.finishDrain(id,()=>accounts.hasPendingChannelJournal()):
+       fn==='cancelDrain'?channels.cancelDrain(id):fn==='maintenance'?channels.maintenance(id,true):
+       fn==='cancelMaintenance'?channels.maintenance(id,false):fn==null?channels.setChannel(id,options):{ok:false,reason:'invalidRequest'};
++     if(out.ok&&channelCatalog){
++      try{channelCatalog.save(channels.status().channels);}
++      catch(e){
++       channelConfigFrozen=true;
++       console.error('Channel configuration unavailable:',e.code||'storage error');
++       return reply(res,503,{ok:false,reason:'storage'});
++      }
++     }
+      if(out.ok)logAdmin(a,'channel-settings',{target:id,detail:'changed channel availability/capacity'});
+      return reply(res,out.ok?200:409,{...out,...await channelAdminStatus()});
+     }
