@@ -1,0 +1,37 @@
+diff --git a/server/channel-lab.test.mjs b/server/channel-lab.test.mjs
+index 680bb4a..e89748c 100644
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -428,7 +428,7 @@ test('native private dungeon entry, channel fence and exit preserve one personal
+   a.arrive(gone.destination);assert.ok((await a.presence()).self);
+  }
+ });
+-test('native party entrance moves same-channel members together and excludes a remote-channel member', {timeout:30000},async t=>{
++test('native party entrance moves same-channel members together and excludes a remote-channel member', {timeout:65000},async t=>{
+  const url=await boot(t,3,entrance);
+  const [a,b,c]=await Promise.all(ids.slice(0,3).map(n=>authenticate(url,n,entrance)));
+  for(const [i,user] of [a,b,c].entries()){
+@@ -455,6 +455,23 @@ test('native party entrance moves same-channel members together and excludes a r
+  assert.ok(sa.self&&sb.self,JSON.stringify([sa,sb]));
+  assert.equal(sb.players[0]?.id,sa.self);
+  assert.equal((await a.presence()).players[0]?.id,sb.self);
++ const latency={leader:[],guest:[]};
++ const observe=async(who,peer,key)=>{
++  const began=performance.now(),frame=await who.presence();
++  latency[key].push(performance.now()-began);
++  assert.equal(frame.status,200,JSON.stringify(frame));
++  assert.ok(frame.self);
++  assert.ok(frame.players.some(p=>p.id===peer));
++ };
++ for(let i=0;i<80;i++){
++  const started=performance.now();
++  await Promise.all([observe(a,sb.self,'leader'),observe(b,sa.self,'guest')]);
++  await delay(Math.max(0,250-(performance.now()-started)));
++ }
++ for(let i=0;i<8;i++){assert.ok((await a.presence()).self);await delay(250);}
++ await Promise.all([observe(a,sb.self,'leader'),observe(b,sa.self,'guest')]);
++ const stats=x=>{const y=x.toSorted((a,b)=>a-b);return {samples:y.length,p95:Math.round(y[Math.ceil(y.length*.95)-1]*100)/100,max:Math.round(y.at(-1)*100)/100};};
++ t.diagnostic('Matched loopback in party dungeon: '+JSON.stringify({leader:stats(latency.leader),guest:stats(latency.guest),guestResumedAfterMs:2000}));
+  const sg=await out(b);assert.ok(sg.ok,JSON.stringify(sg));
+  assert.ok((await a.presence()).self);
+  assert.equal((await a.presence()).players.length,0);
