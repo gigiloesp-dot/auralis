@@ -8,7 +8,7 @@ Source: isolated LAN57, same private synthetic fixture and art parity as the [fo
 2. **Destination floor baking.** Some dungeon chunks never intersect the walkable rectangles. The painter formerly ran material/layout work inside an empty Canvas clip anyway. Skip just the work that would draw nothing. Preserve the void, outside edge treatment, projections and backdrops. Arena and Party Hunt special paths are not touched.
 3. **Not changed:** monster textures, visual geometry, zoom/resolution, CPU frame limiter, damage and collisions. Slow atlas decode/register and GPU/scheduler spikes still exist. No claim that this explains all of the lower settled mean FPS.
 
-Patch: [LAN57-ground-texture-without-readback.patch](LAN57-ground-texture-without-readback.patch) at 15f63a2fd2b74795c885c335067361f955b99305. Engine evidence: [CanvasTexture constructor](https://github.com/phaserjs/phaser/blob/v3.90.0/src/textures/CanvasTexture.js), [TextureSource canvas support](https://github.com/phaserjs/phaser/blob/v3.90.0/src/textures/TextureSource.js).
+Patch: [LAN57-ground-texture-without-readback.patch](LAN57-ground-texture-without-readback.patch) at de4b1bd5bab9dc5ad1b83d01b9f5ae23375e187b. Engine evidence: [CanvasTexture constructor](https://github.com/phaserjs/phaser/blob/v3.90.0/src/textures/CanvasTexture.js), [TextureSource canvas support](https://github.com/phaserjs/phaser/blob/v3.90.0/src/textures/TextureSource.js).
 
 ## Verified on isolated Chromium
 
@@ -18,3 +18,17 @@ Patch: [LAN57-ground-texture-without-readback.patch](LAN57-ground-texture-withou
 - **Four-map graphics smoke after patch:** in a local same-scene renderer fixture, eight handoffs across all four maps completed, target actors painted on first visible frames; no pending atlas requests afterwards. This is separate from network travel, not a physical Android test.
 
 Reproduce pixel checks from app root. Copy the original `game/js/world/render/DungeonInteriorArt.js` to adjacent `DungeonInteriorArt-before-lab.js` in the scratch copy *before* applying the patch. Set `PLAYWRIGHT_MODULE`, `CHROMIUM_BIN` and any necessary browser library path; run `node server/qa-static-canvas-pixels.mjs` and `node server/qa-dungeon-floor-pixels.mjs`. For integrated transition use the prior render-cost fixture, also wrapping `TextureManager.addImage`. Do not deploy the QA scripts or benchmark on the working laptop.
+
+## Settled-frame confirmation
+
+Same lightly instrumented fixture as the non-native-trace half of the cache ABBA, two actual entries per configuration. New column is a separate confirmation run, not another full ABBA. Report percentiles from raw rAF intervals; 0.1% low averages only two slowest intervals per column.
+
+| Metric | Old cache | Early preload, no terrain fix | Early preload + terrain fix |
+| --- | ---: | ---: | ---: |
+| Settled intervals | 1,809 | 1,706 | 1,903 |
+| Mean FPS | 46.37 | 43.75 | 48.80 |
+| 1% low FPS | 15.40 | 16.86 | 17.13 |
+| 0.1% low FPS | 10.01 | 13.33 | 12.00 |
+| p99 frame interval | 50.1 ms | 50.1 ms | 50.0 ms |
+
+Both entries after the fix again showed 9 of 9 correct monster sprites at first reveal; actor decoded atlas estimate 48 MiB. This confirms removal of a measured stall mechanism, not a repeatable overall FPS improvement or 60 FPS on Android. The worst remaining settled intervals require actual-device CPU/GPU data. Rollback re-applied and reversed the final patch, restoring both source files byte for byte. Production remains unchanged.
