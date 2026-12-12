@@ -1,0 +1,257 @@
+diff --git a/game/css/npc.css b/game/css/npc.css
+index 3149203..bc8871a 100644
+--- a/game/css/npc.css
++++ b/game/css/npc.css
+@@ -119,8 +119,8 @@
+ .party-hunt-heading h2{margin:0}.party-hunt-heading button{flex:none;padding:4px 11px}.party-hunt-tiers{display:flex;gap:8px;padding:0;list-style:none;margin:12px 0}.party-hunt-tiers li{flex:1;text-align:center;padding:5px;border:1px solid #9a764c;border-radius:6px;color:#eddbb6}.party-hunt-tiers li[data-current]{border-color:#e9ba62;background:#8a603c88}.party-hunt-status{padding:6px 8px;border-inline-start:2px solid #c19356;background:#30221788}.party-hunt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.party-hunt-actions button{margin:0}
+ 
+ /* The viewport, not a notification panel, hides the ticker ends. */
+-.party-hunt-opening{position:fixed;z-index:1100;top:44%;left:50%;transform:translate(-50%,-50%);width:min(78vw,620px);height:24px;overflow:hidden;pointer-events:none;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
+-.party-hunt-opening>span{display:block;position:absolute;left:100%;top:50%;width:max-content;white-space:nowrap;color:#ffe7aa;font:600 clamp(12px,2.1vw,17px)/1.15 Georgia,serif;text-shadow:0 1px 2px #100c08,0 0 4px #120e09,0 0 9px #241308;animation:party-hunt-tunnel 5.9s linear both}
++.party-hunt-opening{position:fixed;z-index:1100;top:44%;left:50%;transform:translate(-50%,-50%);width:min(78vw,620px);height:12px;overflow:hidden;pointer-events:none;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
++.party-hunt-opening>span{display:block;position:absolute;left:100%;top:50%;width:max-content;white-space:nowrap;color:#ffe7aa;font:600 clamp(8px,1.05vw,9px)/1.15 Georgia,serif;text-shadow:0 1px 2px #100c08,0 0 4px #120e09,0 0 9px #241308;animation:party-hunt-tunnel 5.9s linear both}
+ @keyframes party-hunt-tunnel{from{left:100%;transform:translate(0,-50%)}to{left:0;transform:translate(-100%,-50%)}}
+ @media(prefers-reduced-motion:reduce){.party-hunt-opening{height:auto;overflow:visible;mask-image:none;text-align:center}.party-hunt-opening>span{position:static;width:auto;white-space:normal;animation:none}}
+ .npc-panel.auralis-party-caravan{width:min(630px,90vw);max-height:88dvh;overflow:auto}
+diff --git a/game/js/onlineAlpha.js b/game/js/onlineAlpha.js
+index 76af9c6..071bd5b 100644
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -1,3 +1,4 @@
++import {applyBossSpawnNotices} from './ui/bossSpawnAnnouncement.js';
+ import {groundGoldAmount} from './loot/groundGold.js';
+ import {monsterReceiptDisplaySource} from './monsters/monsterDisplayNames.js';
+ import {createChannelPicker} from './ui/ChannelPicker.js';
+@@ -490,13 +491,14 @@ function tickWorld(){
+   const pvpAttack=v.pvpAttack;
+   const ackHit=v.lastBattleHit??0,ackMiss=v.lastBasicMissId??0;
+   const feedbackAck=ackHit!==(v.sentHitAck??0)||ackMiss!==(v.sentMissAck??0)?[ackHit,ackMiss]:undefined;
+-  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,fieldTupleWire:1,feedbackAck,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
++  const data=await api('world/presence','POST',{slot:v.slot,motionWire:1,fieldTupleWire:1,feedbackAck,bossNoticeAck:v.bossNoticeAck??0,pvp:{toggle:pvpToggle,attack:pvpAttack?{id:pvpAttack.id,skill:pvpAttack.skill,seq:pvpAttack.seq}:undefined},chatAck:v.chatAck??null,x:sentX,y:sentY,moveTrail:acknowledged?.trail,screenFacing:scene.rig?.lastVisualAngle,seq:++v.seq,area:v.area,visit:v.id,strike:strike?{id:strike.id,target:strike.target,life:strike.life,facing:strike.facing}:null,skill,swing:swing&&age<1500?{id:swing.id,facing:swing.facing,index:swing.index,duration:swing.duration,impactAt:swing.impactAt,age}:null});
+   if(current!==v||scene.regionContent!==v.content||travelWork)return;
+   if(data.fieldTupleVersion!==undefined){
+    const field=data.fieldTupleVersion===1?unpackFieldTuples(data.field):null;
+    if(!field)throw new Error('Unsupported or invalid monster snapshot');
+    data.field=field;
+   }
++  v.bossNoticeAck=applyBossSpawnNotices(data.bossSpawns,v.bossNoticeAck??0,scene.language);
+   pollSucceeded=true;
+   if(feedbackAck){[v.sentHitAck,v.sentMissAck]=feedbackAck;}
+   diagnostics.presenceMs=Math.round(performance.now()-packetStarted);
+diff --git a/game/js/ui/bossSpawnAnnouncement.js b/game/js/ui/bossSpawnAnnouncement.js
+new file mode 100644
+index 0000000..f7060ab
+--- /dev/null
++++ b/game/js/ui/bossSpawnAnnouncement.js
+@@ -0,0 +1,16 @@
++import {monsterReceiptDisplaySource} from '../monsters/monsterDisplayNames.js';
++import {showPartyHuntNotice} from './partyHuntAnnouncement.js';
++const copy={ru:{mini:'Мини-босс возродился',world:'Мировой босс возродился'},en:{mini:'Miniboss respawned',world:'World boss respawned'},es:{mini:'Reapareció el minijefe',world:'Reapareció el jefe mundial'}};
++export function applyBossSpawnNotices(notices,after=0,language='ru',show=showPartyHuntNotice){
++ if(!Array.isArray(notices))return after;
++ const t=copy[language]??copy.ru,lines=[];
++ for(const n of notices.slice(0,4)){
++  if(!Number.isSafeInteger(n?.id)||n.id<=after||!Object.hasOwn(t,n.bossType)||
++    !Number.isSafeInteger(n.x)||!Number.isSafeInteger(n.y)||typeof n.names?.ru!=='string')continue;
++  const names=monsterReceiptDisplaySource({monster:'public-boss',source:n.names});
++  const name=names[language]??names.ru;
++  lines.push(t[n.bossType]+': '+name+' · X '+n.x+' / Y '+n.y);after=n.id;
++ }
++ if(lines.length)show({title:lines.join('   •   '),subtitle:''});
++ return after;
++}
+diff --git a/game/js/ui/partyHuntAnnouncement.js b/game/js/ui/partyHuntAnnouncement.js
+index a0469dc..5ac8634 100644
+--- a/game/js/ui/partyHuntAnnouncement.js
++++ b/game/js/ui/partyHuntAnnouncement.js
+@@ -31,7 +31,7 @@ export function partyHuntPollDelay(state,now=Date.now()){
+ export function showPartyHuntNotice({title,subtitle},doc=document){
+  const previous=doc.querySelector('.party-hunt-opening');previous?.remove();
+  const ribbon=doc.createElement('div');ribbon.className='party-hunt-opening';ribbon.setAttribute('role','status');ribbon.setAttribute('aria-atomic','true');
+- const line=doc.createElement('span');line.textContent=subtitle+': '+title;
++ const line=doc.createElement('span');line.textContent=subtitle?subtitle+': '+title:title;
+  ribbon.append(line);doc.body.append(ribbon);
+  setTimeout(()=>ribbon.remove(),6100);
+ }
+diff --git a/server/boss-spawn-announcement.test.mjs b/server/boss-spawn-announcement.test.mjs
+new file mode 100644
+index 0000000..759e678
+--- /dev/null
++++ b/server/boss-spawn-announcement.test.mjs
+@@ -0,0 +1,39 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {getRegionContent} from '../game/js/world/regionContent.js';
++import {createSharedMonsters} from './sharedMonsters.mjs';
++import {realmArea} from './channelScope.mjs';
++import {applyBossSpawnNotices} from '../game/js/ui/bossSpawnAnnouncement.js';
++test('an offscreen mini boss announces only in its own map and channel, with one fresh spawn event',()=>{
++ let time=1900000000000;
++ const shared=createSharedMonsters({now:()=>time}),region=getRegionContent('forest');
++ const a=realmArea(region,'CH-1'),b=realmArea(region,'CH-2'),d=region.bosses.find(m=>m.bossType==='mini');
++ const live=shared.inspect(a,d.id);
++ const defeat=shared.resolveStrike(a,{id:d.id,life:live.life,attacker:'synthetic-fighter',damage:live.hp});assert.ok(defeat.kill);
++ const dead=shared.inspect(a,d.id);assert.equal(dead.hp,0);
++ assert.equal(shared.bossSpawns(a,0),undefined,'no notice for a death');
++ time=dead.respawnAt;
++ assert.equal(shared.peekView(a,live).find(m=>m.id===d.id).hp,0,'a snapshot read must not respawn the boss');
++ assert.equal(shared.bossSpawns(a,0),undefined);
++ shared.step(a,[{id:'far',x:17000,y:17000,hp:100}]);
++ const fresh=shared.bossSpawns(a,0);
++ assert.ok(fresh?.length===1);
++ assert.equal(fresh[0].bossType,'mini');
++ assert.deepEqual([fresh[0].x,fresh[0].y],[Math.round(live.x),Math.round(live.y)]);
++ assert.equal(shared.bossSpawns(a,fresh[0].id),undefined);
++ assert.equal(shared.bossSpawns(b,0),undefined);
++ assert.equal(shared.bossSpawns(getRegionContent('desert'),0),undefined);
++ assert.equal(shared.bossSpawns({...a,dungeon:true},0),undefined);
++ assert.equal(shared.bossSpawns(a),undefined,'legacy clients do not receive additional notices');
++ time+=20100;
++ shared.step(a,[]);
++ assert.equal(shared.bossSpawns(a,0),undefined);
++});
++test('client renders localized exact coordinates and acknowledges duplicates once',()=>{
++ const rows=[{id:7,names:{ru:'Терновый страж',en:'Thornback guardian',es:'Guardián de espinas'},x:303,y:414,bossType:'mini'}];
++ const shown=[],show=x=>shown.push(x);
++ assert.equal(applyBossSpawnNotices(rows,0,'ru',show),7);
++ assert.match(shown[0].title,/Мини-босс возродился: Терностраж · X 303 \/ Y 414/);
++ assert.equal(applyBossSpawnNotices(rows,7,'ru',show),7);
++ assert.equal(shown.length,1);
++});
+diff --git a/server/channelBridge/bridge/world-child.mjs b/server/channelBridge/bridge/world-child.mjs
+index 3e899fe..c618005 100644
+--- a/server/channelBridge/bridge/world-child.mjs
++++ b/server/channelBridge/bridge/world-child.mjs
+@@ -420,6 +420,7 @@ function route(m){
+  const live=world.pose(a.account,a.slot,a.visit),camera=watch?{...live,x:watch.x,y:watch.y}:live;
+  return {ok:true,identity:identity(a),visibility:view,pose:live,resources:{hp:h.hp,mp:h.mp,maxHp:h.maxHp,maxMp:h.maxMp},
+   motionObserved:impossibleMotion.has(a.account),staff:a.staff,combat,skill,guards:guards?.view(field.simulationArea(h,a.account,a.slot),live),pvp:pvpStatus,pvpPending:pvpPending?.from.reward.id??null,field:field.autonomousView(h,camera,a.account,a.slot,cmd.fieldTupleWire===1&&!live.privateArea),
++  bossSpawns:field.bossSpawns(h,live,cmd.bossNoticeAck,a.account,a.slot),
+   feedback:field.feedback(a.account,a.slot,a.visit,cmd.feedbackAck),heroShots:field.projectiles(h,live,a.account,a.slot),
+   afflictions:field.effects(a.account,a.slot,h),receipts:receiptList(a)};
+ }
+diff --git a/server/fieldCombat.mjs b/server/fieldCombat.mjs
+index 5573180..0567aae 100644
+--- a/server/fieldCombat.mjs
++++ b/server/fieldCombat.mjs
+@@ -103,7 +103,13 @@ export function createFieldCombat({now=Date.now,random=Math.random,monsters=crea
+  tickAfflictions(account,slot,hero,emit){
+   if(enableAbilities)afflictions.tick(account,slot,hero.hp,now(),damage=>emit({id:randomUUID(),at:now(),damage,drops:[],region:hero.region}));
+  },
+- simulationArea:areaFor,
++ simulationArea:areaFor,
++ bossSpawns(hero,pose,after,account,slot){
++  if(!Number.isSafeInteger(after)||after<0||pose?.privateArea)return undefined;
++  const area=areaFor(hero,account,slot);
++  if(!area||area.id!==pose?.area)return undefined;
++  return monsters.bossSpawns?.(area,after);
++ },
+  updateSimulationActor:(p,hero)=>skills.updateAuthority(p,hero),
+  advanceSkills:(area,time,players)=>skills.stepArea(area,time,new Set(players.map(p=>p.id))),
+  advanceMonsters,
+diff --git a/server/sharedMonsters.mjs b/server/sharedMonsters.mjs
+index ac08b6b..15c295f 100644
+--- a/server/sharedMonsters.mjs
++++ b/server/sharedMonsters.mjs
+@@ -64,8 +64,18 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+   }
+   return maps.get(key);
+  }
+- function refresh(m,t){
+-  if(!m.hp&&t>=m.respawnAt){m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
++ const publicAreas=new Set(['forest','north','ancient','desert']),bossAnnouncements=new Map(),noticeLifetime=20_000;
++ let noticeSequence=0;
++ const publicBossArea=c=>!!c&&publicAreas.has(c.id)&&!c.dungeon&&!c.arena&&!c.instanceKey;
++ function noteBoss(m,t,area){
++  if(!publicBossArea(area)||!['mini','world'].includes(m.kind.bossType)||t-m.respawnAt>noticeLifetime)return;
++  const key=encounterKey(area),id=(noticeSequence=Math.max(noticeSequence+1,t*16));
++  const list=(bossAnnouncements.get(key)??[]).filter(n=>t-n.at<=noticeLifetime);
++  list.push({id,at:t,x:Math.round(m.homeX),y:Math.round(m.homeY),names:m.kind.names??{ru:m.kind.name},bossType:m.kind.bossType});
++  bossAnnouncements.set(key,list.slice(-8));
++ }
++ function refresh(m,t,area){
++  if(!m.hp&&t>=m.respawnAt){noteBoss(m,t,area);m.hp=m.maxHp=m.baseHp;m.life++;m.respawnAt=0;m.contributors.clear();Object.assign(m,{x:m.homeX,y:m.homeY,alive:true,returning:false,behaviorState:'idle',aggroUntil:0,aggroPlayer:null,directHitPursuit:false,damageThreat:null,patrolTarget:null,route:null,catacombRangedPursuit:false,nextMeleeAt:undefined,melee:null,windup:null,bossProjectiles:[],lastSlam:undefined,attackSequence:0,abilityVisuals:undefined,giantEncounter:undefined,specialState:null,lastAbilityAt:undefined,abilityStep:0,poison:null,fieldPoison:null,rootUntil:0,stunUntil:0,slowUntil:0,armorBreakUntil:0});}
+   return m;
+  }
+  const serialize=(m,t=now(),tuple=false)=>{
+@@ -75,6 +85,12 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+   return ({id:m.post.id,x:m.x,y:m.y,hp:m.hp,maxHp:m.maxHp,life:m.life,respawnAt:m.respawnAt,returning:m.returning===true,melee:m.melee&&t-m.melee.at<850?{...m.melee,age:t-m.melee.at}:null,...fieldAbilitySnapshot(m,t),...(m.hp&&m.windup?{windup:m.windup}:{}),...(m.hp&&m.bossProjectiles?.length?{projectiles:m.bossProjectiles.map(({id,x,y,vx,vy,until})=>({id,x,y,angle:Math.atan2(vy,vx),speed:Math.hypot(vx,vy),remainingMs:Math.max(0,until-t),magic:!!m.kind.magic}))}:{})});
+  };
+  return {
++  bossSpawns(area,after){
++   if(!Number.isSafeInteger(after)||after<0||!publicBossArea(area))return undefined;
++   const rows=bossAnnouncements.get(encounterKey(area));if(!rows)return undefined;
++   const t=now(),fresh=rows.filter(n=>n.id>after&&t-n.at<=noticeLifetime).slice(-4);
++   return fresh.length?fresh:undefined;
++  },
+   pendingBossRewards:()=>worldBosses.pending(),
+   acknowledgeBossReward:(key,id)=>worldBosses.acknowledge(key,id),
+   step(content,players,melee=()=>{},enableAbilities=false){
+@@ -82,11 +98,12 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+    if(t-prior<95)return;
+    lastStep.set(key,t); const lane=((stepIndex.get(content)??-1)+1)%3; stepIndex.set(content,lane); const safety=new Map(players.map(p=>[p,fieldPlayerSafe(content,p)]));
+    for(const m of mapFor(content).values()){
++    if(!m.hp&&m.kind.boss&&publicBossArea(content)&&t>=m.respawnAt)refresh(m,t,content);
+     if(!m.returning&&m.behaviorState!=='chase'&&!(m.aggroUntil>t)&&!players.some(p=>withinMonsterRadius(m,p.x,p.y,950,true))){
+      if(m.abilityVisuals||m.giantEncounter||m.specialState){m.abilityVisuals=undefined;m.giantEncounter=undefined;m.specialState=null;}
+      continue;
+     }
+-    refresh(m,t);
++    refresh(m,t,content);
+     // Keep melee, incoming hits, pursuit and return on the existing tick.
+     // Only distant idle patrol is spread out to avoid rebuilding every path
+     // on one tick when many groups are visible to a full test server.
+@@ -109,19 +126,19 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+   view(content,{x,y,radius=950},tuple=false){
+    const t=now();
+    const result=[];
+-   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(refresh(m,t),undefined,tuple));
++   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))result.push(serialize(refresh(m,t,content),undefined,tuple));
+    return result;
+   },
+   actors(content,pose,radius=720){
+    const t=now();
+    const result=[],{x,y}=pose;
+-   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))result.push(refresh(m,t));
++   for(const m of mapFor(content).values())if(withinMonsterRadius(m,x,y,radius))result.push(refresh(m,t,content));
+    return result;
+   },
+   inspect(content,id){
+    const m=mapFor(content).get(id);
+    if(!m)return null;
+-   refresh(m,now());
++   refresh(m,now(),content);
+    return {...serialize(m),kind:m.kind};
+   },
+   guardKill(content,{id,life}){
+@@ -135,7 +152,7 @@ export function createSharedMonsters({now=Date.now,worldBossFile,preparedHomes}=
+   resolveStrike(content,{id,life,attacker,damage,nearbyParty=1,pose=null,prepareBossReward}){
+    const t=now(),m=mapFor(content).get(id);
+    if(!m)return {ok:false,reason:'unknown'};
+-   refresh(m,t);
++   refresh(m,t,content);
+    if(life!==m.life||!m.hp)return {ok:false,reason:'stale',monster:serialize(m)};
+    if(typeof attacker!=='string'||!attacker||!Number.isFinite(damage)||damage<=0||!Number.isInteger(nearbyParty)||nearbyParty<1)throw new TypeError('Invalid resolved strike');
+    const before=m.contributors.size?m.hp:Math.round(m.baseHp*(1+.25*(content.partyRoom?0:nearbyParty-1)));
+diff --git a/server/start.mjs b/server/start.mjs
+index c8dabbe..052826d 100644
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -1395,7 +1395,7 @@ const server=http.createServer(async(req,res)=>{
+       ...(adminGameplay.allowed(a)?{staffSummonEnabled:staffSummonLab,adminGod:remote.staff?.god===true,adminInvisible:remote.staff?.invisible===true,adminFollowing:observer.following(a,slot),adminObserve:watched}:{}),
+       party:playerParty?.view(a,slot),exchange:playerTrade?.view(a,slot),friendRequest:playerFriends?.view(a,slot,cmd.visit),
+       guildRequest:playerGuild?.request(a,slot)??null,skillsEnabled:enableSkills,skill,combat,combatLock:combatLock.remaining(a,slot),
+-      ...(pvpBasicLab?{pvp:remote.pvp,...(remote.guards?{guards:remote.guards}:{})}:{}),...remote.feedback,heroShots:remote.heroShots,afflictions:remote.afflictions,
++      ...(pvpBasicLab?{pvp:remote.pvp,...(remote.guards?{guards:remote.guards}:{})}:{}),...remote.feedback,bossSpawns:remote.bossSpawns,heroShots:remote.heroShots,afflictions:remote.afflictions,
+       ...(cmd.fieldTupleWire===1&&!pose.privateArea?{fieldTupleVersion:1}:{}),field:remote.field,...ground});
+     }
+     const arena=castleSiegeArea(player.region),admission=arena?siege?.admission(a,slot,arena.castle):null;
+@@ -1488,7 +1488,7 @@ const server=http.createServer(async(req,res)=>{
+     const fieldSnapshot=field&&pose?field.view(effective,viewPose,!watched&&process.env.AURALIS_SHARED_FIELD_AI==='1'?world.encounterParticipants(a,slot,cmd.visit,effective).filter(p=>!adminGameplay.god(p.account,p.slot,pose.area)):null,(p,r)=>{try{if(!adminGameplay.god(p.account,p.slot,pose.area))accounts.queueFieldReward(p.account,p.slot,r);}catch(e){if(e.status!==401)throw e;}},enableSkills,a,slot,fieldTuples):null;
+     const fieldState=field&&pose?accounts.fieldState(a,slot,pose):null;
+     if(fieldState)fieldState.loot.push(...sharedLoot.view(a,slot,pose));
+-    return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),...(fieldTuples?{fieldTupleVersion:1}:{}),field:fieldSnapshot,...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
++    return reply(res,200,field&&pose?{...presence,skillsEnabled:enableSkills,skill,...field.feedback(a,slot,pose.visit,cmd.feedbackAck),heroShots:field.projectiles(effective,pose,a,slot),afflictions:god?null:field.effects(a,slot,effective),...(fieldTuples?{fieldTupleVersion:1}:{}),field:fieldSnapshot,bossSpawns:field.bossSpawns(effective,pose,cmd.bossNoticeAck,a,slot),...fieldState,combat:combat?{ok:combat.ok,reason:combat.reason,retryAfter:combat.retryAfter,dealt:combat.dealt,miss:combat.miss,killed:!!combat.kill}:null}:presence);
+    }
+    throw fail(404,'Не найдено');
+   }
