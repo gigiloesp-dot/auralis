@@ -1,0 +1,122 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -120,7 +120,7 @@
+ const channelAdminStatus=async()=>{
+  const {online,channels:list}=channels.status();
+  const stats=processBridge?new Map((await processBridge.stats()).map(({id,worker})=>[id,worker])):null;
+- return {online,lab:!stats,...(stats?{coordinator:{rss:process.memoryUsage.rss(),memoryPreset:releaseProfile?.qualification.memoryPreset??'standard'}}:{}),channels:list.map(c=>{
++ return {online,lab:!stats,...(stats?{coordinator:{rss:process.memoryUsage.rss(),cpuUs:Object.values(process.cpuUsage()).reduce((a,b)=>a+b,0),memoryPreset:releaseProfile?.qualification.memoryPreset??'standard'}}:{}),channels:list.map(c=>{
+   const w=stats?.get(c.id),unavailable=channelConfigFrozen||processBridge?.unavailable(c.id);
+   return {...c,...(c.enabled&&unavailable?{maintenance:true,status:'maintenance'}:{}),validatedCapacity:validatedChannelCapacity.get(c.id),
+    ...(stats?{simulation:w?{active:w.active,rss:w.rss,cpuUs:w.cpuUs,loopP99Ms:w.loopP99Ms,ticks:w.ticks,lateTicks:w.lateTicks,maxTickGapMs:w.maxTickGapMs}:null}:{})};
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -12,7 +12,7 @@
+ import {fieldWalkable} from './fieldNavigation.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
++import {appendFile,cp,mkdtemp,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises';
+ import {once} from 'node:events';
+ import {spawn} from 'node:child_process';
+ import {tmpdir,freemem} from 'node:os';
+@@ -2103,6 +2103,10 @@
+   if(memory<guardFloor)halted=true;
+  },300):null;
+  if(resourceWatch)t.after(()=>clearInterval(resourceWatch));
++ const stageCount=Number(process.env.AURALIS_CHANNEL_STUDY_CHANNELS||3);
++ assert.ok([1,2,3].includes(stageCount));
++ const trace=process.env.AURALIS_CHANNEL_STUDY_TRACE;
++ const record=async(kind,data)=>{if(trace)await appendFile(trace,JSON.stringify({kind,ts:new Date().toISOString(),...data})+'\n');};
+  const actors=Array.from({length:100},(_,i)=>'Bench'+String(i).padStart(3,'0'));
+  const classes=['warrior','paladin','archer','mage','assassin','cannoneer'];
+  const regions=['forest','north','ancient','desert'];
+@@ -2127,20 +2131,41 @@
+  const full=qualifiedLoad||process.env.AURALIS_CHANNEL_FULL_GAMEPLAY==='1';
+  const profile=full?{bossSolo:true,bossGroup:true,fieldGroup:true,pvpBasic:true,pvpSkills:true,pvpLoss:true,pkGuards:true,
+   arenaLab:true,catacombLab:true,huntLab:true,caravanLab:true,siegeLab:true}:{};
+- const qualification=qualifiedLoad?{profile:{version:1,channels:[34,33,33,33,33].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity})),qualification:{
++ const qualification=qualifiedLoad?{profile:{version:1,channels:[100,100,100,100,100].map((capacity,i)=>({id:'CH-'+(i+1),enabled:i<3,capacity:i<3?[34,33,33][i]:34})),qualification:{
+   host:process.platform,capacityWorkers:3,simultaneous:100,perChannel:34,durationSeconds:Math.max(300,loadSeconds),...(process.env.AURALIS_CHANNEL_LIMITED_PROFILE_LOAD==='1'?{memoryPreset:'limited-v1'}:{}),revision:'1'.repeat(40),
+   verified:{windows:true,backupRestore:true,rollback:true,mixedGameplay:true,noDroppedUpdates:true},
+  }}}:null;
+- const url=await boot(t,100,locations,{...(!qualifiedLoad?profile:{}),fixtureState,actors,portableLedger:true,preparedHomes:!qualifiedLoad&&process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:qualification});
++ const actualProfile=stageCount===3?qualification:null;
++ const url=await boot(t,100,[null,...locations],{...(!actualProfile?profile:{}),fixtureState,actors:['BenchOperator',...actors],portableLedger:true,preparedHomes:process.env.AURALIS_CHANNEL_PREPARED_HOMES_LAB==='1',adminHost:'channels-fixture.ts.net',releaseFixture:actualProfile});
+  const secret=randomBytes(20);
+  await writeFile(join(fixtureState.data,'.admin-mfa-v1.json'),JSON.stringify({secret:secret.toString('hex'),last:-1,codes:[]}),{mode:0o600});
++ const headers={'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':'BenchmarkAdmin@example.com'};
++ const admin=await authenticate(url,'BenchOperator',spot,headers);
++ const activate=()=>admin.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))});
++ assert.equal((await activate()).active,true);
++ const getStats=async()=>{
++  let r=await admin.api('admin/channels');
++  if(r.status===403){assert.equal((await activate()).active,true);r=await admin.api('admin/channels');}
++  assert.equal(r.status,200);
++  return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation),online:r.online};
++ };
++ for(let i=3;i>stageCount;i--){
++  const channel='CH-'+i;
++  assert.ok((await admin.api('admin/channels',{channel,action:'drain'})).ok);
++  assert.ok((await admin.api('admin/channels',{channel,action:'finishDrain'})).ok);
++ }
++ const idle0=await getStats();
++ if(trace)await delay(10000);
++ const idle1=await getStats();
++ await record('idle',{stageCount,idle0,idle1});
++
+  const clients=[],coldAdmissions=[];
+- const one=process.env.AURALIS_CHANNEL_LOAD_MODE==='single';
++ const one=stageCount===1;
+  for(let i=0;i<actors.length;i+=4){
+   if(halted){t.skip('Stopped during preparation before memory headroom ran out');return;}
+   clients.push(...await Promise.all(actors.slice(i,i+4).map(async(name,j)=>{
+    const n=i+j,c=await authenticate(url,name,locations[n],{'x-forwarded-host':'channels-fixture.ts.net','x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'});
+-   const selected=await c.choose('CH-'+(one?1:n%3+1));
++   const selected=await c.choose('CH-'+(n%stageCount+1));
+    assert.ok(selected.ok,JSON.stringify(selected));
+    const exact=(await c.api('account')).slots[0];assert.equal(exact.classId,locations[n].classId);
+    assert.ok(exact.skillSlots.includes(locations[n].skillId));
+@@ -2152,11 +2177,15 @@
+  }
+  const presence=await clients[0].api('channels');
+  assert.equal(presence.online,100);
+- assert.deepEqual(presence.channels.map(c=>c.online),one?[100,0,0,0,0]:[34,33,33,0,0]);
+- const owner=clients[0];
+- assert.equal((await owner.api('admin/mode',{active:true,mfaCode:hotp(secret,Math.floor(Date.now()/30000))})).active,true);
+- const getStats=async()=>{const r=await owner.api('admin/channels');assert.equal(r.status,200);return {coordinator:r.coordinator,workers:r.channels.map(c=>c.simulation)};};
+- const {workers:before}=await getStats();
++ assert.deepEqual(presence.channels.map(c=>c.online),Array.from({length:5},(_,i)=>i>=stageCount?0:Math.floor(100/stageCount)+(i<100%stageCount?1:0)));
++ const {workers:before,coordinator:beforeCoordinator}=await getStats();
++ let sampleBusy=false;
++ const sampler=trace?setInterval(()=>{
++  if(sampleBusy)return;sampleBusy=true;
++  void getStats().then(snapshot=>record('load',snapshot)).catch(e=>record('monitor-error',{message:String(e.message)})).finally(()=>{sampleBusy=false;});
++ },10000):null;
++ if(sampler)t.after(()=>clearInterval(sampler));
++ await record('entered',{count:clients.length,stageCount,initial:await getStats()});
+  const rows=[];
+  assert.ok(Number.isSafeInteger(loadSeconds)&&loadSeconds>=10&&loadSeconds<=3600);
+  const duration=loadSeconds*1000,sustain=process.env.AURALIS_CHANNEL_SUSTAIN_LOAD==='1';
+@@ -2211,12 +2240,19 @@
+    while(next<performance.now()-interval){next+=interval;skips++;}
+   }
+  }));
++ if(sampler)clearInterval(sampler);
+  if(halted){t.skip('Stopped before memory headroom ran out; minimum observed '+lowestFree+' MiB');return;}
+  const {coordinator,workers:after}=await getStats();
+- assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,3).map(c=>c.online),null,null]);
++ assert.deepEqual(after.map(s=>s?.active??null),[...presence.channels.slice(0,stageCount).map(c=>c.online),...Array(5-stageCount).fill(null)]);
+  const workerMetrics=after.map((s,i)=>s?{active:s.active,rssMiB:Math.round(s.rss/1048576),corePercent:Math.round((s.cpuUs-before[i].cpuUs)/duration/10),ticks:s.ticks-before[i].ticks,lateTicks:s.lateTicks-before[i].lateTicks,maxTickGapMs:Math.round(s.maxTickGapMs),loopP99Ms:Math.round(s.loopP99Ms)}:null);
+  const percentile=(list,p)=>list.sort((a,b)=>a-b)[Math.min(list.length-1,Math.floor(list.length*p))];
+- t.diagnostic(JSON.stringify({profile:one?'single':'3 channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,coordinatorRSSMiB:Math.round(coordinator.rss/1048576),memoryPreset:coordinator.memoryPreset,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]}));
++ const totals={profile:stageCount+' channels',fullGameplay:full,qualifiedLoad,coldSlowestMs:coldAdmissions.sort((a,b)=>b.ms-a.ms).slice(0,4).map(n=>({...n,ms:Math.round(n.ms)})),durationMs:duration,clients:clients.length,updates:rows.length,skips,faults,p50:percentile(rows.map(r=>r.elapsed),.5),p95:percentile(rows.map(r=>r.elapsed),.95),p99:percentile(rows.map(r=>r.elapsed),.99),worst:slowest,over250,driverLateP99:percentile(rows.map(r=>r.late),.99),meanDecodedBytes:Math.round(bytesDecoded/rows.length),attempts,accepted,hits,skills,skillEnd,skillErrors,stored,potions,respawns,workerMetrics,coordinatorRSSMiB:Math.round(coordinator.rss/1048576),coordinatorCorePercent:Math.round((coordinator.cpuUs-beforeCoordinator.cpuUs)/duration/10),memoryPreset:coordinator.memoryPreset,minimumHostFreeMiB:guardFloor?lowestFree:null,updatesPerSecond:[Math.min(...Object.values(sample)),Math.max(...Object.values(sample))]};
++ t.diagnostic(JSON.stringify(totals));await record('completed-load',totals);
++ if(trace){
++  await delay(31000);
++  const inactive=await getStats();await record('post-disconnect',inactive);
++  t.diagnostic('Post-disconnect: '+JSON.stringify(inactive));
++ }
+  assert.deepEqual(Object.keys(faults),[]);
+  assert.equal(Object.keys(hits).length,classes.length,'Expected an accepted ordinary attack for every saved class');
+  assert.equal(Object.keys(skills).length,classes.length,'Expected an accepted skill for every saved class');
