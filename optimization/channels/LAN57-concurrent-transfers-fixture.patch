@@ -1,0 +1,88 @@
+--- a/server/channel-lab.test.mjs
++++ b/server/channel-lab.test.mjs
+@@ -151,6 +151,85 @@
+  assert.equal((await c.api('channels')).online,3);
+ });
+ 
++test('six concurrent channel transfers fence old visits and preserve neighbors and saves', {timeout:50000},async t=>{
++ const channels=['CH-1','CH-2','CH-3'];
++ const actors=Array.from({length:9},(_,i)=>'SwitchLab'+String(i).padStart(2,'0'));
++ const points=actors.map((name,i)=>({region:'forest',x:8900,y:12800,level:22+i,
++  inventory:[{id:'returnScroll-forestVillage',rarity:'common',quantity:7+i}]}));
++ // Each channel has one stationary witness, two simultaneous departures and two spare
++ // slots. This measures handoff, not an undefined swap between already-full channels.
++ const url=await boot(t,5,points,{actors});
++ const clients=await Promise.all(actors.map((name,i)=>authenticate(url,name,points[i])));
++ const indexes=actors.map((_,i)=>i),movers=indexes.filter(i=>i%3!==0),witnesses=[0,3,6];
++ const sources=indexes.map(i=>channels[Math.floor(i/3)]);
++ const destinations=sources.map((source,i)=>i%3===0?source:channels[(Math.floor(i/3)+(i%3===1?1:2))%3]);
++ const checkOccupancy=async()=>{
++  const listing=await clients[0].api('channels');
++  assert.equal(listing.online,9);
++  assert.deepEqual(listing.channels.map(c=>c.online),[3,3,3,0,0]);
++ };
++ const assertFrame=(frame,channel)=>{assert.ok(frame.self,JSON.stringify(frame).slice(0,240));assert.equal(frame.channelId,channel);};
++ const stateFields=['name','classId','level','xp','gold','hp','mp','x','y','region','inventory','equipment','quests','questProgress'];
++ const state=slot=>Object.fromEntries(stateFields.map(k=>[k,slot[k]]));
++ const saved=async c=>state((await c.api('account')).slots[0]);
++ for(const index of indexes){
++  const first=await clients[index].choose(sources[index]);
++  assert.ok(first.ok,JSON.stringify(first));
++ }
++ const initial=await Promise.all(clients.map(c=>c.presence()));
++ initial.forEach((frame,i)=>assertFrame(frame,sources[i]));
++ const baseline=await Promise.all(clients.map(saved));
++ await checkOccupancy();
++ const requests=await Promise.all(movers.map(async i=>{
++  const c=clients[i],epoch=c.binding.token,visit=c.visit;
++  const ready=await c.prepare(destinations[i]);
++  assert.ok(ready.ok,JSON.stringify(ready));assert.equal(ready.waitMs,10000);
++  assert.ok(ready.ticket);
++  return {i,c,epoch,visit,ticket:ready.ticket};
++ }));
++ await Promise.all(requests.map(async ({i,c,ticket})=>assert.equal((await c.choose(destinations[i],ticket)).reason,'countdown')));
++ await checkOccupancy();
++
++ for(let count=0;count<5;count++){
++  await delay(2020);
++  (await Promise.all(clients.map(c=>c.presence()))).forEach((frame,i)=>assertFrame(frame,sources[i]));
++ }
++ const switches=requests.map(async ({i,c,ticket})=>{
++  const next=await c.choose(destinations[i],ticket);
++  assert.ok(next.ok,JSON.stringify({name:actors[i],next}));assert.equal(next.binding.channel,destinations[i]);
++  return next;
++ });
++ const during=witnesses.map(async i=>{
++  const frame=await clients[i].presence();
++  assertFrame(frame,sources[i]);assert.equal(frame.self,initial[i].self);
++ });
++ const [switched]=await Promise.all([Promise.all(switches),Promise.all(during)]);
++ await Promise.all(requests.map(async ({i,c,epoch,visit,ticket},j)=>{
++  assert.notEqual(c.binding.token,epoch);
++  const retry=await c.api('channels/select',{slot:1,channel:destinations[i],epoch,visit,ticket},epoch);
++  assert.deepEqual(retry.binding,switched[j].binding);
++  assert.equal(retry.revision,switched[j].revision,'replayed ticket must not advance the save');
++  const old=await c.presence(null,epoch,points[i],visit);
++  assert.equal(old.reason,'staleBinding');
++ }));
++ const arrived=await Promise.all(clients.map(c=>c.presence()));
++ arrived.forEach((frame,i)=>assertFrame(frame,destinations[i]));
++ await checkOccupancy();
++ const after=await Promise.all(clients.map(saved));
++ baseline.forEach((value,i)=>assert.equal(value.inventory[0]?.quantity,7+i));
++ assert.deepEqual(after,baseline);
++ // An observer's own channel must contain each expected newcomer exactly once,
++ // and none of the six remote characters, even after replay of transfer tickets.
++ await Promise.all(witnesses.map(async i=>{
++  const frame=await clients[i].presence();
++  assertFrame(frame,sources[i]);assert.equal(frame.self,initial[i].self);
++  const names=new Set(actors);
++  const found=frame.players.map(p=>p.name).filter(name=>names.has(name)).sort();
++  const expected=indexes.filter(j=>j!==i&&destinations[j]===sources[i]).map(j=>actors[j]).sort();
++  assert.deepEqual(found,expected);
++ }));
++});
++
+ test('browser enters, switches, exits to slots and resumes the same channel', {skip:!process.env.PLAYWRIGHT_MODULE||!process.env.CHROMIUM_BIN,timeout:75000},async t=>{
+  const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+  const url=await boot(t,1,spot,{handoffPhase:'activated'});
