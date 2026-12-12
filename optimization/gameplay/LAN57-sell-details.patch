@@ -1,0 +1,136 @@
+--- a/game/js/ui/NpcPanel.js
++++ b/game/js/ui/NpcPanel.js
+@@ -12,7 +12,7 @@
+ import {npcDisplayName} from '../npc/npcNames.js';
+ import {questTurnInNpcId} from '../quests/questReturnNpc.js';
+ import {itemArt,itemSummary} from './itemPresentation.js';
+-import {itemRarityLabel} from './gearLabels.js';
++import {itemRarityLabel,gearRows,gearValue,gearRangeValue} from './gearLabels.js';
+ import {text as message} from '../i18n/messages.js';
+ import {questStoryRewards,questMilestoneGearRewards,questPotionRewards} from '../quests/questStoryRewards.js';
+ import {QUEST_TEXT,QUESTS,questProgress,questTitle,questDescription,questsForNpc,acceptQuestResult,claimQuest,questGearRewards,recordEvent,dailyQuestViewKey,activeQuestCount,MAX_ACTIVE_QUESTS} from '../quests/quests.js';
+@@ -409,6 +409,18 @@
+     const title=summary.querySelector('.item-summary-name'),prefix='+'+rank+' ';
+     if(title?.textContent.startsWith(prefix))title.replaceChildren(element('span',prefix.trim(),'npc-refinement-badge'),' '+title.textContent.slice(prefix.length));
+    }
++   const icon=summary.querySelector('.item-art-wrap'),info=element('div','','npc-sell-details');
++   info.hidden=true;info.dataset.saleDetails=String(index);
++   const lang=this.language,title=itemName(item,lang);
++   info.append(element('strong',title));
++   info.append(element('p',[itemRarityLabel(item,lang),t.level+' '+(itemDefinition(item)?.level||1),'×'+quantity].join(' · ')));
++   for(const {key,label,value,max} of gearRows(item,h,lang))
++    info.append(element('p',label+': '+(max?gearRangeValue(key,value,max,lang,true):gearValue(key,value,lang,true))));
++   const inspect=this.action('',()=>{info.hidden=!info.hidden;inspect.setAttribute('aria-expanded',String(!info.hidden));});
++   inspect.dataset.npcSellDetails=String(index);inspect.className='npc-sell-inspect';
++   inspect.setAttribute('aria-label',({ru:'Подробнее',en:'Details',es:'Detalles'}[lang]||'Подробнее')+': '+title);
++   inspect.setAttribute('aria-expanded','false');
++   if(icon){icon.replaceWith(inspect);inspect.append(icon);}
+    row.append(summary);
+    const npc=this.npc;
+    const runSale=async(options,confirming=false)=>{
+@@ -427,7 +439,7 @@
+     }else runSale({expectedItem:item});
+    });
+    sell.dataset.npcSellIndex=String(index);
+-   row.append(sell);this.root.append(row);
++   row.append(sell,info);this.root.append(row);
+   });
+   if(!count)this.root.append(element('p',(TRADE_TABS[this.language]||TRADE_TABS.ru).empty));
+   this.root.append(element('p',u.equipped));
+--- a/game/js/ui/MarketView.js
++++ b/game/js/ui/MarketView.js
+@@ -92,7 +92,7 @@
+    for(const {key,label,value,max} of gearRows(item,statsClass,lang))if(value>0)pair(label,max?gearRangeValue(key,value,max,lang,true):gearValue(key,value,lang,true));
+   }
+   pair(d.lot,this.fmt(l.quantity));
+-  pair(t.unit,this.fmt(l.unit));pair(t.total,this.fmt(l.total));
++  if(Number.isFinite(l.unit))pair(t.unit,this.fmt(l.unit));if(Number.isFinite(l.total))pair(t.total,this.fmt(l.total));
+   card.append(list);
+   let effect=def?.resource==='hp'?d.health:def?.resource==='mp'?d.mana:def?.refineUse==='weaponScroll'?d.weaponScroll:def?.refineUse==='armorScroll'?d.armorScroll:Object.hasOwn(RETURN_SCROLL_ITEMS,item.id)?d.returnScroll:null;
+   if(effect&&(def?.resource==='hp'||def?.resource==='mp'))effect=effect.replace('{n}',Math.round(POTION_RESTORE_FRACTION*100));
+@@ -228,7 +228,7 @@
+   const update=()=>{
+    const unit=Number(a.unit),q=Number(a.qty),total=unit*q,v=Number.isSafeInteger(total)&&total<=MAX_LOT_GOLD;
+    preview.textContent=t.total+': '+(v?this.fmt(total):'—')+' · '+t.fee+': '+(v?this.fmt(marketFee(total,a.hours)):'—');
+-   submit.disabled=this.busy||!(v&&Number.isSafeInteger(q)&&q>=1&&q<=s.quantity&&Number.isSafeInteger(unit)&&unit>0);
++   submit.disabled=this.busy||!(v&&Number.isSafeInteger(q)&&q>=1&&q<=Math.min(s.quantity,100)&&Number.isSafeInteger(unit)&&unit>0);
+   };
+   const quantity=this.input(t.qty,a.qty,v=>{a.qty=v;update();},keyboard,true);quantity.disabled=this.busy||s.quantity===1;
+   const price=this.input(t.unit,a.unit,v=>{a.unit=v;update();},keyboard,true);price.disabled=this.busy;
+@@ -279,7 +279,10 @@
+    const title={ru:'Рюкзак',en:'Backpack',es:'Mochila'}[this.panel.language]||'Рюкзак';
+    bag.setAttribute('aria-label',title);bagSection.append(node('strong',title),bag);
+    for(const [index,s] of (this.book?.stock||[]).entries()){
+-    const choose=this.button('',()=>this.chooseStock(index));choose.className='market-stock-cell';choose.dataset.stockIndex=index;
++    const choose=this.button('',()=>{
++     this.chooseStock(index);
++     this.openDetails({item:s.item,quantity:s.quantity},this.root.querySelector('[data-stock-index="'+index+'"]'));
++    });choose.className='market-stock-cell';choose.dataset.stockIndex=index;
+     const name=marketName(s.item,this.panel.language)+' ×'+s.quantity;choose.setAttribute('aria-label',name);choose.title=name;choose.setAttribute('aria-pressed',String(Number(this.listing?.index)===index));
+     choose.append(itemArt(s.item,marketDefinition(s.item)));if(s.quantity>1)choose.append(node('small',this.fmt(s.quantity),'market-stock-count'));
+     choose.draggable=!this.busy;choose.ondragstart=e=>e.dataTransfer.setData('application/x-auralis-market-stock',String(index));bag.append(choose);
+--- a/game/css/npc.css
++++ b/game/css/npc.css
+@@ -134,3 +134,8 @@
+ .party-caravan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .party-caravan-actions button{margin:0}.party-caravan-actions [data-party-caravan-rules]{grid-column:1/-1;color:#ffdfa6;background:#4f3526a8}
+ [data-party-caravan-rules-panel] p+p{margin-top:7px}
++
++.npc-sell-inspect{flex:0 0 auto;padding:1px;min-width:32px;min-height:32px}
++.npc-sell-details{grid-column:1 / -1;flex:1 0 100%;padding:5px 8px;border-top:1px solid #97714480}
++.npc-sell-details p{margin:2px 0}
++.npc-sell-details[hidden]{display:none}
+--- /dev/null
++++ b/server/sell-details.browser.mjs
+@@ -0,0 +1,51 @@
++import assert from 'node:assert/strict';
++import {createServer} from 'node:http';
++import {readFile} from 'node:fs/promises';
++import {resolve,sep} from 'node:path';
++import {once} from 'node:events';
++const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
++const root=resolve('..');
++const server=createServer(async(req,res)=>{
++ try{
++  const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
++  if(path==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><title>Auralis NPC QA</title>');}
++  const name=resolve(root,'.'+path);if(!name.startsWith(root+sep)||!name.endsWith('.js'))throw Error('outside test modules');
++  res.setHeader('Content-Type','text/javascript');res.end(await readFile(name));
++ }catch{res.statusCode=404;res.end();}
++});
++server.listen(0,'127.0.0.1');await once(server,'listening');
++let browser;
++try{
++ browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']});
++ const page=await browser.newPage({viewport:{width:740,height:360}});
++ await page.goto('http://127.0.0.1:'+server.address().port);
++ for(const css of ['npc','market'])await page.addStyleTag({path:'game/css/'+css+'.css'});
++ await page.evaluate(async()=>{
++  const {NpcPanel}=await import('/sell-details/game/js/ui/NpcPanel.js');
++  const {fieldItemKey}=await import('/sell-details/game/js/equipment/fieldItemKey.js');
++  const item={id:'rustySword',rarity:'common',quantity:1,refinement:2};
++  const hero={name:'Tester',classId:'warrior',hp:100,gold:100,level:5,inventory:[item],potions:{}};
++  const p=new NpcPanel({language:'ru',hero});
++  p.npc={id:'mira',name:'Мира'};p.opened=true;p.root.hidden=false;p.tab='sell';
++  window.qa={p,hero,item,key:fieldItemKey(item)};
++  p.renderSell();
++ });
++ await page.locator('[data-npc-sell-details="0"]').click();
++ const info=page.locator('[data-sale-details="0"]');
++ assert.ok(await info.isVisible());
++ assert.match(await info.innerText(),/Ржавый меч/);
++ assert.equal(await page.evaluate(()=>qa.hero.gold),100);
++ await page.evaluate(()=>{
++  const {p,item,key}=qa;
++  p.market.book={stock:[{item,key,source:'bag',index:0,quantity:1}],rows:[],pages:1,gold:100};
++  p.market.open=true;p.market.tab='sell';p.root.classList.add('auralis-market');p.market.render();
++ });
++ await page.locator('[data-stock-index="0"]').click();
++ const details=page.locator('.market-detail-card');
++ assert.ok(await details.isVisible());assert.match(await details.innerText(),/Ржавый меч/);
++ await page.keyboard.press('Escape');
++ assert.equal(await details.count(),0);
++ assert.ok(await page.locator('.market-listing-form').isVisible());
++ assert.equal(await page.evaluate(()=>qa.hero.inventory.length),1);
++ console.log('Vendor and commission stock preview do not submit a sale');
++}finally{await browser?.close();server.close();}
