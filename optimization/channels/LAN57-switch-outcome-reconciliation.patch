@@ -1,0 +1,232 @@
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -551,6 +551,28 @@
+     if(method==='GET'&&path==='/api/channels/current'){
+      const b=bindingFor(a);return reply(res,200,{binding:b&&req.headers['x-auralis-channel']===b.token?{channel:b.channel,slot:b.slot,token:b.token}:null});
+     }
++    if(method==='GET'&&path==='/api/channels/switch-outcome'){
++     res.setHeader('Cache-Control','no-store');
++     const epoch=req.headers['x-auralis-channel'],ticket=req.headers['x-auralis-switch-ticket'];
++     const visit=req.headers['x-auralis-switch-visit'],channel=req.headers['x-auralis-switch-channel'];
++     const slot=Number(req.headers['x-auralis-switch-slot']);
++     const matches=r=>r&&r.ticket===ticket&&r.visit===visit&&r.channel===channel&&r.slot===slot;
++     if(!processBridge||typeof epoch!=='string'||typeof ticket!=='string'||typeof visit!=='string'||typeof channel!=='string'||!Number.isInteger(slot))
++      return reply(res,200,{state:'unknown'});
++     const current=bindingFor(a),recent=recentBridgeSwitches.get(a),pending=pendingBridgeSwitches.get(a),now=Date.now();
++     if(matches(recent)&&recent.epoch===epoch&&now<recent.until&&current?.token===recent.result.binding.token){
++      const fresh=accountPayload(a);
++      return reply(res,200,{state:'completed',...recent.result,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
++     }
++     if(matches(pending)&&pending.owner.token===epoch&&now<pending.until){
++      if(switching.has(a))return reply(res,200,{state:'pending'});
++      if(processBridge.matchesTransfer(token,epoch,channel,ticket))return reply(res,200,{state:'retry'});
++     }
++     const intent=switchIntents.get(epoch);
++     if(current?.token===epoch&&current.slot===slot&&intent?.ticket===ticket&&intent.visit===visit&&intent.channel===channel&&now<intent.expires)
++      return reply(res,200,{state:switching.has(a)?'pending':'retry'});
++     return reply(res,200,{state:'unknown'});
++    }
+     const transferBlocked=(old,body)=>{
+      if(bindingHandles.get(old.token)?.account!==a||req.headers['x-auralis-channel']!==old.token)return 'staleBinding';
+      const own=world.pose(a,old.slot,null),h=accounts.slots(a)[old.slot-1];
+@@ -640,7 +662,7 @@
+        bindingHandles.set(result.owner.token,{account:a});
+        const fresh=accountPayload(a),output={ok:true,binding:result.owner};
+        if(old&&old.token!==result.owner.token)
+-        recentBridgeSwitches.set(a,{epoch:old.token,channel:newId,slot,ticket:body.ticket,until:Date.now()+45_000,result:output});
++        recentBridgeSwitches.set(a,{epoch:old.token,channel:newId,slot,visit:body.visit,ticket:body.ticket,until:Date.now()+45_000,result:output});
+        return reply(res,200,{...output,character:fresh.slots[slot-1],revision:fresh.fieldVersions?.[slot-1]});
+       }finally{switching.delete(a);}
+      }
+--- a/game/js/onlineAlpha.js
++++ b/game/js/onlineAlpha.js
+@@ -39,8 +39,9 @@
+ let onlineBackground=null,bugCapture=null;
+ const seenAdminMail=new Set();
+ const raw=new Map(),dirty=new Map(),tries=new Map(),lootJobs=new Map();let fieldVersions=null,nextWrite=0,fieldConflict=false,authority=false,actionsEnabled=false,instancesEnabled=false,travelWork=null,pendingTravelSlot=null;let saveWork=null,account='',saveText='',worldText='';
+-let channelBinding=null,channelsEnabled=false,channelDialog=null,preferredChannel=null,channelBadge=null;
++let pendingChannelSwitch=null,channelBinding=null,channelsEnabled=false,channelDialog=null,preferredChannel=null,channelBadge=null;
+ let current=null,busy=false,leavingWorld=false,antiCheatClosed=false,counter=0,scheduledPresence=null,lastPresenceAt=-Infinity,presenceUrgentPending=false;
++const unresolvedChannelSwitch=()=>!!pendingChannelSwitch&&pendingChannelSwitch.epoch===channelBinding?.token&&pendingChannelSwitch.visit===current?.id;
+ const incidentLabel=()=>{const code=incident.code();return code?' · '+code:''};
+ const label=()=>{const el=document.querySelector('[data-lan-connection-status]');if(el){const line=[saveText,worldText].filter(Boolean).join(' · ');el.textContent=line?line+incidentLabel():'';}};
+ async function request(path,method='GET',payload){
+@@ -75,8 +76,8 @@
+   get length(){return raw.size},
+   key(i){return [...raw.keys()][i]??null},
+   getItem(key){return raw.get(String(key))??null},
+-  setItem(key,value){key=String(key);value=String(value);const slot=slotFrom(key);if(slot===pendingTravelSlot||raw.get(key)===value)return;raw.set(key,value);if(key===RULES_LANGUAGE_KEY)try{browserStore?.setItem(key,rulesLanguage(value));}catch{}if(key==='auralis_render_profile'&&['cool','smooth','fast','max'].includes(value))try{browserStore?.setItem(key,value);}catch{}if(slot&&!travelWork){dirty.set(slot,value);label();void flush();}},
+-  removeItem(key){key=String(key);const slot=slotFrom(key);if(slot===pendingTravelSlot)return;raw.delete(key);if(slot){dirty.set(slot,null);void flush();}},
++  setItem(key,value){key=String(key);value=String(value);const slot=slotFrom(key);if(slot===pendingTravelSlot||slot&&unresolvedChannelSwitch()&&Number(slot)===pendingChannelSwitch.slot||raw.get(key)===value)return;raw.set(key,value);if(key===RULES_LANGUAGE_KEY)try{browserStore?.setItem(key,rulesLanguage(value));}catch{}if(key==='auralis_render_profile'&&['cool','smooth','fast','max'].includes(value))try{browserStore?.setItem(key,value);}catch{}if(slot&&!travelWork){dirty.set(slot,value);label();void flush();}},
++  removeItem(key){key=String(key);const slot=slotFrom(key);if(slot===pendingTravelSlot||slot&&unresolvedChannelSwitch()&&Number(slot)===pendingChannelSwitch.slot)return;raw.delete(key);if(slot){dirty.set(slot,null);void flush();}},
+   clear(){for(const key of [...raw.keys()])this.removeItem(key)}
+  };
+  // This dedicated LAN origin uses volatile caches only. The existing game's
+@@ -173,7 +174,7 @@
+ }
+ function flush(){
+  if(saveWork)return saveWork;
+- if(fieldConflict)return Promise.resolve(false);
++ if(fieldConflict||unresolvedChannelSwitch())return Promise.resolve(false);
+  saveWork=(async()=>{
+   while(dirty.size||tries.size){
+    const retry=tries.entries().next().value;
+@@ -342,7 +343,7 @@
+ const strikeReady=v=>!!v?.strike&&(v.strike.retryAt??0)<=performance.now();
+ function nextPresence(urgent=false,afterPoll=false){
+  clearTimeout(scheduledPresence);
+- if(leavingWorld)return;
++ if(leavingWorld||unresolvedChannelSwitch())return;
+  if(busy||travelWork){presenceUrgentPending||=urgent;return;}
+  urgent||=presenceUrgentPending;presenceUrgentPending=false;
+  const delay=onlinePresenceWait({nearby:diagnostics.nearby,active:!!current,visible:!document.hidden,urgent,afterPoll,elapsed:performance.now()-lastPresenceAt});
+@@ -696,6 +697,32 @@
+  raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
+  return true;
+ }
++async function reconcileChannelSwitch(selection,signal){
++ const headers={
++  'x-auralis-channel':selection.epoch,'x-auralis-switch-ticket':selection.ticket,
++  'x-auralis-switch-visit':selection.visit,'x-auralis-switch-channel':selection.channel,
++  'x-auralis-switch-slot':String(selection.slot)
++ };
++ const unknown=()=>Object.assign(Error('Channel switch outcome is unknown'),{reason:'outcomeUnknown'});
++ // A GET checks only this ticket. Only permission to replay the same ticket
++ // can trigger another POST; a slow in-flight operation is left alone.
++ for(let n=0,replays=0;n<12&&!signal.aborted;n++){
++  let outcome;
++  try{
++   const r=await fetch('/api/channels/switch-outcome',{cache:'no-store',headers,signal:AbortSignal.any([signal,AbortSignal.timeout(1500)])});
++   if(r.ok)outcome=await r.json();
++  }catch{}
++  if(outcome?.state==='completed')return outcome;
++  if(outcome?.state==='retry'&&replays<2&&!signal.aborted){
++   replays++;
++   try{return await api('channels/select','POST',selection);}
++   catch(error){if(!uncertainChannelSwitch(error))throw error;}
++  }
++  await new Promise(resolve=>setTimeout(resolve,500));
++ }
++ throw unknown();
++}
++const uncertainChannelSwitch=error=>error.status===503||error.status===409&&['storage','unavailable','busy'].includes(error.reason);
+ async function pickChannel(slot,locale,scene=null){
+  if(channelDialog||!channelsEnabled)return false;
+  if(!scene&&preferredChannel){
+@@ -705,36 +732,42 @@
+  if(scene?.input){scene.controls?.reset();scene.input.enabled=false;}
+  const picker=channelDialog=createChannelPicker({
+   language:locale,compact:!!scene,load:loadChannelRows,
++  recheck:()=>scene&&unresolvedChannelSwitch()?pendingChannelSwitch.channel:null,
+   join:async(id,{signal,count})=>{
+    if(!scene){await selectCharacterChannel(slot,id);return {ok:true};}
+    const previous=channelBinding,visit=current?.id;
+    if(!previous||leavingWorld||fieldConflict||current?.scene!==scene||!current.seq)return {ok:false,reason:'busy'};
+-   const intent=await api('channels/prepare','POST',{slot,channel:id,visit});
+-   try{
+-    await waitChannelCountdown(intent.waitMs,signal,count);
+-   }catch(error){
+-    await api('channels/cancel','POST',{ticket:intent.ticket}).catch(()=>{});
+-    throw error;
++   const retry=pendingChannelSwitch?.epoch===previous.token&&pendingChannelSwitch.visit===visit?pendingChannelSwitch:null;
++   if(retry&&retry.channel!==id)return {ok:false,reason:'outcomeUnknown'};
++   let selection=retry;
++   if(!selection){
++    const intent=await api('channels/prepare','POST',{slot,channel:id,visit});
++    try{
++     await waitChannelCountdown(intent.waitMs,signal,count);
++    }catch(error){
++     await api('channels/cancel','POST',{ticket:intent.ticket}).catch(()=>{});
++     throw error;
++    }
++    selection={slot,channel:id,epoch:previous.token,visit,ticket:intent.ticket};
+    }
+    if(current?.id!==visit||current.scene!==scene||channelBinding?.token!==previous.token||pendingTravelSlot)return {ok:false,reason:'busy'};
+    leavingWorld=true;clearTimeout(scheduledPresence);
+    try{
+     const until=performance.now()+8000;
+     while(busy||travelWork){if(performance.now()>=until)return {ok:false,reason:'busy'};await new Promise(r=>setTimeout(r,25));}
+-    if(!scene.save()||!await flush())return {ok:false,reason:'busy'};
+-    const selection={slot,channel:id,epoch:previous.token,visit,ticket:intent.ticket};
++    if(!retry&&(!scene.save()||!await flush()))return {ok:false,reason:'busy'};
+     let selected;
+-    for(let n=0;n<3;n++){
+-     try{selected=await api('channels/select','POST',selection);break;}
++    if(retry)selected=await reconcileChannelSwitch(selection,signal);
++    else{
++     pendingChannelSwitch=selection;
++     try{selected=await api('channels/select','POST',selection);}
+      catch(error){
+-      const uncertain=error.status===503||error.status===409&&['storage','unavailable','busy'].includes(error.reason);
+-      if(!uncertain||n===2||signal.aborted)throw error;
+-      await new Promise(resolve=>setTimeout(resolve,300*(n+1)));
+-      if(signal.aborted||current?.id!==visit||channelBinding?.token!==previous.token)throw error;
++      if(!uncertainChannelSwitch(error))throw error;
++      selected=await reconcileChannelSwitch(selection,signal);
+      }
+     }
+     if(!selected.binding||!selected.character)throw Error('missingChannelState');
+-    transferred=true;saveChannel(selected.binding);preferredChannel=id;
++    pendingChannelSwitch=null;transferred=true;saveChannel(selected.binding);preferredChannel=id;
+     if(fieldVersions)fieldVersions[slot-1]=selected.revision;
+     raw.set('auralis_save_v2_slot_'+slot,JSON.stringify(selected.character));
+     onlineBackground?.clear();detach();diagnostics.nearby=0;worldText='';label();
+@@ -743,6 +776,9 @@
+     app.game.scene.stop('world');
+     await app.menu.onPlay();
+     return {ok:true};
++   }catch(error){
++    if(error.reason!=='outcomeUnknown'&&pendingChannelSwitch===selection)pendingChannelSwitch=null;
++    throw error;
+    }finally{leavingWorld=false;nextPresence(true);}
+   },
+  });
+--- a/game/js/ui/ChannelPicker.js
++++ b/game/js/ui/ChannelPicker.js
+@@ -1,12 +1,12 @@
+ const COPY={
+- ru:{memoryPressure:'Вход временно приостановлен из-за нагрузки',switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
+- en:{memoryPressure:'Entry paused due to server load',switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
+- es:{memoryPressure:'Acceso pausado por carga del servidor',switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
++ ru:{recheck:'Проверить переход',outcomeUnknown:'Сервер ещё подтверждает переход. Нажми тот же канал, чтобы проверить результат.',memoryPressure:'Вход временно приостановлен из-за нагрузки',switching:'Смена через',seconds:'сек.',cancel:'Отмена',chooseSwitch:'Сменить',chooseInitial:'Выбрать',title:'Выбор канала',active:'Текущий канал',online:'Общий онлайн',choose:'Войти',back:'Назад',loading:'Обновление…',entering:'Подключение…',stale:'Не удалось обновить каналы. Повторяем…',failed:'Не удалось войти в канал.',combat:'Нельзя сменить канал во время боя.',busy:'Заверши текущий обмен или другую операцию.',instance:'Сначала покинь подземелье или событие.',free:'Свободен',medium:'Средняя нагрузка',high:'Высокая нагрузка',full:'Заполнен',disabled:'Отключён',maintenance:'Технические работы',unknown:'Данные недоступны',hint:'Выбери канал для персонажа.'},
++ en:{recheck:'Check switch',outcomeUnknown:'Channel switch is unconfirmed. Select the same channel to check again.',memoryPressure:'Entry paused due to server load',switching:'Switching in',seconds:'sec',cancel:'Cancel',chooseSwitch:'Switch',chooseInitial:'Select',title:'Choose a channel',active:'Current channel',online:'Total online',choose:'Enter',back:'Back',loading:'Refreshing…',entering:'Connecting…',stale:'Could not refresh channels. Retrying…',failed:'Could not join this channel.',combat:'You cannot change channels during combat.',busy:'Finish the current trade or other operation first.',instance:'Leave the dungeon or event first.',free:'Available',medium:'Moderate load',high:'High load',full:'Full',disabled:'Disabled',maintenance:'Maintenance',unknown:'Status unavailable',hint:'Choose a channel for this character.'},
++ es:{recheck:'Comprobar cambio',outcomeUnknown:'El cambio de canal no está confirmado. Selecciona el mismo canal para comprobarlo.',memoryPressure:'Acceso pausado por carga del servidor',switching:'Cambio en',seconds:'s',cancel:'Cancelar',chooseSwitch:'Cambiar',chooseInitial:'Elegir',title:'Elige un canal',active:'Canal actual',online:'Total en línea',choose:'Entrar',back:'Volver',loading:'Actualizando…',entering:'Conectando…',stale:'No se pudieron actualizar los canales. Reintentando…',failed:'No se pudo entrar en este canal.',combat:'No puedes cambiar de canal durante el combate.',busy:'Termina primero el intercambio u otra operación en curso.',instance:'Sal primero de la mazmorra o del evento.',free:'Libre',medium:'Carga moderada',high:'Carga alta',full:'Completo',disabled:'Desactivado',maintenance:'Mantenimiento',unknown:'Estado no disponible',hint:'Elige un canal para este personaje.'}
+ };
+ const natural=n=>Number.isSafeInteger(n)&&n>=0;
+ const channelId=s=>typeof s==='string'&&/^CH-[1-9]\d{0,7}$/.test(s);
+ const allowedStatus=new Set(['free','medium','high']);
+-const byError={memoryPressure:'memoryPressure',full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
++const byError={outcomeUnknown:'outcomeUnknown',memoryPressure:'memoryPressure',full:'full',channelFull:'full',disabled:'disabled',channelDisabled:'disabled',maintenance:'maintenance',channelMaintenance:'maintenance',combat:'combat',inCombat:'combat',busy:'busy',trade:'busy',transaction:'busy',instance:'instance',privateArea:'instance'};
+ export function channelStatus(row){
+  if(row?.enabled!==true)return 'disabled';
+  if(row?.maintenance===true)return 'maintenance';
+@@ -33,7 +33,7 @@
+ function element(tag,cls,msg){
+  const el=document.createElement(tag);if(cls)el.className=cls;if(msg!==undefined)el.textContent=msg;return el;
+ }
+-export function createChannelPicker({language='ru',load,join,compact=false,initial=false,refreshMs=2500}={}){
++export function createChannelPicker({language='ru',load,join,compact=false,initial=false,recheck=()=>null,refreshMs=2500}={}){
+  if(typeof load!=='function'||typeof join!=='function')throw TypeError('ChannelPicker requires load and join');
+  let state=null,disposed=false,counter=0;
+  const period=Number.isFinite(refreshMs)?Math.max(500,Math.min(30000,refreshMs)):2500;
+@@ -85,9 +85,9 @@
+    const amount=row.online===null?'—':row.online,limit=row.capacity??'—';
+    els.count.textContent=amount+' / '+limit+' · '+(row.pct===null?'—':row.pct+'%');
+    els.bar.style.width=(row.pct??0)+'%';
+-   const action=t(compact?'chooseSwitch':initial?'chooseInitial':'choose');
++   const checking=recheck()===key,action=t(checking?'recheck':compact?'chooseSwitch':initial?'chooseInitial':'choose');
+    els.button.textContent=action;els.button.setAttribute('aria-label',action+' '+key);
+-   els.button.disabled=s.stale||s.busy||!allowedStatus.has(row.status)||s.currentId===key;
++   els.button.disabled=s.busy||!checking&&(s.stale||!allowedStatus.has(row.status)||s.currentId===key);
+   }
+   for(const [key,els] of shownRows){if(!present.has(key)){els.item.remove();shownRows.delete(key);}}
+   const status=s.busy?'entering':s.feedback??(s.stale?(s.loading?'loading':'stale'):'hint');
+@@ -108,7 +108,7 @@
+  }
+  async function select(s,key){
+   const row=s.data?.rows.find(x=>x.id===key);
+-  if(state!==s||s.busy||s.stale||key===s.currentId||!allowedStatus.has(row?.status))return;
++  if(state!==s||s.busy||recheck()!==key&&(s.stale||key===s.currentId||!allowedStatus.has(row?.status)))return;
+   s.busy=true;s.feedback=null;s.transferAbort=new AbortController();render(s);
+   try{
+    const result=await join(key,{
