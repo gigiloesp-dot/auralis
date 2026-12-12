@@ -1,6 +1,6 @@
 --- a/server/channel-lab.test.mjs
 +++ b/server/channel-lab.test.mjs
-@@ -158,8 +158,13 @@
+@@ -158,8 +158,17 @@
    inventory:[{id:'returnScroll-forestVillage',rarity:'common',quantity:7+i}]}));
   // Each channel has one stationary witness, two simultaneous departures and two spare
   // slots. This measures handoff, not an undefined swap between already-full channels.
@@ -10,9 +10,13 @@
 + // than exhausting the intentional anonymous loopback login rate limiter.
 + const adminHost='channels-fixture.ts.net';
 + const url=await boot(t,5,points,{actors,adminHost});
-+ const clients=await Promise.all(actors.map((name,i)=>authenticate(url,name,points[i],{
-+  'x-forwarded-host':adminHost,'x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'
-+ })));
++ const clients=[];
++ for(let j=0;j<actors.length;j+=4){
++  const batch=actors.slice(j,j+4);
++  clients.push(...await Promise.all(batch.map((name,i)=>authenticate(url,name,points[j+i],{
++   'x-forwarded-host':adminHost,'x-forwarded-proto':'https','tailscale-user-login':name+'@example.com'
++  }))));
++ }
   const indexes=actors.map((_,i)=>i),movers=indexes.filter(i=>i%3!==0),witnesses=[0,3,6];
   const sources=indexes.map(i=>channels[Math.floor(i/3)]);
   const destinations=sources.map((source,i)=>i%3===0?source:channels[(Math.floor(i/3)+(i%3===1?1:2))%3]);
