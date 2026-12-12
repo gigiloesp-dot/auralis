@@ -1,0 +1,72 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -720,6 +720,10 @@
+    const r=resolve(account),slot=index(i),reset=r.fieldRespawnedAt?.[slot]??0;
+  return (r.fieldRewards?.[slot]??[]).some(e=>e.at>reset&&t-e.at<4000&&(e.damage>0||e.deltaHp<0));
+   },
++  recentIncomingDamage(account,i,t=Date.now()){
++   const r=resolve(account),slot=index(i),reset=r.fieldRespawnedAt?.[slot]??0;
++   return (r.fieldRewards?.[slot]??[]).some(e=>e.at>reset&&t>=e.at&&t-e.at<4000&&(e.damage>0||e.deltaHp<0||e.pvp?.damage>0));
++  },
+   combatResetAt(account,i){return resolve(account).fieldRespawnedAt?.[index(i)]??0;},
+  pendingFieldRewards(account,i){return (resolve(account).fieldRewards?.[index(i)]??[]).filter(e=>!e.credited);},
+   hasPendingFieldRewards(account,i){return (resolve(account).fieldRewards?.[index(i)]??[]).some(e=>!e.credited);},
+--- a/server/fieldPlayer.mjs
++++ b/server/fieldPlayer.mjs
+@@ -60,7 +60,7 @@
+ // Keeps the old game's authored gate/dungeon and key rules, but evaluates
+ // them using the server position and slot. The result is a pure candidate
+ // that the caller must commit with a versioned save before exposing arrival.
+-export function prepareFieldTravel(character,position,command,{now=Date.now(),occupied=()=>false,inCombat=false,siegeEntry=()=>null,siegeAdmitted=()=>null,guildBattleActive=false}={}){
++export function prepareFieldTravel(character,position,command,{now=Date.now(),occupied=()=>false,inCombat=false,incomingDamage=inCombat,siegeEntry=()=>null,siegeAdmitted=()=>null,guildBattleActive=false}={}){
+  if(!character||!valid(position)||position.area!==character.region||typeof command?.type!=='string')return {ok:false,reason:'invalid'};
+  const hero=structuredClone(character);hero.x=position.x;hero.y=position.y;
+  const map=castleSiegeArea(hero.region);
+@@ -119,7 +119,7 @@
+    result=commitNpcTravel(hero,command.service,command.destination,()=>true,{occupied});
+    break;
+   case 'return_scroll':
+-   result=commitReturnScroll(hero,command.index,()=>true,{inCombat,occupied});
++   result=commitReturnScroll(hero,command.index,()=>true,{inCombat:incomingDamage,occupied});
+    break;
+   case 'enter_dungeon':
+    if(typeof command.id!=='string'||command.id.length>120)return {ok:false,reason:'invalid'};
+--- a/server/start.mjs
++++ b/server/start.mjs
+@@ -682,6 +682,7 @@
+     const result=accounts.travelFieldSlot(a,slot,body,applyFieldProgress,runTravel,pose,{
+      occupied:point=>field.occupied(point)||world.participants(point.region).some(p=>p.id!==pose?.id&&Math.hypot(p.x-point.x,p.y-point.y)<35),
+      inCombat:field.inCombat(a,slot)||accounts.recentFieldDamage(a,slot)||combatLock.remaining(a,slot,{durable:true})>0,
++     incomingDamage:body.command?.type==='return_scroll'&&accounts.recentIncomingDamage(a,slot),
+      siegeEntry:castle=>{if(siege?.view(a,slot,castle)?.phase!=='battle')return null;return siege.command(a,{action:'siegeJoin',slot,visit:body.visit,castle}).admission??null;},
+      siegeAdmitted:castle=>siege?.admission(a,slot,castle)??null,
+      partyGuests,
+--- a/game/js/world/WorldRuntime.js
++++ b/game/js/world/WorldRuntime.js
+@@ -153,8 +153,7 @@
+  useReturnScroll(index){
+   if(window.AuralisAuthorityTravel)return window.AuralisAuthorityTravel(this.scene,{type:'return_scroll',index});
+   const s=this.scene,h=s.hero,now=s.playNow;
+-  const inCombat=Number.isFinite(h.lastHitAt)&&now-h.lastHitAt>=0&&now-h.lastHitAt<4000
+-    ||(s.monsters?.monsters||[]).some(m=>m.active!==false&&s.monsters.isCombatHot(m,now));
++  const inCombat=Number.isFinite(h.lastHitAt)&&now-h.lastHitAt>=0&&now-h.lastHitAt<4000;
+   const stagedLoad=()=>{const save=s.save;s.save=()=>true;try{this.load();}finally{s.save=save;}};
+   const occupied=p=>p.region===h.region&&(s.monsters?.monsters||[]).some(m=>m.alive&&m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<44);
+   s.monsters?.persistCooldowns?.(now);
+--- /dev/null
++++ b/server/scroll-incoming-damage.test.mjs
+@@ -0,0 +1,14 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {prepareFieldTravel} from './fieldPlayer.mjs';
++import {createCharacter} from '../game/js/characters/Character.js';
++test('recent damage blocks return scroll, combat proximity or own hit alone does not',()=>{
++ const h=createCharacter({name:'Tester',classId:'warrior',region:'forest',x:9510,y:13720,inventory:[{id:'returnScroll-forestVillage',quantity:2,rarity:'common'}]});
++ const pos={area:h.region,x:h.x,y:h.y},index=h.inventory.findIndex(i=>i.id==='returnScroll-forestVillage'),cmd={type:'return_scroll',index};
++ assert.equal(prepareFieldTravel(h,pos,cmd,{inCombat:true,incomingDamage:true}).reason,'combat');
++ assert.equal(h.inventory[index].quantity,2);
++ const done=prepareFieldTravel(h,pos,cmd,{inCombat:true,incomingDamage:false});
++ assert.ok(done.ok,JSON.stringify(done));
++ assert.equal(done.character.inventory[index].quantity,1);
++ assert.equal(h.inventory[index].quantity,2);
++});
