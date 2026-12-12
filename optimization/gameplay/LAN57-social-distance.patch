@@ -1,0 +1,194 @@
+--- a/server/accounts.mjs
++++ b/server/accounts.mjs
+@@ -419,6 +419,24 @@
+    try{flushTrade();}catch(e){console.error('Friend link committed; account materialization will retry:',e.code||'storage error');}
+    return {ok:true};
+   },
++  unlinkFriends(account,slot,name){
++   const a=resolve(account),own=a.slots[index(slot)];
++   const norm=x=>x.trim().normalize('NFKC').toLowerCase();
++   if(!own||typeof name!=='string'||name.length>64)return {ok:false,reason:'invalid'};
++   const row=(a.friendLinks??[]).find(x=>x.ownSlot===slot&&x.from===own.name&&norm(x.name)===norm(name));
++   if(!row)return {ok:true};
++   if(row.canonical===a.canonical)return {ok:false,reason:'invalid'};
++   const peer=read(row.canonical),records=[a];
++   a.friendLinks=a.friendLinks.filter(x=>x!==row);
++   if(peer?.slots[index(row.slot)]?.name===row.name){
++    peer.friendLinks=(peer.friendLinks??[]).filter(x=>!(x.ownSlot===row.slot&&x.from===row.name&&x.canonical===a.canonical&&x.slot===slot&&x.name===own.name));
++    records.push(peer);
++   }
++   const journal={version:1,records};
++   atomicWrite(tradeJournal,journal,true);pendingTrade=journal;
++   try{flushTrade();}catch(e){console.error('Friend removal committed; account materialization will retry:',e.code||'storage error');}
++   return {ok:true};
++  },
+   fieldStorage(account){return resolve(account).fieldStorage??[];},
+   guildStorage({apply,poseFor}){
+    return {
+--- a/server/playerFriends.mjs
++++ b/server/playerFriends.mjs
+@@ -1,5 +1,5 @@
+ import {randomUUID} from 'node:crypto';
+-const TTL=60_000,DISTANCE=180,isSlot=n=>Number.isSafeInteger(n)&&n>=1&&n<=3;
++const TTL=60_000,isSlot=n=>Number.isSafeInteger(n)&&n>=1&&n<=3;
+ export function createPlayerFriends({world,accounts,now=Date.now,uuid=randomUUID}){
+  const requests=new Map(), outgoing=new Map();
+  let nextSweep=0;
+@@ -17,22 +17,27 @@
+   return item?{id:item.id,name:item.from.name}:null;
+  }
+  function command(account,body){
+-  const {slot,visit,action,target,id}=body??{};
++  const {slot,visit,action,target,id,name}=body??{};
+   const t=now();prune(t);
+   if(!isSlot(slot)||typeof visit!=='string')return {ok:false,reason:'unavailable'};
+   const pose=world.pose(account,slot,visit);
+   if(!pose)return {ok:false,reason:'unavailable'};
+   if(action==='list')return {ok:true,friends:accounts.friendList(account,slot)};
++  if(action==='friendRemove'){
++   if(typeof name!=='string'||!name.trim()||name.length>64)return {ok:false,reason:'invalid'};
++   return accounts.unlinkFriends(account,slot,name);
++  }
+   if(action==='friend'){
+-   if(pose.privateArea||typeof target!=='string'||target.length>80||target===pose.id)return {ok:false,reason:'distance'};
+-   const other=world.participants(pose.area).find(p=>p.id===target&&p.account!==account&&p.hp>0);
+-   if(!other||Math.hypot(other.x-pose.x,other.y-pose.y)>DISTANCE)return {ok:false,reason:'distance'};
++   if(target!==undefined&&(typeof target!=='string'||target.length>80||target===pose.id))return {ok:false,reason:'unavailable'};
++   const candidate=target?world.partyById(target):typeof name==='string'&&name.length<=64?world.playerByNick(name):null;
++   const other=candidate&&world.partyPlayer(candidate.account,candidate.slot);
++   if(!other||other.account===account||other.hp<=0||target&&other.id!==target)return {ok:false,reason:'unavailable'};
+    const toPose=world.pose(other.account,other.slot,null), a=accounts.slots(account)[slot-1], b=accounts.slots(other.account)[other.slot-1];
+-   if(!toPose||!a||!b||a.hp<=0)return {ok:false,reason:'distance'};
++   if(!toPose||!a||!b||a.hp<=0)return {ok:false,reason:'unavailable'};
+    if(accounts.friendList(account,slot).some(f=>f.name===b.name))return {ok:false,reason:'alreadyFriend'};
+    const from={account,slot,visit,id:pose.id,name:a.name},to={account:other.account,slot:other.slot,visit:toPose.visit,id:other.id,name:b.name};
+-   if([...requests.values()].some(q=>q.from.id===pose.id||q.to.id===target&&q.from.account===account))return {ok:false,reason:'pending'};
+-   if([...requests.values()].filter(q=>q.to.id===target).length>=4||requests.size>=500||t-(outgoing.get(account.username)??-Infinity)<5000)return {ok:false,reason:'busy'};
++   if([...requests.values()].some(q=>q.from.id===pose.id||q.to.id===other.id&&q.from.account===account))return {ok:false,reason:'pending'};
++   if([...requests.values()].filter(q=>q.to.id===other.id).length>=4||requests.size>=500||t-(outgoing.get(account.username)??-Infinity)<5000)return {ok:false,reason:'busy'};
+    const req={id:uuid(),from,to,expires:t+TTL};requests.set(req.id,req);outgoing.set(account.username,t);
+    return {ok:true};
+   }
+--- a/server/playerGuild.mjs
++++ b/server/playerGuild.mjs
+@@ -100,6 +100,7 @@
+    const pair=fromTarget??byName;
+    const other=pair&&world.partyPlayer(pair.account,pair.slot),otherKey=other&&key(other.account,other.slot,other);
+    if(!otherKey||otherKey===selfKey||other?.id!==pair.id)return fail('offline');
++   if((pose.channelId??'CH-1')!==(other.channelId??'CH-1'))return fail('channel');
+    if(inGuild(book,otherKey))return fail('alreadyGuild');
+    const old=requests.get(otherKey);
+    if(old&&old.expires>now()&&(old.guildId===src.guild.id||storage.read().guilds.some(g=>g.id===old.guildId&&g.members.some(m=>m.key===old.from&&mayInvite(g,m)))))return fail('pending');
+@@ -134,6 +135,9 @@
+     if(!q||q.id!==id||q.expires<=now())return fail('expired');
+     const issuer=inGuild(book,q.from),g=issuer?.guild;
+     if(g?.id!==q.guildId||!mayInvite(g,issuer?.member))return fail('expired');
++    const inviter=poseFor(issuer.member);
++    if(!inviter)return fail('expired');
++    if((pose.channelId??'CH-1')!==(inviter.channelId??'CH-1'))return fail('channel');
+     if(g.members.length>=guildCap(g))return fail('guildFull');
+     g.level=guildLevel(g);
+     g.members.push(makeMember(account,slot,character,'new'));
+--- a/game/js/ui/PauseInterface.js
++++ b/game/js/ui/PauseInterface.js
+@@ -14,6 +14,11 @@
+  ru:['Отмена','Отменить задание?','Не удалось отменить задание.'],
+  en:['Abandon','Abandon this quest?','Could not abandon the quest.'],
+  es:['Abandonar','¿Abandonar la misión?','No se pudo abandonar la misión.']
++};
++const friendActions={
++ ru:['ПМ','В отряд','Удалить из друзей','Подтвердить удаление?'],
++ en:['Whisper','Invite to party','Remove friend','Confirm removal?'],
++ es:['Mensaje privado','Invitar al grupo','Eliminar amistad','¿Confirmar eliminación?']
+ };
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ export class PauseInterface{
+@@ -111,7 +116,30 @@
+     if(!body.isConnected)return;
+     if(!list)body.append(el('p',this.t('friendFailed')));
+     else if(!list.length)body.append(el('p',this.t('friendEmpty')));
+-    else{const ul=el('ul');ul.className='pause-friends-list';for(const friend of list)ul.append(el('li',friend.name));body.append(ul);}
++    else{
++     const ul=el('ul'),copy=friendActions[this.menu.lang]||friendActions.ru;
++     ul.className='pause-friends-list';
++     for(const friend of list){
++      const li=el('li'),name=el('button',friend.name),actions=el('div');
++      name.type='button';name.setAttribute('aria-expanded','false');
++      actions.className='social-request-actions';actions.hidden=true;
++      const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
++      name.onclick=()=>{actions.hidden=!actions.hidden;name.setAttribute('aria-expanded',String(!actions.hidden));};
++      const whisper=button(copy[0],()=>{this.resume();this.scene()?.gameChat?.openWhisper(friend.name);});
++      const party=button(copy[1],()=>{void service.call('partyInvite',{name:friend.name});});
++      let confirm=false;
++      const remove=button(copy[2],async()=>{
++       if(!confirm){confirm=true;remove.textContent=copy[3];return;}
++       remove.disabled=true;
++       let result;try{result=await service.request('friendRemove',{name:friend.name});}catch{}
++       if(!body.isConnected)return;
++       if(result?.ok)this.showReadOnly('friends');
++       else{actions.append(el('p',this.t('friendFailed')));remove.disabled=false;confirm=false;remove.textContent=copy[2];}
++      });
++      actions.append(whisper,party,remove);li.append(name,actions);ul.append(li);
++     }
++     body.append(ul);
++    }
+    });
+   }
+   else if(action==='quests'){body.setAttribute('role','radiogroup');body.setAttribute('aria-label',this.t('quests'));const hero=this.scene().hero,list=activeJournalEntries(hero),queued=queuedJournalEntries(hero),extra=TASK10_QUEST_TEXT[this.menu.lang]||TASK10_QUEST_TEXT.ru;
+--- /dev/null
++++ b/server/social-distance.test.mjs
+@@ -0,0 +1,54 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,rm} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {join} from 'node:path';
++import {createAccounts} from './accounts.mjs';
++import {createPlayerFriends} from './playerFriends.mjs';
++import {createPlayerGuild} from './playerGuild.mjs';
++import {createPlayerParty} from './playerParty.mjs';
++test('friends and party can invite across maps; friendship removal is durable; guild requires same channel',async t=>{
++ const dataDir=await mkdtemp(join(tmpdir(),'auralis-social-'));
++ t.after(()=>rm(dataDir,{force:true,recursive:true}));
++ let accounts=createAccounts({dataDir});const password='Only synthetic 1234!';
++ const id=nick=>({email:nick.toLowerCase()+'@example.com',password});
++ const get=async nick=>accounts.authenticate((await accounts.login(id(nick))).token);
++ const handles=[];for(const name of ['LabAlpha','LabBeta']){
++  await accounts.registerEmail({...id(name),age:30,confirmPassword:password});
++  const a=await get(name);handles.push(a);
++  accounts.putSlot(a,1,{name,classId:'warrior',level:20,region:'forest',gold:100_000,hp:100});
++ }
++ const [a,b]=handles;
++ const self={account:a,slot:1,id:'a',visit:'v-a',name:'LabAlpha',channelId:'CH-1',area:'forest',x:1000,y:1000,hp:100},
++ peer={account:b,slot:1,id:'b',visit:'v-b',name:'LabBeta',channelId:'CH-2',area:'north',x:15000,y:12000,hp:100};
++ const poses=[self,peer],world={
++  partyPlayer:(account,slot)=>poses.find(p=>p.account.username===account.username&&p.slot===slot),
++  partyById:id=>poses.find(p=>p.id===id),
++  playerByNick:name=>poses.find(p=>p.name.toLowerCase()===name.trim().toLowerCase()),
++  pose:(account,slot,visit)=>poses.find(p=>p.account.username===account.username&&p.slot===slot&&(!visit||p.visit===visit))
++ };
++ const command=(s,p,action,data={})=>s.command(p.account,{slot:p.slot,visit:p.visit,action,...data});
++ const friends=createPlayerFriends({world,accounts});
++ const linked=command(friends,self,'friend',{name:'labbeta'});assert.equal(linked.ok,true,JSON.stringify(linked));
++ const request=friends.view(b,1,peer.visit);assert.ok(request);
++ assert.equal(command(friends,peer,'friendAccept',{id:request.id}).ok,true);
++ assert.deepEqual(accounts.friendList(a,1),[{name:'LabBeta'}]);
++ const parties=createPlayerParty({world});
++ assert.equal(command(parties,self,'partyInvite',{name:'LabBeta'}).ok,true);
++ const invite=parties.view(b,1).request;
++ assert.equal(command(parties,peer,'partyAccept',{id:invite.id}).ok,true);
++ const guild=createPlayerGuild({world,accounts,storage:accounts.guildStorage({poseFor:world.partyPlayer}),nearNpc:()=>true});
++ const created=command(guild,self,'guildCreate',{name:'TestGuild'});assert.ok(created.ok,JSON.stringify(created));
++ assert.equal(command(guild,self,'guildInvite',{name:'LabBeta'}).reason,'channel');
++ peer.channelId='CH-1';
++ assert.equal(command(guild,self,'guildInvite',{name:'LabBeta'}).ok,true);
++ const guildRequest=guild.request(b,1);assert.ok(guildRequest);
++ peer.channelId='CH-2';
++ assert.equal(command(guild,peer,'guildAccept',{id:guildRequest.id}).reason,'channel');
++ peer.channelId='CH-1';
++ assert.equal(command(guild,peer,'guildAccept',{id:guildRequest.id}).ok,true);
++ assert.equal(command(friends,self,'friendRemove',{name:'LabBeta'}).ok,true);
++ accounts=createAccounts({dataDir});
++ assert.deepEqual(accounts.friendList(await get('LabAlpha'),1),[]);
++ assert.deepEqual(accounts.friendList(await get('LabBeta'),1),[]);
++});
