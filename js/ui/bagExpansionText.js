@@ -1,0 +1,6 @@
+const labels={
+ ru:{first:'Основной рюкзак',extra:'Расширение рюкзака',page:'Страница',prev:'Предыдущая страница',next:'Следующая страница',row:'Ряд',buy:'Открыть',slots:'10 ячеек',gold:'золота',question:'Открыть ряд рюкзака?',cancel:'Отмена',funds:'Не хватает золота.',storage:'Не удалось сохранить. Золото не списано.',complete:'Рюкзак расширен до 260 ячеек.',order:'Сначала открой предыдущий ряд.',success:'Открыто 10 новых ячеек.'},
+ en:{first:'Main backpack',extra:'Backpack expansion',page:'Page',prev:'Previous page',next:'Next page',row:'Row',buy:'Unlock',slots:'10 slots',gold:'gold',question:'Unlock this backpack row?',cancel:'Cancel',funds:'Not enough gold.',storage:'Could not save. No gold was spent.',complete:'Backpack expanded to 260 slots.',order:'Unlock the previous row first.',success:'10 new slots unlocked.'},
+ es:{first:'Mochila principal',extra:'Ampliación de mochila',page:'Página',prev:'Página anterior',next:'Página siguiente',row:'Fila',buy:'Desbloquear',slots:'10 espacios',gold:'de oro',question:'¿Desbloquear esta fila de la mochila?',cancel:'Cancelar',funds:'No tienes suficiente oro.',storage:'No se pudo guardar. No se gastó oro.',complete:'Mochila ampliada a 260 espacios.',order:'Desbloquea primero la fila anterior.',success:'10 espacios nuevos desbloqueados.'}
+};
+export const bagExpansionText=language=>labels[language]||labels.ru;

@@ -1,0 +1,869 @@
+{
+  "status": "draft preview awaiting visual approval; no game implementation",
+  "coordinate_system": "frame-local x right, y down, pixels; measured pivots are preliminary",
+  "frame": [
+    192,
+    256
+  ],
+  "atlas_order": [
+    "e",
+    "se",
+    "s",
+    "sw",
+    "w",
+    "nw",
+    "n",
+    "ne"
+  ],
+  "anchor_notes": "On profile views screen-left/right refer to ordering of the painted limbs; assign anatomical left/right explicitly before rigging. For moving art preserve limb segment lengths, constrain knees forward in body space, foot points in travel direction, root and support contact calibrated independently per direction. No separate class base speed.",
+  "directions": {
+    "e": {
+      "atlas_index": 0,
+      "cell_box": [
+        0,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        68,
+        53,
+        132,
+        238
+      ],
+      "source_concept_box_xyxy": [
+        905,
+        67,
+        1023,
+        444
+      ],
+      "ground_y": 237,
+      "head": [
+        109,
+        87
+      ],
+      "neck": [
+        96,
+        108
+      ],
+      "chest": [
+        94,
+        132
+      ],
+      "pelvis": [
+        98,
+        163
+      ],
+      "screen_left": {
+        "shoulder": [
+          84,
+          120
+        ],
+        "elbow": [
+          80,
+          148
+        ],
+        "wrist": [
+          88,
+          166
+        ],
+        "hand": [
+          89,
+          176
+        ],
+        "hip": [
+          91,
+          171
+        ],
+        "knee": [
+          86,
+          196
+        ],
+        "ankle": [
+          83,
+          225
+        ],
+        "toe": [
+          101,
+          235
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          110,
+          119
+        ],
+        "elbow": [
+          116,
+          144
+        ],
+        "wrist": [
+          117,
+          161
+        ],
+        "hand": [
+          122,
+          170
+        ],
+        "hip": [
+          106,
+          170
+        ],
+        "knee": [
+          103,
+          196
+        ],
+        "ankle": [
+          97,
+          221
+        ],
+        "toe": [
+          119,
+          231
+        ]
+      }
+    },
+    "se": {
+      "atlas_index": 1,
+      "cell_box": [
+        192,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        57,
+        56,
+        145,
+        235
+      ],
+      "source_concept_box_xyxy": [
+        491,
+        69,
+        662,
+        442
+      ],
+      "ground_y": 234,
+      "head": [
+        104,
+        87
+      ],
+      "neck": [
+        103,
+        106
+      ],
+      "chest": [
+        100,
+        130
+      ],
+      "pelvis": [
+        98,
+        162
+      ],
+      "screen_left": {
+        "shoulder": [
+          80,
+          117
+        ],
+        "elbow": [
+          71,
+          143
+        ],
+        "wrist": [
+          67,
+          163
+        ],
+        "hand": [
+          67,
+          173
+        ],
+        "hip": [
+          91,
+          169
+        ],
+        "knee": [
+          85,
+          195
+        ],
+        "ankle": [
+          80,
+          222
+        ],
+        "toe": [
+          81,
+          232
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          125,
+          117
+        ],
+        "elbow": [
+          126,
+          140
+        ],
+        "wrist": [
+          133,
+          158
+        ],
+        "hand": [
+          135,
+          168
+        ],
+        "hip": [
+          111,
+          168
+        ],
+        "knee": [
+          115,
+          193
+        ],
+        "ankle": [
+          116,
+          219
+        ],
+        "toe": [
+          132,
+          229
+        ]
+      }
+    },
+    "s": {
+      "atlas_index": 2,
+      "cell_box": [
+        384,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        50,
+        54,
+        145,
+        233
+      ],
+      "source_concept_box_xyxy": [
+        103,
+        68,
+        288,
+        442
+      ],
+      "ground_y": 232,
+      "head": [
+        99,
+        86
+      ],
+      "neck": [
+        98,
+        105
+      ],
+      "chest": [
+        97,
+        128
+      ],
+      "pelvis": [
+        97,
+        161
+      ],
+      "screen_left": {
+        "shoulder": [
+          75,
+          117
+        ],
+        "elbow": [
+          65,
+          143
+        ],
+        "wrist": [
+          60,
+          161
+        ],
+        "hand": [
+          58,
+          171
+        ],
+        "hip": [
+          83,
+          167
+        ],
+        "knee": [
+          80,
+          193
+        ],
+        "ankle": [
+          74,
+          220
+        ],
+        "toe": [
+          72,
+          230
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          121,
+          117
+        ],
+        "elbow": [
+          132,
+          143
+        ],
+        "wrist": [
+          136,
+          161
+        ],
+        "hand": [
+          137,
+          171
+        ],
+        "hip": [
+          109,
+          167
+        ],
+        "knee": [
+          113,
+          193
+        ],
+        "ankle": [
+          119,
+          220
+        ],
+        "toe": [
+          123,
+          230
+        ]
+      }
+    },
+    "sw": {
+      "atlas_index": 3,
+      "cell_box": [
+        576,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        50,
+        56,
+        138,
+        236
+      ],
+      "source_concept_box_xyxy": [
+        1257,
+        577,
+        1434,
+        956
+      ],
+      "ground_y": 235,
+      "head": [
+        87,
+        87
+      ],
+      "neck": [
+        91,
+        105
+      ],
+      "chest": [
+        93,
+        129
+      ],
+      "pelvis": [
+        91,
+        161
+      ],
+      "screen_left": {
+        "shoulder": [
+          73,
+          117
+        ],
+        "elbow": [
+          67,
+          141
+        ],
+        "wrist": [
+          60,
+          160
+        ],
+        "hand": [
+          58,
+          169
+        ],
+        "hip": [
+          81,
+          168
+        ],
+        "knee": [
+          79,
+          194
+        ],
+        "ankle": [
+          78,
+          221
+        ],
+        "toe": [
+          63,
+          229
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          113,
+          117
+        ],
+        "elbow": [
+          126,
+          143
+        ],
+        "wrist": [
+          130,
+          164
+        ],
+        "hand": [
+          128,
+          174
+        ],
+        "hip": [
+          104,
+          168
+        ],
+        "knee": [
+          108,
+          195
+        ],
+        "ankle": [
+          113,
+          223
+        ],
+        "toe": [
+          114,
+          233
+        ]
+      }
+    },
+    "w": {
+      "atlas_index": 4,
+      "cell_box": [
+        768,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        58,
+        53,
+        118,
+        237
+      ],
+      "source_concept_box_xyxy": [
+        897,
+        577,
+        1019,
+        958
+      ],
+      "ground_y": 236,
+      "head": [
+        81,
+        86
+      ],
+      "neck": [
+        91,
+        109
+      ],
+      "chest": [
+        92,
+        132
+      ],
+      "pelvis": [
+        92,
+        164
+      ],
+      "screen_left": {
+        "shoulder": [
+          79,
+          119
+        ],
+        "elbow": [
+          77,
+          145
+        ],
+        "wrist": [
+          74,
+          161
+        ],
+        "hand": [
+          72,
+          170
+        ],
+        "hip": [
+          83,
+          170
+        ],
+        "knee": [
+          83,
+          195
+        ],
+        "ankle": [
+          84,
+          222
+        ],
+        "toe": [
+          68,
+          232
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          103,
+          119
+        ],
+        "elbow": [
+          111,
+          146
+        ],
+        "wrist": [
+          104,
+          167
+        ],
+        "hand": [
+          100,
+          176
+        ],
+        "hip": [
+          98,
+          170
+        ],
+        "knee": [
+          101,
+          196
+        ],
+        "ankle": [
+          101,
+          225
+        ],
+        "toe": [
+          86,
+          234
+        ]
+      }
+    },
+    "nw": {
+      "atlas_index": 5,
+      "cell_box": [
+        960,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        46,
+        56,
+        134,
+        233
+      ],
+      "source_concept_box_xyxy": [
+        491,
+        576,
+        667,
+        954
+      ],
+      "ground_y": 232,
+      "head": [
+        86,
+        87
+      ],
+      "neck": [
+        91,
+        106
+      ],
+      "chest": [
+        94,
+        129
+      ],
+      "pelvis": [
+        94,
+        161
+      ],
+      "screen_left": {
+        "shoulder": [
+          72,
+          119
+        ],
+        "elbow": [
+          65,
+          144
+        ],
+        "wrist": [
+          55,
+          163
+        ],
+        "hand": [
+          53,
+          172
+        ],
+        "hip": [
+          77,
+          168
+        ],
+        "knee": [
+          77,
+          195
+        ],
+        "ankle": [
+          78,
+          221
+        ],
+        "toe": [
+          62,
+          230
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          115,
+          117
+        ],
+        "elbow": [
+          124,
+          141
+        ],
+        "wrist": [
+          125,
+          159
+        ],
+        "hand": [
+          124,
+          168
+        ],
+        "hip": [
+          102,
+          168
+        ],
+        "knee": [
+          107,
+          194
+        ],
+        "ankle": [
+          112,
+          219
+        ],
+        "toe": [
+          106,
+          228
+        ]
+      }
+    },
+    "n": {
+      "atlas_index": 6,
+      "cell_box": [
+        1152,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        43,
+        54,
+        139,
+        236
+      ],
+      "source_concept_box_xyxy": [
+        102,
+        577,
+        292,
+        955
+      ],
+      "ground_y": 235,
+      "head": [
+        91,
+        86
+      ],
+      "neck": [
+        92,
+        105
+      ],
+      "chest": [
+        92,
+        129
+      ],
+      "pelvis": [
+        91,
+        163
+      ],
+      "screen_left": {
+        "shoulder": [
+          64,
+          117
+        ],
+        "elbow": [
+          55,
+          143
+        ],
+        "wrist": [
+          51,
+          163
+        ],
+        "hand": [
+          49,
+          172
+        ],
+        "hip": [
+          77,
+          168
+        ],
+        "knee": [
+          73,
+          195
+        ],
+        "ankle": [
+          68,
+          222
+        ],
+        "toe": [
+          62,
+          232
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          115,
+          117
+        ],
+        "elbow": [
+          122,
+          143
+        ],
+        "wrist": [
+          128,
+          163
+        ],
+        "hand": [
+          130,
+          172
+        ],
+        "hip": [
+          103,
+          169
+        ],
+        "knee": [
+          108,
+          195
+        ],
+        "ankle": [
+          114,
+          222
+        ],
+        "toe": [
+          121,
+          232
+        ]
+      }
+    },
+    "ne": {
+      "atlas_index": 7,
+      "cell_box": [
+        1344,
+        0,
+        192,
+        256
+      ],
+      "opaque_box_xyxy": [
+        49,
+        54,
+        135,
+        235
+      ],
+      "source_concept_box_xyxy": [
+        1256,
+        68,
+        1426,
+        441
+      ],
+      "ground_y": 234,
+      "head": [
+        101,
+        88
+      ],
+      "neck": [
+        97,
+        107
+      ],
+      "chest": [
+        94,
+        130
+      ],
+      "pelvis": [
+        95,
+        162
+      ],
+      "screen_left": {
+        "shoulder": [
+          67,
+          117
+        ],
+        "elbow": [
+          62,
+          142
+        ],
+        "wrist": [
+          58,
+          159
+        ],
+        "hand": [
+          57,
+          169
+        ],
+        "hip": [
+          78,
+          169
+        ],
+        "knee": [
+          73,
+          194
+        ],
+        "ankle": [
+          67,
+          220
+        ],
+        "toe": [
+          80,
+          228
+        ]
+      },
+      "screen_right": {
+        "shoulder": [
+          121,
+          118
+        ],
+        "elbow": [
+          127,
+          142
+        ],
+        "wrist": [
+          138,
+          163
+        ],
+        "hand": [
+          143,
+          173
+        ],
+        "hip": [
+          106,
+          169
+        ],
+        "knee": [
+          105,
+          195
+        ],
+        "ankle": [
+          105,
+          222
+        ],
+        "toe": [
+          125,
+          232
+        ]
+      }
+    }
+  }
+}

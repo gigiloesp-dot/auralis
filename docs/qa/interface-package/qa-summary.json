@@ -1,0 +1,47 @@
+{
+  "recordedAt": "2026-11-28T20:27:13.466933+00:00",
+  "head": "93596d23fb2e82c07f4e3e9f68b75b6aeaec4770",
+  "physicalAndroid": false,
+  "workingTreeHasUncommittedSkillRefinement": true,
+  "checks": [
+    {
+      "command": "AURALIS_MAP_LANGS=ru node tests/browser-task10-maps.cjs",
+      "exitCode": 0,
+      "cases": 16,
+      "log": "work/browser/interface-qa/maps-ru.log",
+      "proof": "work/task10/maps/interface-package/verification.json",
+      "notes": "Four regions and four landscape viewports; all original lifecycle and real-coordinate followups retained."
+    },
+    {
+      "command": "node tests/browser-interface-loot-expiry.cjs",
+      "exitCode": 0,
+      "cases": 6,
+      "log": "work/browser/interface-qa/loot-expiry.log",
+      "proof": "work/interface-package/loot-expiry/verification.json",
+      "notes": "RU/EN/ES at640x360 and740x320,59999/60000ms,offline restore,replay,pending andpicked ownership."
+    },
+    {
+      "command": "node tests/browser-loot-soak.cjs",
+      "exitCode": 0,
+      "log": "work/browser/interface-qa/loot-soak.log",
+      "metrics": {
+        "cycles": 6,
+        "regions": 18,
+        "positions": 36,
+        "seconds": 58,
+        "baselineHeap": 13927884,
+        "lastHeap": 15573592,
+        "heapGrowth": 1645708,
+        "baselineFixedChildren": 273,
+        "lastFixedChildren": 273,
+        "baselineTextures": 60,
+        "lastTextures": 60,
+        "baselineDom": 158,
+        "lastDom": 158,
+        "expiredRecords": 54,
+        "offlineReloadExpired": true,
+        "inventoryPreserved": true
+      }
+    }
+  ]
+}

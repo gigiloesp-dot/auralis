@@ -1,0 +1,30 @@
+{
+  "language": "en",
+  "measuredRecords": 107,
+  "sizes": [
+    [
+      640,
+      360
+    ],
+    [
+      740,
+      320
+    ],
+    [
+      844,
+      390
+    ],
+    [
+      915,
+      412
+    ],
+    [
+      1280,
+      720
+    ]
+  ],
+  "failures": [],
+  "rawMetricsSha256": "c931258f5c68eae2a35a3fecb09f3e444ab208467dbfbbb1fdb328e43afb1fcd",
+  "scope": "Real panel navigation and original clipping/touch/price/control geometry assertions. Description closes before returning from skill tree.",
+  "physicalAndroid": false
+}

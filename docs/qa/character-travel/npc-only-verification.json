@@ -1,0 +1,727 @@
+{
+  "physicalAndroid": false,
+  "cases": 36,
+  "records": [
+    {
+      "language": "ru",
+      "npc": "forest-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "forest-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "forest-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 420.296875,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "north-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "north-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "north-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 420.296875,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "ancient-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "ancient-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "ancient-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 420.296875,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "desert-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "desert-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 372.296875,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "ru",
+      "npc": "desert-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 420.296875,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "forest-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "forest-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "forest-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 439.53125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "north-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "north-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "north-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 439.53125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "ancient-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "ancient-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "ancient-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 439.53125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "desert-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "desert-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 391.53125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "en",
+      "npc": "desert-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 439.53125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "forest-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "forest-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "forest-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 434.28125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "north-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "north-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "north-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 434.28125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "ancient-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "ancient-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "ancient-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 434.28125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "desert-teleporter",
+      "width": 640,
+      "height": 360,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "desert-teleporter",
+      "width": 740,
+      "height": 320,
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "right": 448,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 386.28125,
+        "y": 12,
+        "right": 438,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    },
+    {
+      "language": "es",
+      "npc": "desert-teleporter",
+      "width": 844,
+      "height": 390,
+      "rect": {
+        "x": 56,
+        "y": 8,
+        "right": 496,
+        "bottom": 308.75
+      },
+      "close": {
+        "x": 434.28125,
+        "y": 12,
+        "right": 486,
+        "bottom": 56
+      },
+      "overflow": false,
+      "clipped": false
+    }
+  ],
+  "errors": []
+}

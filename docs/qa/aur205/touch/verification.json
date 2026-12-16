@@ -1,0 +1,559 @@
+{
+  "cases": 19,
+  "records": [
+    {
+      "id": "aur205-forest-spot-041",
+      "kind": "camp",
+      "region": "forest",
+      "waypoints": 31,
+      "forward": {
+        "distance": 819.375000000009,
+        "end": {
+          "x": 11793.271531985827,
+          "y": 12844.598830966763,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 800.9999999999934,
+        "end": {
+          "x": 11217.507750648278,
+          "y": 12829.321931327388,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 36,
+      "instances": 11,
+      "textures": 36
+    },
+    {
+      "id": "aur205-forest-spot-052",
+      "kind": "camp",
+      "region": "forest",
+      "waypoints": 31,
+      "forward": {
+        "distance": 701.9999999999822,
+        "end": {
+          "x": 13915.7864471188,
+          "y": 16797.429488199705,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 680.4000000000018,
+        "end": {
+          "x": 13908.39644440401,
+          "y": 16402.077661789186,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 11,
+      "textures": 34
+    },
+    {
+      "id": "forest-bridge",
+      "kind": "bridge",
+      "region": "forest",
+      "waypoints": 3,
+      "forward": {
+        "distance": 243.00000000000284,
+        "end": {
+          "x": 7104.241746232916,
+          "y": 6923.801088003413,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 234.0000000000039,
+        "end": {
+          "x": 6914.256509917368,
+          "y": 6787.19358461459,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 35,
+      "instances": 0,
+      "textures": 35
+    },
+    {
+      "id": "aur205-north-spot-008",
+      "kind": "camp",
+      "region": "north",
+      "waypoints": 17,
+      "forward": {
+        "distance": 620.9999999999967,
+        "end": {
+          "x": 6090.124235479504,
+          "y": 5372.7621572903645,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 611.9999999999928,
+        "end": {
+          "x": 5662.425142127945,
+          "y": 5796.48565395792,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 11,
+      "textures": 34
+    },
+    {
+      "id": "aur205-north-spot-028",
+      "kind": "camp",
+      "region": "north",
+      "waypoints": 17,
+      "forward": {
+        "distance": 1044.9000000000372,
+        "end": {
+          "x": 19994.896606995997,
+          "y": 3723.1406557828473,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 1025.0999999999183,
+        "end": {
+          "x": 19019.829939157695,
+          "y": 3729.542284558619,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 11,
+      "textures": 34
+    },
+    {
+      "id": "north-bridge",
+      "kind": "bridge",
+      "region": "north",
+      "waypoints": 3,
+      "forward": {
+        "distance": 270.00000000000165,
+        "end": {
+          "x": 8183.734791998153,
+          "y": 8451.031274747293,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 251.99999999999426,
+        "end": {
+          "x": 8012.981184070223,
+          "y": 8265.701284244968,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 0,
+      "textures": 34
+    },
+    {
+      "id": "aur205-ancient-spot-041",
+      "kind": "camp",
+      "region": "ancient",
+      "waypoints": 24,
+      "forward": {
+        "distance": 746.999999999988,
+        "end": {
+          "x": 1731.0776071464604,
+          "y": 908.9824962160565,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 737.549999999994,
+        "end": {
+          "x": 1600.978377105596,
+          "y": 1593.7646751191144,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 35,
+      "instances": 11,
+      "textures": 35
+    },
+    {
+      "id": "aur205-ancient-spot-035",
+      "kind": "camp",
+      "region": "ancient",
+      "waypoints": 17,
+      "forward": {
+        "distance": 1079.9999999999686,
+        "end": {
+          "x": 8221.943347116761,
+          "y": 10879.119348196791,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 1097.9999999999884,
+        "end": {
+          "x": 8519.416494212837,
+          "y": 9844.034795881802,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 25,
+      "instances": 2,
+      "textures": 25
+    },
+    {
+      "id": "ancient-bridge",
+      "kind": "bridge",
+      "region": "ancient",
+      "waypoints": 3,
+      "forward": {
+        "distance": 270.00000000001535,
+        "end": {
+          "x": 8767.33325428206,
+          "y": 8561.85396082627,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 279.0000000000149,
+        "end": {
+          "x": 8568.881683453843,
+          "y": 8365.746913436788,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 11,
+      "textures": 34
+    },
+    {
+      "id": "aur205-desert-spot-023",
+      "kind": "camp",
+      "region": "desert",
+      "waypoints": 24,
+      "forward": {
+        "distance": 597.6000000000062,
+        "end": {
+          "x": 17881.343980745758,
+          "y": 17443.040577365235,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 594.0000000000008,
+        "end": {
+          "x": 17303.813582445917,
+          "y": 17490.92442850557,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 35,
+      "instances": 11,
+      "textures": 35
+    },
+    {
+      "id": "aur205-desert-spot-003",
+      "kind": "camp",
+      "region": "desert",
+      "waypoints": 17,
+      "forward": {
+        "distance": 656.9999999999916,
+        "end": {
+          "x": 3507.0549474258178,
+          "y": 3955.4296961147184,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 710.9999999999956,
+        "end": {
+          "x": 3880.6118799512014,
+          "y": 3433.9708754000208,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 11,
+      "textures": 34
+    },
+    {
+      "id": "forestVillage",
+      "kind": "town",
+      "region": "forest",
+      "waypoints": 2,
+      "forward": {
+        "distance": 143.99999999999534,
+        "end": {
+          "x": 1158.7975083198276,
+          "y": 1075.601227879716,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 116.99999999999976,
+        "end": {
+          "x": 1054.1495336621579,
+          "y": 1127.9252319318487,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 25,
+      "instances": 11,
+      "textures": 25
+    },
+    {
+      "id": "riverhaven",
+      "kind": "town",
+      "region": "forest",
+      "waypoints": 2,
+      "forward": {
+        "distance": 89.99999999999915,
+        "end": {
+          "x": 5175.722352107437,
+          "y": 5250.821560617008,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 71.99999999999751,
+        "end": {
+          "x": 5235.1444671658055,
+          "y": 5210.164307365102,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 35,
+      "instances": 6,
+      "textures": 35
+    },
+    {
+      "id": "oakwatch",
+      "kind": "town",
+      "region": "forest",
+      "waypoints": 2,
+      "forward": {
+        "distance": 99.00000000000124,
+        "end": {
+          "x": 9611.45170664318,
+          "y": 9544.274143058841,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 81.00000000000158,
+        "end": {
+          "x": 9683.900312779551,
+          "y": 9508.0498491541,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 30,
+      "instances": 0,
+      "textures": 30
+    },
+    {
+      "id": "frostford",
+      "kind": "town",
+      "region": "north",
+      "waypoints": 2,
+      "forward": {
+        "distance": 98.99999999999488,
+        "end": {
+          "x": 1414.0439265890136,
+          "y": 1849.11775080115,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 89.99999999999531,
+        "end": {
+          "x": 1492.1858115381938,
+          "y": 1804.465250125511,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 30,
+      "instances": 0,
+      "textures": 30
+    },
+    {
+      "id": "highpass",
+      "kind": "town",
+      "region": "north",
+      "waypoints": 2,
+      "forward": {
+        "distance": 90.00000000000175,
+        "end": {
+          "x": 10383.562901288764,
+          "y": 10633.425163099148,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 80.9999999999986,
+        "end": {
+          "x": 10308.356291313046,
+          "y": 10603.342513349498,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 29,
+      "instances": 0,
+      "textures": 29
+    },
+    {
+      "id": "dawncamp",
+      "kind": "town",
+      "region": "ancient",
+      "waypoints": 2,
+      "forward": {
+        "distance": 134.99999999999568,
+        "end": {
+          "x": 1518.9999886830965,
+          "y": 1907.9999915123046,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 152.9999999999872,
+        "end": {
+          "x": 1610.800006051823,
+          "y": 1785.6000045388714,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 30,
+      "instances": 5,
+      "textures": 30
+    },
+    {
+      "id": "elderSanctum",
+      "kind": "town",
+      "region": "ancient",
+      "waypoints": 2,
+      "forward": {
+        "distance": 152.9999999999866,
+        "end": {
+          "x": 11651.617151799428,
+          "y": 11254.851455398284,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 152.99999999999687,
+        "end": {
+          "x": 11699.999988575006,
+          "y": 11400.000003808342,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 34,
+      "instances": 0,
+      "textures": 34
+    },
+    {
+      "id": "caravanOasis",
+      "kind": "town",
+      "region": "desert",
+      "waypoints": 2,
+      "forward": {
+        "distance": 107.99999999999895,
+        "end": {
+          "x": 1676.3675323681464,
+          "y": 1723.6324676318536,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "backward": {
+        "distance": 116.99999999999886,
+        "end": {
+          "x": 1593.6360389693211,
+          "y": 1806.3639610306789,
+          "stunned": false,
+          "walkable": true,
+          "pointer": null
+        }
+      },
+      "chunks": 30,
+      "instances": 3,
+      "textures": 30
+    }
+  ],
+  "errors": [],
+  "physicalAndroid": false,
+  "scope": "Prepared starts/high HP only; movement uses native touch joystick at normal speed. All341approaches separately covered by exhaustive collision tests."
+}

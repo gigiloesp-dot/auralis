@@ -1,0 +1,1126 @@
+{
+  "url": "https://auralis-master-test.alertpine18.chatgpt.site",
+  "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+  "upgradeFrom": "848178353c7a910a8419a598ee538c1e944ca606",
+  "preservedCoreFields": [
+    "name",
+    "classId",
+    "level",
+    "xp",
+    "gold",
+    "potions",
+    "inventory",
+    "equipment",
+    "stats",
+    "attributePoints",
+    "skills",
+    "learnedSkills",
+    "skillSlots",
+    "skillPoints",
+    "skillPointPolicy",
+    "quests"
+  ],
+  "rawFixtureCore": [
+    {
+      "name": "ExistingSlot1",
+      "classId": "warrior",
+      "level": 40,
+      "xp": 235,
+      "gold": 12346,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 8
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_warrior_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "warrior_0": 1
+      },
+      "skillSlots": [
+        "warrior_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot2",
+      "classId": "archer",
+      "level": 40,
+      "xp": 236,
+      "gold": 12347,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 9
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_archer_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "archer_0": 1
+      },
+      "skillSlots": [
+        "archer_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot3",
+      "classId": "mage",
+      "level": 40,
+      "xp": 237,
+      "gold": 12348,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 10
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_mage_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "mage_0": 1
+      },
+      "skillSlots": [
+        "mage_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    }
+  ],
+  "expectedMigratedCore": [
+    {
+      "name": "ExistingSlot1",
+      "classId": "warrior",
+      "level": 40,
+      "xp": 1612,
+      "gold": 12346,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 8
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_warrior_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "warrior_0": 1
+      },
+      "skillSlots": [
+        "warrior_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot2",
+      "classId": "archer",
+      "level": 40,
+      "xp": 1619,
+      "gold": 12347,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 9
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_archer_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "archer_0": 1
+      },
+      "skillSlots": [
+        "archer_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot3",
+      "classId": "mage",
+      "level": 40,
+      "xp": 1625,
+      "gold": 12348,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 10
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_mage_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "mage_0": 1
+      },
+      "skillSlots": [
+        "mage_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    }
+  ],
+  "normalizedBeforeCore": [
+    {
+      "name": "ExistingSlot1",
+      "classId": "warrior",
+      "level": 40,
+      "xp": 1612,
+      "gold": 12346,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 8
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_warrior_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "warrior_0": 1
+      },
+      "skillSlots": [
+        "warrior_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot2",
+      "classId": "archer",
+      "level": 40,
+      "xp": 1619,
+      "gold": 12347,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 9
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_archer_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "archer_0": 1
+      },
+      "skillSlots": [
+        "archer_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot3",
+      "classId": "mage",
+      "level": 40,
+      "xp": 1625,
+      "gold": 12348,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 10
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_mage_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "mage_0": 1
+      },
+      "skillSlots": [
+        "mage_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    }
+  ],
+  "reloadedCore": [
+    {
+      "name": "ExistingSlot1",
+      "classId": "warrior",
+      "level": 40,
+      "xp": 1612,
+      "gold": 12346,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 8
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_warrior_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "warrior_0": 1
+      },
+      "skillSlots": [
+        "warrior_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot2",
+      "classId": "archer",
+      "level": 40,
+      "xp": 1619,
+      "gold": 12347,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 9
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_archer_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "archer_0": 1
+      },
+      "skillSlots": [
+        "archer_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "name": "ExistingSlot3",
+      "classId": "mage",
+      "level": 40,
+      "xp": 1625,
+      "gold": 12348,
+      "potions": {
+        "hp": 3,
+        "mp": 3
+      },
+      "inventory": [
+        {
+          "id": "wolfFang",
+          "rarity": "common",
+          "quantity": 10
+        },
+        {
+          "id": "wolfPelt",
+          "rarity": "common",
+          "quantity": 3
+        },
+        {
+          "id": "copperRing",
+          "rarity": "rare",
+          "quantity": 1
+        }
+      ],
+      "equipment": {
+        "weapon": {
+          "id": "weapon_mage_0",
+          "rarity": "common"
+        },
+        "chest": {
+          "id": "leatherVest",
+          "rarity": "common"
+        },
+        "boots": {
+          "id": "leatherBoots",
+          "rarity": "common"
+        }
+      },
+      "stats": {
+        "strength": 5,
+        "endurance": 5,
+        "agility": 5,
+        "luck": 5,
+        "intelligence": 5
+      },
+      "attributePoints": 9,
+      "skills": [],
+      "learnedSkills": {
+        "mage_0": 1
+      },
+      "skillSlots": [
+        "mage_0",
+        null,
+        null,
+        null
+      ],
+      "skillPoints": 8,
+      "skillPointPolicy": 2,
+      "quests": {
+        "forestWolves": {
+          "state": "active",
+          "progress": 1
+        },
+        "__trackingV1": {
+          "version": 1,
+          "id": "forestWolves",
+          "disabled": false
+        }
+      }
+    }
+  ],
+  "verifiedExactFiles": [
+    "css/equipment-panel.css",
+    "css/npc.css",
+    "css/pause.css",
+    "css/quest-tracker.css",
+    "css/skills.css",
+    "index.html",
+    "js/assets/manifest.js",
+    "js/characters/Character.js",
+    "js/combat/geometry.js",
+    "js/monsters/MonsterSystem.js",
+    "js/monsters/health.js",
+    "js/monsters/monsters.js",
+    "js/npc/npcData.js",
+    "js/npc/npcNames.js",
+    "js/npc/settlementTeleporters.js",
+    "js/npc/task10NpcData.js",
+    "js/quests/npcQuestIndicator.js",
+    "js/quests/questNavigation.js",
+    "js/quests/questPathfinding.js",
+    "js/quests/questReturnNpc.js",
+    "js/quests/questTargets.js",
+    "js/quests/quests.js",
+    "js/systems/progressState.js",
+    "js/systems/progression.js",
+    "js/systems/save.js",
+    "js/systems/xpCurve.js",
+    "js/ui/CharacterPanel.js",
+    "js/ui/EquipmentPanel.js",
+    "js/ui/EquipmentPreview.js",
+    "js/ui/InventoryPanel.js",
+    "js/ui/LootPanel.js",
+    "js/ui/MapPanel.js",
+    "js/ui/Minimap.js",
+    "js/ui/NpcPanel.js",
+    "js/ui/PauseInterface.js",
+    "js/ui/QuestTracker.js",
+    "js/ui/SavePanel.js",
+    "js/ui/SkillsPanel.js",
+    "js/ui/equipmentText.js",
+    "js/ui/equipmentUiActions.js",
+    "js/ui/itemIcons.js",
+    "js/ui/mapLegend.js",
+    "js/ui/npcText.js",
+    "js/ui/pauseText.js",
+    "js/world/ChunkWorld.js",
+    "js/world/WorldRuntime.js",
+    "js/world/WorldScene.js",
+    "js/world/arrivalAppearance.js",
+    "js/world/aur203AuthoringGeometry.js",
+    "js/world/aur203Layout.js",
+    "js/world/aur205TrailData.js",
+    "js/world/biomes.js",
+    "js/world/buildingFootprints.js",
+    "js/world/chunkGeometry.js",
+    "js/world/heroTreeSlide.js",
+    "js/world/mapPresentation.js",
+    "js/world/npcTravel.js",
+    "js/world/recoverPosition.js",
+    "js/world/regionContent.js",
+    "js/world/regionalBridges.js",
+    "js/world/render/ReferenceBridgeArt.js",
+    "js/world/render/RoadSurface.js",
+    "js/world/render/TerrainSurfaceArt.js",
+    "js/world/roadTopology.js",
+    "js/world/surface.js",
+    "warrior-equipment-lab.html"
+  ],
+  "geometry": {
+    "popup": {
+      "x": 246,
+      "y": 72,
+      "right": 494,
+      "bottom": 248,
+      "width": 248,
+      "height": 176
+    },
+    "body": {
+      "x": 247,
+      "y": 118,
+      "right": 493,
+      "bottom": 196,
+      "width": 246,
+      "height": 78
+    },
+    "actions": {
+      "x": 247,
+      "y": 196,
+      "right": 493,
+      "bottom": 247,
+      "width": 246,
+      "height": 51
+    },
+    "slots": [
+      {
+        "x": 255,
+        "y": 200,
+        "right": 299,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 301,
+        "y": 200,
+        "right": 345,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 347,
+        "y": 200,
+        "right": 391,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "x": 393,
+        "y": 200,
+        "right": 437,
+        "bottom": 244,
+        "width": 44,
+        "height": 44
+      }
+    ]
+  },
+  "trip": {
+    "npc": {
+      "id": "forest-teleporter",
+      "townId": "riverhaven",
+      "region": "forest",
+      "x": 5155,
+      "y": 5265,
+      "role": "teleporter",
+      "roles": [
+        "teleporter"
+      ],
+      "roleNames": {
+        "ru": "Региональные переходы",
+        "en": "Regional travel",
+        "es": "Viajes entre regiones"
+      },
+      "name": "Телепорт",
+      "names": {
+        "ru": "Телепорт",
+        "en": "Teleport",
+        "es": "Teletransporte"
+      },
+      "dialogue": {
+        "ru": "Речная гавань помнит дороги, которые давно скрылись под листвой. Мой камень ведёт в Северные земли и к караванам Пустыни. Выбирай путь, когда закончишь приготовления.",
+        "en": "Riverhaven remembers roads long hidden beneath the leaves. My waystone reaches the Northern Lands and the desert caravans. Choose a route once your preparations are complete.",
+        "es": "Puerto del río recuerda caminos que el follaje ocultó hace tiempo. Mi piedra enlaza las Tierras del Norte y las caravanas del desierto. Elige una ruta cuando termines los preparativos."
+      },
+      "appearanceId": "orion",
+      "level": 1,
+      "minLevel": 1,
+      "maxLevel": 25
+    },
+    "receiver": {
+      "id": "receiver-north-frostford",
+      "region": "north",
+      "x": 1500,
+      "y": 1800,
+      "names": {
+        "ru": "Морозный брод",
+        "en": "Frostford",
+        "es": "Vado helado"
+      },
+      "arrivalOnly": true,
+      "home": true
+    }
+  },
+  "current": {
+    "region": "north",
+    "x": 1500,
+    "y": 1800,
+    "inventory": [
+      {
+        "id": "wolfFang",
+        "rarity": "common",
+        "quantity": 8
+      },
+      {
+        "id": "wolfPelt",
+        "rarity": "common",
+        "quantity": 3
+      },
+      {
+        "id": "copperRing",
+        "rarity": "rare",
+        "quantity": 1
+      }
+    ],
+    "equipment": {
+      "weapon": {
+        "id": "weapon_warrior_0",
+        "rarity": "common"
+      },
+      "chest": {
+        "id": "leatherVest",
+        "rarity": "common"
+      },
+      "boots": {
+        "id": "leatherBoots",
+        "rarity": "common"
+      }
+    },
+    "skills": {
+      "warrior_0": 1
+    },
+    "gold": 12346,
+    "tracked": "forestWolves",
+    "walkable": true
+  },
+  "oldSlots": 3,
+  "errors": [],
+  "physicalAndroid": false
+}

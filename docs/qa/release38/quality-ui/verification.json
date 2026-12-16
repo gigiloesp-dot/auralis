@@ -1,0 +1,815 @@
+{
+  "url": "https://auralis-master-test.alertpine18.chatgpt.site",
+  "expectedSource": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+  "physicalAndroid": false,
+  "scope": "Fresh software Chromium mobile contexts; prepared drops and map positions, real marker/pickup touch events; no capacity or save rollback simulation",
+  "records": [
+    {
+      "language": "ru",
+      "buildBefore": {
+        "stage": "before",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "buildAfter": {
+        "stage": "after",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "checks": [
+        {
+          "mode": "refresh",
+          "before": {
+            "clicks": 0,
+            "fangs": 0,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "cancel",
+          "before": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 0,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "range",
+          "before": {
+            "clicks": 0,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "expired",
+          "before": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        }
+      ],
+      "beforeAll": {
+        "clicks": 1,
+        "fangs": 6,
+        "mp": 3,
+        "drops": [
+          "drop-1",
+          "drop-2"
+        ],
+        "held": 0
+      },
+      "afterAll": {
+        "clicks": 1,
+        "fangs": 9,
+        "mp": 5,
+        "drops": [],
+        "held": 0
+      },
+      "maps": [
+        {
+          "region": "forest",
+          "roadCount": 2781,
+          "accessRoadCount": 2437,
+          "roadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "expectedRoadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "waterTag": "polygon",
+          "waterPointCount": 902,
+          "waterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b",
+          "expectedWaterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b"
+        },
+        {
+          "region": "north",
+          "roadCount": 2289,
+          "accessRoadCount": 2015,
+          "roadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "expectedRoadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "waterTag": "polygon",
+          "waterPointCount": 1052,
+          "waterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e",
+          "expectedWaterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e"
+        },
+        {
+          "region": "ancient",
+          "roadCount": 1507,
+          "accessRoadCount": 1300,
+          "roadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "expectedRoadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "waterTag": "polygon",
+          "waterPointCount": 752,
+          "waterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075",
+          "expectedWaterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075"
+        },
+        {
+          "region": "desert",
+          "roadCount": 1194,
+          "accessRoadCount": 1178,
+          "roadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "expectedRoadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "waterTag": "polygon",
+          "waterPointCount": 40,
+          "waterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf",
+          "expectedWaterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "language": "en",
+      "buildBefore": {
+        "stage": "before",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "buildAfter": {
+        "stage": "after",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "checks": [
+        {
+          "mode": "refresh",
+          "before": {
+            "clicks": 0,
+            "fangs": 0,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "cancel",
+          "before": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 0,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "range",
+          "before": {
+            "clicks": 0,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "expired",
+          "before": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        }
+      ],
+      "beforeAll": {
+        "clicks": 1,
+        "fangs": 6,
+        "mp": 3,
+        "drops": [
+          "drop-1",
+          "drop-2"
+        ],
+        "held": 0
+      },
+      "afterAll": {
+        "clicks": 1,
+        "fangs": 9,
+        "mp": 5,
+        "drops": [],
+        "held": 0
+      },
+      "maps": [
+        {
+          "region": "forest",
+          "roadCount": 2781,
+          "accessRoadCount": 2437,
+          "roadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "expectedRoadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "waterTag": "polygon",
+          "waterPointCount": 902,
+          "waterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b",
+          "expectedWaterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b"
+        },
+        {
+          "region": "north",
+          "roadCount": 2289,
+          "accessRoadCount": 2015,
+          "roadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "expectedRoadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "waterTag": "polygon",
+          "waterPointCount": 1052,
+          "waterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e",
+          "expectedWaterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e"
+        },
+        {
+          "region": "ancient",
+          "roadCount": 1507,
+          "accessRoadCount": 1300,
+          "roadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "expectedRoadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "waterTag": "polygon",
+          "waterPointCount": 752,
+          "waterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075",
+          "expectedWaterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075"
+        },
+        {
+          "region": "desert",
+          "roadCount": 1194,
+          "accessRoadCount": 1178,
+          "roadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "expectedRoadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "waterTag": "polygon",
+          "waterPointCount": 40,
+          "waterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf",
+          "expectedWaterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "language": "es",
+      "buildBefore": {
+        "stage": "before",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "buildAfter": {
+        "stage": "after",
+        "build": {
+          "repository": "gigiloesp-dot/auralis",
+          "branch": "codex/auralis-master-development",
+          "sourceCommit": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+          "exportedAt": "2026-12-03T12:07:37.139983+00:00",
+          "pngCompression": {
+            "transform": "png-adaptive-deflate9-v1",
+            "files": 216,
+            "optimized": 105,
+            "originalBytes": 85987497,
+            "outputBytes": 83467102
+          },
+          "actorTextureDelivery": {
+            "manifest": "assets/actors/lossless-delivery.json",
+            "files": 344,
+            "sourceBytes": 356196526,
+            "deliveryBytes": 256125236
+          },
+          "externalActorDelivery": {
+            "manifest": "assets/actors/external-delivery.json",
+            "sourceCommit": "4a0eb5a77cbc75f9952922d4166af466971018e8",
+            "files": 73,
+            "bytes": 112635124
+          },
+          "release": 38,
+          "worldStage": "terrain-navigation-progression",
+          "previousSource": "774e32abb7024b65896feda29151446316723619",
+          "sourceTrack": "Shared GitHub working branch: AUR-211 boss and monster balance with historic catalogue checks."
+        }
+      },
+      "checks": [
+        {
+          "mode": "refresh",
+          "before": {
+            "clicks": 0,
+            "fangs": 0,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "cancel",
+          "before": {
+            "clicks": 1,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-1",
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 0,
+            "fangs": 3,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "range",
+          "before": {
+            "clicks": 0,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          }
+        },
+        {
+          "mode": "expired",
+          "before": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-1",
+              "drop-2"
+            ],
+            "held": 0
+          },
+          "held": {
+            "same": true,
+            "held": 1,
+            "orderBefore": [
+              "drop-2",
+              "drop-1"
+            ],
+            "orderAfter": [
+              "drop-2"
+            ]
+          },
+          "after": {
+            "clicks": 1,
+            "fangs": 6,
+            "mp": 3,
+            "drops": [
+              "drop-2"
+            ],
+            "held": 0
+          }
+        }
+      ],
+      "beforeAll": {
+        "clicks": 1,
+        "fangs": 6,
+        "mp": 3,
+        "drops": [
+          "drop-1",
+          "drop-2"
+        ],
+        "held": 0
+      },
+      "afterAll": {
+        "clicks": 1,
+        "fangs": 9,
+        "mp": 5,
+        "drops": [],
+        "held": 0
+      },
+      "maps": [
+        {
+          "region": "forest",
+          "roadCount": 2781,
+          "accessRoadCount": 2437,
+          "roadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "expectedRoadsSha256": "c4bc5bbc3bda93ecbf418d33fb3c77ca1ee078b11d4c5d711be92748d7ca58ca",
+          "waterTag": "polygon",
+          "waterPointCount": 902,
+          "waterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b",
+          "expectedWaterSha256": "7cebbb96e5fe728c0cda3704f6a36fa9fcbd03c81fa0aeec6f2b0b4ac65e642b"
+        },
+        {
+          "region": "north",
+          "roadCount": 2289,
+          "accessRoadCount": 2015,
+          "roadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "expectedRoadsSha256": "0aa9310a35ee2592a4336617279184c5cdb0b0e7d5a2bc55e4f0b448a52f0c7f",
+          "waterTag": "polygon",
+          "waterPointCount": 1052,
+          "waterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e",
+          "expectedWaterSha256": "508b9ed87e95bee09a6158c1a355a6b287867fd7b97ec99044bb4fca129d160e"
+        },
+        {
+          "region": "ancient",
+          "roadCount": 1507,
+          "accessRoadCount": 1300,
+          "roadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "expectedRoadsSha256": "76636c0764d5d65bcd0a42428d7ef03031be2f29e1d56a8f07bf12e33cd06768",
+          "waterTag": "polygon",
+          "waterPointCount": 752,
+          "waterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075",
+          "expectedWaterSha256": "7186e8ff9a57df41acae33326fc3e5b63b5cbb6a8517d76bf66ac64c42d1a075"
+        },
+        {
+          "region": "desert",
+          "roadCount": 1194,
+          "accessRoadCount": 1178,
+          "roadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "expectedRoadsSha256": "7ec4727c280c3b0727584df6ee3274fbd622c5e9ed829b68e06e48201b1fe344",
+          "waterTag": "polygon",
+          "waterPointCount": 40,
+          "waterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf",
+          "expectedWaterSha256": "fffde4db2a3f3b6f2eb593bba5c45be7ba24136d38660608c8d36a9867bd96bf"
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

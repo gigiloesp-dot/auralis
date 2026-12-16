@@ -1,0 +1,13 @@
+{
+  "publishedGameSha": "77e03563d3ef5858394f24d54eaeb8d297d9bbc8",
+  "qaCheckpoint": "e90c228275b931bd5a5078a84a32b6a30629ef18",
+  "runtimeChangedFiles": [],
+  "scope": [
+    "js",
+    "css",
+    "assets",
+    "index.html",
+    "warrior-equipment-lab.html"
+  ],
+  "note": "QA-only commits preserve exact published runtime; not a new game deployment."
+}

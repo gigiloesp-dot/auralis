@@ -1,0 +1,41 @@
+{
+  "baseline": "2a881090e1bb65f02d4020b2f34596b3059dd3fc",
+  "protectedPaths": [
+    "assets",
+    "js/combat",
+    "js/characters",
+    "js/world",
+    "js/equipment",
+    "js/npc",
+    "js/monsters",
+    "js/quests/questCatalog.js",
+    "js/quests/task10QuestData.js"
+  ],
+  "protectedPathsByteIdentical": true,
+  "changedRuntimeSourceSha256": {
+    "css/pause.css": "e31d946d414aede1f5f3b2440622de8b5d98882f3ebbae608b97cf0824e62b5e",
+    "css/quest-tracker.css": "de8c9d1bb10b8083517fc16cfecaeef76e4885fa3441e1f004feebd192cc6039",
+    "css/region-map.css": "f8fed97427f59afd82e1615d3429916f32ce95f6c8e47969c6693d7c42b507bf",
+    "css/skills.css": "fd0aba23bb618af0d10f2ad878282246eb29555ff98c1cf4936614445f3c0182",
+    "js/i18n/messages.js": "63e203be16b74f36e2d00a679c595122fcf73e137c52c4a19353546db7a51465",
+    "js/loot/GroundLootSystem.js": "e05b8b58b9be36ebd1b75b752156f83d21f3f81663921e9ce9698dc16dc9a85e",
+    "js/loot/groundLoot.js": "6f86e0bae1767e9f210a30a4cc5244adbbe85c21b486a12a083f04711ccf7afc",
+    "js/quests/quests.js": "c9eb40aff0abb5f5553f0ebab195e00676a0f563b72d720a171b2e2e913b5378",
+    "js/skills/skillDraft.js": "1c5bd11c8d9766082a72f90f102a1c36dccb9aa55b0b1efb2b6603594f16d890",
+    "js/skills/skillSlots.js": "6532f6ac2476b2fe62d3869767832491e35e48eab39711b938040af1120d99a8",
+    "js/skills/skillTree.js": "6e724ebafc73b3ca987da084905498c8c3a003bcac2642393de63c8b6258ad06",
+    "js/ui/InventoryPanel.js": "766d50d0374c27e71b8fead7e2a62957b9b9e942211139aee802c541df46c279",
+    "js/ui/LootPanel.js": "f8f1a5270bd4d2a87c2ac9706c388435f0f1c8d544afd4cf8ef4d94c90d61207",
+    "js/ui/MapPanel.js": "f870e068390703b98d803fa94fa8aaaf185b9e412e679ecd16c873720a70620a",
+    "js/ui/Menu.js": "1317547597b8a4518c7f6e76764b82db8b4ae70747c38a2d6dc9ccf8a9c76786",
+    "js/ui/NpcPanel.js": "cb3c68c76f684257b3f5da0400009cfe6d2b985589986b36a0a7efcb917686ae",
+    "js/ui/PauseInterface.js": "38117b72fbc1614f4602b9e5df5e7490466f739298f0f636099ad1e48f1142f2",
+    "js/ui/QuestTracker.js": "016964601421c35bd82b3c0f75deed42ee0353d524b15852e6ccaf5d7854c31d",
+    "js/ui/SkillsPanel.js": "72be8d5f83c652cbbd9605816c38aaaf5f47bbd16ed34790eeb9e464f23b0f73",
+    "js/ui/mapLegend.js": "6c6c9bbaa6701b19431faae2654ec71ef8d3af54cba03149f70c8e128844dc5e",
+    "js/ui/pauseText.js": "9489c506a6e0ce30d7b9e11089800ad5953181d8d223af2e441d8eaa4516dd8d",
+    "js/ui/skillDescriptions.js": "343f99c20ed5714a4658e36d15de86ec533379f19eb04c61b4e31a3db86a09c7"
+  },
+  "published": false,
+  "physicalAndroid": false
+}

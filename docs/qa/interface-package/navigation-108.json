@@ -1,0 +1,7542 @@
+{
+  "cases": 108,
+  "followupOnly": false,
+  "virgin": {
+    "quests": {},
+    "arrows": 1,
+    "huds": 1
+  },
+  "records": [
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 78.046875,
+        "right": 336.671875,
+        "bottom": 102.046875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 79.078125,
+        "right": 336.671875,
+        "bottom": 103.078125
+      },
+      "angle": 0.707400355428515,
+      "expected": 0.707400355428515,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 78.265625,
+        "right": 336.671875,
+        "bottom": 102.265625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 64.4375,
+        "right": 381.6875,
+        "bottom": 88.4375
+      },
+      "angle": 0.707400355428515,
+      "expected": 0.707400355428515,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 64.078125,
+        "right": 381.6875,
+        "bottom": 88.078125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 64.15625,
+        "right": 381.6875,
+        "bottom": 88.15625
+      },
+      "angle": 0.6595755005781553,
+      "expected": 0.6595755005781553,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 80.90625,
+        "right": 433.484375,
+        "bottom": 104.90625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 80.859375,
+        "right": 433.484375,
+        "bottom": 104.859375
+      },
+      "angle": 0.6577869722804238,
+      "expected": 0.6577869722804238,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 80.6875,
+        "right": 433.484375,
+        "bottom": 104.6875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 86.671875,
+        "right": 469.796875,
+        "bottom": 110.671875
+      },
+      "angle": 0.6515138644661894,
+      "expected": 0.6515138644661894,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 87.359375,
+        "right": 469.796875,
+        "bottom": 111.359375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 86.375,
+        "right": 469.796875,
+        "bottom": 110.375
+      },
+      "angle": 0.7152868649392498,
+      "expected": 0.7152868649392498,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 201.828125,
+        "right": 651.78125,
+        "bottom": 225.828125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 199.796875,
+        "right": 651.78125,
+        "bottom": 223.796875
+      },
+      "angle": 0.7748174233880373,
+      "expected": 0.7748174233880373,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 201.796875,
+        "right": 651.78125,
+        "bottom": 225.796875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "warrior",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 194.78125,
+        "right": 780.46875,
+        "bottom": 218.78125
+      },
+      "angle": 0.6915826366536846,
+      "expected": 0.6915826366536846,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "warrior",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 196.28125,
+        "right": 780.46875,
+        "bottom": 220.28125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "warrior",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 195.203125,
+        "right": 780.46875,
+        "bottom": 219.203125
+      },
+      "angle": 0.6915826366536846,
+      "expected": 0.6915826366536846,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 74.203125,
+        "right": 336.671875,
+        "bottom": 98.203125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 74.6875,
+        "right": 336.671875,
+        "bottom": 98.6875
+      },
+      "angle": 0.6797415495752577,
+      "expected": 0.6797415495752577,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 73.921875,
+        "right": 336.671875,
+        "bottom": 97.921875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 60.765625,
+        "right": 381.6875,
+        "bottom": 84.765625
+      },
+      "angle": 0.6705585079647376,
+      "expected": 0.6705585079647376,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 59.703125,
+        "right": 381.6875,
+        "bottom": 83.703125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 60.875,
+        "right": 381.6875,
+        "bottom": 84.875
+      },
+      "angle": 0.6789558034814023,
+      "expected": 0.6789558034814023,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 75.296875,
+        "right": 433.484375,
+        "bottom": 99.296875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 76.671875,
+        "right": 433.484375,
+        "bottom": 100.671875
+      },
+      "angle": 0.7545718494026317,
+      "expected": 0.7545718494026317,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 75.265625,
+        "right": 433.484375,
+        "bottom": 99.265625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 82.65625,
+        "right": 469.796875,
+        "bottom": 106.65625
+      },
+      "angle": 0.7545718494026317,
+      "expected": 0.7545718494026317,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 81.3125,
+        "right": 469.796875,
+        "bottom": 105.3125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 82.4375,
+        "right": 469.796875,
+        "bottom": 106.4375
+      },
+      "angle": 0.6625341978309448,
+      "expected": 0.6625341978309448,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 192.984375,
+        "right": 651.78125,
+        "bottom": 216.984375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 193.921875,
+        "right": 651.78125,
+        "bottom": 217.921875
+      },
+      "angle": 0.5920508397204707,
+      "expected": 0.5920508397204707,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 193.515625,
+        "right": 651.78125,
+        "bottom": 217.515625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "archer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 188.15625,
+        "right": 780.46875,
+        "bottom": 212.15625
+      },
+      "angle": 0.6534819234173118,
+      "expected": 0.6534819234173118,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "archer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 188.875,
+        "right": 780.46875,
+        "bottom": 212.875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "archer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 187.65625,
+        "right": 780.46875,
+        "bottom": 211.65625
+      },
+      "angle": 0.8046476795658274,
+      "expected": 0.8046476795658274,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 85.03125,
+        "right": 336.671875,
+        "bottom": 109.03125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 85.328125,
+        "right": 336.671875,
+        "bottom": 109.328125
+      },
+      "angle": 0.9084435819920168,
+      "expected": 0.9084435819920168,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 84.765625,
+        "right": 336.671875,
+        "bottom": 108.765625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 70.53125,
+        "right": 381.6875,
+        "bottom": 94.53125
+      },
+      "angle": 0.9084435819920168,
+      "expected": 0.9084435819920168,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 69.71875,
+        "right": 381.6875,
+        "bottom": 93.71875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 70.65625,
+        "right": 381.6875,
+        "bottom": 94.65625
+      },
+      "angle": 0.9390698420213582,
+      "expected": 0.9390698420213582,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 87.3125,
+        "right": 433.484375,
+        "bottom": 111.3125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 88.453125,
+        "right": 433.484375,
+        "bottom": 112.453125
+      },
+      "angle": 0.8459863399360366,
+      "expected": 0.8459863399360366,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 87.3125,
+        "right": 433.484375,
+        "bottom": 111.3125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 95.203125,
+        "right": 469.796875,
+        "bottom": 119.203125
+      },
+      "angle": 0.7275267634367796,
+      "expected": 0.7275267634367796,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 94.03125,
+        "right": 469.796875,
+        "bottom": 118.03125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 95.015625,
+        "right": 469.796875,
+        "bottom": 119.015625
+      },
+      "angle": 0.8436926235137913,
+      "expected": 0.8436926235137913,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 211.71875,
+        "right": 651.78125,
+        "bottom": 235.71875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 211.890625,
+        "right": 651.78125,
+        "bottom": 235.890625
+      },
+      "angle": 0.8436926235137913,
+      "expected": 0.8436926235137913,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 212.3125,
+        "right": 651.78125,
+        "bottom": 236.3125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "mage",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 206.125,
+        "right": 780.46875,
+        "bottom": 230.125
+      },
+      "angle": 0.8467432922989133,
+      "expected": 0.8467432922989133,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "mage",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 207.484375,
+        "right": 780.46875,
+        "bottom": 231.484375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "mage",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 205.84375,
+        "right": 780.46875,
+        "bottom": 229.84375
+      },
+      "angle": 0.7920237329373383,
+      "expected": 0.7920237329373383,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 67.8125,
+        "right": 336.671875,
+        "bottom": 91.8125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 68.484375,
+        "right": 336.671875,
+        "bottom": 92.484375
+      },
+      "angle": 0.6152471425012773,
+      "expected": 0.6152471425012773,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 67.4375,
+        "right": 336.671875,
+        "bottom": 91.4375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 55.09375,
+        "right": 381.6875,
+        "bottom": 79.09375
+      },
+      "angle": 0.6018933481355329,
+      "expected": 0.6018933481355329,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 53.84375,
+        "right": 381.6875,
+        "bottom": 77.84375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 55.078125,
+        "right": 381.6875,
+        "bottom": 79.078125
+      },
+      "angle": 0.7619189281540646,
+      "expected": 0.7619189281540646,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 68.234375,
+        "right": 433.484375,
+        "bottom": 92.234375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 69.671875,
+        "right": 433.484375,
+        "bottom": 93.671875
+      },
+      "angle": 0.8023334579478785,
+      "expected": 0.8023334579478785,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 68.15625,
+        "right": 433.484375,
+        "bottom": 92.15625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 75.28125,
+        "right": 469.796875,
+        "bottom": 99.28125
+      },
+      "angle": 0.807517275354495,
+      "expected": 0.807517275354495,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 73.8125,
+        "right": 469.796875,
+        "bottom": 97.8125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 74.90625,
+        "right": 469.796875,
+        "bottom": 98.90625
+      },
+      "angle": 0.8190339529341678,
+      "expected": 0.8190339529341678,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 182.359375,
+        "right": 651.78125,
+        "bottom": 206.359375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 182.921875,
+        "right": 651.78125,
+        "bottom": 206.921875
+      },
+      "angle": 0.8127548116956552,
+      "expected": 0.8127548116956552,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 182.96875,
+        "right": 651.78125,
+        "bottom": 206.96875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "paladin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 177.109375,
+        "right": 780.46875,
+        "bottom": 201.109375
+      },
+      "angle": 0.578381671287867,
+      "expected": 0.578381671287867,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "paladin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 178.328125,
+        "right": 780.46875,
+        "bottom": 202.328125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "paladin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 176.640625,
+        "right": 780.46875,
+        "bottom": 200.640625
+      },
+      "angle": 0.5923119232966293,
+      "expected": 0.5923119232966293,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 74.5,
+        "right": 336.671875,
+        "bottom": 98.5
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 75.328125,
+        "right": 336.671875,
+        "bottom": 99.328125
+      },
+      "angle": 0.716221625703164,
+      "expected": 0.716221625703164,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 74.171875,
+        "right": 336.671875,
+        "bottom": 98.171875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 61.25,
+        "right": 381.6875,
+        "bottom": 85.25
+      },
+      "angle": 0.7795385356930261,
+      "expected": 0.7795385356930261,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 60.1875,
+        "right": 381.6875,
+        "bottom": 84.1875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 61.09375,
+        "right": 381.6875,
+        "bottom": 85.09375
+      },
+      "angle": 0.7371735034592205,
+      "expected": 0.7371735034592205,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 76.03125,
+        "right": 433.484375,
+        "bottom": 100.03125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 77.125,
+        "right": 433.484375,
+        "bottom": 101.125
+      },
+      "angle": 0.6029833992160375,
+      "expected": 0.6029833992160375,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 75.9375,
+        "right": 433.484375,
+        "bottom": 99.9375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 82.921875,
+        "right": 469.796875,
+        "bottom": 106.921875
+      },
+      "angle": 0.5936175314942898,
+      "expected": 0.5936175314942898,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 82.15625,
+        "right": 469.796875,
+        "bottom": 106.15625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 82.5625,
+        "right": 469.796875,
+        "bottom": 106.5625
+      },
+      "angle": 0.5936175314942898,
+      "expected": 0.5936175314942898,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 194.3125,
+        "right": 651.78125,
+        "bottom": 218.3125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 194.046875,
+        "right": 651.78125,
+        "bottom": 218.046875
+      },
+      "angle": 0.794175612353915,
+      "expected": 0.794175612353915,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 194.859375,
+        "right": 651.78125,
+        "bottom": 218.859375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "assassin",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 188.359375,
+        "right": 780.46875,
+        "bottom": 212.359375
+      },
+      "angle": 0.7990518219603282,
+      "expected": 0.7990518219603282,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "assassin",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 190.0625,
+        "right": 780.46875,
+        "bottom": 214.0625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "assassin",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 188.078125,
+        "right": 780.46875,
+        "bottom": 212.078125
+      },
+      "angle": 0.8235341379576012,
+      "expected": 0.8235341379576012,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 73.53125,
+        "right": 336.671875,
+        "bottom": 97.53125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 74.28125,
+        "right": 336.671875,
+        "bottom": 98.28125
+      },
+      "angle": 0.7697216653444082,
+      "expected": 0.7697216653444082,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 640,
+        "height": 360
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 238,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 312.671875,
+        "y": 73.203125,
+        "right": 336.671875,
+        "bottom": 97.203125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 166,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 449,
+          "y": 278,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 460,
+          "y": 221,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 496,
+          "y": 175,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 550,
+          "y": 147,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 534,
+          "y": 240,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 640,
+      "viewport": 640
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 60.359375,
+        "right": 381.6875,
+        "bottom": 84.359375
+      },
+      "angle": 0.7584580262069454,
+      "expected": 0.7584580262069454,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 59.203125,
+        "right": 381.6875,
+        "bottom": 83.203125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 740,
+        "height": 320
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 273,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 357.6875,
+        "y": 60.265625,
+        "right": 381.6875,
+        "bottom": 84.265625
+      },
+      "angle": 0.7917760672073306,
+      "expected": 0.7917760672073306,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 155,
+          "width": 153,
+          "height": 153
+        },
+        {
+          "x": 570,
+          "y": 253,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 579,
+          "y": 202,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 611,
+          "y": 160,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 659,
+          "y": 135,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "x": 644,
+          "y": 217,
+          "width": 78,
+          "height": 78
+        }
+      ],
+      "scrollWidth": 740,
+      "viewport": 740
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 74.8125,
+        "right": 433.484375,
+        "bottom": 98.8125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 76.0625,
+        "right": 433.484375,
+        "bottom": 100.0625
+      },
+      "angle": 0.779726183954559,
+      "expected": 0.779726183954559,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 409.484375,
+        "y": 74.6875,
+        "right": 433.484375,
+        "bottom": 98.6875
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 196,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 653,
+          "y": 308,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 664,
+          "y": 251,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 700,
+          "y": 205,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 754,
+          "y": 177,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 738,
+          "y": 270,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 844,
+      "viewport": 844
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 81.921875,
+        "right": 469.796875,
+        "bottom": 105.921875
+      },
+      "angle": 0.779726183954559,
+      "expected": 0.779726183954559,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 80.78125,
+        "right": 469.796875,
+        "bottom": 104.78125
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 915,
+        "height": 412
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 140,
+        "right": 284,
+        "bottom": 184
+      },
+      "arrow": {
+        "x": 445.796875,
+        "y": 81.625,
+        "right": 469.796875,
+        "bottom": 105.625
+      },
+      "angle": 0.8254249648167878,
+      "expected": 0.8254249648167878,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 218,
+          "width": 182,
+          "height": 182
+        },
+        {
+          "x": 724,
+          "y": 330,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 735,
+          "y": 273,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 771,
+          "y": 227,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 825,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "x": 809,
+          "y": 292,
+          "width": 88,
+          "height": 88
+        }
+      ],
+      "scrollWidth": 915,
+      "viewport": 915
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 192.265625,
+        "right": 651.78125,
+        "bottom": 216.265625
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 192.6875,
+        "right": 651.78125,
+        "bottom": 216.6875
+      },
+      "angle": 0.8324556959312192,
+      "expected": 0.8324556959312192,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1280,
+        "height": 720
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 627.78125,
+        "y": 192.84375,
+        "right": 651.78125,
+        "bottom": 216.84375
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 483,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1069,
+          "y": 616,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1081,
+          "y": 553,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1121,
+          "y": 503,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1181,
+          "y": 473,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1164,
+          "y": 576,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "cannoneer",
+      "language": "ru",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 186.828125,
+        "right": 780.46875,
+        "bottom": 210.828125
+      },
+      "angle": 0.716249050632698,
+      "expected": 0.716249050632698,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "cannoneer",
+      "language": "en",
+      "id": "forest_message",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 188.25,
+        "right": 780.46875,
+        "bottom": 212.25
+      },
+      "angle": 1.5449876762873942,
+      "expected": 1.5449876762873942,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/1",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    },
+    {
+      "size": {
+        "width": 1536,
+        "height": 695
+      },
+      "classId": "cannoneer",
+      "language": "es",
+      "id": "forestWolves",
+      "hud": {
+        "x": 14,
+        "y": 150,
+        "right": 284,
+        "bottom": 194
+      },
+      "arrow": {
+        "x": 756.46875,
+        "y": 186.4375,
+        "right": 780.46875,
+        "bottom": 210.4375
+      },
+      "angle": 0.6580474230875113,
+      "expected": 0.6580474230875113,
+      "arrows": 1,
+      "huds": 1,
+      "pointer": "none",
+      "progress": "0/5",
+      "controls": [
+        {
+          "x": 18,
+          "y": 458,
+          "width": 225,
+          "height": 225
+        },
+        {
+          "x": 1325,
+          "y": 591,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1337,
+          "y": 528,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1377,
+          "y": 478,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1437,
+          "y": 448,
+          "width": 53,
+          "height": 53
+        },
+        {
+          "x": 1420,
+          "y": 551,
+          "width": 98,
+          "height": 98
+        }
+      ],
+      "scrollWidth": 1536,
+      "viewport": 1536
+    }
+  ],
+  "reloads": [
+    {
+      "slot": 1,
+      "name": "NavSlot1",
+      "tracking": {
+        "version": 1,
+        "id": "forest_message",
+        "disabled": false
+      }
+    },
+    {
+      "slot": 2,
+      "name": "NavSlot2",
+      "tracking": {
+        "version": 1,
+        "id": "forest_message",
+        "disabled": false
+      }
+    },
+    {
+      "slot": 3,
+      "name": "NavSlot3",
+      "tracking": {
+        "version": 1,
+        "id": "forest_message",
+        "disabled": false
+      }
+    }
+  ],
+  "regions": [
+    {
+      "questId": "ancient_scout",
+      "title": "Проверить дорогу",
+      "objectiveText": "Исследовать Проверить дорогу",
+      "progress": 0,
+      "required": 1,
+      "ready": false,
+      "objective": {
+        "id": null,
+        "x": 11700,
+        "y": 11400,
+        "region": "ancient",
+        "kind": "explore",
+        "radius": 130,
+        "names": null
+      },
+      "waypoint": {
+        "id": "forest-desert",
+        "x": 1952.21,
+        "y": 2058.4,
+        "region": "forest",
+        "kind": "portal",
+        "radius": 140,
+        "names": null,
+        "nextRegion": "desert"
+      },
+      "routeRegions": [
+        "forest",
+        "desert",
+        "ancient"
+      ],
+      "routeText": "Переход в Пустынные земли",
+      "worldDistance": 1301.5106008404236,
+      "arrived": false,
+      "waypointArrived": false,
+      "angle": 1.5666564185757192,
+      "arrivalText": ""
+    },
+    {
+      "questId": "task10-silent-tower",
+      "title": "Башня без голоса",
+      "objectiveText": "Исследовать Башня без голоса",
+      "progress": 0,
+      "required": 1,
+      "ready": false,
+      "objective": {
+        "id": null,
+        "x": 7000,
+        "y": 3500,
+        "region": "desert",
+        "kind": "explore",
+        "radius": 130,
+        "names": null
+      },
+      "waypoint": {
+        "id": "north-teleporter",
+        "x": 1395,
+        "y": 1860,
+        "region": "north",
+        "kind": "teleporter",
+        "radius": 140,
+        "names": {
+          "ru": "Эйдис",
+          "en": "Eydis",
+          "es": "Eydis"
+        },
+        "nextRegion": "forest"
+      },
+      "routeRegions": [
+        "north",
+        "forest",
+        "desert"
+      ],
+      "routeText": "Переход в Лесная долина",
+      "worldDistance": 120.93386622447824,
+      "arrived": false,
+      "waypointArrived": true,
+      "angle": -3.0060649396042924,
+      "arrivalText": ""
+    },
+    {
+      "questId": "forest_scout",
+      "title": "Проверить дорогу",
+      "objectiveText": "Исследовать Проверить дорогу",
+      "progress": 0,
+      "required": 1,
+      "ready": false,
+      "objective": {
+        "id": null,
+        "x": 5250,
+        "y": 5200,
+        "region": "forest",
+        "kind": "explore",
+        "radius": 130,
+        "names": null
+      },
+      "waypoint": {
+        "id": "ancient-teleporter",
+        "x": 1525,
+        "y": 1900,
+        "region": "ancient",
+        "kind": "teleporter",
+        "radius": 140,
+        "names": {
+          "ru": "Севрин",
+          "en": "Sevrin",
+          "es": "Sevrin"
+        },
+        "nextRegion": "north"
+      },
+      "routeRegions": [
+        "ancient",
+        "north",
+        "forest"
+      ],
+      "routeText": "Переход в Северные земли",
+      "worldDistance": 125,
+      "arrived": false,
+      "waypointArrived": true,
+      "angle": 3.070285188804504,
+      "arrivalText": ""
+    },
+    {
+      "questId": "north_scout",
+      "title": "Проверить дорогу",
+      "objectiveText": "Исследовать Проверить дорогу",
+      "progress": 0,
+      "required": 1,
+      "ready": false,
+      "objective": {
+        "id": null,
+        "x": 10300,
+        "y": 10600,
+        "region": "north",
+        "kind": "explore",
+        "radius": 130,
+        "names": null
+      },
+      "waypoint": {
+        "id": "desert-teleporter",
+        "x": 1695,
+        "y": 1705,
+        "region": "desert",
+        "kind": "teleporter",
+        "radius": 140,
+        "names": {
+          "ru": "Нима",
+          "en": "Nima",
+          "es": "Nima"
+        },
+        "nextRegion": "ancient"
+      },
+      "routeRegions": [
+        "desert",
+        "ancient",
+        "north"
+      ],
+      "routeText": "Переход в Древние земли",
+      "worldDistance": 134.35028842544403,
+      "arrived": false,
+      "waypointArrived": true,
+      "angle": 0,
+      "arrivalText": ""
+    }
+  ],
+  "dungeon": {
+    "actual": {
+      "id": "exit",
+      "x": 170,
+      "y": 300,
+      "region": "dungeon:dungeon1:easy",
+      "kind": "dungeonExit",
+      "radius": 90,
+      "names": {
+        "ru": "Выход",
+        "en": "Exit",
+        "es": "Salida"
+      }
+    },
+    "exit": {
+      "x": 170,
+      "y": 300,
+      "radius": 90,
+      "id": "exit",
+      "names": {
+        "ru": "Выход",
+        "en": "Exit",
+        "es": "Salida"
+      }
+    }
+  },
+  "relief": {
+    "height": 56,
+    "angle": 0.2261493056438742
+  },
+  "cleanup": [
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    },
+    {
+      "arrows": 1,
+      "huds": 1,
+      "postupdate": 1
+    }
+  ],
+  "errors": [],
+  "physicalAndroid": false,
+  "languages": [
+    "ru",
+    "en",
+    "es"
+  ],
+  "scope": "Prepared quest states/positions; full108matrix plus real touch journal-only selection and NPC claims,three slots,reload,ring routing,dungeon exit,relief,death and locale teardown. No map hunting markers."
+}

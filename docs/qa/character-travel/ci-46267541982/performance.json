@@ -1,0 +1,39 @@
+{
+  "run": 46267541982,
+  "job": 141360808500,
+  "sourceCommit": "12f769e2453b8faa6babb27680f9bc77dc0634c5",
+  "environment": "Headless Chromium Linux mobile viewport844x390/touch; no physical Android",
+  "warmVisits": 12,
+  "steadyVisits": 48,
+  "jsHeapBefore": 14328956,
+  "jsHeapAfter": 14818632,
+  "jsHeapDelta": 489676,
+  "peakInstances": 11,
+  "peakChunks": 34,
+  "fps": [
+    {
+      "region": "forest",
+      "renderFps": 26.01555513400717,
+      "rafFps": 26.015555134007165,
+      "p95RafFrameMs": 42.69999999998254
+    },
+    {
+      "region": "north",
+      "renderFps": 31.095131668447983,
+      "rafFps": 31.095131668447983,
+      "p95RafFrameMs": 37.10000000000582
+    },
+    {
+      "region": "ancient",
+      "renderFps": 28.384731379912086,
+      "rafFps": 28.384731379912086,
+      "p95RafFrameMs": 40.29999999998836
+    },
+    {
+      "region": "desert",
+      "renderFps": 30.132772528955766,
+      "rafFps": 30.13371837529046,
+      "p95RafFrameMs": 36.60000000000582
+    }
+  ]
+}

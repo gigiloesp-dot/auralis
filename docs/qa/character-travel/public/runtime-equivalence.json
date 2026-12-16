@@ -1,0 +1,12 @@
+{
+  "publishedSource": "12f769e2453b8faa6babb27680f9bc77dc0634c5",
+  "unchangedRuntimeObjects": {
+    "index.html": "bad9f1f8bbfdf0a3acde4cbb062b6a1f82eb8100",
+    "warrior-equipment-lab.html": "447eb90370bee2be3bf9d97cf2e6240a66e0f441",
+    "css": "ebcd80ede091914aa92cf0990d3d8e7807da57f4",
+    "js": "d997fd4109e350652c363629df925abfb7b908d2",
+    "assets": "6d18d10a7d8603d96626ab0105b0e38f78552f49"
+  },
+  "runtimeChangesAfterPublishedSource": [],
+  "note": "Final public-test selector correction and reports do not change game runtime; compare these object IDs with the final commit."
+}
