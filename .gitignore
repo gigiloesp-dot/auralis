@@ -2,3 +2,15 @@ node_modules/
 work/
 playwright-report/
 test-results/
+
+# Maintenance output only; do not ignore live assets or save sources globally.
+**/backup/
+**/backups/
+**/.backup/
+**/.backups/
+**/.cache/
+**/tmp/
+coverage/
+*.log
+*.tmp
+*.bak

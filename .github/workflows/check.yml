@@ -4,6 +4,22 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  storage_policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject backup, temporary and oversized files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/check-git-storage.py --base "$BASE" --head "$HEAD"
+
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -59,6 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-${{ matrix.group }}
           path: work/browser/
           if-no-files-found: ignore
@@ -84,6 +101,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-first-dungeon
           path: work/browser/
           if-no-files-found: ignore
@@ -109,6 +127,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-android
           path: work/browser/
           if-no-files-found: ignore
@@ -134,6 +153,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task1
           path: |
             work/browser/
@@ -168,6 +188,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task2-${{ matrix.language }}
           path: work/browser/
           if-no-files-found: ignore
@@ -195,6 +216,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task4
           path: work/browser/
           if-no-files-found: ignore
@@ -226,6 +248,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task5-${{ matrix.language }}
           path: work/task5-after/
           if-no-files-found: ignore
@@ -251,6 +274,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task6-warrior
           path: work/task6/
           if-no-files-found: ignore
@@ -275,6 +299,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task9-world
           path: work/task9/
           if-no-files-found: ignore
@@ -305,6 +330,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task9-progression-${{ matrix.language }}
           path: work/task9/
           if-no-files-found: ignore
@@ -329,6 +355,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-world
           path: work/task10/
           if-no-files-found: ignore
@@ -353,6 +380,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10_outdoor_bosses
           path: work/task10/
           if-no-files-found: ignore
@@ -377,6 +405,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-aur192_region_maps
           path: work/aur192/
           if-no-files-found: ignore
@@ -401,6 +430,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-npcs-quests
           path: work/task10/
           if-no-files-found: ignore
@@ -431,6 +461,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-navigation-${{ matrix.language }}
           path: work/task10/
           if-no-files-found: ignore
@@ -455,6 +486,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-gathering-regional-species
           path: work/task10/
           if-no-files-found: ignore
@@ -483,6 +515,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-expansion-${{ matrix.region }}
           path: work/task10/
           if-no-files-found: ignore
@@ -512,6 +545,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-third-expansion-${{ matrix.group }}
           path: work/task10/
           if-no-files-found: ignore
@@ -536,6 +570,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-forest-fourth-and-lossless-delivery
           path: work/task10/
           if-no-files-found: ignore
@@ -564,6 +599,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-additional-${{ matrix.group }}
           path: work/task10/
           if-no-files-found: ignore
@@ -592,6 +628,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-task10-final-${{ matrix.group }}
           path: work/task10/
           if-no-files-found: ignore
@@ -623,6 +660,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-aur203-${{ matrix.group }}
           path: work/task10/aur203-*/
           if-no-files-found: ignore
@@ -650,6 +688,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-aur203-combat-and-materials
           path: |
             work/task10/aur203-*/
@@ -681,6 +720,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-interface-${{ matrix.group }}
           path: |
             work/browser/interface-*/
@@ -712,6 +752,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: browser-character-travel-${{ matrix.group }}
           path: |
             work/browser/character-equipment/
@@ -744,6 +785,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: aur205-touch-${{ matrix.region }}
           path: work/aur205/touch/
           if-no-files-found: ignore
@@ -770,6 +812,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: aur205-road-comparison
           path: |
             work/aur205/before/
@@ -802,6 +845,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: settlement-teleporters-${{ matrix.language }}
           path: work/aur205/teleports/
           if-no-files-found: ignore
